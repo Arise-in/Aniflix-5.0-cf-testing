@@ -1,3 +1,5 @@
+"use client";
+
 import captionStyles from '../../styles/captions.module.css';
 import chapterTitleStyles from '../../styles/chapter-title.module.css';
 import styles from '../../styles/video-layout.module.css';

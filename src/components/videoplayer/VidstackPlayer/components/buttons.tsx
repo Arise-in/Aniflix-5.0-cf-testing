@@ -1,3 +1,5 @@
+"use client";
+
 import buttonStyles from "../styles/button.module.css";
 import tooltipStyles from "../styles/tooltip.module.css";
 import { useNowPlaying, useDataInfo } from "@/lib/store";

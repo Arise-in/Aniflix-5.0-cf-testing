@@ -1,4 +1,4 @@
-"use server"
+
 import Animecard from '@/components/CardComponent/Animecards'
 
 export const runtime = 'edge';
