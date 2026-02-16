@@ -2,12 +2,7 @@
 
 // @ts-nocheck
 import React from "react";
-"use client";
-
-import React from 'react';
 import type { ReactNode } from 'react';
-
-"use client";
 
 import {
   Menu,
@@ -333,7 +328,7 @@ function Radio({ children, ...props }: RadioProps) {
       <RadioButtonSelectedIcon
         className="text-media-brand hidden h-4 w-4 group-data-[checked]:block"
         type="radio-button-selected"
-      />
+        />
       <span className="ml-2">{children}</span>
     </Menu.Radio>
   );
@@ -343,7 +338,7 @@ export interface SubmenuButtonProps {
   label: string;
   hint: any;
   disabled?: boolean;
-  icon: ReactNode;
+  icon: React.ElementType;
 }
 
 function SubmenuButton({

@@ -1,9 +1,6 @@
 "use client";
 
-"use client";
-
 import styles from '../styles/slider.module.css';
-
 import { TimeSlider, VolumeSlider } from '@vidstack/react';
 
 export function Volume() {
