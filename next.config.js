@@ -1,0 +1,55 @@
+const withPWA = require("@ducanh2912/next-pwa").default({
+  dest: "public",
+  cacheOnFrontEndNav: true,
+  aggressiveFrontEndNavCaching: true,
+  reloadOnOnline: true,
+  swcMinify: true,
+  disable: process.env.NODE_ENV === "development",
+  workboxOptions: {
+    disableDevLogs: true,
+  },
+});
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  images: {
+    domains: [
+      "s4.anilist.co",
+      "artworks.thetvdb.com",
+      "media.kitsu.io",
+      "image.tmdb.org",
+      "cdn.noitatnemucod.net",
+      "img.flawlessfiles.com",
+      "lh3.googleusercontent.com",
+      "firebasestorage.googleapis.com",
+      "i.pravatar.cc",
+      "api.dicebear.com",
+      "cdn.myanimelist.net",
+    ],
+    unoptimized: true,
+  },
+
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+};
+
+/* ──────────────────────────────────────────────
+   Cloudflare Pages – Dev Platform Setup (SAFE)
+   Runs ONLY in local development
+────────────────────────────────────────────── */
+if (process.env.NODE_ENV === "development") {
+  (async () => {
+    try {
+      const {
+        setupDevPlatform,
+      } = await import("@cloudflare/next-on-pages/next-dev");
+      setupDevPlatform();
+      console.log("[Cloudflare] Dev platform initialized");
+    } catch (err) {
+      console.warn("[Cloudflare] Dev platform setup skipped:", err.message);
+    }
+  })();
+}
+
+module.exports = withPWA(nextConfig);

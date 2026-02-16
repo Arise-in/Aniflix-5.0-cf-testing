@@ -1,0 +1,241 @@
+"use client"
+import React, { useState, useEffect } from 'react'
+import Image from 'next/image'
+import styles from '../../styles/AnimeDetailsTop.module.css'
+import { Modal, ModalContent, ModalHeader, ModalBody, Button, useDisclosure } from "@nextui-org/react";
+import Link from 'next/link'
+import Addtolist from './Addtolist';
+import { useTitle } from '@/lib/store';
+import { useStore } from 'zustand';
+import { useAuthModal } from '@/components/AuthModal';
+import { useAuth } from '@/components/providers/AuthContext';
+import ShareButton from '@/components/ShareButton';
+import { findAniflixMatch } from '@/utils/aniflixFetcher';
+
+function AnimeDetailsTop({ data, list, session, setList, url }) {
+  const { user } = useAuth();
+  const animetitle = useStore(useTitle, (state) => state.animetitle);
+  const [openlist, setOpenlist] = useState(false);
+  const { openAuthModal } = useAuthModal();
+    const [aniflixMatch, setAniflixMatch] = useState(null);
+    const mangaId = data?.relations?.edges?.find(edge => 
+      edge.node.type === 'MANGA' && 
+      (edge.relationType === 'SOURCE' || edge.relationType === 'ADAPTATION')
+    )?.node?.id || data?.relations?.edges?.find(edge => edge.node.type === 'MANGA')?.node?.id;
+
+    useEffect(() => {
+    if (data) {
+      const titles = [
+        data.title?.[animetitle],
+        data.title?.romaji,
+        data.title?.english,
+        data.title?.native
+      ].filter(Boolean);
+      
+      const tryMatch = async () => {
+        for (const t of titles) {
+          const match = await findAniflixMatch(t);
+          if (match) {
+            setAniflixMatch(match);
+            return;
+          }
+        }
+        setAniflixMatch(null);
+      };
+      tryMatch();
+    }
+  }, [data, animetitle]);
+
+  const isAnime = data?.type === 'ANIME' || true;
+
+  function Handlelist() {
+    setOpenlist(!openlist);
+  }
+
+  const { isOpen, onOpen, onOpenChange } = useDisclosure();
+
+  return (
+    <div className={styles.detailsbanner}>
+      <div
+        className={styles.detailsbgimage}
+        style={{ backgroundImage: `url(${data?.bannerImage || data?.coverImage.extraLarge || null})`, backgroundPosition: "center", backgroundSize: "cover", height: "100%" }}
+      ></div>
+      <div className={styles.gradientOverlay}></div>
+      <>
+        <Button className={styles.detailstrailer} onPress={onOpen}>Watch Trailer</Button>
+          <Modal backdrop='blur' isOpen={isOpen} onOpenChange={onOpenChange} size={"3xl"} placement="center">
+            <ModalContent>
+              {(onClose) => (
+                <>
+                  <ModalHeader className="pb-1">
+                    {data.title?.[animetitle] || data?.title?.romaji} — Trailer
+                  </ModalHeader>
+                  
+                  <ModalBody className="p-0">
+                    <div className="trailer-container">
+                      {/* Optional thumbnail as background fallback */}
+                      {data?.trailer?.thumbnailUrl && (
+                        <div 
+                          className="thumbnail-bg"
+                          style={{ backgroundImage: `url(${data.trailer.thumbnailUrl})` }}
+                        />
+                      )}
+                      
+                      <div className="video-aspect-ratio">
+                        <iframe
+                          className="trailer-iframe"
+                          src={`https://www.youtube.com/embed/${data?.trailer?.id}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&loop=1&playlist=${data?.trailer?.id}`}
+                          title="Anime Trailer"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                          allowFullScreen
+                        />
+                      </div>
+
+                      {/* Optional overlay elements */}
+                      <div className="video-overlay">
+                        <div className="play-circle">▶</div>
+                      </div>
+                    </div>
+                  </ModalBody>
+                </>
+              )}
+            </ModalContent>
+          </Modal>
+      </>
+      <div className={styles.detailsinfo}>
+        <div className={styles.detailsimgcon}>
+          <Image src={data?.coverImage?.extraLarge} alt='Image' width={200} height={200} className={styles.detailsimage} />
+        </div>
+        <div className={styles.detailstitle}>
+          <h1 className={`${styles.title} text-[1.7rem] font-[500]`}>
+            {data?.title?.[animetitle] || data?.title?.romaji}
+          </h1>
+          <h4 className={`${styles.alttitle}`}>
+            {animetitle === 'romaji' ? data?.title?.english : data?.title?.romaji}
+          </h4>
+          <p className={styles.scores}>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-[17px] h-[17px] mr-[2px]">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+            </svg>
+            {data?.averageScore / 10} | <span className={`${data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}`}> {data?.status}</span>
+          </p>
+            <div className='flex flex-wrap gap-2 items-center'>
+              {isAnime ? (
+                <Link className={`${styles.detailswatch} ${!url && 'opacity-50 bg-black pointer-events-none'} hover:opacity-80 transition-all`} href={url ?? ''}>
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-5 h-5 mr-1"><path fillRule="evenodd" d="M4.5 5.653c0-1.426 1.529-2.33 2.779-1.643l11.54 6.348c1.295.712 1.295 2.573 0 3.285L7.28 19.991c-1.25.687-2.779-.217-2.779-1.643V5.653z" clipRule="evenodd"></path></svg>
+                  {list !== null && list?.status === 'COMPLETED' ? 'Rewatch' : list !== null && list?.progress > 0 ? `Watch Ep ${list?.progress+1}` : `Play Now`}
+                </Link>
+              ) : (
+                <button className={`${styles.detailswatch} opacity-40 bg-black`} disabled>
+                  Read Now
+                </button>
+              )}
+              <Button className={styles.detailsaddlist} onClick={Handlelist}>{
+                list && list?.status !== null
+                  ? 'Edit List'
+                    : 'Add to List'
+                }</Button>
+
+                {aniflixMatch && (
+                  <Link 
+                    href={`https://aniflix.in/anime/${aniflixMatch.aid}`}
+                    target="_blank"
+                    className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
+                  >
+                    <Image src="/aniflix.svg" alt="Aniflix" width={18} height={18} />
+                    Watch hindi dubbed
+                  </Link>
+                )}
+
+                    {mangaId && (
+                      <Link 
+                        href={`/manga/anilist-${mangaId}`}
+                        className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
+                      >
+                      <Image src="/anireads.svg" alt="Anireads" width={18} height={18} />
+                      read manga
+                    </Link>
+                  )}
+
+                <ShareButton 
+                  animeData={data} 
+                  className="p-3 bg-white/5 hover:bg-white/10 rounded-xl transition-colors text-white/70 hover:text-white border border-white/10"
+                />
+            </div>
+        </div>
+      </div>
+
+      {/* Add to List Modal */}
+      {user ? (
+        <Modal 
+          isOpen={openlist} 
+          onOpenChange={Handlelist} 
+          size="2xl" 
+          backdrop="blur" 
+          placement="center"
+          scrollBehavior="inside"
+          classNames={{
+            base: "max-sm:m-0 max-sm:rounded-b-none max-sm:fixed max-sm:bottom-0",
+            wrapper: "max-sm:items-end"
+          }}
+        >
+          <ModalContent>
+            {(onClose) => (
+              <>
+                <ModalHeader className="flex flex-col gap-1 border-b border-white/5 pb-4">Manage Your List</ModalHeader>
+                <ModalBody className="py-6">
+                  <Addtolist 
+                    session={session} 
+                    setList={setList} 
+                    list={list}
+                    id={data?.id} 
+                    eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24} 
+                    Handlelist={Handlelist}
+                    title={data?.title?.[animetitle] || data?.title?.romaji}
+                    coverImage={data?.coverImage?.extraLarge}
+                  />
+                </ModalBody>
+              </>
+            )}
+          </ModalContent>
+        </Modal>
+      ) : (
+        <Modal 
+          isOpen={openlist} 
+          onOpenChange={Handlelist} 
+          size="xs" 
+          backdrop="blur" 
+          hideCloseButton={true} 
+          placement="center" 
+          radius="lg"
+        >
+          <ModalContent>
+            {(onClose) => (
+              <>
+                <ModalBody className="py-8 px-6">
+                  <div className="text-center flex flex-col justify-center items-center">
+                    <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
+                    <Button 
+                      className="font-semibold py-6 px-8 bg-[#674795] text-white rounded-xl flex items-center gap-2 w-full shadow-lg" 
+                      onPress={() => {
+                        Handlelist();
+                        openAuthModal();
+                      }}
+                    >
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                      </svg>
+                      Sign In to Arise
+                    </Button>
+                  </div>
+                </ModalBody>
+              </>
+            )}
+          </ModalContent>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+export default AnimeDetailsTop

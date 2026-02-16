@@ -1,0 +1,339 @@
+"use client"
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import styles from '../../styles/Herosection.module.css';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useSettings, useTitle, useAccentColor } from '@/lib/store';
+import { useStore } from 'zustand';
+
+const SLIDE_INTERVAL = 45000;
+
+function Herosection({ data }) {
+    const settings = useStore(useSettings, (state) => state.settings);
+    const setAccentColor = useAccentColor((state) => state.setAccentColor);
+    const [isMuted, setIsMuted] = useState(true);
+    const playerRef = useRef(null);
+    const [currentIndex, setCurrentIndex] = useState(0);
+    const [filteredData, setFilteredData] = useState([]);
+    const [isVisible, setIsVisible] = useState(true);
+    const herosectionRef = useRef(null);
+    const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const [logoUrl, setLogoUrl] = useState(null);
+    const touchStartX = useRef(0);
+    const touchEndX = useRef(0);
+    const slideTimerRef = useRef(null);
+    const playerInitialized = useRef(false);
+    const [isVideoReady, setIsVideoReady] = useState(false);
+
+    const populardata = filteredData[currentIndex] || null;
+
+    useEffect(() => {
+        if (populardata?.color) {
+            setAccentColor(populardata.color);
+        } else {
+            setAccentColor('rgb(var(--primary-color))'); // Reset to default if no color
+        }
+    }, [populardata, setAccentColor]);
+
+    useEffect(() => {
+        setIsVideoReady(false);
+        const fetchLogo = async () => {
+            if (!populardata?.id) return;
+            try {
+                const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${populardata.id}`);
+                const data = await res.json();
+                const clearLogo = data?.images?.find(img => img.coverType === 'Clearlogo');
+                if (clearLogo?.url) {
+                    setLogoUrl(clearLogo.url);
+                } else {
+                    setLogoUrl(null);
+                }
+            } catch (error) {
+                console.error("Error fetching logo:", error);
+                setLogoUrl(null);
+            }
+        };
+        fetchLogo();
+    }, [populardata?.id]);
+
+    useEffect(() => {
+        if (!window.YT) {
+            const tag = document.createElement('script');
+            tag.src = "https://www.youtube.com/iframe_api";
+            const firstScriptTag = document.getElementsByTagName('script')[0];
+            firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (data && Array.isArray(data) && data.length > 0) {
+            const filtered = data.filter(item => 
+                item.trailer && 
+                item.trailer.id && 
+                item.bannerImage !== null && 
+                item.status !== 'NOT_YET_RELEASED'
+            ).slice(0, 10);
+            
+            if (filtered.length > 0) {
+                setFilteredData(filtered);
+            } else {
+                setFilteredData(data.slice(0, 10));
+            }
+        }
+    }, [data]);
+
+    const goToSlide = useCallback((index) => {
+        if (filteredData.length === 0) return;
+        const newIndex = ((index % filteredData.length) + filteredData.length) % filteredData.length;
+        setCurrentIndex(newIndex);
+    }, [filteredData.length]);
+
+    const nextSlide = useCallback(() => {
+        goToSlide(currentIndex + 1);
+    }, [currentIndex, goToSlide]);
+
+    const prevSlide = useCallback(() => {
+        goToSlide(currentIndex - 1);
+    }, [currentIndex, goToSlide]);
+
+    useEffect(() => {
+        if (filteredData.length <= 1 || !isVisible) return;
+
+        if (slideTimerRef.current) {
+            clearInterval(slideTimerRef.current);
+        }
+
+        slideTimerRef.current = setInterval(() => {
+            nextSlide();
+        }, SLIDE_INTERVAL);
+
+        return () => {
+            if (slideTimerRef.current) {
+                clearInterval(slideTimerRef.current);
+            }
+        };
+    }, [filteredData.length, isVisible, nextSlide]);
+
+    useEffect(() => {
+        if (!populardata?.trailer?.id || settings.herotrailer === false || !isVisible) {
+            return;
+        }
+
+        const initPlayer = () => {
+            if (!window.YT || !window.YT.Player) return;
+
+            const container = document.getElementById('youtube-player');
+            if (!container) return;
+
+            if (playerRef.current && playerInitialized.current) {
+                try {
+                    playerRef.current.loadVideoById(populardata.trailer.id);
+                } catch (e) {
+                    playerInitialized.current = false;
+                }
+                return;
+            }
+
+            playerRef.current = new window.YT.Player('youtube-player', {
+                videoId: populardata.trailer.id,
+                playerVars: {
+                    autoplay: 1,
+                    controls: 0,
+                    showinfo: 0,
+                    rel: 0,
+                    modestbranding: 1,
+                    iv_load_policy: 3,
+                    mute: 1,
+                    playsinline: 1,
+                    enablejsapi: 1,
+                },
+                events: {
+                    onReady: (event) => {
+                        playerInitialized.current = true;
+                        event.target.playVideo();
+                        if (isMuted) {
+                            event.target.mute();
+                        } else {
+                            event.target.unMute();
+                        }
+                    },
+                    onStateChange: (event) => {
+                        if (event.data === window.YT.PlayerState.PLAYING) {
+                            setIsVideoReady(true);
+                        }
+                    }
+                }
+            });
+        };
+
+        if (window.YT && window.YT.Player) {
+            initPlayer();
+        } else {
+            window.onYouTubeIframeAPIReady = initPlayer;
+        }
+    }, [populardata?.trailer?.id, settings.herotrailer, isVisible, isMuted]);
+
+    useEffect(() => {
+        if (playerRef.current && typeof playerRef.current.mute === 'function') {
+            try {
+                if (isMuted) {
+                    playerRef.current.mute();
+                } else {
+                    playerRef.current.unMute();
+                }
+            } catch (e) {}
+        }
+    }, [isMuted]);
+
+    const toggleMute = () => {
+        setIsMuted(!isMuted);
+    };
+
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                setIsVisible(entry.isIntersecting);
+            },
+            { threshold: 0.1 }
+        );
+
+        if (herosectionRef.current) {
+            observer.observe(herosectionRef.current);
+        }
+
+        return () => {
+            if (herosectionRef.current) {
+                observer.unobserve(herosectionRef.current);
+            }
+        };
+    }, []);
+
+    const handleTouchStart = (e) => {
+        touchStartX.current = e.touches[0].clientX;
+    };
+
+    const handleTouchMove = (e) => {
+        touchEndX.current = e.touches[0].clientX;
+    };
+
+    const handleTouchEnd = () => {
+        const diff = touchStartX.current - touchEndX.current;
+        const minSwipeDistance = 50;
+
+        if (Math.abs(diff) > minSwipeDistance) {
+            if (diff > 0) {
+                nextSlide();
+            } else {
+                prevSlide();
+            }
+        }
+    };
+
+    const Month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "July", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    return (
+        <div 
+            className={`${styles.herosection}`} 
+            ref={herosectionRef}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+        >
+            <div className={styles.herogradient}></div>
+            <span className={styles.heroimgcon}>
+                {populardata?.bannerImage && (
+                    <Image 
+                        src={populardata.bannerImage} 
+                        alt={populardata?.title?.[animetitle] || populardata?.title?.romaji || "Banner"} 
+                        loading='eager' 
+                        priority={true} 
+                        width={1280} 
+                        height={720} 
+                        className={`${styles.heroimg} ${populardata?.trailer?.id && settings.herotrailer !== false && isVideoReady ? styles.fadeOut : ''}`} 
+                        unoptimized 
+                    />
+                )}
+                
+                {populardata?.trailer?.id && settings.herotrailer !== false && (
+                    <>
+                        <div className={`${styles.trailerWrapper} ${isVideoReady ? styles.videoVisible : styles.videoHidden}`}>
+                            <div id="youtube-player" className={styles.herovideo}></div>
+                        </div>
+                        <button 
+                            className={styles.unmutebutton} 
+                            onClick={toggleMute}
+                            aria-label={isMuted ? "Unmute" : "Mute"}
+                            style={{ opacity: isVideoReady ? 1 : 0 }}
+                        >
+                            {isMuted ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+                            ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                            )}
+                        </button>
+                    </>
+                )}
+            </span>
+            {populardata && (
+                <div className={styles.heroinfo}>
+                    {logoUrl ? (
+                        <div className={styles.logoWrapper}>
+                            <Image src={logoUrl} alt="Anime Logo" width={400} height={200} className={styles.heroLogo} priority />
+                        </div>
+                    ) : (
+                        <h1 className={styles.herotitle}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>
+                    )}
+                    
+                    {logoUrl && <h1 className={styles.herotitleSecondary}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>}
+
+                    <div className={styles.herocontent}>
+                        <span className='flex items-center'>
+                            <svg xmlns="http://www.w3.org/2000/svg" className='w-4 h-4 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z"/></svg>
+                            {populardata?.format}
+                        </span>
+                        <span className={`${populardata?.status === 'RELEASING' || populardata?.status === 'Currently Airing' ? styles.activestatus : styles.notactive}`}>{populardata?.status}</span>
+                        <span className='flex items-center'>
+                            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            {populardata?.startDate?.month ? Month[populardata.startDate.month - 1] : ''} {populardata?.startDate?.day}, {populardata?.startDate?.year}
+                        </span>
+                        <span className="flex items-center">
+                            <svg viewBox="0 0 32 32" className="w-4 h-4 mr-1" fill="currentColor"><path d="M4.6661 6.66699C4.29791 6.66699 3.99943 6.96547 3.99943 7.33366V24.667C3.99943 25.0352 4.29791 25.3337 4.6661 25.3337H27.3328C27.701 25.3337 27.9994 25.0352 27.9994 24.667V7.33366C27.9994 6.96547 27.701 6.66699 27.3328 6.66699H4.6661ZM8.66667 21.3333C8.29848 21.3333 8 21.0349 8 20.6667V11.3333C8 10.9651 8.29848 10.6667 8.66667 10.6667H14C14.3682 10.6667 14.6667 10.9651 14.6667 11.3333V12.6667C14.6667 13.0349 14.3682 13.3333 14 13.3333H10.8C10.7264 13.3333 10.6667 13.393 10.6667 13.4667V18.5333C10.6667 18.607 10.7264 18.6667 10.8 18.6667H14C14.3682 18.6667 14.6667 18.9651 14.6667 19.3333V20.6667C14.6667 21.0349 14.3682 21.3333 14 21.3333H8.66667ZM18 21.3333C17.6318 21.3333 17.3333 21.0349 17.3333 20.6667V11.3333C17.3333 10.9651 17.6318 10.6667 18 10.6667H23.3333C23.7015 10.6667 24 10.9651 24 11.3333V12.6667C24 13.0349 23.7015 13.3333 23.3333 13.3333H20.1333C20.0597 13.3333 20 13.393 20 13.4667V18.5333C20 18.607 20.0597 18.6667 20.1333 18.6667H23.3333C23.7015 18.6667 24 18.9651 24 19.3333V20.6667C24 21.0349 23.7015 21.3333 23.3333 21.3333H18Z"></path></svg>
+                            {populardata?.episodes} Episodes</span>
+                    </div>
+                    <p className={styles.herodescription}>{populardata?.description?.replace(/<.*?>/g, '')}</p>
+                    <div className={styles.herobuttons}>
+                        <Link href={`/anime/info/${populardata.id}`}>
+                            <button className={styles.detailsbuttonSecondary}>
+                                <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5' viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                            </button>
+                        </Link>
+                            <Link href={`/anime/watch/${populardata.id}/1?host=ZORO&type=dub`}>
+                                <button 
+                                    className={styles.watchnowbutton}
+                                    style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z"/></svg>
+                                    Play Now
+                                </button>
+                          </Link>
+
+                    </div>
+                    {filteredData.length > 1 && (
+                        <div className={styles.slideIndicators}>
+                            {filteredData.map((_, index) => (
+                                <button
+                                    key={index}
+                                    className={`${styles.slideIndicator} ${index === currentIndex ? styles.activeIndicator : ''}`}
+                                    onClick={() => goToSlide(index)}
+                                    aria-label={`Go to slide ${index + 1}`}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default Herosection;

@@ -1,0 +1,265 @@
+"use client"
+import React, { useEffect, useState, useRef } from 'react';
+import { DropdownItem, DropdownTrigger, Dropdown, DropdownMenu, DropdownSection, Avatar, useDisclosure } from "@nextui-org/react";
+import Link from "next/link"
+import styles from '../../styles/Navbar.module.css'
+import { useAuth } from '@/components/providers/AuthContext';
+import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon } from '@/lib/SvgIcons';
+import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
+import Feedbackform from './Feedbackform';
+import NotificationPanel from './NotificationPanel';
+import { NeonLogo } from '../NeonLogo';
+import { useTitle, useSearchbar } from '@/lib/store';
+import { useStore } from 'zustand';
+import { useAuthModal } from '@/components/AuthModal';
+import { db } from '@/lib/firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+
+function Navbarcomponent({ home = false }) {
+    const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const Isopen = useStore(useSearchbar, (state) => state.Isopen);
+    const { isOpen, onOpen, onOpenChange } = useDisclosure();
+    const { openAuthModal } = useAuthModal();
+    const iconClasses = "w-5 h-5 text-xl text-default-500 pointer-events-none flex-shrink-0";
+    const [isScrolled, setIsScrolled] = useState(false);
+    const { user, userProfile, loading, signOut } = useAuth();
+    const [hidden, setHidden] = useState(false);
+    const [showNotifications, setShowNotifications] = useState(false);
+    const { scrollY } = useScroll();
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [notificationType, setNotificationType] = useState('none'); // 'none' | 'friend_request' | 'recommendation' | 'mixed'
+    const notificationRef = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+                setShowNotifications(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    useEffect(() => {
+        if (!user) {
+            setUnreadCount(0);
+            setNotificationType('none');
+            return;
+        }
+
+        const q = query(
+            collection(db, 'users', user.uid, 'notifications'),
+            where('read', '==', false)
+        );
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const notifications = snapshot.docs.map(doc => doc.data());
+            setUnreadCount(notifications.length);
+            
+            if (notifications.length === 0) {
+                setNotificationType('none');
+            } else {
+                const hasFriendRequest = notifications.some(n => n.type === 'friend_request');
+                const hasRecommendation = notifications.some(n => 
+                    n.type === 'recommendation' || n.type === 'anime_recommendation' || n.type === 'video_recommendation'
+                );
+                
+                if (hasFriendRequest && hasRecommendation) {
+                    setNotificationType('mixed');
+                } else if (hasFriendRequest) {
+                    setNotificationType('friend_request');
+                } else if (hasRecommendation) {
+                    setNotificationType('recommendation');
+                } else {
+                    setNotificationType('other');
+                }
+            }
+        });
+
+        return () => unsubscribe();
+    }, [user]);
+
+    const getRingColor = () => {
+        switch (notificationType) {
+            case 'friend_request': return 'ring-green-500';
+            case 'recommendation': return 'ring-yellow-500';
+            case 'mixed': return 'ring-red-500';
+            default: return 'ring-primary';
+        }
+    };
+
+    const getNotificationButtonColor = () => {
+        switch (notificationType) {
+            case 'friend_request': return 'bg-green-500/20 text-green-400';
+            case 'recommendation': return 'bg-yellow-500/20 text-yellow-400';
+            case 'mixed': return 'bg-red-500/20 text-red-400';
+            default: return 'bg-primary/20 text-primary';
+        }
+    };
+
+    useMotionValueEvent(scrollY, "change", (latest) => {
+        const previous = scrollY.getPrevious();
+        if (latest > previous && latest > 150) {
+            setHidden(true);
+        }
+        else {
+            setHidden(false);
+        }
+        if (latest > 10) {
+            setIsScrolled(true)
+        }
+        else {
+            setIsScrolled(false)
+        }
+    })
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.code === 'KeyS' && e.ctrlKey) {
+                e.preventDefault();
+                useSearchbar.setState({ Isopen: !useSearchbar.getState().Isopen });
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [Isopen]);
+
+    const handleSignOut = async () => {
+        await signOut();
+    };
+
+    const navbarClass = `${home ? styles.homenavbar : styles.navbar} ${isScrolled ? styles.navbarscroll : ''}`;
+
+    return (
+        <motion.nav className={navbarClass}
+            variants={{
+                visible: { y: 0 },
+                hidden: { y: "-100%" },
+            }}
+            animate={hidden ? 'hidden' : 'visible'}
+            transition={{ duration: 0.3, ease: "easeInOut" }}
+        >
+            <div className={styles.navleft}>
+                <div className={styles.logoContainer}>
+                    <Link href="/" className={styles.logoLink}>
+                        <NeonLogo width={120} />
+                    </Link>
+                </div>
+                <div className={styles.navItemsContainer}>
+                    <Link href="/anime/catalog" className={styles.navItem}>Catalog</Link>
+                    <Link href="/anime/catalog?sortby=TRENDING_DESC" className={styles.navItem}>Trending</Link>
+                    <Link href="/anime/catalog?format=MOVIE" className={styles.navItem}>Movies</Link>
+                </div>
+            </div>
+            <div className={styles.navright}>
+                <button
+                    type="button"
+                    title="Search"
+                    onClick={() => useSearchbar.setState({ Isopen: true }) } 
+                    className="w-[26px] h-[26px] outline-none"
+                >
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            fill="none"
+                            stroke="currentColor"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z"
+                        ></path>
+                    </svg>
+                </button>
+
+                {user && (
+                    <div className="relative" ref={notificationRef}>
+                        <button 
+                            onClick={() => setShowNotifications(!showNotifications)}
+                            className={`relative p-1.5 rounded-full transition-all duration-200 ${
+                                showNotifications && unreadCount > 0 ? getNotificationButtonColor() : 'hover:bg-white/10'
+                            }`}
+                        >
+                            <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                            </svg>
+                            {unreadCount > 0 && (
+                                <span className={`absolute -top-0.5 -right-0.5 w-4 h-4 text-[9px] font-bold text-white rounded-full flex items-center justify-center ${
+                                    notificationType === 'friend_request' ? 'bg-green-500' :
+                                    notificationType === 'recommendation' ? 'bg-yellow-500' :
+                                    notificationType === 'mixed' ? 'bg-red-500' : 'bg-primary'
+                                }`}>
+                                    {unreadCount > 9 ? '9+' : unreadCount}
+                                </span>
+                            )}
+                        </button>
+                        
+                        <AnimatePresence>
+                            {showNotifications && (
+                                <NotificationPanel 
+                                    user={user} 
+                                    onClose={() => setShowNotifications(false)}
+                                    notificationType={notificationType}
+                                />
+                            )}
+                        </AnimatePresence>
+                    </div>
+                )}
+
+                <Dropdown placement="bottom-end" classNames={{
+                    base: "before:bg-default-200",
+                    content: "py-1 px-1 border border-default-200 bg-gradient-to-br from-white to-default-200 dark:from-default-50 dark:to-black",
+                }}>
+                    <DropdownTrigger>
+                        <div className={`relative rounded-full ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}>
+                            <Avatar
+                                isBordered
+                                isDisabled={loading}
+                                as="button"
+                                className="transition-transform w-[27px] h-[27px]"
+                                color={unreadCount > 0 ? "default" : "primary"}
+                                name={userProfile?.username || user?.displayName || 'User'}
+                                size="sm"
+                                src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                            />
+                        </div>
+                    </DropdownTrigger>
+                    {user ? (
+                        <DropdownMenu aria-label="Profile Actions" variant="flat">
+                            <DropdownItem key="info" className="h-14 gap-2">
+                                <p className="font-semibold">Signed in as</p>
+                                <p className="font-semibold">{userProfile?.username || user?.displayName || user?.email}</p>
+                            </DropdownItem>
+                            <DropdownItem key="profile" startContent={<ProfileIcon className={iconClasses} />}>
+                                <Link href={`/profile`} className='w-full h-full block'>My Profile</Link>
+                            </DropdownItem>
+                            <DropdownItem key="help_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
+                            <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
+                                <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
+                            </DropdownItem>
+                            <DropdownItem key="logout" color="danger" startContent={<LogoutIcon className={iconClasses} />}>
+                                <button className="font-semibold outline-none border-none w-full h-full block text-left" onClick={handleSignOut}>Log Out</button>
+                            </DropdownItem>
+                        </DropdownMenu>
+                    ) : (
+                        <DropdownMenu aria-label="Profile Actions" variant="flat">
+                            <DropdownItem key="notlogprofile" onPress={openAuthModal} startContent={<LoginIcon className={iconClasses} />}>
+                                <span className="font-semibold">Sign In</span>
+                            </DropdownItem>
+                            <DropdownItem key="notloghelp_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
+                            <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
+                                <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
+                            </DropdownItem>
+                        </DropdownMenu>
+                    )}
+                </Dropdown>
+                <Feedbackform isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} />
+            </div>
+        </motion.nav>
+    )
+}
+
+export default Navbarcomponent

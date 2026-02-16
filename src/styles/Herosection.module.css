@@ -1,0 +1,436 @@
+.heroimg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fadeOut {
+    opacity: 0 !important;
+}
+
+.videoHidden {
+    opacity: 0;
+    transform: scale(1.05);
+}
+
+.videoVisible {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.unmutebutton {
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.herosection {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    scrollbar-width: none !important;
+    flex-direction: column;
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+}
+
+.heroimgcon {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    position: relative;
+    background: #000;
+}
+
+.trailerWrapper {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transition: opacity 1.2s cubic-bezier(0.4, 0, 0.2, 1), transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+}
+
+.videoHidden {
+    opacity: 0;
+    transform: scale(1.1);
+}
+
+.videoVisible {
+    opacity: 1;
+    transform: scale(1.4);
+}
+
+@media (max-width: 768px) {
+    .videoVisible {
+        transform: scale(3.5);
+    }
+}
+
+.trailer-container {
+  position: relative;
+  width: 100%;
+  background: #0f0f0f;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.65);
+}
+
+.thumbnail-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.45) blur(1px);
+  opacity: 0.7;
+  z-index: 1;
+}
+
+.video-aspect-ratio {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%; /* 16:9 */
+}
+
+.trailer-iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  border: none;
+}
+
+/* Optional overlay that disappears after play (you can control with JS too) */
+.video-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.trailer-container:hover .video-overlay {
+  opacity: 0.15;
+}
+
+.play-circle {
+  width: 90px;
+  height: 90px;
+  background: rgba(77, 20, 140, 0.75);
+  border: 3px solid rgba(255,255,255,0.35);
+  border-radius: 50%;
+  color: white;
+  font-size: 2.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 30px rgba(77, 20, 140, 0.6);
+  transition: all 0.25s ease;
+}
+
+.trailer-container:hover .play-circle {
+  transform: scale(1.12);
+  background: rgba(77, 20, 140, 0.9);
+}
+
+/* YouTube iframe wrapper - this controls the positioning */
+.herovideo {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    height: 100%;
+    min-width: 100%;
+    min-height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Scale the iframe to cover the container properly */
+.herovideo iframe {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 100vw;
+    height: 56.25vw; /* 16:9 aspect ratio */
+    min-height: 100vh;
+    min-width: 177.77vh; /* 16:9 aspect ratio */
+    border: none;
+    pointer-events: none;
+}
+
+.herogradient {
+    width: 100%;
+    height: 101%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 60%, #000000 100%), 
+                linear-gradient(180deg, rgba(0, 0, 0, .6235294118) 0%, rgba(255, 255, 255, 0) 60%), 
+                linear-gradient(270deg, rgba(253, 253, 253, 0) 40%, rgba(0, 0, 0, .5411764706) 80%);
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.heroinfo {
+    position: absolute;
+    width: 60%;
+    bottom: 80px;
+    left: 5%;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+}
+
+.logoWrapper {
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 15px;
+}
+
+.heroLogo {
+    max-width: 450px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.3));
+}
+
+.herotitle {
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 10px;
+    font-family: 'Inter', sans-serif;
+    color: #ffffff;
+}
+
+.herotitleSecondary {
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 10px;
+    font-family: 'Inter', sans-serif;
+    color: #ffffff;
+}
+
+.herocontent {
+    margin: 5px 0 15px 0;
+    display: flex;
+    gap: 15px;
+    font-size: 14px;
+    color: #b3b3b3;
+    align-items: center;
+}
+
+.herodescription {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.75);
+    font-style: italic;
+    line-height: 1.6;
+    max-width: 800px;
+    margin: 0 0 25px 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.herobuttons {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.watchnowbutton {
+    padding: 10px 24px;
+    background: color-mix(in srgb, var(--accent-color, rgb(var(--primary-color))) 25%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: none;
+    outline: none;
+    color: #ffffff;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.watchnowbutton:hover {
+    background: color-mix(in srgb, var(--accent-color, #4d148c) 40%, transparent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--accent-color, #4d148c) 40%, transparent);
+}
+
+.detailsbuttonSecondary {
+    width: 45px;
+    height: 45px;
+    background-color: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    transition: all 0.3s ease;
+}
+
+.detailsbuttonSecondary:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.5);
+}
+
+@media(max-width:1280px) {
+    .heroinfo {
+        width: 85%;
+        bottom: 60px;
+    }
+    .heroLogo {
+        max-width: 350px;
+    }
+}
+
+@media(max-width:768px) {
+    .heroimgcon {
+        height: 75vh;
+        min-height: 500px;
+    }
+    .heroinfo {
+        width: 92%;
+        bottom: 50px;
+        left: 4%;
+    }
+    .herotitle, .herotitleSecondary {
+        font-size: 1.6rem;
+    }
+    .heroLogo {
+        max-width: 300px;
+    }
+    .herodescription {
+        font-size: 13px;
+        -webkit-line-clamp: 2;
+        margin-bottom: 20px;
+    }
+    .herocontent {
+        gap: 10px;
+        font-size: 12px;
+        flex-wrap: wrap;
+    }
+}
+
+@media(max-width:640px) {
+    .heroimgcon {
+        height: 70vh;
+        min-height: 450px;
+    }
+    .heroinfo {
+        bottom: 40px;
+    }
+    .heroLogo {
+        max-width: 240px;
+    }
+    .herodescription {
+        display: -webkit-box;
+        font-size: 12px;
+        -webkit-line-clamp: 2;
+        margin-bottom: 15px;
+    }
+    .herotitle, .herotitleSecondary {
+        font-size: 1.4rem;
+    }
+
+    .herocontent {
+        gap: 8px;
+        margin-bottom: 15px;
+    }
+
+    /* Hide some metadata on very small screens to save space */
+    .herocontent span:nth-child(3) {
+        display: none;
+    }
+
+    .slideIndicators {
+        gap: 6px;
+        margin-top: 15px;
+    }
+
+    .slideIndicator {
+        width: 8px;
+        height: 8px;
+    }
+}
+
+@media(max-width:480px) {
+    .heroimgcon {
+        height: 65vh;
+        min-height: 400px;
+    }
+    .heroLogo {
+        max-width: 200px;
+    }
+    .herotitle, .herotitleSecondary {
+        font-size: 1.2rem;
+    }
+    .herobuttons {
+        gap: 10px;
+    }
+    .watchnowbutton {
+        padding: 8px 16px;
+        font-size: 14px;
+    }
+    .detailsbuttonSecondary {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+.slideIndicators {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.slideIndicator {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    padding: 0;
+}
+
+.slideIndicator:hover {
+    background: rgba(255, 255, 255, 0.6);
+}
+
+.activeIndicator {
+    background: rgb(var(--primary-color));
+    transform: scale(1.2);
+}
+
+.activestatus {
+    color: rgb(var(--primary-color));
+    font-weight: 600;
+}
+
+.notactive {
+    color: #b3b3b3;
+}

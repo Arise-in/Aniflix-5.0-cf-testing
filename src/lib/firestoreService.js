@@ -1,0 +1,835 @@
+import { 
+  collection, 
+  doc, 
+  getDoc, 
+  getDocs, 
+  setDoc, 
+  updateDoc, 
+  deleteDoc, 
+  addDoc,
+  query, 
+  where, 
+  orderBy, 
+  limit,
+  onSnapshot,
+  serverTimestamp,
+  increment,
+  arrayUnion,
+  arrayRemove
+} from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from './firebase';
+
+export const firestoreService = {
+  async getUserProfile(id) {
+    if (!id) return null;
+    
+    // Primary: Get by username (neat and clean identification)
+    const usersRef = collection(db, 'users');
+    const qUser = query(usersRef, where('username', '==', id.toLowerCase()), limit(1));
+    const userQuerySnap = await getDocs(qUser);
+    if (!userQuerySnap.empty) {
+      return { ...userQuerySnap.docs[0].data(), uid: userQuerySnap.docs[0].id };
+    }
+
+    // Fallback: Get by UID (internal use only)
+    const userRef = doc(db, 'users', id);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      return { ...userSnap.data(), uid: id };
+    }
+    
+    return null;
+  },
+
+  generateShortId(length = 6) {
+    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let result = '';
+    for (let i = 0; i < length; i++) {
+      result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result;
+  },
+
+  async isUsernameAvailable(username, currentUid = null) {
+    if (!username) return false;
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('username', '==', username.toLowerCase()), limit(1));
+    const snap = await getDocs(q);
+    
+    if (snap.empty) return true;
+    
+    // If it exists, check if it belongs to the current user
+    if (currentUid && snap.docs[0].id === currentUid) return true;
+    
+    return false;
+  },
+
+  async searchUsers(queryText, limitCount = 10) {
+    if (!queryText) return [];
+    const usersRef = collection(db, 'users');
+    
+    // Firestore doesn't support full-text search easily, so we use a simple range query for prefix matching
+    // and exact username matching. Note: usernames should be stored in lowercase for this to work effectively.
+    const q = query(
+      usersRef, 
+      where('username', '>=', queryText.toLowerCase()), 
+      where('username', '<=', queryText.toLowerCase() + '\uf8ff'),
+      limit(limitCount)
+    );
+    
+    const snap = await getDocs(q);
+    return snap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+  },
+
+
+  async updateUserProfile(uid, data) {
+    const userRef = doc(db, 'users', uid);
+    await setDoc(userRef, data, { merge: true });
+    return await this.getUserProfile(uid);
+  },
+
+  async uploadAvatar(uid, file) {
+    const storageRef = ref(storage, `avatars/${uid}/${Date.now()}_${file.name}`);
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+    return downloadURL;
+  },
+
+  async updateWatchStats(uid, watchTimeSeconds, episodeCompleted = false, animeId = null, animeData = null) {
+    const userRef = doc(db, 'users', uid);
+    const updates = {
+      'stats.totalWatchTimeSeconds': increment(watchTimeSeconds)
+    };
+    
+    if (episodeCompleted) {
+      updates['stats.episodesWatched'] = increment(1);
+    }
+    
+    await updateDoc(userRef, updates);
+
+    if (animeId && animeData) {
+      const watchHistoryRef = doc(db, 'users', uid, 'watchHistory', String(animeId));
+      const historySnap = await getDoc(watchHistoryRef);
+      
+      if (historySnap.exists()) {
+        const existing = historySnap.data();
+        await setDoc(watchHistoryRef, {
+          ...existing,
+          watchTimeSeconds: (existing.watchTimeSeconds || 0) + watchTimeSeconds,
+          episodesWatched: episodeCompleted ? (existing.episodesWatched || 0) + 1 : (existing.episodesWatched || 0),
+          lastWatched: serverTimestamp(),
+          ...animeData
+        });
+      } else {
+        await setDoc(watchHistoryRef, {
+          animeId: String(animeId),
+          watchTimeSeconds: watchTimeSeconds,
+          episodesWatched: episodeCompleted ? 1 : 0,
+          lastWatched: serverTimestamp(),
+          startedAt: serverTimestamp(),
+          ...animeData
+        });
+      }
+    }
+    
+    return true;
+  },
+
+  async getWatchHistory(uid, limitCount = 50) {
+    const historyRef = collection(db, 'users', uid, 'watchHistory');
+    const q = query(historyRef, orderBy('lastWatched', 'desc'), limit(limitCount));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async markAnimeStatus(uid, animeId, status, animeData = {}) {
+    const statusRef = doc(db, 'users', uid, 'animeStatus', String(animeId));
+    const userRef = doc(db, 'users', uid);
+    
+    const existingSnap = await getDoc(statusRef);
+    const oldStatus = existingSnap.exists() ? existingSnap.data().status : null;
+    
+    if (oldStatus && oldStatus !== status) {
+      await updateDoc(userRef, {
+        [`stats.${oldStatus}Count`]: increment(-1)
+      });
+    }
+    
+    await setDoc(statusRef, {
+      animeId: String(animeId),
+      status,
+      updatedAt: serverTimestamp(),
+      ...animeData
+    });
+    
+    if (oldStatus !== status) {
+      await updateDoc(userRef, {
+        [`stats.${status}Count`]: increment(1)
+      });
+    }
+    
+    return true;
+  },
+
+  async getAnimeStatus(uid, animeId) {
+    const statusRef = doc(db, 'users', uid, 'animeStatus', String(animeId));
+    const snap = await getDoc(statusRef);
+    return snap.exists() ? snap.data() : null;
+  },
+
+  async getAnimesByStatus(uid, status) {
+    const statusRef = collection(db, 'users', uid, 'animeStatus');
+    const q = query(statusRef, where('status', '==', status), orderBy('updatedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async addToWatchlist(uid, animeId, animeData) {
+    const watchlistRef = doc(db, 'users', uid, 'watchlist', String(animeId));
+    await setDoc(watchlistRef, {
+      ...animeData,
+      animeId: String(animeId),
+      addedAt: serverTimestamp()
+    });
+    
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      'stats.watchCount': increment(1)
+    });
+    
+    return true;
+  },
+
+  async removeFromWatchlist(uid, animeId) {
+    const watchlistRef = doc(db, 'users', uid, 'watchlist', String(animeId));
+    await deleteDoc(watchlistRef);
+    
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      'stats.watchCount': increment(-1)
+    });
+    
+    return true;
+  },
+
+  async getWatchlist(uid) {
+    const watchlistRef = collection(db, 'users', uid, 'watchlist');
+    const q = query(watchlistRef, orderBy('addedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async isInWatchlist(uid, animeId) {
+    const watchlistRef = doc(db, 'users', uid, 'watchlist', String(animeId));
+    const snap = await getDoc(watchlistRef);
+    return snap.exists();
+  },
+
+  async addToFavorites(uid, animeId, animeData) {
+    const favoritesRef = doc(db, 'users', uid, 'favorites', String(animeId));
+    await setDoc(favoritesRef, {
+      ...animeData,
+      animeId: String(animeId),
+      addedAt: serverTimestamp()
+    });
+    return true;
+  },
+
+  async removeFromFavorites(uid, animeId) {
+    const favoritesRef = doc(db, 'users', uid, 'favorites', String(animeId));
+    await deleteDoc(favoritesRef);
+    return true;
+  },
+
+  async getFavorites(uid) {
+    const favoritesRef = collection(db, 'users', uid, 'favorites');
+    const q = query(favoritesRef, orderBy('addedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async isInFavorites(uid, animeId) {
+    const favoritesRef = doc(db, 'users', uid, 'favorites', String(animeId));
+    const snap = await getDoc(favoritesRef);
+    return snap.exists();
+  },
+
+  async addComment(animeId, uid, commentData) {
+    const commentsRef = collection(db, 'anime', String(animeId), 'comments');
+    const docRef = await addDoc(commentsRef, {
+      uid,
+      text: commentData.text,
+      createdAt: serverTimestamp(),
+      likes: [],
+      dislikes: [],
+      spoiler: commentData.spoiler || false,
+      edited: false,
+      parentId: commentData.parentId || null,
+      replyToUsername: commentData.replyToUsername || null,
+      animeId: String(animeId),
+      animeTitle: commentData.animeTitle || 'Unknown Anime',
+      animePoster: commentData.animePoster || null
+    });
+    
+    if (commentData.parentId) {
+      try {
+        const parentRef = doc(db, 'anime', String(animeId), 'comments', commentData.parentId);
+        await updateDoc(parentRef, {
+          replyCount: increment(1)
+        });
+      } catch (err) {
+        console.warn("Could not update parent reply count:", err);
+      }
+    }
+    
+    try {
+      const userRef = doc(db, 'users', uid);
+      await updateDoc(userRef, {
+        'stats.commentCount': increment(1)
+      });
+    } catch (err) {
+      console.warn("Could not update user comment stats:", err);
+    }
+    
+    return docRef.id;
+  },
+
+  async updateComment(animeId, commentId, text) {
+    const commentRef = doc(db, 'anime', String(animeId), 'comments', commentId);
+    await updateDoc(commentRef, {
+      text,
+      edited: true,
+      editedAt: serverTimestamp()
+    });
+    return true;
+  },
+
+  async deleteComment(animeId, commentId, authorUid) {
+    const commentRef = doc(db, 'anime', String(animeId), 'comments', commentId);
+    await deleteDoc(commentRef);
+    
+    if (authorUid) {
+      try {
+        const userRef = doc(db, 'users', authorUid);
+        await updateDoc(userRef, {
+          'stats.commentCount': increment(-1)
+        });
+      } catch (err) {
+        console.warn("Could not update user stats on delete:", err);
+      }
+    }
+    
+    return true;
+  },
+
+  async likeComment(animeId, commentId, uid) {
+    const commentRef = doc(db, 'anime', String(animeId), 'comments', commentId);
+    const commentSnap = await getDoc(commentRef);
+    
+    if (commentSnap.exists()) {
+      const data = commentSnap.data();
+      const likes = data.likes || [];
+      const dislikes = data.dislikes || [];
+      
+      if (likes.includes(uid)) {
+        await updateDoc(commentRef, {
+          likes: arrayRemove(uid)
+        });
+      } else {
+        await updateDoc(commentRef, {
+          likes: arrayUnion(uid),
+          dislikes: arrayRemove(uid)
+        });
+        
+        if (data.uid !== uid) {
+          const authorRef = doc(db, 'users', data.uid);
+          await updateDoc(authorRef, {
+            'stats.likesReceived': increment(1)
+          });
+        }
+      }
+    }
+    return true;
+  },
+
+  async dislikeComment(animeId, commentId, uid) {
+    const commentRef = doc(db, 'anime', String(animeId), 'comments', commentId);
+    const commentSnap = await getDoc(commentRef);
+    
+    if (commentSnap.exists()) {
+      const data = commentSnap.data();
+      const dislikes = data.dislikes || [];
+      
+      if (dislikes.includes(uid)) {
+        await updateDoc(commentRef, {
+          dislikes: arrayRemove(uid)
+        });
+      } else {
+        await updateDoc(commentRef, {
+          dislikes: arrayUnion(uid),
+          likes: arrayRemove(uid)
+        });
+      }
+    }
+    return true;
+  },
+
+  async getComments(animeId, limitCount = 50) {
+    const commentsRef = collection(db, 'anime', String(animeId), 'comments');
+    const q = query(
+      commentsRef, 
+      where('parentId', '==', null)
+    );
+    const snapshot = await getDocs(q);
+    const comments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    
+    // Sort in memory to avoid index requirement
+    return comments
+      .sort((a, b) => {
+        const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(0));
+        const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(0));
+        return dateB - dateA;
+      })
+      .slice(0, limitCount);
+  },
+
+  async getReplies(animeId, parentId) {
+    const commentsRef = collection(db, 'anime', String(animeId), 'comments');
+    const q = query(
+      commentsRef, 
+      where('parentId', '==', parentId)
+    );
+    const snapshot = await getDocs(q);
+    const replies = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    
+    // Sort in memory to avoid index requirement
+    return replies.sort((a, b) => {
+      const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(0));
+      const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(0));
+      return dateA - dateB;
+    });
+  },
+
+  subscribeToComments(animeId, callback) {
+    const commentsRef = collection(db, 'anime', String(animeId), 'comments');
+    const q = query(
+      commentsRef, 
+      where('parentId', '==', null)
+    );
+    
+    return onSnapshot(q, (snapshot) => {
+      const comments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      
+      // Sort in memory to avoid index requirement
+      const sortedComments = comments.sort((a, b) => {
+        const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(0));
+        const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(0));
+        return dateB - dateA;
+      }).slice(0, 50);
+      
+      callback(sortedComments);
+    });
+  },
+
+  async reportComment(animeId, commentId, uid, reason) {
+    const reportsRef = collection(db, 'reports');
+    await addDoc(reportsRef, {
+      type: 'comment',
+      animeId: String(animeId),
+      commentId,
+      reportedBy: uid,
+      reason,
+      createdAt: serverTimestamp(),
+      status: 'pending'
+    });
+    return true;
+  },
+
+  async getRecentComments(limitCount = 10) {
+    const { collectionGroup, query, limit, getDocs } = await import('firebase/firestore');
+    const commentsRef = collectionGroup(db, 'comments');
+    const q = query(
+      commentsRef,
+      limit(100) // Fetch more to allow in-memory sorting
+    );
+    
+    try {
+      const snapshot = await getDocs(q);
+      const comments = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      
+      // Sort in memory and filter replies if possible
+      return comments
+        .filter(c => !c.parentId) // Only top-level comments
+        .sort((a, b) => {
+          const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : (a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(0));
+          const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : (b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(0));
+          return dateB - dateA;
+        })
+        .slice(0, limitCount);
+    } catch (error) {
+      console.error("Error fetching recent comments:", error);
+      return [];
+    }
+  },
+
+  async getUserReferrals(uid) {
+    const referralsRef = collection(db, 'users', uid, 'referrals');
+    const q = query(referralsRef, orderBy('joinedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async addReferral(referrerUid, referredUser) {
+    const { doc, getDoc, setDoc, updateDoc, serverTimestamp, increment } = await import('firebase/firestore');
+    
+    try {
+      const referralRef = doc(db, 'users', referrerUid, 'referrals', referredUser.uid);
+      const referrerRef = doc(db, 'users', referrerUid);
+      const referredUserRef = doc(db, 'users', referredUser.uid);
+
+      // 1. Check if this specific referral record already exists
+      const referralSnap = await getDoc(referralRef);
+      if (referralSnap.exists()) {
+        console.log('Referral already recorded');
+        return false;
+      }
+
+      // 2. Check if referred user was already referred by someone ELSE
+      const referredUserSnap = await getDoc(referredUserRef);
+      if (referredUserSnap.exists() && referredUserSnap.data().referredBy && referredUserSnap.data().referredBy !== referrerUid) {
+        console.log('User already referred by someone else');
+        return false;
+      }
+
+      // 3. Check if referrer exists
+      const referrerSnap = await getDoc(referrerRef);
+      if (!referrerSnap.exists()) {
+        console.log('Referrer not found');
+        return false;
+      }
+
+      // 4. Create the referral document
+      await setDoc(referralRef, {
+        uid: referredUser.uid,
+        username: referredUser.username || referredUser.displayName || 'User',
+        avatarURL: referredUser.avatarURL || referredUser.photoURL || null,
+        email: referredUser.email || null,
+        joinedAt: serverTimestamp(),
+        status: 'active'
+      });
+
+      // 5. Update referrer stats (add points and increment referral count)
+      await updateDoc(referrerRef, {
+        'stats.referralCount': increment(1),
+        'stats.points': increment(10)
+      });
+
+      // 6. Update referred user's profile to mark them as referred (use setDoc with merge for new users)
+      await setDoc(referredUserRef, {
+        referredBy: referrerUid
+      }, { merge: true });
+
+      // 7. Automatically make them friends (follow each other)
+      await this.followUser(referrerUid, referredUser.uid);
+      await this.followUser(referredUser.uid, referrerUid);
+
+      // 8. Send notification to referrer
+      await this.sendNotification(referrerUid, {
+        type: 'referral_joined',
+        fromUid: referredUser.uid,
+        fromUsername: referredUser.username || referredUser.displayName || 'A new user',
+        fromAvatarURL: referredUser.avatarURL || referredUser.photoURL || null,
+        message: `${referredUser.username || 'A new user'} joined using your link! You are now friends.`
+      });
+
+      console.log('Referral successfully added and friends linked! Referrer:', referrerUid, 'Referred:', referredUser.uid);
+      return true;
+    } catch (error) {
+      console.error("Referral failed:", error.message);
+      return false;
+    }
+  },
+
+  async getReferralStats(uid) {
+    const userRef = doc(db, 'users', uid);
+    const userSnap = await getDoc(userRef);
+    
+    if (userSnap.exists()) {
+      const stats = userSnap.data().stats || {};
+      return {
+        totalReferrals: stats.referralCount || 0,
+        referredBy: userSnap.data().referredBy || null
+      };
+    }
+    
+    return { totalReferrals: 0, referredBy: null };
+  },
+
+  async validateReferralCode(referralCode) {
+    if (!referralCode) return { valid: false };
+    
+    // Primary: Try by username
+    const usersRef = collection(db, 'users');
+    const qUser = query(usersRef, where('username', '==', referralCode.toLowerCase()), limit(1));
+    const userQuerySnap = await getDocs(qUser);
+    
+    if (!userQuerySnap.empty) {
+      const userData = userQuerySnap.docs[0].data();
+      return {
+        valid: true,
+        referrer: {
+          uid: userQuerySnap.docs[0].id,
+          username: userData.username,
+          avatarURL: userData.avatarURL
+        }
+      };
+    }
+    
+    // Fallback: Try by UID
+    const userRef = doc(db, 'users', referralCode);
+    const userSnap = await getDoc(userRef);
+    
+    if (userSnap.exists()) {
+      const userData = userSnap.data();
+      return {
+        valid: true,
+        referrer: {
+          uid: referralCode,
+          username: userData.username,
+          avatarURL: userData.avatarURL
+        }
+      };
+    }
+    
+    return { valid: false };
+  },
+
+  async trackUserActivity(uid, activityType, data = {}) {
+    const activityRef = collection(db, 'users', uid, 'activities');
+    await addDoc(activityRef, {
+      type: activityType,
+      data,
+      timestamp: serverTimestamp()
+    });
+    return true;
+  },
+
+  async getUserActivities(uid, limitCount = 20) {
+    const activitiesRef = collection(db, 'users', uid, 'activities');
+    const q = query(activitiesRef, orderBy('timestamp', 'desc'), limit(limitCount));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async followUser(followerUid, targetUid) {
+    const followerFollowingRef = doc(db, 'users', followerUid, 'following', targetUid);
+    const targetFollowersRef = doc(db, 'users', targetUid, 'followers', followerUid);
+    
+    const followerRef = doc(db, 'users', followerUid);
+    const targetRef = doc(db, 'users', targetUid);
+
+    await setDoc(followerFollowingRef, {
+      uid: targetUid,
+      followedAt: serverTimestamp()
+    });
+
+    await setDoc(targetFollowersRef, {
+      uid: followerUid,
+      followedAt: serverTimestamp()
+    });
+
+    await updateDoc(followerRef, {
+      'stats.followingCount': increment(1)
+    });
+
+    await updateDoc(targetRef, {
+      'stats.followersCount': increment(1)
+    });
+
+    return true;
+  },
+
+  async unfollowUser(followerUid, targetUid) {
+    const followerFollowingRef = doc(db, 'users', followerUid, 'following', targetUid);
+    const targetFollowersRef = doc(db, 'users', targetUid, 'followers', followerUid);
+    
+    const followerRef = doc(db, 'users', followerUid);
+    const targetRef = doc(db, 'users', targetUid);
+
+    await deleteDoc(followerFollowingRef);
+    await deleteDoc(targetFollowersRef);
+
+    await updateDoc(followerRef, {
+      'stats.followingCount': increment(-1)
+    });
+
+    await updateDoc(targetRef, {
+      'stats.followersCount': increment(-1)
+    });
+
+    return true;
+  },
+
+  async isFollowing(followerUid, targetUid) {
+    if (!followerUid || !targetUid) return false;
+    const followingRef = doc(db, 'users', followerUid, 'following', targetUid);
+    const snap = await getDoc(followingRef);
+    return snap.exists();
+  },
+
+  async getFollowers(uid) {
+    const followersRef = collection(db, 'users', uid, 'followers');
+    const q = query(followersRef, orderBy('followedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    
+    const followerIds = snapshot.docs.map(doc => doc.id);
+    const followers = await Promise.all(
+      followerIds.map(id => this.getUserProfile(id))
+    );
+    return followers.filter(f => f !== null);
+  },
+
+  async getFollowing(uid) {
+    const followingRef = collection(db, 'users', uid, 'following');
+    const q = query(followingRef, orderBy('followedAt', 'desc'));
+    const snapshot = await getDocs(q);
+    
+    const followingIds = snapshot.docs.map(doc => doc.id);
+    const following = await Promise.all(
+      followingIds.map(id => this.getUserProfile(id))
+    );
+    return following.filter(f => f !== null);
+  },
+
+  async sendNotification(targetUid, notificationData) {
+    const notificationsRef = collection(db, 'users', targetUid, 'notifications');
+    
+    // Clean notificationData to remove undefined values
+    const cleanedData = Object.entries(notificationData).reduce((acc, [key, value]) => {
+      if (value !== undefined) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+
+    const docRef = await addDoc(notificationsRef, {
+      ...cleanedData,
+      createdAt: serverTimestamp(),
+      read: false
+    });
+    return docRef.id;
+  },
+
+  async sendFriendRequest(fromUser, toUid) {
+    // 1. Check if already friends
+    const isFriends = await this.isFollowing(fromUser.uid, toUid);
+    if (isFriends) return { success: false, message: 'Already friends' };
+
+    // 2. Check if a request is already sent
+    const isSent = await this.isFriendRequestSent(fromUser.uid, toUid);
+    if (isSent) return { success: false, message: 'Request already sent' };
+
+    // 3. Make requester follow the target immediately (adds to Fans of target)
+    await this.followUser(fromUser.uid, toUid);
+
+    // 4. Send notification
+    await this.sendNotification(toUid, {
+      type: 'friend_request',
+      fromUid: fromUser.uid,
+      fromUsername: fromUser.username,
+      fromAvatarURL: fromUser.avatarURL || null,
+      message: `${fromUser.username} sent you a friend request!`
+    });
+
+    return { success: true };
+  },
+
+  async isFriendRequestSent(fromUid, toUid) {
+    if (!fromUid || !toUid) return false;
+    const notificationsRef = collection(db, 'users', toUid, 'notifications');
+    const q = query(
+      notificationsRef, 
+      where('type', '==', 'friend_request'),
+      where('fromUid', '==', fromUid),
+      where('read', '==', false)
+    );
+    const snap = await getDocs(q);
+    return !snap.empty;
+  },
+
+  async acceptFriendRequest(notificationId, targetUid, fromUid) {
+    // 1. Mark as read
+    await this.markNotificationAsRead(targetUid, notificationId);
+
+    // 2. Target follows back (completes the Friend connection)
+    await this.followUser(targetUid, fromUid);
+
+    // 3. Increment friendsCount for both users
+    const targetRef = doc(db, 'users', targetUid);
+    const fromRef = doc(db, 'users', fromUid);
+    
+    await updateDoc(targetRef, {
+      'stats.friendsCount': increment(1)
+    });
+    await updateDoc(fromRef, {
+      'stats.friendsCount': increment(1)
+    });
+
+    // 4. Send confirmation notification to the requester
+    const targetProfile = await this.getUserProfile(targetUid);
+    await this.sendNotification(fromUid, {
+      type: 'friend_request_accepted',
+      fromUid: targetUid,
+      fromUsername: targetProfile.username,
+      fromAvatarURL: targetProfile.avatarURL || null,
+      message: `${targetProfile.username} accepted your friend request!`
+    });
+
+    return true;
+  },
+
+  async rejectFriendRequest(notificationId, targetUid) {
+    // Just mark as read/deleted
+    await this.markNotificationAsRead(targetUid, notificationId);
+    return true;
+  },
+
+  async getNotifications(uid, limitCount = 20) {
+    const notificationsRef = collection(db, 'users', uid, 'notifications');
+    const q = query(notificationsRef, orderBy('createdAt', 'desc'), limit(limitCount));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async markNotificationAsRead(uid, notificationId) {
+    const notificationRef = doc(db, 'users', uid, 'notifications', notificationId);
+    await updateDoc(notificationRef, {
+      read: true
+    });
+    return true;
+  },
+
+  async deleteNotification(uid, notificationId) {
+    const notificationRef = doc(db, 'users', uid, 'notifications', notificationId);
+    await deleteDoc(notificationRef);
+    return true;
+  },
+
+  async deleteOldNotifications(uid, daysOld = 15) {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - daysOld);
+    
+    const notificationsRef = collection(db, 'users', uid, 'notifications');
+    const q = query(notificationsRef, where('createdAt', '<', cutoffDate));
+    const snapshot = await getDocs(q);
+    
+    const deletePromises = snapshot.docs.map(doc => deleteDoc(doc.ref));
+    await Promise.all(deletePromises);
+    
+    return snapshot.docs.length;
+  }
+};
