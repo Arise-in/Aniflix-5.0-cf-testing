@@ -2,7 +2,12 @@
 
 // @ts-nocheck
 import React from "react";
+"use client";
+
+import React from 'react';
 import type { ReactNode } from 'react';
+
+"use client";
 
 import {
   Menu,
