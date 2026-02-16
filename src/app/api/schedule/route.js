@@ -2,6 +2,8 @@ import { getSchedule } from "@/lib/getData";
 import { getRandomServer } from "@/utils/serverConfig";
 import { NextResponse } from "next/server";
 
+export const runtime = 'edge';
+
 async function resolveAnimeInfo(slug) {
     const baseUrl = getRandomServer().url;
     const url = `${baseUrl}/api/v2/hianime/anime/${slug}`;

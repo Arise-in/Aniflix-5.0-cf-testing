@@ -1,5 +1,8 @@
 import Episodesection from '@/components/Episodesection'
 import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
+
+export const runtime = 'edge';
+
 import React from 'react'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'

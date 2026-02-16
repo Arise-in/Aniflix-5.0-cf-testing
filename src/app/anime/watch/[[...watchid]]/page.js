@@ -1,5 +1,8 @@
 import React from "react";
 import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
+
+export const runtime = 'edge';
+
 import NextAiringDate from "@/components/videoplayer/NextAiringDate";
 import PlayerAnimeCard from "@/components/videoplayer/PlayerAnimeCard";
 import Navbarcomponent from "@/components/navbar/Navbar";

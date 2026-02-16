@@ -12,6 +12,8 @@ import { FirebaseAuthProvider } from './SessionProvider';
 import AuthModalWrapper from '@/components/AuthModalWrapper';
 import { ReactNode } from 'react';
 
+export const runtime = 'edge';
+
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({ 
   subsets: ['latin'],

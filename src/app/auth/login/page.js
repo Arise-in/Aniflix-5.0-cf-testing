@@ -1,5 +1,7 @@
 import LoginClient from './LoginClient';
 
+export const runtime = 'edge';
+
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;
   const baseUrl = process.env.NEXTAUTH_URL || 'https://arise.aniflix.in';
