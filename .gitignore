@@ -35,6 +35,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# lockfiles (project uses yarn)
+bun.lock
+
 # .env # Removed by Orchids to allow .env files
 **/public/sw.js
 **/public/workbox-*.js
