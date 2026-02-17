@@ -3,5 +3,6 @@
   "createdAt": 1769951036257,
   "startupCommands": [
     "bun install; bun run dev"
-  ]
+  ],
+  "vercelProjectId": "prj_AoZFKm22lbHiMZck4qA6xMiEMT3m"
 }

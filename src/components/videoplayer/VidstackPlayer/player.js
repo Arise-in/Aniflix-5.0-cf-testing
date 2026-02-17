@@ -42,9 +42,11 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   const [edbutton, setedbutton] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [started, setStarted] = useState(false);
+  const [progressSaved, setprogressSaved] = useState(false);
 
   useEffect(() => {
     setStarted(false);
+    setprogressSaved(false);
   }, [src]);
 
   useEffect(() => {

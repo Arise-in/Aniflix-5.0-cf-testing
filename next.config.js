@@ -12,6 +12,7 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons'],
   images: {
     domains: [
       "s4.anilist.co",
