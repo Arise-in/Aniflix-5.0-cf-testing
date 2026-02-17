@@ -16,6 +16,12 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 const nextConfig = {
   transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons'],
   webpack(config) {
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      crypto: require.resolve('crypto-browserify'),
+      stream: require.resolve('stream-browserify'),
+      buffer: require.resolve('buffer/'),
+    };
     // @vidstack/react is pure ESM with only an exports map (no main/module fields).
     // Cloudflare's build environment + webpack may fail to resolve it, so we alias manually.
     // "$" = exact match so CSS path imports like @vidstack/react/player/styles/* still work.
