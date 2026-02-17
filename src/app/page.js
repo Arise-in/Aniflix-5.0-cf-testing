@@ -1,8 +1,6 @@
 
 import Animecard from '@/components/CardComponent/Animecards'
 
-export const runtime = 'edge';
-
 import Herosection from '@/components/home/Herosection'
 import Navbarcomponent from '@/components/navbar/Navbar'
 import { TrendingAnilist, PopularAnilist, Top100Anilist, SeasonalAnilist, MoviesAnilist, GetMultipleAnimeInfoAnilist } from '@/lib/Anilistfunctions'
