@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:cf": "next build && npx @cloudflare/next-on-pages@latest",
+    "build:cf": "next build && rm -f bun.lock && npx @cloudflare/next-on-pages@latest",
     "preview:cf": "npx @cloudflare/next-on-pages --preview"
   },
   "dependencies": {
