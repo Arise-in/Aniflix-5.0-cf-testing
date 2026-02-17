@@ -18,6 +18,14 @@ const nextConfig = {
   webpack(config) {
     // @vidstack/react is pure ESM with only an exports map (no main/module fields).
     // Cloudflare's build environment + webpack may fail to resolve it, so we alias manually.
+    config.resolve.alias['@vidstack/react/player/layouts/default'] = path.resolve(
+      __dirname,
+      'node_modules/@vidstack/react/prod/player/vidstack-default-layout.js'
+    );
+    config.resolve.alias['@vidstack/react/icons'] = path.resolve(
+      __dirname,
+      'node_modules/@vidstack/react/prod/vidstack-icons.js'
+    );
     config.resolve.alias['@vidstack/react'] = path.resolve(
       __dirname,
       'node_modules/@vidstack/react/prod/vidstack.js'
