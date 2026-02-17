@@ -1,3 +1,5 @@
+const path = require("path");
+
 const withPWA = require("@ducanh2912/next-pwa").default({
   dest: "public",
   cacheOnFrontEndNav: true,
@@ -13,6 +15,15 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons'],
+  webpack(config) {
+    // @vidstack/react is pure ESM with only an exports map (no main/module fields).
+    // Cloudflare's build environment + webpack may fail to resolve it, so we alias manually.
+    config.resolve.alias['@vidstack/react'] = path.resolve(
+      __dirname,
+      'node_modules/@vidstack/react/prod/vidstack.js'
+    );
+    return config;
+  },
   images: {
     domains: [
       "s4.anilist.co",
