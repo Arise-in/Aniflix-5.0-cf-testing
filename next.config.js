@@ -33,6 +33,11 @@ const nextConfig = {
     config.resolve.alias['media-icons$'] = path.join(
       __dirname, 'node_modules', 'media-icons', 'dist', 'index.js'
     );
+    // Handle ESM-style fully specified imports (.js -> .ts/.tsx/.js/.jsx)
+    config.resolve.extensionAlias = {
+      ...config.resolve.extensionAlias,
+      '.js': ['.ts', '.tsx', '.js', '.jsx'],
+    };
     return config;
   },
   images: {
