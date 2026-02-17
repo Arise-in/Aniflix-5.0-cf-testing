@@ -28,6 +28,10 @@ const nextConfig = {
     config.resolve.alias['@vidstack/react'] = path.join(
       vidstackBase, 'prod', 'vidstack.js'
     );
+    // media-icons is also ESM-only with exports map
+    config.resolve.alias['media-icons'] = path.join(
+      __dirname, 'node_modules', 'media-icons', 'dist', 'index.js'
+    );
     return config;
   },
   images: {
