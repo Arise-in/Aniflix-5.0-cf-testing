@@ -4,9 +4,9 @@ import "@vidstack/react/player/styles/base.css";
 import styles from "./player.module.css";
 import {
   MediaPlayer,
-    MediaProvider,
-    Poster,
-    useMediaStore,
+  MediaProvider,
+  Poster,
+  useMediaStore,
   useMediaRemote,
   Track,
   TextTrack,
@@ -51,11 +51,11 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
 
   useEffect(() => {
     if (playerRef.current) {
-      // Check for video element after a short delay
+      // Check for video element after a shot delay
       setTimeout(() => {
-        const video = playerRef.current?.querySelector?.('video') || 
-                     playerRef.current?.el?.querySelector?.('video') ||
-                     document.querySelector('.player video');
+        const video = playerRef.current?.querySelector?.('video') ||
+          playerRef.current?.el?.querySelector?.('video') ||
+          document.querySelector('.player video');
       }, 1000);
     }
   }, []);
@@ -234,89 +234,89 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
     Object.assign(playerRef.current ?? {}, { currentTime: skiptimes[0]?.endTime ?? 0 });
   }
 
-        function handleed() {
-          Object.assign(playerRef.current ?? {}, { currentTime: skiptimes[1]?.endTime ?? 0 });
-        }
-  
-    const servers = getServers();
-    const serverTheme = selectedServer?.theme || servers.find(s => s.name === 'igris')?.theme || '#ff0000';
-  
-          return (
-            <div className="relative w-full overflow-visible" style={{ '--server-theme': serverTheme }}>
-              {/* Player Layer */}
-  
-            <div className="relative" style={{ zIndex: 10 }}>
-            <MediaPlayer 
-              key={src} 
-              ref={playerRef} 
-              playsInline 
-              aspectRatio={16 / 9} 
-              load={settings?.load || 'idle'} 
-              muted={settings?.audio || false}
-                autoPlay={settings?.autoplay || false}
-                title={currentep?.title || `EP ${epNum}` || 'Loading...'}
-              className={`${styles.player} player relative`}
-              style={{ '--media-brand': serverTheme }}
-              crossOrigin="anonymous"
-              streamType="on-demand"
-              keyTarget={playerRef}
-              onEnd={onEnd}
-              onEnded={onEnded}
-              onCanPlay={onCanPlay}
-              src={{
-                src: src,
-                type: "application/x-mpegurl",
-              }}
-    onPlay={onPlay}
-    onStarted={() => setStarted(true)}
-    onPause={onPause}
+  function handleed() {
+    Object.assign(playerRef.current ?? {}, { currentTime: skiptimes[1]?.endTime ?? 0 });
+  }
 
-              onLoadedMetadata={onLoadedMetadata}
-              onTimeUpdate={onTimeUpdate}
-              onSourceChange={onSourceChange}
-            >
-                <MediaProvider>
-                {subtitles && subtitles?.map((track) => (
-                <Track {...track} key={track.src} />
-              ))}
-            </MediaProvider>
-            <Poster
-                      src={poster}
-                      alt={currentep?.description || "Episode thumbnail"}
-                      className={`vds-poster absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${started ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
-                      hidden={started}
-                      fetchpriority="high"
-                      loading="eager"
-                    />
-            {opbutton && <button onClick={handleop} className='absolute bottom-[70px] sm:bottom-[83px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[6px] font-medium text-[15px]'>Skip Opening</button>}
-            {edbutton && <button onClick={handleed} className='absolute bottom-[70px] sm:bottom-[83px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[6px] font-medium text-[15px]'>Skip Ending</button>}
-            <VideoLayout
-              subtitles={subtitles}
-              thumbnails={thumbnails ? thumbnails[0]?.src : ""}
-              groupedEp={groupedEp}
-              poster={poster}
-            />
-            <DefaultKeyboardDisplay
-              icons={{
-                Play: null,
-                Pause: null,
-                Mute: null,
-                VolumeUp: null,
-                VolumeDown: null,
-                EnterFullscreen: null,
-                ExitFullscreen: null,
-                EnterPiP: null,
-                ExitPiP: null,
-                CaptionsOn: null,
-                CaptionsOff: null,
-                SeekForward: FastForwardIcon,
-                SeekBackward: FastBackwardIcon,
-              }}
-            />
-          </MediaPlayer>
-        </div>
+  const servers = getServers();
+  const serverTheme = selectedServer?.theme || servers.find(s => s.name === 'igris')?.theme || '#ff0000';
+
+  return (
+    <div className="relative w-full overflow-visible" style={{ '--server-theme': serverTheme }}>
+      {/* Player Layer */}
+
+      <div className="relative" style={{ zIndex: 10 }}>
+        <MediaPlayer
+          key={src}
+          ref={playerRef}
+          playsInline
+          aspectRatio={16 / 9}
+          load={settings?.load || 'idle'}
+          muted={settings?.audio || false}
+          autoPlay={settings?.autoplay || false}
+          title={currentep?.title || `EP ${epNum}` || 'Loading...'}
+          className={`${styles.player} player relative`}
+          style={{ '--media-brand': serverTheme }}
+          crossOrigin="anonymous"
+          streamType="on-demand"
+          keyTarget={playerRef}
+          onEnd={onEnd}
+          onEnded={onEnded}
+          onCanPlay={onCanPlay}
+          src={{
+            src: src,
+            type: "application/x-mpegurl",
+          }}
+          onPlay={onPlay}
+          onStarted={() => setStarted(true)}
+          onPause={onPause}
+
+          onLoadedMetadata={onLoadedMetadata}
+          onTimeUpdate={onTimeUpdate}
+          onSourceChange={onSourceChange}
+        >
+          <MediaProvider>
+            {subtitles && subtitles?.map((track) => (
+              <Track {...track} key={track.src} />
+            ))}
+          </MediaProvider>
+          <Poster
+            src={poster}
+            alt={currentep?.description || "Episode thumbnail"}
+            className={`vds-poster absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${started ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+            hidden={started}
+            fetchpriority="high"
+            loading="eager"
+          />
+          {opbutton && <button onClick={handleop} className='absolute bottom-[70px] sm:bottom-[83px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[6px] font-medium text-[15px]'>Skip Opening</button>}
+          {edbutton && <button onClick={handleed} className='absolute bottom-[70px] sm:bottom-[83px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[6px] font-medium text-[15px]'>Skip Ending</button>}
+          <VideoLayout
+            subtitles={subtitles}
+            thumbnails={thumbnails ? thumbnails[0]?.src : ""}
+            groupedEp={groupedEp}
+            poster={poster}
+          />
+          <DefaultKeyboardDisplay
+            icons={{
+              Play: null,
+              Pause: null,
+              Mute: null,
+              VolumeUp: null,
+              VolumeDown: null,
+              EnterFullscreen: null,
+              ExitFullscreen: null,
+              EnterPiP: null,
+              ExitPiP: null,
+              CaptionsOn: null,
+              CaptionsOff: null,
+              SeekForward: FastForwardIcon,
+              SeekBackward: FastBackwardIcon,
+            }}
+          />
+        </MediaPlayer>
       </div>
-    )
+    </div>
+  )
 }
 
 export default Player
