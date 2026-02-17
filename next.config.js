@@ -21,6 +21,9 @@ const nextConfig = {
       crypto: require.resolve('crypto-browserify'),
       stream: require.resolve('stream-browserify'),
       buffer: require.resolve('buffer/'),
+      http: require.resolve('stream-http'),
+      https: require.resolve('https-browserify'),
+      querystring: require.resolve('querystring-es3'),
     };
     // @vidstack/react is pure ESM with only an exports map (no main/module fields).
     // Cloudflare's build environment + webpack may fail to resolve it, so we alias manually.
