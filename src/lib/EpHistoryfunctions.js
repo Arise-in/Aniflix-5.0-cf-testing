@@ -1,150 +1,129 @@
-'use server'
-import { connectMongo } from "@/mongodb/db";
-import Watch from "@/mongodb/models/watch";
-import { revalidatePath } from "next/cache";
+const STORAGE_KEY = "arise_watch_history";
 
+function getStore() {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveStore(store) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+}
+
+// Key: `${username}::${aniId}::${epNum}`
+function makeKey(username, aniId, epNum) {
+  return `${username}::${aniId}::${epNum}`;
+}
 
 export const getWatchHistory = async (username) => {
-  try {
-    if (!username) return [];
-    await connectMongo();
-    const history = await Watch.find({ userName: username });
-
-    if (!history) {
-      return [];
-    }
-    return JSON.parse(JSON.stringify(history));
-  } catch (error) {
-    console.error("Error fetching watch history", error);
-  }
-  revalidatePath("/");
+  if (!username || typeof window === "undefined") return [];
+  const store = getStore();
+  return Object.values(store).filter((item) => item.userName === username);
 };
 
 export const createWatchEp = async (aniId, epNum, username) => {
-  try {
-    if (!username) return;
-    await connectMongo();
-
-    // Check if a record with the same name and epId already exists
-    const existingWatch = await Watch.findOne({
-      userName: username,
-      aniId: aniId,
-      epNum: epNum,
-    });
-
-    if (existingWatch) {
-      return null;
-    }
-
-    // If no existing record found, create a new one
-    const newwatch = await Watch.create({
-      userName: username,
-      aniId: aniId,
-      epNum: epNum,
-    });
-
-  } catch (error) {
-    console.error("Oops! Something went wrong while creating the episode tracking:", error);
-    return;
-  }
+  if (!username || typeof window === "undefined") return null;
+  const store = getStore();
+  const key = makeKey(username, aniId, epNum);
+  if (store[key]) return null; // already exists
+  store[key] = {
+    userName: username,
+    aniId: String(aniId),
+    epNum: Number(epNum),
+    createdAt: new Date().toISOString(),
+  };
+  saveStore(store);
+  return store[key];
 };
-
 
 export const getEpisode = async (aniId, epNum, username) => {
-  try {
-    if (!username) return;
-    await connectMongo();
-
-    if (aniId && epNum) {
-      const episode = await Watch.find({
-        userName: username,
-        aniId: aniId,
-        epNum: epNum,
-      });
-      if (episode && episode.length > 0) {
-        return JSON.parse(JSON.stringify(episode));
-      }
-    }
-  } catch (error) {
-    console.error("Error:", error);
-    return;
-  }
+  if (!username || typeof window === "undefined") return undefined;
+  const store = getStore();
+  const key = makeKey(username, aniId, epNum);
+  const item = store[key];
+  return item ? [item] : undefined;
 };
 
-export const updateEp = async ({aniId, aniTitle, epTitle, image, epId, epNum, timeWatched, duration, provider, nextepId, nextepNum, subtype}, username) => {
-  try {
-    if (!username) return;
-    await connectMongo();
-
-    const updatedWatch = await Watch.findOneAndUpdate(
-      {
-        userName: username,
-        aniId: aniId,
-        epNum: epNum,
-      },
-      {
-        $set: {
-          aniId: aniId || null,
-          aniTitle: aniTitle || null,
-          epTitle: epTitle || null,
-          image: image || null,
-          epId: epId || null,
-          epNum: epNum || null,
-          timeWatched: timeWatched || null,
-          duration: duration || null,
-          provider: provider || null,
-          nextepId: nextepId || null,
-          nextepNum: nextepNum || null,
-          subtype: subtype || "sub",
-        },
-      },
-      { new: true } // Return the updated document
-    );
-
-    if (!updatedWatch) {
-      return;
-    }
-
-    return;
-  } catch (error) {
-    console.log('Error updating episode:', error);
-    return;
-  }
-}
+export const updateEp = async (
+  {
+    aniId,
+    aniTitle,
+    epTitle,
+    image,
+    epId,
+    epNum,
+    timeWatched,
+    duration,
+    provider,
+    nextepId,
+    nextepNum,
+    subtype,
+  },
+  username
+) => {
+  if (!username || typeof window === "undefined") return;
+  const store = getStore();
+  const key = makeKey(username, aniId, epNum);
+  store[key] = {
+    ...(store[key] || {}),
+    userName: username,
+    aniId: String(aniId) || null,
+    aniTitle: aniTitle || null,
+    epTitle: epTitle || null,
+    image: image || null,
+    epId: epId || null,
+    epNum: Number(epNum) || null,
+    timeWatched: timeWatched || null,
+    duration: duration || null,
+    provider: provider || null,
+    nextepId: nextepId || null,
+    nextepNum: nextepNum || null,
+    subtype: subtype || "sub",
+    createdAt: store[key]?.createdAt || new Date().toISOString(),
+  };
+  saveStore(store);
+};
 
 export const deleteEpisodes = async (data, username) => {
-  try {
-    if (!username) return;
-    await connectMongo();
+  if (!username || typeof window === "undefined") return;
+  const store = getStore();
+  let deletedCount = 0;
 
-    let deletedData;
-
-    if (data.epId) {
-      // Delete a specific document based on watchId
-      deletedData = await Watch.findOneAndDelete({
-        userName: username,
-        epId: data.epId
-      });
-    } else if (data.aniId) {
-      // Delete all documents with a specific aniId
-      deletedData = await Watch.deleteMany({
-        userName: username,
-        aniId: data.aniId,
-      });
-    } else {
-      return { message: "Invalid request, provide watchId or aniId" };
+  if (data.epId) {
+    // Delete by epId
+    for (const key of Object.keys(store)) {
+      if (store[key].userName === username && store[key].epId === data.epId) {
+        delete store[key];
+        deletedCount++;
+        break;
+      }
     }
-
-    if (!deletedData) {
-      return { message: "Data not found for deletion" };
+  } else if (data.aniId) {
+    // Delete all episodes for an anime
+    for (const key of Object.keys(store)) {
+      if (
+        store[key].userName === username &&
+        store[key].aniId === String(data.aniId)
+      ) {
+        delete store[key];
+        deletedCount++;
+      }
     }
-
-    // Fetch remaining data after deletion
-    const remainingData = JSON.parse(JSON.stringify(await Watch.find({ userName: username })))
-
-    return { message: `Removed anime from history`, remainingData, deletedData }
-  } catch (error) {
-    console.log(error);
-    return;
+  } else {
+    return { message: "Invalid request, provide epId or aniId" };
   }
-}
+
+  saveStore(store);
+  const remainingData = Object.values(store).filter(
+    (item) => item.userName === username
+  );
+  return {
+    message: "Removed anime from history",
+    remainingData,
+    deletedData: { deletedCount },
+  };
+};

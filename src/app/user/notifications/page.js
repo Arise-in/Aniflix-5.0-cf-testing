@@ -1,10 +1,14 @@
 import React from 'react';
 import Navbarcomponent from '@/components/navbar/Navbar';
-import { getAuthSession } from '@/lib/auth';
+import { getAuthSessionEdge } from '@/lib/auth-edge';
+import { headers } from 'next/headers';
 import Notifications from '@/components/settingscomponent/Notifications';
 
+export const runtime = 'edge';
+
 async function Page() {
-    const session = await getAuthSession();
+    const reqHeaders = headers();
+    const session = await getAuthSessionEdge({ headers: reqHeaders });
 
     return (
         <div className='min-h-[100vh]'>

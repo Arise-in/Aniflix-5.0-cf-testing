@@ -1,4 +1,7 @@
 "use client";
+
+export const runtime = 'edge';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { db } from '@/lib/firebase';

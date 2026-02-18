@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { Inter, Space_Grotesk } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
@@ -5,7 +7,6 @@ import Search from '@/components/search/Search'
 import GoToTop from '@/components/GoToTop';
 import Footer from '@/components/Footer';
 import Script from "next/script";
-import { getAuthSession } from '@/lib/auth';
 import { Toaster } from 'sonner'
 import FloatingButton from '@/components/FloatingButton';
 import { FirebaseAuthProvider } from './SessionProvider';
@@ -97,8 +98,6 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const session = await getAuthSession();
-
   return (
     <html lang="en" className='dark text-foreground bg-background' suppressHydrationWarning={true}>
       <head>
@@ -131,7 +130,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </FirebaseAuthProvider>
         <Toaster richColors={true} closeButton={true} theme="dark" />
         <Search />
-        <FloatingButton session={session} />
+        <FloatingButton />
         <GoToTop />
         <Footer />
       </body>

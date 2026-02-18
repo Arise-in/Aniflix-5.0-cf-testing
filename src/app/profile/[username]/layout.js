@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 import { firestoreService } from "@/lib/firestoreService";
 
 export async function generateMetadata({ params }) {

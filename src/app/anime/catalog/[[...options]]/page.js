@@ -1,4 +1,7 @@
 import React from 'react'
+
+export const runtime = 'edge';
+
 import Catalog from '@/components/catalogcomponent/Catalog'
 import Navbarcomponent from '@/components/navbar/Navbar'
 

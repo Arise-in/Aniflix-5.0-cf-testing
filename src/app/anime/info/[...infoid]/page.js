@@ -1,12 +1,15 @@
 import Episodesection from '@/components/Episodesection'
 import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
 
+export const runtime = 'edge';
+
 import React from 'react'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'
 import Navbarcomponent from '@/components/navbar/Navbar'
 import Animecards from '@/components/CardComponent/Animecards'
-import { getAuthSession } from '@/lib/auth'
+import { getAuthSessionEdge } from '@/lib/auth-edge'
+import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
 import { getRandomServer } from '@/utils/serverConfig'
@@ -80,7 +83,8 @@ export async function generateMetadata({ params }) {
 }
 
 async function AnimeDetails({ params }) {
-  const session = await getAuthSession();
+  const reqHeaders = headers();
+  const session = await getAuthSessionEdge({ headers: reqHeaders });
   const id = params.infoid[0];
   const data = await getInfo(id);
 

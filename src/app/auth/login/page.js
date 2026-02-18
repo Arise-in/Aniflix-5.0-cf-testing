@@ -1,5 +1,6 @@
 import LoginClient from './LoginClient';
 
+export const runtime = 'edge';
 
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;

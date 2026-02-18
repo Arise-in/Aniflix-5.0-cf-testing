@@ -16,7 +16,7 @@ import VideoProgressSave from '../../../utils/VideoProgressSave';
 import { VideoLayout } from "./components/layouts/video-layout";
 import { DefaultKeyboardDisplay } from '@vidstack/react/player/layouts/default';
 import '@vidstack/react/player/styles/default/keyboard.css';
-import { updateEp } from "@/lib/EpHistoryfunctions";
+import { updateEp, createWatchEp, getEpisode } from "@/lib/EpHistoryfunctions";
 import { saveProgress } from "@/lib/AnilistUser";
 import { FastForwardIcon, FastBackwardIcon } from '@vidstack/react/icons';
 import { useSettings, useTitle, useNowPlaying, useServerConfig } from '@/lib/store';
@@ -43,6 +43,25 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   const [isPlaying, setIsPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [progressSaved, setprogressSaved] = useState(false);
+
+  const [localSavedEp, setLocalSavedEp] = useState(null);
+
+  // Initialize watch episode tracking from localStorage
+  useEffect(() => {
+    const initEpTracking = async () => {
+      const username = session?.user?.name || session?.user?.email;
+      const aniId = String(dataInfo?.id) || String(id);
+      const ep = Number(epNum) || Number(currentep?.number);
+      if (username && aniId && ep) {
+        await createWatchEp(aniId, ep, username);
+        const ep_data = await getEpisode(aniId, ep, username);
+        if (ep_data && ep_data[0]) {
+          setLocalSavedEp(ep_data);
+        }
+      }
+    };
+    initEpTracking();
+  }, [session, dataInfo?.id, id, epNum, currentep?.number]);
 
   useEffect(() => {
     setStarted(false);
@@ -137,7 +156,6 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           : 0;
 
         await updateEp({
-          userName: session?.user?.name,
           aniId: String(dataInfo?.id) || String(id),
           aniTitle: dataInfo?.title?.[animetitle] || dataInfo?.title?.romaji,
           epTitle: currentep?.title || `EP ${epNum}`,
@@ -151,7 +169,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           nextepId: nextep?.id || null,
           nextepNum: nextep?.number || null,
           subtype: subtype
-        })
+        }, session?.user?.name || session?.user?.email)
 
         UpdateVideoProgress(dataInfo?.id || id, {
           aniId: String(dataInfo?.id) || String(id),
@@ -180,8 +198,9 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   }, [isPlaying, duration]);
 
   function onLoadedMetadata() {
-    if (savedep && savedep[0]) {
-      const seekTime = savedep[0]?.timeWatched;
+    const effectiveSavedEp = savedep || localSavedEp;
+    if (effectiveSavedEp && effectiveSavedEp[0]) {
+      const seekTime = effectiveSavedEp[0]?.timeWatched;
       if (seekTime) {
         remote.seek(seekTime - 3);
       }

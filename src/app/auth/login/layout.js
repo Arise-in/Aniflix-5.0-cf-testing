@@ -1,3 +1,5 @@
+export const runtime = 'edge';
+
 export const metadata = {
   title: "Join Arise - Watch Anime without Interruptions",
   description: "Sign in to Arise to track your anime journey, join a community of fans, and watch your favorite series without any ads.",

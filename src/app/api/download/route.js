@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getRandomServer } from "@/utils/serverConfig";
 
+export const runtime = 'edge';
+
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const episodeId = searchParams.get('episodeId');

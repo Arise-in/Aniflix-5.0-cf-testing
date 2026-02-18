@@ -1,15 +1,17 @@
 import React from "react";
 import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
 
+export const runtime = 'edge';
+
 import NextAiringDate from "@/components/videoplayer/NextAiringDate";
 import PlayerAnimeCard from "@/components/videoplayer/PlayerAnimeCard";
 import Navbarcomponent from "@/components/navbar/Navbar";
 import PlayerComponent from "@/components/videoplayer/PlayerComponent";
 import Animecards from "@/components/CardComponent/Animecards";
 import { VisualEngine } from "@/components/videoplayer/VidstackPlayer/components/AmbientCanvas";
-import { createWatchEp, getEpisode } from "@/lib/EpHistoryfunctions";
 import { WatchPageInfo } from "@/lib/AnilistUser";
-import { getAuthSession } from "@/lib/auth";
+import { getAuthSessionEdge } from "@/lib/auth-edge";
+import { headers } from "next/headers";
 import { redis } from '@/lib/rediscache';
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import WatchAnimeInfo from "@/components/videoplayer/WatchAnimeInfo";
@@ -32,7 +34,6 @@ async function resolveAnilistId(slug) {
 async function getInfo(id) {
   try {
     let finalId = id;
-    // Check if ID is a slug (contains non-digits)
     if (isNaN(id)) {
       const resolvedId = await resolveAnilistId(id);
       if (resolvedId) {
@@ -86,23 +87,10 @@ async function getInfo(id) {
       },
     }
   }
-  
-  export async function Ephistory(session, aniId, epNum){
-    try {
-      let savedep;
-      if (session && aniId && epNum) {
-        await createWatchEp(aniId, epNum, session?.user?.name || session?.user?.email);
-        savedep = await getEpisode(aniId, epNum, session?.user?.name || session?.user?.email);
-      }
-      return savedep;
-    } catch (error) {
-      console.error(error);
-      return null;
-    }
-  };
 
 async function AnimeWatch({ params, searchParams }) {
-  const session = await getAuthSession();
+  const reqHeaders = headers();
+  const session = await getAuthSessionEdge({ headers: reqHeaders });
   const id = params.watchid?.[0] || searchParams.id;
   const epNum = params.watchid?.[1] || searchParams.ep;
   const provider = searchParams.host;
@@ -110,9 +98,9 @@ async function AnimeWatch({ params, searchParams }) {
   const subdub = searchParams.type;
   
   const data = await getInfo(id);
-  // Use data?.id as the AniList ID for history if id was a slug
   const aniId = data?.id || id;
-  const savedep = await Ephistory(session, aniId, epNum);
+  // savedep is now handled client-side via localStorage in the player
+  const savedep = null;
   // console.log(savedep)
   // console.log(data)
 

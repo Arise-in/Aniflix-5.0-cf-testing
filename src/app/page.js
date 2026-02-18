@@ -1,4 +1,6 @@
 
+export const runtime = 'edge';
+
 import Animecard from '@/components/CardComponent/Animecards'
 
 import Herosection from '@/components/home/Herosection'
@@ -9,7 +11,6 @@ import { MotionDiv } from '@/utils/MotionDiv'
 import VerticalList from '@/components/home/VerticalList'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
-import { getAuthSession } from '@/lib/auth'
 import { redis } from '@/lib/rediscache'
 import { getHomeData } from '@/lib/getData'
 import SocialPrompt from '@/components/SocialPrompt'

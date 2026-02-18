@@ -1,13 +1,13 @@
 import React, { useState } from "react";
 import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Button, Input, Select, SelectItem, Textarea } from "@nextui-org/react";
 import { toast } from 'sonner';
-import { createFeedback } from '@/actions/feedback';
 
 export default function Feedbackform({ isOpen, onOpenChange }) {
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [feedbackType, setFeedbackType] = useState("");
     const [severityLevel, setSeverityLevel] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     const options = [
         { label: "Suggestion", value: "Suggestion" },
@@ -29,14 +29,23 @@ export default function Feedbackform({ isOpen, onOpenChange }) {
             return;
         }
 
+        setSubmitting(true);
         try {
-            const response = await createFeedback({
-                title,
-                description,
-                type: feedbackType || "Bug Report",
-                severity: severityLevel || "Low"
-            })
-            if (response.status === 201) {
+            const response = await fetch("https://formspree.io/f/mdoqwvbv", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+                body: JSON.stringify({
+                    title,
+                    description,
+                    type: feedbackType || "Bug Report",
+                    severity: severityLevel || "Low",
+                }),
+            });
+
+            if (response.ok) {
                 toast.success('Feedback report successfully submitted');
                 setTitle("");
                 setDescription("");
@@ -48,6 +57,8 @@ export default function Feedbackform({ isOpen, onOpenChange }) {
         } catch (error) {
             console.error("Error submitting feedback report:", error);
             toast.error('An error occurred while submitting the feedback report. Please try again later.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -114,7 +125,7 @@ export default function Feedbackform({ isOpen, onOpenChange }) {
                                 <Button color="danger" variant="flat" onPress={onClose}>
                                     Cancel
                                 </Button>
-                                <Button className={`bg-[#4D148c] ${!title || !description ? 'pointer-events-none' : ''}`} onClick={handleSubmit} onPress={onClose} >
+                                <Button className={`bg-[#4D148c] ${!title || !description ? 'pointer-events-none' : ''}`} onClick={handleSubmit} onPress={onClose} isLoading={submitting}>
                                     Submit
                                 </Button>
                             </ModalFooter>
