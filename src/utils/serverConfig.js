@@ -25,7 +25,7 @@ export const getServers = () => {
       url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI 
     });
   }
-  
+
   return servers;
 };
 
@@ -79,32 +79,28 @@ export function recordServerRequest(serverName, responseTime, success = true) {
     if (successfulRequests.length > 0) {
       stats.avgResponseTime = successfulRequests.reduce((sum, r) => sum + r.responseTime, 0) / successfulRequests.length;
     }
-    } else {
-      stats.failures++;
-      stats.lastFailure = now;
-    }
+  } else {
+    stats.failures++;
+    stats.lastFailure = now;
   }
+}
+
+function calculateServerScore(serverName) {
+  const stats = getServerStats(serverName);
+  const now = Date.now();
   
-  function calculateServerScore(serverName) {
-    const stats = getServerStats(serverName);
-    const now = Date.now();
-    
-    cleanOldStats(stats);
-    
-    if (stats.failures >= MAX_FAILURES && (now - stats.lastFailure) < COOLDOWN_MS) {
-      return -1;
-    }
+  cleanOldStats(stats);
   
+  if (stats.failures >= MAX_FAILURES && (now - stats.lastFailure) < COOLDOWN_MS) {
+    return -1;
+  }
+
   const recentRequests = stats.requests.length;
   const loadPenalty = recentRequests * 10;
-  
   const responseTimePenalty = stats.avgResponseTime / 10;
-  
   const failurePenalty = stats.failures * 50;
-  
   const successRate = stats.totalRequests > 0 ? (stats.successCount / stats.totalRequests) : 1;
   const successBonus = successRate * 100;
-  
   const score = 1000 - loadPenalty - responseTimePenalty - failurePenalty + successBonus;
   
   return Math.max(0, score);
@@ -121,21 +117,16 @@ export function getLoadBalancedServer() {
     return servers[0];
   }
   
-  // Calculate scores for all servers
   const candidates = servers.map(server => {
     const score = calculateServerScore(server.name);
     return { server, score };
   }).filter(c => c.score > 0);
 
-  // If no good candidates, fall back to random
   if (candidates.length === 0) {
     const randomIndex = Math.floor(Math.random() * servers.length);
     return servers[randomIndex];
   }
 
-  // Proper Load Balancing: Weighted Random Selection
-  // This prevents always picking the first one when scores are equal
-  // and gives better servers a higher probability of being chosen.
   const totalScore = candidates.reduce((sum, c) => sum + c.score, 0);
   let randomThreshold = Math.random() * totalScore;
   

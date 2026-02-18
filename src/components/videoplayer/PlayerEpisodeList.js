@@ -20,13 +20,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const myServerAlias = getMyServerAlias();
   const router = useRouter();
 
-  // Reset stale persisted server if it no longer exists in the current server list
-  useEffect(() => {
-    if (selectedServer && !servers.find(s => s.name === selectedServer.name)) {
-      setSelectedServer(null);
-    }
-  }, []);
-
     const [loading, setloading] = useState(true);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [showServerMobile, setShowServerMobile] = useState(false);
@@ -409,11 +402,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                             const startIdx = (page - 1) * itemsPerPage + 1;
                             const endIdx = Math.min(page * itemsPerPage, currentEpisodes?.length);
 
-                            return (
-                              <SelectItem key={page} value={page}>
-                                {`${startIdx}-${endIdx}`}
-                              </SelectItem>
-                            )
+                              return (
+                                <SelectItem key={page.toString()} value={page.toString()}>
+                                  {`${startIdx}-${endIdx}`}
+                                </SelectItem>
+                              )
                           })}
                         </Select>
                       </>)}

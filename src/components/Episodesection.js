@@ -21,13 +21,6 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
   const servers = getServers();
   const myServerAlias = getMyServerAlias();
 
-  // Reset stale persisted server if it no longer exists in the current server list
-  useEffect(() => {
-    if (selectedServer && !servers.find(s => s.name === selectedServer.name)) {
-      setSelectedServer(null);
-    }
-  }, []);
-
   const [loading, setloading] = useState(true);
   const [metaLoading, setMetaLoading] = useState(false);
   const [reversed, setReversed] = useState(false);
@@ -449,7 +442,7 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                         onChange={handleSubDub}
                         disallowEmptySelection={true}
                       >
-                        {suboptions?.map((type) => (
+                          {(suboptions || []).map((type) => (
                           <SelectItem 
                             key={type} 
                             value={type} 
@@ -534,11 +527,11 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                 onChange={handleSubDub}
                 disallowEmptySelection={true}
               >
-                {suboptions?.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
+                  {(suboptions || []).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
               </Select>
             </div>
           {totalEpisodes > 100 && (
