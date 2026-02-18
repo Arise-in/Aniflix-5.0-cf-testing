@@ -1,10 +1,6 @@
 import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON } from './serverIcons';
 
-let cachedServers = null;
-
 export const getServers = () => {
-  if (cachedServers) return cachedServers;
-
   const servers = [];
   
   const serverConfigs = [
@@ -23,16 +19,15 @@ export const getServers = () => {
     }
   });
 
-    if (servers.length === 0 && (process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI)) {
-      servers.push({ 
-        name: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Default', 
-        url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI 
-      });
-    }
+  if (servers.length === 0 && (process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI)) {
+    servers.push({ 
+      name: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Default', 
+      url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI 
+    });
+  }
   
-    cachedServers = servers;
-    return servers;
-  };
+  return servers;
+};
 
 export const getRandomServer = () => {
   const servers = getServers();

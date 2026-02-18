@@ -21,6 +21,13 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
   const servers = getServers();
   const myServerAlias = getMyServerAlias();
 
+  // Reset stale persisted server if it no longer exists in the current server list
+  useEffect(() => {
+    if (selectedServer && !servers.find(s => s.name === selectedServer.name)) {
+      setSelectedServer(null);
+    }
+  }, []);
+
   const [loading, setloading] = useState(true);
   const [metaLoading, setMetaLoading] = useState(false);
   const [reversed, setReversed] = useState(false);

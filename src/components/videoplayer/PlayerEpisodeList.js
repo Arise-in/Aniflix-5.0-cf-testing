@@ -20,6 +20,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const myServerAlias = getMyServerAlias();
   const router = useRouter();
 
+  // Reset stale persisted server if it no longer exists in the current server list
+  useEffect(() => {
+    if (selectedServer && !servers.find(s => s.name === selectedServer.name)) {
+      setSelectedServer(null);
+    }
+  }, []);
+
     const [loading, setloading] = useState(true);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const [showServerMobile, setShowServerMobile] = useState(false);
