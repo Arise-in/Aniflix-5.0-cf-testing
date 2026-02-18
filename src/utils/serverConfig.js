@@ -1,6 +1,10 @@
 import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON } from './serverIcons';
 
+let cachedServers = null;
+
 export const getServers = () => {
+  if (cachedServers) return cachedServers;
+
   const servers = [];
   
   const serverConfigs = [
@@ -26,6 +30,7 @@ export const getServers = () => {
       });
     }
   
+    cachedServers = servers;
     return servers;
   };
 
