@@ -56,7 +56,7 @@ function ErrorContent() {
           
           <div className="space-y-3">
             <Link
-              href="/api/auth/signin/AniListProvider"
+              href="/api/auth/signin"
               className="block w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
             >
               Try Again

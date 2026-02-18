@@ -5,7 +5,8 @@ import Image from 'next/image';
 import { NotificationTime, formatTimeStamp } from '@/utils/TimeFunctions';
 import Skeleton from "react-loading-skeleton";
 import Link from "next/link";
-import { signIn } from 'next-auth/react';
+// signIn from next-auth/react removed — use redirect to v5 sign-in URL instead
+const signIn = (provider) => { window.location.href = `/api/auth/signin?callbackUrl=${encodeURIComponent(window.location.href)}`; };
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import { useAuth } from '@/components/providers/AuthContext';
