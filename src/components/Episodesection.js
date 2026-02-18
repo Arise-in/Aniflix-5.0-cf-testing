@@ -319,13 +319,14 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
             <div className={styles.epright}>
               <div className={styles.selects}>
                   <div className='flex items-center gap-2 min-w-[130px] mr-2'>
-                      <Select
-                          label=""
-                          aria-label="API Server"
-                          placeholder="Select Server"
-                          size="sm"
-                          selectedKeys={selectedServer ? [selectedServer.name] : ["auto"]}
-                          classNames={{
+                        {suboptions && <Select
+                            label=""
+                            aria-label="API Server"
+                            placeholder="Select Server"
+                            size="sm"
+                            disallowEmptySelection={true}
+                            selectedKeys={selectedServer ? [selectedServer.name] : ["auto"]}
+                            classNames={{
                             base: "!m-0 !p-0 ",
                             mainWrapper: "p-0 m-0 h-[34px]",
                             trigger: "m-0 !min-h-[34px] !max-w-[125px] pr-0",
@@ -381,8 +382,9 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                                       </div>
                                   </SelectItem>
                               ))}
-                        </Select>
-                  </div>
+                          </Select>
+                        }
+                    </div>
                   {totalEpisodes > 100 && (
                     <div className="flex flex-col w-[120px] mr-2">
                       <Select

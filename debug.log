@@ -1,0 +1,77 @@
+2026-02-18T07:52:45.025Z [console][error] Image with src "http://localhost:3000/anireads.svg" has either width or height modified, but not the other. If you use CSS to change the size of your image, also include the styles 'width: "auto"' or 'height: "auto"' to maintain the aspect ratio.
+2026-02-18T07:52:44.933Z [console][error] Warning: React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.%s isDisabled isdisabled 
+    at div
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-K4VREUER.mjs:25:115)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-63RZRIL7.mjs:17:108)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-I7AEEVL3.mjs:23:13)
+    at Dropdown (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-FHP3QEBP.mjs:19:13)
+    at div
+    at nav
+    at MotionComponent (webpack-internal:///(app-pages-browser)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at Navbarcomponent (webpack-internal:///(app-pages-browser)/./src/components/navbar/Navbar.js:46:11)
+    at div
+    at AnimeDetails (Server)
+    at InnerLayoutRouter (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:243:11)
+    at RedirectErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:74:9)
+    at RedirectBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:82:11)
+    at NotFoundBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:349:11)
+    at ErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/error-boundary.js:160:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/component...
+2026-02-18T07:52:44.934Z [console][error] Warning: React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.%s originalProps originalprops 
+    at div
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-K4VREUER.mjs:25:115)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-63RZRIL7.mjs:17:108)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-I7AEEVL3.mjs:23:13)
+    at Dropdown (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-FHP3QEBP.mjs:19:13)
+    at div
+    at nav
+    at MotionComponent (webpack-internal:///(app-pages-browser)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at Navbarcomponent (webpack-internal:///(app-pages-browser)/./src/components/navbar/Navbar.js:46:11)
+    at div
+    at AnimeDetails (Server)
+    at InnerLayoutRouter (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:243:11)
+    at RedirectErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:74:9)
+    at RedirectBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:82:11)
+    at NotFoundBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:349:11)
+    at ErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/error-boundary.js:160:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/com...
+2026-02-18T07:52:44.933Z [console][error] Warning: React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.%s isDisabled isdisabled 
+    at div
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-K4VREUER.mjs:25:115)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-63RZRIL7.mjs:17:108)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-I7AEEVL3.mjs:23:13)
+    at Dropdown (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-FHP3QEBP.mjs:19:13)
+    at div
+    at nav
+    at MotionComponent (webpack-internal:///(app-pages-browser)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at Navbarcomponent (webpack-internal:///(app-pages-browser)/./src/components/navbar/Navbar.js:46:11)
+    at div
+    at AnimeDetails (Server)
+    at InnerLayoutRouter (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:243:11)
+    at RedirectErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:74:9)
+    at RedirectBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:82:11)
+    at NotFoundBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:349:11)
+    at ErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/error-boundary.js:160:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/component...
+2026-02-18T07:52:44.934Z [console][error] Warning: React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.%s originalProps originalprops 
+    at div
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-K4VREUER.mjs:25:115)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-63RZRIL7.mjs:17:108)
+    at eval (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/popover/dist/chunk-I7AEEVL3.mjs:23:13)
+    at Dropdown (webpack-internal:///(app-pages-browser)/./node_modules/@nextui-org/dropdown/dist/chunk-FHP3QEBP.mjs:19:13)
+    at div
+    at nav
+    at MotionComponent (webpack-internal:///(app-pages-browser)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at Navbarcomponent (webpack-internal:///(app-pages-browser)/./src/components/navbar/Navbar.js:46:11)
+    at div
+    at AnimeDetails (Server)
+    at InnerLayoutRouter (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:243:11)
+    at RedirectErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:74:9)
+    at RedirectBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/redirect-boundary.js:82:11)
+    at NotFoundBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js:349:11)
+    at ErrorBoundary (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/components/error-boundary.js:160:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/com...
