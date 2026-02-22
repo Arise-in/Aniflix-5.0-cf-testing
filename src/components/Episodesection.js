@@ -442,7 +442,7 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                         onChange={handleSubDub}
                         disallowEmptySelection={true}
                       >
-                          {(suboptions || []).map((type) => (
+                        {suboptions?.map((type) => (
                           <SelectItem 
                             key={type} 
                             value={type} 
@@ -527,11 +527,11 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                 onChange={handleSubDub}
                 disallowEmptySelection={true}
               >
-                  {(suboptions || []).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type}
-                    </SelectItem>
-                  ))}
+                {suboptions?.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
               </Select>
             </div>
           {totalEpisodes > 100 && (

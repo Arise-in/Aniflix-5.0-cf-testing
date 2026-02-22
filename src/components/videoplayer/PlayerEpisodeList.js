@@ -402,11 +402,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                             const startIdx = (page - 1) * itemsPerPage + 1;
                             const endIdx = Math.min(page * itemsPerPage, currentEpisodes?.length);
 
-                              return (
-                                <SelectItem key={page.toString()} value={page.toString()}>
-                                  {`${startIdx}-${endIdx}`}
-                                </SelectItem>
-                              )
+                            return (
+                              <SelectItem key={page} value={page}>
+                                {`${startIdx}-${endIdx}`}
+                              </SelectItem>
+                            )
                           })}
                         </Select>
                       </>)}

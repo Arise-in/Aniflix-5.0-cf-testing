@@ -4,4 +4,53 @@ compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = ".vercel/output/static"
 
 [vars]
-AUTH_TRUST_HOST = "true"
+API_ZORO = "https://arise-api-zoro.arise22k.workers.dev/"
+API_SUB = "https://arise-api-zoro.arise22k.workers.dev/"
+
+MONGODB_URI = "mongodb+srv://Arise:arise@arise.5gv7pnl.mongodb.net/?appName=Arise"
+
+GRAPHQL_ENDPOINT = "https://graphql.anilist.co"
+ANILIST_CLIENT_ID = "34230"
+ANILIST_CLIENT_SECRET = "hf1OIF6Je66vBpeNEum1hGCNSBnUzRpFrJ6aXlCC"
+
+NEXTAUTH_SECRET = "qaFXrKnv49g4gtoJIoAL0R/H8FAGuPV8KfucnfIwUNQ="
+NEXTAUTH_URL = "https://arise.aniflix.in"
+
+# next-auth v5
+AUTH_SECRET = "qaFXrKnv49g4gtoJIoAL0R/H8FAGuPV8KfucnfIwUNQ="
+AUTH_URL = "https://arise.aniflix.in"
+AUTH_TRUST_HOST = true
+
+NEXT_PUBLIC_PROXY_URI = "https://airse-m3u8.vercel.app/api/v1/streamingProxy?url="
+ZORO_URI = "https://arise-api-zoro.arise22k.workers.dev"
+
+# Firebase (public)
+NEXT_PUBLIC_FIREBASE_API_KEY = "AIzaSyBVoSnDKtVoLfjazYKBHBlDviB0JP59IVw"
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN = "arise-crew.firebaseapp.com"
+NEXT_PUBLIC_FIREBASE_PROJECT_ID = "arise-crew"
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = "arise-crew.firebasestorage.app"
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID = "202354692040"
+NEXT_PUBLIC_FIREBASE_APP_ID = "1:202354692040:web:67c6822d828321e1dafafd"
+NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID = "G-6BVRDQ6WRP"
+
+# Server Load Balancing
+NEXT_PUBLIC_MY_SERVER_ALIAS = "me"
+
+NEXT_PUBLIC_SERVER_1_NAME = "igris"
+NEXT_PUBLIC_SERVER_1_THEME = "#ff0000"
+NEXT_PUBLIC_SERVER_1_URL = "https://arise-api-zoro.arise22k.workers.dev"
+
+NEXT_PUBLIC_SERVER_2_NAME = "tusk"
+NEXT_PUBLIC_SERVER_2_THEME = "#30e222"
+NEXT_PUBLIC_SERVER_2_URL = "https://arise-api-zoro.vercel.app"
+
+NEXT_PUBLIC_SERVER_3_NAME = "tank"
+NEXT_PUBLIC_SERVER_3_THEME = "#14d0fa"
+NEXT_PUBLIC_SERVER_3_URL = "https://arise-api-cf.ankitexperiment03.workers.dev"
+
+NEXT_PUBLIC_SERVER_4_NAME = "bellion"
+NEXT_PUBLIC_SERVER_4_THEME = "#e1a023"
+NEXT_PUBLIC_SERVER_4_URL = "https://arise-api-zoro.arise22k.workers.dev"
+
+# TMDB
+TMDB_API_KEY = "06859765d731200f79990231ac2c48c2"
