@@ -1,10 +1,16 @@
 name = "arise"
-compatibility_date = "2024-09-23"
+compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = ".vercel/output/static"
 
 [vars]
 AUTH_TRUST_HOST = "true"
+AUTH_URL = "https://arise.aniflix.in"
+NEXTAUTH_URL = "https://arise.aniflix.in"
+GRAPHQL_ENDPOINT = "https://graphql.anilist.co"
+ANILIST_CLIENT_ID = "34230"
+ZORO_URI = "https://arise-api-zoro.arise22k.workers.dev"
+TMDB_API_KEY = "06859765d731200f79990231ac2c48c2"
 NEXT_PUBLIC_MY_SERVER_ALIAS = "me"
 NEXT_PUBLIC_SERVER_1_NAME = "igris"
 NEXT_PUBLIC_SERVER_1_URL = "https://arise-api-zoro.arise22k.workers.dev"

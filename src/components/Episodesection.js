@@ -411,14 +411,14 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
                       </Select>
                     </div>
                   )}
-                    <div className="flex w-[100px] flex-col gap-2 mr-2">
-                        <Select
-                          label=""
-                          aria-label="SUB/DUB"
-                          placeholder={`SUB/DUB`}
-                          labelPlacement="outside"
-                          selectedKeys={suboptions?.includes(subtype) ? [subtype] : [suboptions?.[0] || 'sub']}
-                          classNames={{
+                      <div className="flex w-[100px] flex-col gap-2 mr-2">
+                          <Select
+                            label=""
+                            aria-label="SUB/DUB"
+                            placeholder={`SUB/DUB`}
+                            labelPlacement="outside"
+                            selectedKeys={suboptions ? (suboptions.includes(subtype) ? new Set([subtype]) : new Set([suboptions[0]])) : new Set()}
+                            classNames={{
                             base: "!m-0 !p-0 ",
                             mainWrapper: "p-0 m-0 !h-[34px]",
                             trigger: "m-0 !min-h-[34px] !max-w-[100px] pr-0",
@@ -511,12 +511,12 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
         <div className={styles.selectmobile}>
             <div className="flex w-[75px] flex-col gap-2 mr-2">
               <Select
-                label=""
-                aria-label="Switch"
-                placeholder={`Switch`}
-                labelPlacement="outside"
-                selectedKeys={suboptions?.includes(subtype) ? [subtype] : [suboptions?.[0] || 'sub']}
-                classNames={{
+                  label=""
+                  aria-label="Switch"
+                  placeholder={`Switch`}
+                  labelPlacement="outside"
+                  selectedKeys={suboptions ? (suboptions.includes(subtype) ? new Set([subtype]) : new Set([suboptions[0]])) : new Set()}
+                  classNames={{
                   base: "!m-0 !p-0 ",
                   mainWrapper: "p-0 m-0 !h-[34px]",
                   trigger: "m-0 !min-h-[34px] !max-w-[70px] pr-0",

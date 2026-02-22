@@ -5,11 +5,14 @@ import { getLoadBalancedServer, recordServerRequest, getServers } from "@/utils/
 
 async function fetchWithTracking(url, serverName) {
   const startTime = Date.now();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
   try {
     const resp = await fetch(url, { 
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000)
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
     const responseTime = Date.now() - startTime;
     
     if (!resp.ok) {
@@ -23,6 +26,7 @@ async function fetchWithTracking(url, serverName) {
     
     return { success, data: jsonResponse, responseTime };
   } catch (error) {
+    clearTimeout(timeoutId);
     const responseTime = Date.now() - startTime;
     recordServerRequest(serverName, responseTime, false);
     return { success: false, data: null, responseTime };
