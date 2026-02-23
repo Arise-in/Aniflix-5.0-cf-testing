@@ -1,172 +1,227 @@
 import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON } from './serverIcons';
 
-let cachedServers = null;
-
-export const getServers = () => {
-  if (cachedServers) return cachedServers;
-
-  const servers = [];
-  
-  const serverConfigs = [
-    { name: process.env.NEXT_PUBLIC_SERVER_1_NAME, url: process.env.NEXT_PUBLIC_SERVER_1_URL, icon: SERVER_1_ICON || process.env.NEXT_PUBLIC_SERVER_1_ICON, theme: process.env.NEXT_PUBLIC_SERVER_1_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_2_NAME, url: process.env.NEXT_PUBLIC_SERVER_2_URL, icon: SERVER_2_ICON || process.env.NEXT_PUBLIC_SERVER_2_ICON, theme: process.env.NEXT_PUBLIC_SERVER_2_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_3_NAME, url: process.env.NEXT_PUBLIC_SERVER_3_URL, icon: SERVER_3_ICON || process.env.NEXT_PUBLIC_SERVER_3_ICON, theme: process.env.NEXT_PUBLIC_SERVER_3_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_4_NAME, url: process.env.NEXT_PUBLIC_SERVER_4_URL, icon: SERVER_4_ICON || process.env.NEXT_PUBLIC_SERVER_4_ICON, theme: process.env.NEXT_PUBLIC_SERVER_4_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_5_NAME, url: process.env.NEXT_PUBLIC_SERVER_5_URL, icon: process.env.NEXT_PUBLIC_SERVER_5_ICON, theme: process.env.NEXT_PUBLIC_SERVER_5_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_6_NAME, url: process.env.NEXT_PUBLIC_SERVER_6_URL, icon: process.env.NEXT_PUBLIC_SERVER_6_ICON, theme: process.env.NEXT_PUBLIC_SERVER_6_THEME },
-    { name: process.env.NEXT_PUBLIC_SERVER_7_NAME, url: process.env.NEXT_PUBLIC_SERVER_7_URL, icon: process.env.NEXT_PUBLIC_SERVER_7_ICON, theme: process.env.NEXT_PUBLIC_SERVER_7_THEME },
-  ];
-
-  serverConfigs.forEach(config => {
-    if (config.name && config.url && config.name.trim() !== "" && config.url.trim() !== "") {
-      servers.push({ name: config.name, url: config.url, icon: config.icon, theme: config.theme || "#4d148c" });
-    }
-  });
-
-    if (servers.length === 0 && (process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI)) {
-      servers.push({ 
-        name: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Default', 
-        url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI 
-      });
-    }
-  
-    cachedServers = servers;
-    return servers;
-  };
-
-export const getRandomServer = () => {
-  const servers = getServers();
-  if (servers.length === 0) return { name: 'default', url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI };
-  const randomIndex = Math.floor(Math.random() * servers.length);
-  return servers[randomIndex];
+// ---------------------------------------------------------------------------
+// Aniflix server configuration
+// Each entry maps a UI name to env-driven API/embed config
+// ---------------------------------------------------------------------------
+export const ANIFLIX_SERVER_CONFIGS = {
+  Filemoon: {
+    name: 'Filemoon',
+    apiUrlTemplate: process.env.ANIFLIX_FILEMOON_AURL ||
+      'https://api.byse.sx/file/list?key={API_KEY}&fld_id={FOLDER_ID}&page={PAGE}',
+    embedUrl: process.env.ANIFLIX_FILEMOON_EURL || 'https://bysedikamoum.com/e/',
+    apiKey: process.env.ANIFLIX_FILEMOON_API || '42605q5ytvlhmu9eris67',
+    language: 'hindi',
+    priority: 1, // lowest number = highest priority in Hindi fallback
+  },
+  RpmShare: {
+    name: 'RpmShare',
+    apiUrlTemplate: process.env.ANIFLIX_RPMSHARE_AURL ||
+      'https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}',
+    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || 'https://aniflix.rpmvip.com/#',
+    apiKey: process.env.ANIFLIX_RPMSHARE_API || '',
+    language: 'hindi',
+    priority: 2,
+  },
 };
 
+// Map of normalized cname variations → canonical server config key
+const CNAME_ALIAS_MAP = {
+  filemoon: 'Filemoon',
+  rpmshare: 'RpmShare',
+  rpmdshare: 'RpmShare',
+  // "aniflix" cname in dataset is skipped (Cloudio proxy defunct, folder IDs incompatible with RpmShare)
+};
+
+/**
+ * Resolve an Aniflix cname string to a server config object.
+ * Returns null if not recognized.
+ */
+export function resolveAniflixServerConfig(cname) {
+  if (!cname) return null;
+  const key = CNAME_ALIAS_MAP[cname.trim().toLowerCase()];
+  if (!key) return null;
+  return ANIFLIX_SERVER_CONFIGS[key] || null;
+}
+
+/**
+ * Build the API URL for an Aniflix server given a folder ID and page.
+ */
+export function buildAniflixApiUrl(serverConfig, folderId, page = 1) {
+  return serverConfig.apiUrlTemplate
+    .replace('{API_KEY}', serverConfig.apiKey || '')
+    .replace('{FOLDER_ID}', folderId)
+    .replace('{PAGE}', String(page));
+}
+
+/**
+ * Build the embed URL for an Aniflix server given a file code.
+ */
+export function buildAniflixEmbedUrl(serverConfig, fileCode) {
+  return serverConfig.embedUrl + fileCode;
+}
+
+// ---------------------------------------------------------------------------
+// Zoro (HiAnime) API key pool — random selection per request
+// ---------------------------------------------------------------------------
+
+let _cachedZoroKeys = null;
+
+/**
+ * Returns the array of configured Zoro API base URLs (1-5).
+ */
+export function getZoroKeys() {
+  if (_cachedZoroKeys) return _cachedZoroKeys;
+
+  const keys = [];
+  for (let i = 1; i <= 10; i++) {
+    const url = process.env[`ZORO_KEY_${i}_URL`];
+    if (url && url.trim() !== '') {
+      keys.push(url.trim().replace(/\/$/, ''));
+    }
+  }
+
+  // Legacy single key fallback
+  if (keys.length === 0) {
+    const legacyUrl =
+      process.env.NEXT_PUBLIC_SERVER_1_URL ||
+      process.env.ZORO_URI ||
+      process.env.API_ZORO;
+    if (legacyUrl) keys.push(legacyUrl.trim().replace(/\/$/, ''));
+  }
+
+  _cachedZoroKeys = keys;
+  return keys;
+}
+
+/**
+ * Returns a RANDOM Zoro API base URL from the pool.
+ * This is used instead of load-balancing — truly random per call.
+ */
+export function getRandomZoroKey() {
+  const keys = getZoroKeys();
+  if (keys.length === 0) {
+    return (
+      process.env.NEXT_PUBLIC_SERVER_1_URL ||
+      process.env.ZORO_URI ||
+      'https://arise-api-zoro.arise22k.workers.dev'
+    );
+  }
+  return keys[Math.floor(Math.random() * keys.length)];
+}
+
+// ---------------------------------------------------------------------------
+// Legacy compatibility — getServers() now returns Zoro as a single logical
+// server regardless of how many keys are configured.
+// ---------------------------------------------------------------------------
+
+let _cachedServers = null;
+
+/**
+ * Returns the LOGICAL server list shown in the UI.
+ * Zoro is always ONE entry (regardless of how many keys exist).
+ * Aniflix Hindi servers (Filemoon, Cloudio, RpmShare) are separate entries.
+ */
+export const getServers = () => {
+  if (_cachedServers) return _cachedServers;
+
+  const servers = [];
+
+  // ── Aniflix Hindi servers ──────────────────────────────────────────────────
+    servers.push({
+      name: 'Filemoon',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 1,
+      icon: SERVER_1_ICON || null,
+      theme: '#e68a00',
+    });
+
+    servers.push({
+      name: 'RpmShare',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 2,
+      icon: SERVER_2_ICON || null,
+      theme: '#22c55e',
+    });
+
+  // ── Zoro — single logical server (backed by random key selection) ──────────
+  const zoroTheme =
+    process.env.NEXT_PUBLIC_ZORO_THEME ||
+    process.env.NEXT_PUBLIC_SERVER_1_THEME?.replace(/"/g, '') ||
+    '#ff0000';
+
+  servers.push({
+    name: 'Zoro',
+    type: 'zoro',
+    language: 'english',
+    priority: 4,
+    icon: SERVER_4_ICON || null,
+    theme: zoroTheme,
+    // getUrl() returns a fresh random Zoro key every time it is called
+    getUrl: () => getRandomZoroKey(),
+    // Static url getter for legacy compat — returns a random key at cache-build time
+    url: getRandomZoroKey(),
+  });
+
+  _cachedServers = servers;
+  return servers;
+};
+
+/**
+ * Returns only Aniflix (Hindi) servers, sorted by priority.
+ */
+export function getAniflixServers() {
+  return getServers()
+    .filter((s) => s.type === 'aniflix')
+    .sort((a, b) => a.priority - b.priority);
+}
+
+/**
+ * Returns the single logical Zoro server config.
+ */
+export function getZoroServer() {
+  return getServers().find((s) => s.type === 'zoro') || null;
+}
+
+/**
+ * Legacy: pick a random server (used in page.js for resolveAnilistId).
+ * Now always returns a random Zoro key.
+ */
+export const getRandomServer = () => {
+  return { name: 'Zoro', url: getRandomZoroKey() };
+};
+
+/**
+ * Legacy: alias used in some pages.
+ */
 export const getMyServerAlias = () => process.env.NEXT_PUBLIC_MY_SERVER_ALIAS || 'me';
 
-const serverStats = new Map();
-const STATS_WINDOW_MS = 5 * 60 * 1000;
-const MAX_FAILURES = 3;
-const COOLDOWN_MS = 30 * 1000;
-
-function getServerStats(serverName) {
-  if (!serverStats.has(serverName)) {
-    serverStats.set(serverName, {
-      requests: [],
-      failures: 0,
-      lastFailure: 0,
-      avgResponseTime: 0,
-      totalRequests: 0,
-      successCount: 0,
-    });
-  }
-  return serverStats.get(serverName);
+/**
+ * Legacy: getLoadBalancedServer — now just returns a random Zoro key.
+ * Kept for backward compat.
+ */
+export function getLoadBalancedServer() {
+  return getRandomServer();
 }
 
-function cleanOldStats(stats) {
-  const now = Date.now();
-  stats.requests = stats.requests.filter(r => now - r.timestamp < STATS_WINDOW_MS);
-}
+// ---------------------------------------------------------------------------
+// Server health / stats — kept as no-ops for legacy compat
+// ---------------------------------------------------------------------------
 
 export function recordServerRequest(serverName, responseTime, success = true) {
-  const stats = getServerStats(serverName);
-  const now = Date.now();
-  
-  cleanOldStats(stats);
-  
-  stats.requests.push({ timestamp: now, responseTime, success });
-  stats.totalRequests++;
-  
-  if (success) {
-    stats.successCount++;
-    stats.failures = Math.max(0, stats.failures - 1);
-    
-    const successfulRequests = stats.requests.filter(r => r.success);
-    if (successfulRequests.length > 0) {
-      stats.avgResponseTime = successfulRequests.reduce((sum, r) => sum + r.responseTime, 0) / successfulRequests.length;
-    }
-    } else {
-      stats.failures++;
-      stats.lastFailure = now;
-    }
-  }
-  
-  function calculateServerScore(serverName) {
-    const stats = getServerStats(serverName);
-    const now = Date.now();
-    
-    cleanOldStats(stats);
-    
-    if (stats.failures >= MAX_FAILURES && (now - stats.lastFailure) < COOLDOWN_MS) {
-      return -1;
-    }
-  
-  const recentRequests = stats.requests.length;
-  const loadPenalty = recentRequests * 10;
-  
-  const responseTimePenalty = stats.avgResponseTime / 10;
-  
-  const failurePenalty = stats.failures * 50;
-  
-  const successRate = stats.totalRequests > 0 ? (stats.successCount / stats.totalRequests) : 1;
-  const successBonus = successRate * 100;
-  
-  const score = 1000 - loadPenalty - responseTimePenalty - failurePenalty + successBonus;
-  
-  return Math.max(0, score);
-}
-
-export function getLoadBalancedServer() {
-  const servers = getServers();
-  
-  if (servers.length === 0) {
-    return { name: 'default', url: process.env.NEXT_PUBLIC_SERVER_1_URL || process.env.ZORO_URI };
-  }
-  
-  if (servers.length === 1) {
-    return servers[0];
-  }
-  
-  // Calculate scores for all servers
-  const candidates = servers.map(server => {
-    const score = calculateServerScore(server.name);
-    return { server, score };
-  }).filter(c => c.score > 0);
-
-  // If no good candidates, fall back to random
-  if (candidates.length === 0) {
-    const randomIndex = Math.floor(Math.random() * servers.length);
-    return servers[randomIndex];
-  }
-
-  // Proper Load Balancing: Weighted Random Selection
-  // This prevents always picking the first one when scores are equal
-  // and gives better servers a higher probability of being chosen.
-  const totalScore = candidates.reduce((sum, c) => sum + c.score, 0);
-  let randomThreshold = Math.random() * totalScore;
-  
-  for (const candidate of candidates) {
-    randomThreshold -= candidate.score;
-    if (randomThreshold <= 0) {
-      return candidate.server;
-    }
-  }
-  
-  return candidates[0].server;
+  // No-op — we no longer track server health for load balancing
 }
 
 export function getServerHealth() {
-  const servers = getServers();
-  return servers.map(server => {
-    const stats = getServerStats(server.name);
-    cleanOldStats(stats);
-    return {
-      name: server.name,
-      url: server.url,
-      recentRequests: stats.requests.length,
-      avgResponseTime: Math.round(stats.avgResponseTime),
-      failures: stats.failures,
-      successRate: stats.totalRequests > 0 ? Math.round((stats.successCount / stats.totalRequests) * 100) : 100,
-      score: Math.round(calculateServerScore(server.name)),
-    };
-  });
+  const keys = getZoroKeys();
+  return [
+    {
+      name: 'Zoro',
+      keyCount: keys.length,
+      info: 'Random key selected per request',
+    },
+    ...getAniflixServers().map((s) => ({ name: s.name, type: 'aniflix' })),
+  ];
 }

@@ -819,6 +819,18 @@ export const firestoreService = {
     return true;
   },
 
+  async getAnimeListCount(animeId) {
+    try {
+      const { collectionGroup } = await import('firebase/firestore');
+      const statusRef = collectionGroup(db, 'animeStatus');
+      const q = query(statusRef, where('animeId', '==', String(animeId)));
+      const snap = await getDocs(q);
+      return snap.size;
+    } catch (e) {
+      return 0;
+    }
+  },
+
   async deleteOldNotifications(uid, daysOld = 15) {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - daysOld);

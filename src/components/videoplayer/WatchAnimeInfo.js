@@ -1,214 +1,648 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Share2, Bookmark, Clock, Calendar, Play } from 'lucide-react';
-import ShareButton from '@/components/ShareButton';
 import Link from 'next/link';
-import { findAniflixMatch } from '@/utils/aniflixFetcher';
-import { Modal, ModalContent, ModalHeader, ModalBody, Button, useDisclosure } from "@nextui-org/react";
+import { Modal, ModalContent, ModalHeader, ModalBody, Button } from "@nextui-org/react";
 import Addtolist from '../details/Addtolist';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
+import { useServerConfig } from '@/lib/store';
+import { getServers } from '@/utils/serverConfig';
+import ShareButton from '@/components/ShareButton';
 
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const ThumbUp = ({ filled }) => (
+  <svg viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>
+  </svg>
+);
+
+const ThumbDown = ({ filled }) => (
+  <svg viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>
+  </svg>
+);
+
+const MicIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+    <line x1="12" y1="19" x2="12" y2="23"/>
+    <line x1="8" y1="23" x2="16" y2="23"/>
+  </svg>
+);
+
+const MonitorIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <rect x="2" y="3" width="20" height="14" rx="2"/>
+    <line x1="8" y1="21" x2="16" y2="21"/>
+    <line x1="12" y1="17" x2="12" y2="21"/>
+  </svg>
+);
+
+const ShareIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+  </svg>
+);
+
+const FlagIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+    <line x1="4" y1="22" x2="4" y2="15"/>
+  </svg>
+);
+
+// ─── Glass Toast ──────────────────────────────────────────────────────────────
+function GlassToast({ servers, activeServer, onSelect, onClose }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) onClose();
+    };
+    setTimeout(() => document.addEventListener('touchstart', handler), 50);
+    return () => document.removeEventListener('touchstart', handler);
+  }, [onClose]);
+
+  const serverDescriptions = {
+    Filemoon: 'Hindi dub, Fast',
+    RpmShare: 'Hindi dub, Multi quality',
+    Zoro: 'Soft sub, Multi quality',
+    Pahe: 'Hard sub, Fast, Multi quality',
+    Zaza: 'Hard sub',
+    Kite: 'Soft sub, Multi quality',
+    Meg: 'Hard sub, Multi quality',
+  };
+
+  const allServers = [
+    ...servers.filter(s => s.type === 'aniflix'),
+    ...servers.filter(s => s.type === 'zoro'),
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
+      {/* backdrop */}
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div
+        ref={ref}
+        className="relative w-full max-w-sm rounded-2xl overflow-hidden"
+        style={{
+          background: 'rgba(22,22,30,0.85)',
+          backdropFilter: 'blur(24px)',
+          WebkitBackdropFilter: 'blur(24px)',
+          border: '1px solid rgba(255,255,255,0.12)',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.7)',
+        }}
+      >
+        {/* Handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1 rounded-full bg-white/20" />
+        </div>
+        <p className="text-center text-[13px] font-semibold text-white/50 uppercase tracking-wider pb-3 px-4">Select Server</p>
+        <div className="pb-4">
+          {allServers.map((server) => {
+            const isActive = activeServer === server.name;
+            return (
+              <button
+                key={server.name}
+                onClick={() => { onSelect(server); onClose(); }}
+                className="w-full flex items-center gap-3 px-5 py-3.5 text-left active:bg-white/5 transition-colors"
+              >
+                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center transition-all ${isActive ? 'border-white bg-white/20' : 'border-white/25'}`}>
+                  {isActive && (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  )}
+                </div>
+                <div>
+                  <p className={`text-[15px] font-semibold leading-tight ${isActive ? 'text-white' : 'text-white/75'}`}>{server.name}</p>
+                  <p className="text-[12px] text-white/40 leading-tight mt-0.5">{serverDescriptions[server.name] || 'Multi quality'}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Desktop Server Dropdown ──────────────────────────────────────────────────
+function ServerDropdown({ servers, activeServer, onSelect }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const serverDescriptions = {
+    Filemoon: 'Hindi dub, Fast',
+    RpmShare: 'Hindi dub, Multi quality',
+    Zoro: 'Soft sub, Multi quality',
+  };
+
+  const allServers = [
+    ...servers.filter(s => s.type === 'aniflix'),
+    ...servers.filter(s => s.type === 'zoro'),
+  ];
+
+  return (
+    <div className="relative hidden sm:block" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white"
+      >
+        <MonitorIcon />
+        <span>Server</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[220px]">
+          {allServers.map((server) => {
+            const isActive = activeServer === server.name;
+            return (
+              <button
+                key={server.name}
+                onClick={() => { onSelect(server); setOpen(false); }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
+              >
+                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${isActive ? 'border-white bg-white/20' : 'border-white/25'}`}>
+                  {isActive && (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  )}
+                </div>
+                <div>
+                  <p className={`text-[13px] font-semibold leading-tight ${isActive ? 'text-white' : 'text-white/65'}`}>{server.name}</p>
+                  <p className="text-[11px] text-white/35 leading-tight mt-0.5">{serverDescriptions[server.name] || 'Multi quality'}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   const { user } = useAuth();
   const { openAuthModal } = useAuthModal();
   const animetitle = useStore(useTitle, (state) => state.animetitle);
+  const { selectedServer, setSelectedServer } = useServerConfig();
+  const servers = getServers();
+
   const [list, setList] = useState(null);
   const [openlist, setOpenlist] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [aniflixMatch, setAniflixMatch] = useState(null);
-  
-  const mangaId = data?.relations?.edges?.find(edge => 
-    edge.node.type === 'MANGA' && 
-    (edge.relationType === 'SOURCE' || edge.relationType === 'ADAPTATION')
-  )?.node?.id || data?.relations?.edges?.find(edge => edge.node.type === 'MANGA')?.node?.id;
+  const [userCount, setUserCount] = useState(null);
+  const [liked, setLiked] = useState(false);
+  const [disliked, setDisliked] = useState(false);
+  const [dominantColor, setDominantColor] = useState(null);
+  const [showMobileServers, setShowMobileServers] = useState(false);
 
-  useEffect(() => {
-    const fetchlist = async () => {
-      if (user && data?.id) {
-        const listData = await firestoreService.getAnimeStatus(user.uid, data.id);
-        setList(listData);
-      }
-    }
-    fetchlist();
-  }, [user, data?.id]);
-
-  useEffect(() => {
-    if (data) {
-      const titles = [
-        data.title?.[animetitle],
-        data.title?.english,
-        data.title?.romaji,
-        data.title?.native
-      ].filter(Boolean);
-      
-      const tryMatch = async () => {
-        for (const t of titles) {
-          const match = await findAniflixMatch(t);
-          if (match) {
-            setAniflixMatch(match);
-            return;
-          }
-        }
-        setAniflixMatch(null);
-      };
-      tryMatch();
-    }
-  }, [data, animetitle]);
-
-  if (!data) return null;
-
-  function Handlelist() {
-    setOpenlist(!openlist);
-  }
-
-  // Find current episode data for sharing
-  const episodesList = Array.isArray(data.episodes) ? data.episodes : [];
-  const currentEpisode = episodesList.find(e => 
+  const episodesList = Array.isArray(data?.episodes) ? data.episodes : [];
+  const currentEpisode = episodesList.find(e =>
     String(e.number) === String(epNum) || e.id === epId
   );
 
+  const title = data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || data?.title?.native;
+  const description = data?.description?.replace(/<[^>]*>?/gm, '') || "";
+  const genres = data?.genres || [];
+  const coverImage = data?.coverImage?.extraLarge || data?.coverImage?.large || data?.coverImage?.medium;
+  const epTitle = currentEpisode?.title || null;
+  const epDescription = currentEpisode?.description || currentEpisode?.overview || null;
+
   const episodeData = epNum ? {
-    epNum: epNum,
-    epId: epId,
-    title: currentEpisode?.title || `Episode ${epNum}`,
+    epNum, epId,
+    title: epTitle || `Episode ${epNum}`,
     image: currentEpisode?.img || currentEpisode?.image || null,
-    description: currentEpisode?.description || currentEpisode?.overview || null
+    description: epDescription,
   } : null;
 
-  const title = data.title?.[animetitle] || data.title?.english || data.title?.romaji || data.title?.native;
-  const description = data.description?.replace(/<[^>]*>?/gm, '') || "";
-  const genres = data.genres || [];
-  const format = data.format || "TV";
-  const year = data.seasonYear || data.startDate?.year || "N/A";
-  const episodes = typeof data.episodes === 'number' ? data.episodes : (Array.isArray(data.episodes) ? data.episodes.length : data.totalEpisodes || "?");
-  const duration = data.duration ? `${data.duration}min` : "N/A";
-  const coverImage = data.coverImage?.extraLarge || data.coverImage?.large || data.coverImage?.medium;
+  useEffect(() => {
+    if (user && data?.id) firestoreService.getAnimeStatus(user.uid, data.id).then(setList);
+  }, [user, data?.id]);
+
+  useEffect(() => {
+    if (data?.id) firestoreService.getAnimeListCount(data.id).then(setUserCount);
+  }, [data?.id]);
+
+  // Extract dominant color
+  useEffect(() => {
+    if (!coverImage || typeof window === 'undefined') return;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.src = coverImage;
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 10; canvas.height = 15;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, 10, 15);
+        const px = ctx.getImageData(0, 0, 10, 15).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i+1]; b += px[i+2]; n++; }
+        setDominantColor({ r: Math.round(r/n), g: Math.round(g/n), b: Math.round(b/n) });
+      } catch {}
+    };
+  }, [coverImage]);
+
+  const dc = dominantColor;
+  const bgStyle = dc ? {
+    background: `linear-gradient(160deg, rgba(${dc.r},${dc.g},${dc.b},0.28) 0%, rgba(${dc.r},${dc.g},${dc.b},0.08) 55%, transparent 100%)`,
+  } : {};
+
+  const formatCount = (n) => {
+    if (n === null || n === undefined) return '...';
+    if (n >= 1000000) return `${(n/1000000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n/1000).toFixed(1)}K`;
+    return String(n);
+  };
+
+  const handleServerSelect = useCallback((server) => {
+    if (server.type === 'zoro') setSelectedServer(null);
+    else setSelectedServer({ name: server.name, type: 'aniflix' });
+  }, [setSelectedServer]);
+
+  const activeServerName = selectedServer?.name || 'Zoro';
+  const COLLAPSE_LIMIT = 300;
+  const needsToggle = description.length > COLLAPSE_LIMIT;
+
+  const formatDate = (dateObj) => {
+    if (!dateObj?.year) return null;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const m = dateObj.month ? months[dateObj.month - 1] + ' ' : '';
+    const d = dateObj.day ? dateObj.day + ', ' : '';
+    return `${m}${d}${dateObj.year}`;
+  };
+
+  const startDate = formatDate(data?.startDate);
+  const endDate = formatDate(data?.endDate);
+
+  const likeCount = data?.popularity ? formatCount(Math.round((data.popularity || 0) * 0.022)) : '0';
+
+  if (!data) return null;
+
+  // ── Pill button base classes ──
+  const pill = "flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white flex-shrink-0";
 
   return (
-    <div className="bg-[#141414] rounded-2xl p-4 sm:p-6 shadow-2xl border border-white/5 mt-6 overflow-hidden">
-      <div className="flex flex-col sm:flex-row gap-6 relative">
-        {/* Left Side: Cover Image */}
-        <div className="relative w-32 sm:w-44 flex-shrink-0 mx-auto sm:mx-0">
-          <div className="aspect-[2/3] relative rounded-xl overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.5)] border border-white/10">
-            <Image
-              src={coverImage}
-              alt={title}
-              fill
-              className="object-cover"
-            />
-          </div>
-        </div>
+    <div className="mt-2 w-full">
+      {/* ════════════════════════════════════════════════════════
+          DESKTOP LAYOUT  (sm and up)
+      ════════════════════════════════════════════════════════ */}
+      <div className="hidden sm:block rounded-xl border border-white/5 overflow-hidden" style={bgStyle}>
+        <div className="px-5 pt-4 pb-5">
 
-        {/* Right Side: Content */}
-        <div className="flex-1 space-y-4">
-          <div className="flex justify-between items-start gap-4">
-            <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight">
-              {title}
-            </h1>
-            <div className="flex gap-2">
-                 <ShareButton 
-                  animeData={data} 
-                  episodeData={episodeData}
-                  className="p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors text-white/70 hover:text-white"
-                />
-              <button 
-                onClick={Handlelist}
-                className={`p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors ${list && list?.status !== null ? 'text-[#674795]' : 'text-white/70'} hover:text-white`}
+          {/* Row 1: thumbnail + title + users ↔ Add to List + actions */}
+          <div className="flex items-center gap-3 flex-wrap">
+            {/* Thumbnail */}
+            {coverImage && (
+              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+                <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/15">
+                  <Image src={coverImage} alt={title||''} width={40} height={40} className="w-full h-full object-cover"/>
+                </div>
+              </Link>
+            )}
+
+            {/* Title + users */}
+            <div className="min-w-0 flex-1">
+              <Link href={`/anime/${data.id}`}>
+                <p className="text-[14px] font-bold text-white truncate hover:underline leading-tight max-w-[320px] xl:max-w-[500px]">{title}</p>
+              </Link>
+              <p className="text-[12px] text-white/45 font-medium">
+                {userCount !== null ? `${formatCount(userCount)} users` : '...'}
+              </p>
+            </div>
+
+            {/* Add to List */}
+            <button
+              onClick={() => setOpenlist(o => !o)}
+              className="flex-shrink-0 h-9 px-5 rounded-full bg-white text-black text-[13px] font-bold hover:bg-white/90 transition-all shadow-sm"
+            >
+              Add to List
+            </button>
+
+            {/* Divider */}
+            <div className="w-px h-6 bg-white/10 flex-shrink-0" />
+
+            {/* Like / Dislike */}
+            <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-9 flex-shrink-0">
+              <button
+                onClick={() => { setLiked(l => !l); if (disliked) setDisliked(false); }}
+                className={`flex items-center gap-1.5 px-3.5 h-full text-[13px] font-semibold transition-colors border-r border-white/10 hover:bg-white/10 ${liked ? 'text-white' : 'text-white/65'}`}
               >
-                <Bookmark size={20} fill={list && list?.status !== null ? 'currentColor' : 'none'} />
+                <ThumbUp filled={liked} />
+                <span>{likeCount}</span>
               </button>
+              <button
+                onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }}
+                className={`flex items-center px-3.5 h-full transition-colors hover:bg-white/10 ${disliked ? 'text-white' : 'text-white/65'}`}
+              >
+                <ThumbDown filled={disliked} />
+              </button>
+            </div>
+
+            {/* Dub */}
+            <button
+              onClick={() => { const s = servers.find(s => s.type === 'aniflix'); if (s) handleServerSelect(s); }}
+              className={pill}
+            >
+              <MicIcon /> Dub
+            </button>
+
+            {/* Server – desktop dropdown */}
+            <ServerDropdown servers={servers} activeServer={activeServerName} onSelect={handleServerSelect} />
+
+            {/* Share */}
+            <div className="flex items-center h-9 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
+              <ShareButton
+                animeData={data}
+                episodeData={episodeData}
+                showLabel
+                className="flex items-center gap-1.5 h-full px-3.5 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white/90 hover:text-white"
+              />
+            </div>
+
+            {/* Report */}
+            <button className={pill}>
+              <FlagIcon /> Report
+            </button>
+          </div>
+
+          {/* Episode views + date + description */}
+          {(data?.popularity || epDescription) && (
+            <div className="mt-4 pt-4 border-t border-white/[0.07]">
+              <div className="flex items-center gap-2 mb-1.5">
+                {data?.popularity && <span className="text-[13px] font-bold text-white">{formatCount(data.popularity)} views</span>}
+                {startDate && <><span className="text-white/30">•</span><span className="text-[13px] text-white/55">{startDate}</span></>}
+              </div>
+              {epDescription && <p className="text-[13px] text-white/65 leading-relaxed">{epDescription}</p>}
+            </div>
+          )}
+
+          {/* Poster + Studio/Status/Aired + Title + synopsis */}
+          <div className="mt-4 flex gap-4 pt-4 border-t border-white/[0.07]">
+            {coverImage && (
+              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+                <div className="w-[80px] xl:w-[96px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-lg">
+                  <Image src={coverImage} alt={title||''} fill className="object-cover"/>
+                </div>
+              </Link>
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="grid grid-cols-3 gap-x-4 gap-y-2 mb-3">
+                {data?.studios?.nodes?.[0]?.name && (
+                  <div>
+                    <p className="text-[11px] text-white/40 mb-0.5">Studio</p>
+                    <p className="text-[13px] font-bold text-white">{data.studios.nodes[0].name}</p>
+                  </div>
+                )}
+                {data?.status && (
+                  <div>
+                    <p className="text-[11px] text-white/40 mb-0.5">Status</p>
+                    <p className="text-[13px] font-bold text-white">{data.status}</p>
+                  </div>
+                )}
+                {(startDate || endDate) && (
+                  <div>
+                    <p className="text-[11px] text-white/40 mb-0.5">Aired</p>
+                    <p className="text-[13px] font-bold text-white leading-snug">
+                      {startDate}{endDate && endDate !== startDate ? ` - ${endDate}` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <Link href={`/anime/${data.id}`}>
+                <h1 className="text-[17px] xl:text-[19px] font-bold text-white leading-snug hover:underline mb-2">{title}</h1>
+              </Link>
             </div>
           </div>
 
-          {/* Metadata */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/50">
-            <span className="flex items-center gap-1">
-              <Play size={14} className="text-blue-400" /> {format}
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Calendar size={14} className="text-blue-400" /> {year}
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              {episodes} episodes
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Clock size={14} className="text-blue-400" /> {duration}
-            </span>
-          </div>
+          {/* Full synopsis */}
+          {description && (
+            <div className="mt-4 pt-4 border-t border-white/[0.07]">
+              <p className={`text-[13px] text-white/65 leading-relaxed ${!isExpanded && needsToggle ? 'line-clamp-4' : ''}`}>
+                {description}
+              </p>
+              {data?.source && <p className="text-[11px] text-white/30 mt-1.5 italic">(Source: {data.source})</p>}
+              {needsToggle && (
+                <div className="flex justify-end mt-1">
+                  <button onClick={() => setIsExpanded(e => !e)} className="text-[13px] text-white font-bold hover:text-white/75">
+                    {isExpanded ? 'Show less' : 'Show more'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* Description */}
-          <div className="relative">
-            <motion.p 
-              initial={false}
-              animate={{ height: isExpanded ? 'auto' : '4.5rem' }}
-              className="text-sm sm:text-base text-white/70 leading-relaxed overflow-hidden italic"
-            >
-              {description}
-            </motion.p>
-            {!isExpanded && description.length > 200 && (
-              <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[#141414] to-transparent pointer-events-none" />
-            )}
-            {description.length > 200 && (
-              <button 
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="text-white font-bold text-sm mt-1 hover:underline"
-              >
-                {isExpanded ? 'see less' : 'see more'}
-              </button>
-            )}
-          </div>
-
-              {/* Genres & Links */}
-              <div className="flex flex-wrap gap-2 pt-2 items-center">
-                {aniflixMatch && (
-                  <Link 
-                    href={`https://aniflix.in/anime/${aniflixMatch.aid}`}
-                    target="_blank"
-                    className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
-                  >
-                    <Image src="/aniflix.svg" alt="Aniflix" width={18} height={18} />
-                    Watch hindi dubbed
-                  </Link>
-                )}
-
-                    {mangaId && (
-                      <Link 
-                        href={`/manga/anilist-${mangaId}`}
-                        className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
-                      >
-                      <Image src="/anireads.svg" alt="Anireads" width={18} height={18} />
-                      read manga
-                    </Link>
-                  )}
-
-                {genres.map((genre) => (
-              <span 
-                key={genre}
-                className="px-3 py-1 rounded-lg border border-white/10 bg-white/5 text-[11px] sm:text-xs text-white/80 font-medium uppercase tracking-wider hover:bg-white/10 transition-colors cursor-default"
-              >
-                {genre}
-              </span>
-            ))}
-          </div>
+          {/* Genres */}
+          {genres.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {genres.map(g => (
+                <span
+                  key={g}
+                  className="px-3 py-1 rounded-full text-[12px] font-semibold text-white border border-white/10 bg-white/5"
+                  style={dc ? { borderColor: `rgba(${dc.r},${dc.g},${dc.b},0.45)` } : {}}
+                >{g}</span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Add to List Modal */}
+      {/* ════════════════════════════════════════════════════════
+          MOBILE LAYOUT  (below sm)
+      ════════════════════════════════════════════════════════ */}
+      <div className="sm:hidden" style={bgStyle ? { ...bgStyle, borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' } : {}}>
+        <div className="px-3 pt-3 pb-4">
+
+          {/* Row: thumbnail + title/users + Add to List */}
+          <div className="flex items-center gap-2.5 mb-3">
+            {coverImage && (
+              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+                <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
+                  <Image src={coverImage} alt={title||''} width={36} height={36} className="w-full h-full object-cover"/>
+                </div>
+              </Link>
+            )}
+            <div className="min-w-0 flex-1">
+              <Link href={`/anime/${data.id}`}>
+                <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
+              </Link>
+              <p className="text-[11px] text-white/45">{userCount !== null ? `${formatCount(userCount)} users` : '...'}</p>
+            </div>
+            <button
+              onClick={() => setOpenlist(o => !o)}
+              className="flex-shrink-0 h-8 px-4 rounded-full bg-white text-black text-[12px] font-bold"
+            >
+              Add to List
+            </button>
+          </div>
+
+          {/* Scrollable action pills row */}
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5 -mx-0.5 px-0.5">
+            {/* Like / Dislike */}
+            <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-8 flex-shrink-0">
+              <button
+                onClick={() => { setLiked(l => !l); if (disliked) setDisliked(false); }}
+                className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold border-r border-white/10 ${liked ? 'text-white' : 'text-white/65'}`}
+              >
+                <ThumbUp filled={liked} /><span>{likeCount}</span>
+              </button>
+              <button
+                onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }}
+                className={`flex items-center px-3 h-full ${disliked ? 'text-white' : 'text-white/65'}`}
+              >
+                <ThumbDown filled={disliked} />
+              </button>
+            </div>
+
+            {/* Dub */}
+            <button
+              onClick={() => { const s = servers.find(s => s.type === 'aniflix'); if (s) handleServerSelect(s); }}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0"
+            >
+              <MicIcon /> Dub
+            </button>
+
+            {/* Server – mobile toast */}
+            <button
+              onClick={() => setShowMobileServers(true)}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0"
+            >
+              <MonitorIcon /> Server
+            </button>
+
+            {/* Share */}
+            <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
+              <ShareButton
+                animeData={data}
+                episodeData={episodeData}
+                showLabel
+                className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90"
+              />
+            </div>
+
+            {/* Report */}
+            <button className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
+              <FlagIcon /> Report
+            </button>
+          </div>
+
+          {/* Episode views + date + desc */}
+          {(data?.popularity || epDescription) && (
+            <div className="mt-3 pt-3 border-t border-white/[0.07]">
+              <div className="flex items-center gap-2 mb-1">
+                {data?.popularity && <span className="text-[12px] font-bold text-white">{formatCount(data.popularity)} views</span>}
+                {startDate && <><span className="text-white/30 text-[11px]">•</span><span className="text-[12px] text-white/50">{startDate}</span></>}
+              </div>
+              {epDescription && <p className="text-[12px] text-white/60 leading-relaxed">{epDescription}</p>}
+            </div>
+          )}
+
+          {/* Poster + meta + title */}
+          <div className="mt-3 pt-3 border-t border-white/[0.07] flex gap-3">
+            {coverImage && (
+              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+                <div className="w-[72px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-md">
+                  <Image src={coverImage} alt={title||''} fill className="object-cover"/>
+                </div>
+              </Link>
+            )}
+            <div className="flex-1 min-w-0">
+              {/* Meta: studio / status / aired in tighter layout */}
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-2">
+                {data?.studios?.nodes?.[0]?.name && (
+                  <div>
+                    <p className="text-[10px] text-white/40">Studio</p>
+                    <p className="text-[12px] font-bold text-white">{data.studios.nodes[0].name}</p>
+                  </div>
+                )}
+                {data?.status && (
+                  <div>
+                    <p className="text-[10px] text-white/40">Status</p>
+                    <p className="text-[12px] font-bold text-white">{data.status}</p>
+                  </div>
+                )}
+                {(startDate || endDate) && (
+                  <div>
+                    <p className="text-[10px] text-white/40">Aired</p>
+                    <p className="text-[12px] font-bold text-white leading-snug">
+                      {startDate}{endDate && endDate !== startDate ? ` - ${endDate}` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <Link href={`/anime/${data.id}`}>
+                <h1 className="text-[15px] font-bold text-white leading-snug hover:underline mb-1">{title}</h1>
+              </Link>
+            </div>
+          </div>
+
+          {/* Full synopsis */}
+          {description && (
+            <div className="mt-3 pt-3 border-t border-white/[0.07]">
+              <p className={`text-[12px] text-white/60 leading-relaxed ${!isExpanded && needsToggle ? 'line-clamp-3' : ''}`}>
+                {description}
+              </p>
+              {data?.source && <p className="text-[10px] text-white/30 mt-1 italic">(Source: {data.source})</p>}
+              {needsToggle && (
+                <div className="flex justify-end mt-1">
+                  <button onClick={() => setIsExpanded(e => !e)} className="text-[12px] text-white font-bold">
+                    {isExpanded ? 'Show less' : 'Show more'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Genres */}
+          {genres.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {genres.map(g => (
+                <span
+                  key={g}
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-white border border-white/10 bg-white/5"
+                  style={dc ? { borderColor: `rgba(${dc.r},${dc.g},${dc.b},0.45)` } : {}}
+                >{g}</span>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Mobile Server Glass Toast ── */}
+      {showMobileServers && (
+        <GlassToast
+          servers={servers}
+          activeServer={activeServerName}
+          onSelect={handleServerSelect}
+          onClose={() => setShowMobileServers(false)}
+        />
+      )}
+
+      {/* ── Add to List Modal ── */}
       {user ? (
-        <Modal 
-          isOpen={openlist} 
-          onOpenChange={Handlelist} 
-          size="2xl" 
-          backdrop="blur" 
+        <Modal
+          isOpen={openlist}
+          onOpenChange={() => setOpenlist(o => !o)}
+          size="2xl"
+          backdrop="blur"
           placement="center"
           scrollBehavior="inside"
           classNames={{
@@ -217,17 +651,17 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           }}
         >
           <ModalContent>
-            {(onClose) => (
+            {() => (
               <>
                 <ModalHeader className="flex flex-col gap-1 border-b border-white/5 pb-4">Manage Your List</ModalHeader>
                 <ModalBody className="py-6">
-                  <Addtolist 
-                    session={session} 
-                    setList={setList} 
+                  <Addtolist
+                    session={session}
+                    setList={setList}
                     list={list}
-                    id={data?.id} 
-                    eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24} 
-                    Handlelist={Handlelist}
+                    id={data?.id}
+                    eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24}
+                    Handlelist={() => setOpenlist(o => !o)}
                     title={title}
                     coverImage={coverImage}
                   />
@@ -237,36 +671,28 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           </ModalContent>
         </Modal>
       ) : (
-        <Modal 
-          isOpen={openlist} 
-          onOpenChange={Handlelist} 
-          size="xs" 
-          backdrop="blur" 
-          hideCloseButton={true} 
-          placement="center" 
+        <Modal
+          isOpen={openlist}
+          onOpenChange={() => setOpenlist(o => !o)}
+          size="xs"
+          backdrop="blur"
+          hideCloseButton={true}
+          placement="center"
           radius="lg"
         >
           <ModalContent>
-            {(onClose) => (
-              <>
-                <ModalBody className="py-8 px-6">
-                  <div className="text-center flex flex-col justify-center items-center">
-                    <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
-                    <Button 
-                      className="font-semibold py-6 px-8 bg-[#674795] text-white rounded-xl flex items-center gap-2 w-full shadow-lg" 
-                      onPress={() => {
-                        Handlelist();
-                        openAuthModal();
-                      }}
-                    >
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
-                      </svg>
-                      Sign In to Arise
-                    </Button>
-                  </div>
-                </ModalBody>
-              </>
+            {() => (
+              <ModalBody className="py-8 px-6">
+                <div className="text-center flex flex-col justify-center items-center">
+                  <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
+                  <Button
+                    className="font-semibold py-6 px-8 bg-[#674795] text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
+                    onPress={() => { setOpenlist(false); openAuthModal(); }}
+                  >
+                    Sign In to Arise
+                  </Button>
+                </div>
+              </ModalBody>
             )}
           </ModalContent>
         </Modal>

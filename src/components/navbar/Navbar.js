@@ -214,18 +214,15 @@ function Navbarcomponent({ home = false }) {
                     content: "py-1 px-1 border border-default-200 bg-gradient-to-br from-white to-default-200 dark:from-default-50 dark:to-black",
                 }}>
                     <DropdownTrigger>
-                        <div className={`relative rounded-full ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}>
-                            <Avatar
-                                isBordered
-                                isDisabled={loading}
-                                as="button"
-                                className="transition-transform w-[27px] h-[27px]"
-                                color={unreadCount > 0 ? "default" : "primary"}
-                                name={userProfile?.username || user?.displayName || 'User'}
-                                size="sm"
-                                src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
-                            />
-                        </div>
+                        <Avatar
+                            isBordered
+                            as="button"
+                            className={`transition-transform w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
+                            color={unreadCount > 0 ? "default" : "primary"}
+                            name={userProfile?.username || user?.displayName || 'User'}
+                            size="sm"
+                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                        />
                     </DropdownTrigger>
                     {user ? (
                         <DropdownMenu aria-label="Profile Actions" variant="flat">

@@ -7,6 +7,7 @@ export async function getHomeData() {
     const shuffledServers = [...servers].sort(() => Math.random() - 0.5);
     
     for (const server of shuffledServers) {
+        if (!server.url) continue; // skip servers without a base URL (e.g. Aniflix embed-only servers)
         const url = `${server.url}/api/v2/hianime/home`;
         
         try {
@@ -81,6 +82,7 @@ export async function getSchedule(date) {
     const shuffledServers = [...servers].sort(() => Math.random() - 0.5);
     
     for (const server of shuffledServers) {
+        if (!server.url) continue; // skip servers without a base URL
         const url = `${server.url}/api/v2/hianime/schedule?date=${date}`;
         
         try {

@@ -12,7 +12,7 @@ import {
   TextTrack,
 } from "@vidstack/react";
 import { useRouter } from "next/navigation";
-import VideoProgressSave from '../../../utils/VideoProgressSave';
+import useVideoProgressSave from '../../../utils/VideoProgressSave';
 import { VideoLayout } from "./components/layouts/video-layout";
 import { DefaultKeyboardDisplay } from '@vidstack/react/player/layouts/default';
 import '@vidstack/react/player/styles/default/keyboard.css';
@@ -31,7 +31,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   const { selectedServer } = useServerConfig();
   const { epId, provider, epNum, subtype } = nowPlaying;
   const { previousep, currentep, nextep } = groupedEp || {};
-  const [getVideoProgress, UpdateVideoProgress] = VideoProgressSave();
+  const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
   const router = useRouter();
 
   const playerRef = useRef(null);

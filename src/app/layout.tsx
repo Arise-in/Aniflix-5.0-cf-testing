@@ -23,6 +23,10 @@ const APP_NAME = "Arise";
 const APP_DEFAULT_TITLE = "Arise - Watch Anime Online";
 const APP_DESCRIPTION = "Discover a world of anime without interruptions on Arise! Watch your favorite series for free, with no ads to disrupt your viewing experience. Join now and immerse yourself in the captivating stories and vibrant characters that Arise has to offer!";
 
+export const viewport = {
+  themeColor: '#674795',
+};
+
 export const metadata = {
   metadataBase: new URL('https://arise.aniflix.in'),
   applicationName: APP_NAME,
@@ -81,11 +85,10 @@ export const metadata = {
       description: APP_DESCRIPTION,
       images: ["/api/og?title=Arise&description=Watch+Anime+Online+without+Interruptions"],
     },
-    themeColor: "#674795",
-    other: {
-      "msapplication-TileColor": "#674795",
-      "theme-color": "#674795",
-    },
+      other: {
+        "msapplication-TileColor": "#674795",
+        "theme-color": "#674795",
+      },
     icons: {
     icon: [
       { url: '/ios/32.png', sizes: '32x32', type: 'image/png' },

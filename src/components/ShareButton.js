@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Share2 } from 'lucide-react';
 import ShareMenu from './ShareMenu';
 
-const ShareButton = ({ animeData, episodeData = null, className = "" }) => {
+const ShareButton = ({ animeData, episodeData = null, className = "", showLabel = false }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
@@ -17,7 +17,11 @@ const ShareButton = ({ animeData, episodeData = null, className = "" }) => {
         className={className || "p-2 hover:bg-white/10 rounded-full transition-colors text-white/70 hover:text-white"}
         title="Share"
       >
-        <Share2 size={20} />
+        {showLabel ? (
+            <span className="flex items-center gap-1.5"><Share2 size={15} /><span>Share</span></span>
+          ) : (
+            <Share2 size={20} />
+          )}
       </button>
 
       <ShareMenu 

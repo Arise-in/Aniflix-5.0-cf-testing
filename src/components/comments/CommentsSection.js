@@ -6,9 +6,9 @@ import Image from 'next/image';
 import { toast } from 'sonner';
 import Link from 'next/link';
 
-const CommentItem = ({ 
-  comment, 
-  isReply = false, 
+const CommentItem = ({
+  comment,
+  isReply = false,
   parentUsername = null,
   user,
   userProfile,
@@ -66,41 +66,41 @@ const CommentItem = ({
           </div>
 
           {editingId === comment.id ? (
-              <div className="mt-1">
-                <textarea
-                  value={localEditText}
-                  onChange={(e) => setLocalEditText(e.target.value)}
-                  className="w-full bg-transparent border-b border-[#3a3a3a] focus:border-[#674795] px-0 py-1 text-white text-[11px] resize-none focus:outline-none transition-colors"
-                  rows={2}
-                />
-                    <div className="flex gap-1.5 mt-1 justify-end">
-                    <button
-                      onClick={() => {
-                        setEditingId(null);
-                        setLocalEditText(comment.text);
-                      }}
-                      className="px-2.5 py-1 text-[10px] font-medium text-white hover:bg-[#3a3a3a] rounded-sm transition-colors"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (localEditText.trim()) {
-                          handleEdit(comment.id, localEditText.trim());
-                        }
-                      }}
-                      className="px-2.5 py-1 text-[10px] font-medium bg-[#674795] text-white rounded-sm hover:bg-opacity-80 transition-colors"
-                    >
-                      Save
-                    </button>
-                  </div>
+            <div className="mt-1">
+              <textarea
+                value={localEditText}
+                onChange={(e) => setLocalEditText(e.target.value)}
+                className="w-full bg-transparent border-b border-[#3a3a3a] focus:border-[#674795] px-0 py-1 text-white text-[11px] resize-none focus:outline-none transition-colors"
+                rows={2}
+              />
+              <div className="flex gap-1.5 mt-1 justify-end">
+                <button
+                  onClick={() => {
+                    setEditingId(null);
+                    setLocalEditText(comment.text);
+                  }}
+                  className="px-2.5 py-1 text-[10px] font-medium text-white hover:bg-[#3a3a3a] rounded-sm transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    if (localEditText.trim()) {
+                      handleEdit(comment.id, localEditText.trim());
+                    }
+                  }}
+                  className="px-2.5 py-1 text-[10px] font-medium bg-[#674795] text-white rounded-sm hover:bg-opacity-80 transition-colors"
+                >
+                  Save
+                </button>
               </div>
-            ) : (
+            </div>
+          ) : (
             <>
               {comment.spoiler ? (
                 <div className="mt-0.5">
                   <p className="text-gray-400 text-[11px] blur-[3px] select-none">{comment.text}</p>
-                  <button 
+                  <button
                     onClick={(e) => {
                       const textEl = e.target.previousElementSibling;
                       textEl.classList.toggle('blur-[3px]');
@@ -133,7 +133,7 @@ const CommentItem = ({
             >
               Reply
             </button>
-            
+
             <button
               onClick={() => handleLike(comment.id)}
               className={`flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-semibold rounded transition-colors ${hasLiked ? 'text-[#674795]' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
@@ -143,7 +143,7 @@ const CommentItem = ({
               </svg>
               {(comment.likes || []).length > 0 && (comment.likes || []).length}
             </button>
-            
+
             <button
               onClick={() => handleDislike(comment.id)}
               className={`flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-semibold rounded transition-colors ${hasDisliked ? 'text-red-500' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
@@ -161,139 +161,139 @@ const CommentItem = ({
                 More
               </button>
 
-                  {openMenu === comment.id && (
-                    <div className="absolute right-0 top-full mt-1 bg-[#151515] border border-white/10 rounded-sm shadow-2xl py-1 z-20 min-w-[80px]">
-                    {isOwner && (
-                      <>
-                        <button
-                            onClick={() => {
-                              setEditingId(comment.id);
-                              setLocalEditText(comment.text);
-                              setOpenMenu(null);
-                            }}
-                            className="w-full px-3 py-1.5 text-left text-[10px] text-gray-300 hover:bg-white/5"
-                          >
-                            Edit
-                          </button>
-                        <button
-                          onClick={() => {
-                            handleDelete(comment.id);
-                            setOpenMenu(null);
-                          }}
-                          className="w-full px-3 py-1.5 text-left text-[10px] text-red-500 hover:bg-white/5"
-                        >
-                          Delete
-                        </button>
-                      </>
-                    )}
-                    {!isOwner && user && (
+              {openMenu === comment.id && (
+                <div className="absolute right-0 top-full mt-1 bg-[#151515] border border-white/10 rounded-sm shadow-2xl py-1 z-20 min-w-[80px]">
+                  {isOwner && (
+                    <>
                       <button
                         onClick={() => {
-                          setReportingId(comment.id);
+                          setEditingId(comment.id);
+                          setLocalEditText(comment.text);
                           setOpenMenu(null);
                         }}
                         className="w-full px-3 py-1.5 text-left text-[10px] text-gray-300 hover:bg-white/5"
                       >
-                        Report
+                        Edit
                       </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-  
-            {reportingId === comment.id && (
-              <div className="mt-1.5 p-2 bg-[#151515] border border-white/5 rounded-sm">
-                <p className="text-[9px] text-gray-400 mb-1">Reason:</p>
-                <input
-                  type="text"
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  placeholder="Provide reason..."
-                  className="w-full bg-black/40 border border-white/10 rounded-sm px-2 py-1 text-[10px] text-white focus:outline-none focus:border-[#674795]"
-                />
-                <div className="flex gap-1.5 mt-2 justify-end">
-                  <button
-                    onClick={() => setReportingId(null)}
-                    className="px-2 py-0.5 text-[9px] font-medium text-gray-500 hover:text-white transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => handleReport(comment.id)}
-                    className="px-2 py-0.5 text-[9px] font-bold bg-red-600 text-white rounded-sm hover:bg-red-700 transition-colors"
-                  >
-                    Report
-                  </button>
-                </div>
-              </div>
-            )}
-  
-            {replyingTo === comment.id && (
-                <div className="mt-2 flex gap-2">
-                  <Image
-                    src={userProfile?.avatarURL || '/default-avatar.svg'}
-                    alt="Your avatar"
-                    width={24}
-                    height={24}
-                    className="rounded-sm bg-[#2a2a2a] w-6 h-6 object-cover flex-shrink-0"
-                  />
-                  <div className="flex-1">
-                    <textarea
-                      value={localReplyText}
-                      onChange={(e) => setLocalReplyText(e.target.value)}
-                      placeholder="Add a Reply"
-                      className="w-full bg-transparent border-b border-[#3a3a3a] focus:border-[#674795] px-0 py-1 text-white text-[11px] resize-none focus:outline-none transition-colors"
-                      rows={1}
-                      autoFocus
-                    />
-                    <div className="flex items-center justify-between mt-1">
-                      <label className="flex items-center gap-1.5 text-[9px] text-gray-500 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={localReplySpoiler}
-                          onChange={(e) => setLocalReplySpoiler(e.target.checked)}
-                          className="rounded border-gray-700 bg-transparent w-2.5 h-2.5 text-[#674795] focus:ring-0"
-                        />
-                        Spoiler?
-                      </label>
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => {
-                            setReplyingTo(null);
-                            setLocalReplyText('');
-                            setLocalReplySpoiler(false);
-                          }}
-                          className="px-2.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/5 rounded-sm transition-colors"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          onClick={() => {
-                            handleReply(isReply ? comment.parentId || comment.id : comment.id, profile.username, localReplyText, localReplySpoiler);
-                            setLocalReplyText('');
-                            setLocalReplySpoiler(false);
-                          }}
-                          disabled={!localReplyText.trim()}
-                          className="px-3 py-0.5 text-[10px] font-bold bg-[#674795] text-white rounded-sm hover:bg-opacity-80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Reply
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                      <button
+                        onClick={() => {
+                          handleDelete(comment.id);
+                          setOpenMenu(null);
+                        }}
+                        className="w-full px-3 py-1.5 text-left text-[10px] text-red-500 hover:bg-white/5"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                  {!isOwner && user && (
+                    <button
+                      onClick={() => {
+                        setReportingId(comment.id);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-3 py-1.5 text-left text-[10px] text-gray-300 hover:bg-white/5"
+                    >
+                      Report
+                    </button>
+                  )}
                 </div>
               )}
+            </div>
+          </div>
+
+          {reportingId === comment.id && (
+            <div className="mt-1.5 p-2 bg-[#151515] border border-white/5 rounded-sm">
+              <p className="text-[9px] text-gray-400 mb-1">Reason:</p>
+              <input
+                type="text"
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                placeholder="Provide reason..."
+                className="w-full bg-black/40 border border-white/10 rounded-sm px-2 py-1 text-[10px] text-white focus:outline-none focus:border-[#674795]"
+              />
+              <div className="flex gap-1.5 mt-2 justify-end">
+                <button
+                  onClick={() => setReportingId(null)}
+                  className="px-2 py-0.5 text-[9px] font-medium text-gray-500 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => handleReport(comment.id)}
+                  className="px-2 py-0.5 text-[9px] font-bold bg-red-600 text-white rounded-sm hover:bg-red-700 transition-colors"
+                >
+                  Report
+                </button>
+              </div>
+            </div>
+          )}
+
+          {replyingTo === comment.id && (
+            <div className="mt-2 flex gap-2">
+              <Image
+                src={userProfile?.avatarURL || '/default-avatar.svg'}
+                alt="Your avatar"
+                width={24}
+                height={24}
+                className="rounded-sm bg-[#2a2a2a] w-6 h-6 object-cover flex-shrink-0"
+              />
+              <div className="flex-1">
+                <textarea
+                  value={localReplyText}
+                  onChange={(e) => setLocalReplyText(e.target.value)}
+                  placeholder="Add a Reply"
+                  className="w-full bg-transparent border-b border-[#3a3a3a] focus:border-[#674795] px-0 py-1 text-white text-[11px] resize-none focus:outline-none transition-colors"
+                  rows={1}
+                  autoFocus
+                />
+                <div className="flex items-center justify-between mt-1">
+                  <label className="flex items-center gap-1.5 text-[9px] text-gray-500 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={localReplySpoiler}
+                      onChange={(e) => setLocalReplySpoiler(e.target.checked)}
+                      className="rounded border-gray-700 bg-transparent w-2.5 h-2.5 text-[#674795] focus:ring-0"
+                    />
+                    Spoiler?
+                  </label>
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => {
+                        setReplyingTo(null);
+                        setLocalReplyText('');
+                        setLocalReplySpoiler(false);
+                      }}
+                      className="px-2.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/5 rounded-sm transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => {
+                        handleReply(isReply ? comment.parentId || comment.id : comment.id, profile.username, localReplyText, localReplySpoiler);
+                        setLocalReplyText('');
+                        setLocalReplySpoiler(false);
+                      }}
+                      disabled={!localReplyText.trim()}
+                      className="px-3 py-0.5 text-[10px] font-bold bg-[#674795] text-white rounded-sm hover:bg-opacity-80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Reply
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {!isReply && replyCount > 0 && (
             <button
               onClick={() => loadReplies(comment.id)}
               className="flex items-center gap-1 mt-1 text-[10px] font-bold text-[#674795] hover:underline"
             >
-              <svg 
-                className={`w-2.5 h-2.5 transition-transform ${expandedReplies[comment.id] ? 'rotate-180' : ''}`} 
-                fill="none" 
-                viewBox="0 0 24 24" 
+              <svg
+                className={`w-2.5 h-2.5 transition-transform ${expandedReplies[comment.id] ? 'rotate-180' : ''}`}
+                fill="none"
+                viewBox="0 0 24 24"
                 stroke="currentColor"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
@@ -305,10 +305,10 @@ const CommentItem = ({
           {expandedReplies[comment.id] && replies[comment.id] && (
             <div className="mt-1">
               {replies[comment.id].map((reply) => (
-                <CommentItem 
-                  key={reply.id} 
-                  comment={reply} 
-                  isReply 
+                <CommentItem
+                  key={reply.id}
+                  comment={reply}
+                  isReply
                   parentUsername={profile.username}
                   user={user}
                   userProfile={userProfile}
@@ -343,7 +343,7 @@ const CommentItem = ({
   );
 };
 
-export function CommentsSection({ animeId, animeTitle, animePoster }) {
+export function CommentsSection({ animeId, animeTitle, animePoster, epNum }) {
   const { user, userProfile } = useAuth();
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
@@ -361,6 +361,14 @@ export function CommentsSection({ animeId, animeTitle, animePoster }) {
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [userProfiles, setUserProfiles] = useState({});
   const textareaRef = useRef(null);
+  const sortRef = useRef(null);
+
+  // Close sort dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => { if (sortRef.current && !sortRef.current.contains(e.target)) setShowSortDropdown(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   useEffect(() => {
     if (!animeId) return;
@@ -377,14 +385,14 @@ export function CommentsSection({ animeId, animeTitle, animePoster }) {
     const fetchUserProfiles = async () => {
       const uids = [...new Set(comments.map(c => c.uid))];
       const profiles = {};
-      
+
       for (const uid of uids) {
         if (!userProfiles[uid]) {
           const profile = await firestoreService.getUserProfile(uid);
           if (profile) profiles[uid] = profile;
         }
       }
-      
+
       setUserProfiles(prev => ({ ...prev, ...profiles }));
     };
 
@@ -443,7 +451,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster }) {
       });
       setReplyingTo(null);
       toast.success('Reply posted!');
-      
+
       const repliesData = await firestoreService.getReplies(animeId, parentId);
       setReplies(prev => ({ ...prev, [parentId]: repliesData }));
       setExpandedReplies(prev => ({ ...prev, [parentId]: true }));
@@ -583,94 +591,105 @@ export function CommentsSection({ animeId, animeTitle, animePoster }) {
   };
 
   return (
-    <div className="bg-black rounded-sm w-full overflow-x-hidden">
+    <div className="bg-transparent w-full overflow-x-hidden pt-2">
+
+      {/* ── Header: count + EP pill + Sort by ── */}
       <div className="flex items-center justify-between mb-4">
+        <h3 className="text-[15px] sm:text-[16px] font-bold text-white">{comments.length} Comments</h3>
+
         <div className="flex items-center gap-2">
-          <div className="w-1 h-6 bg-white rounded-none"></div>
-          <h3 className="text-lg font-bold text-white uppercase tracking-tight">{comments.length} Comments</h3>
-        </div>
-        
-        <div className="relative">
-          <button
-            onClick={() => setShowSortDropdown(!showSortDropdown)}
-            className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-white"
-          >
-            {sortBy === 'latest' ? 'Latest' : 'Top'}
-            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          
-          {showSortDropdown && (
-            <div className="absolute right-0 top-full mt-1 bg-[#151515] border border-white/10 rounded-sm shadow-2xl py-1 z-20 min-w-[100px]">
-              <button
-                onClick={() => {
-                  setSortBy('latest');
-                  setShowSortDropdown(false);
-                }}
-                className={`w-full px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wider ${sortBy === 'latest' ? 'text-primary bg-white/5' : 'text-gray-400 hover:bg-white/5'}`}
-              >
-                Latest
-              </button>
-              <button
-                onClick={() => {
-                  setSortBy('top');
-                  setShowSortDropdown(false);
-                }}
-                className={`w-full px-4 py-2 text-left text-[10px] font-bold uppercase tracking-wider ${sortBy === 'top' ? 'text-primary bg-white/5' : 'text-gray-400 hover:bg-white/5'}`}
-              >
-                Top
-              </button>
+          {/* EP filter pill */}
+          {epNum && (
+            <div className="flex items-center h-[34px] px-4 rounded-xl bg-[#222] border border-white/5 text-[13px] font-bold text-white/80 shadow-sm">
+              EP {epNum}
             </div>
           )}
+
+          {/* Sort by */}
+          <div className="relative" ref={sortRef}>
+            <button
+              onClick={() => setShowSortDropdown(s => !s)}
+              className="flex items-center gap-1.5 h-[34px] px-3.5 rounded-xl bg-[#222] border border-white/5 text-[13px] font-bold text-white/90 hover:bg-[#2a2a2a] transition-all shadow-sm"
+            >
+              {/* filter icon */}
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[14px] h-[14px]">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+              Sort by
+            </button>
+            {showSortDropdown && (
+              <div className="absolute right-0 top-[calc(100%+6px)] bg-[#161616] border border-white/10 rounded-xl shadow-2xl py-1.5 z-30 min-w-[140px]">
+                {['latest', 'top'].map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => { setSortBy(opt); setShowSortDropdown(false); }}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-[14px] font-semibold transition-colors ${sortBy === opt ? 'text-white' : 'text-white/50 hover:text-white hover:bg-white/5'}`}
+                  >
+                    <span className={`w-[14px] h-[14px] rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${sortBy === opt ? 'border-white bg-[#222]' : 'border-white/30 bg-transparent'}`}>
+                      {sortBy === opt && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                    </span>
+                    {opt === 'latest' ? 'Latest' : 'Top'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-  
-      <div className="flex gap-3 mb-6">
-        <Image
-          src={userProfile?.avatarURL || '/default-avatar.svg'}
-          alt="Your avatar"
-          width={32}
-          height={32}
-          className="rounded-sm bg-[#2a2a2a] w-8 h-8 object-cover flex-shrink-0"
-        />
-        <form onSubmit={handleSubmitComment} className="flex-1">
-          <textarea
-            ref={textareaRef}
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-            placeholder="What is your rating for this episode?"
-            className="w-full bg-transparent border-b border-[#3a3a3a] focus:border-[#674795] px-0 py-1.5 text-white text-sm resize-none focus:outline-none transition-colors"
-            rows={1}
-            onFocus={(e) => e.target.rows = 2}
+
+      {/* ── Comment input ── */}
+      <div className="flex gap-3 mb-8">
+        <div className="w-10 h-10 rounded-full bg-[#1e1e1e] overflow-hidden flex-shrink-0 border border-white/5 mt-0.5">
+          <Image
+            src={userProfile?.avatarURL || '/default-avatar.svg'}
+            alt="Your avatar"
+            width={40}
+            height={40}
+            className="w-full h-full object-cover"
           />
-          <div className="flex items-center justify-between mt-2">
-            <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isSpoiler}
-                onChange={(e) => setIsSpoiler(e.target.checked)}
-                className="rounded border-gray-600 bg-transparent w-3 h-3 text-[#674795] focus:ring-0"
-              />
-              Spoil?
-            </label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  setNewComment('');
-                  setIsSpoiler(false);
-                }}
-                className="px-3 py-1 text-xs font-medium text-white hover:bg-[#3a3a3a] rounded-sm transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !newComment.trim()}
-                className="px-4 py-1 text-xs font-bold bg-[#674795] text-white rounded-sm hover:bg-opacity-80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {submitting ? 'Posting...' : 'Add'}
-              </button>
+        </div>
+        <form onSubmit={handleSubmitComment} className="flex-1">
+          <div className="bg-[#1e1e1e] rounded-[16px] px-4 py-3 border border-white/5 shadow-sm transition-all focus-within:ring-1 focus-within:ring-white/20">
+            <textarea
+              ref={textareaRef}
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="What do you think about the story progression?"
+              className="w-full bg-transparent text-white text-[14px] font-medium resize-none focus:outline-none leading-relaxed placeholder:text-white/40 placeholder:font-semibold"
+              rows={1}
+              style={{ minHeight: '44px' }}
+            />
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-white/50 cursor-pointer hover:text-white/80 transition-colors select-none">
+                <input
+                  type="checkbox"
+                  checked={isSpoiler}
+                  onChange={(e) => setIsSpoiler(e.target.checked)}
+                  className="rounded-[4px] border-white/20 bg-black/20 w-[14px] h-[14px] text-white focus:ring-0 checked:bg-white checked:border-white"
+                />
+                Spoiler
+              </label>
+
+              <div className="flex items-center gap-3">
+                {/* image icon placeholder */}
+                <button type="button" className="w-[34px] h-[34px] flex items-center justify-center text-white/40 hover:text-white/80 hover:bg-white/5 transition-colors rounded-full">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[18px] h-[18px]">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </svg>
+                </button>
+                {/* submit */}
+                <button
+                  type="submit"
+                  disabled={submitting || !newComment.trim()}
+                  className="w-[34px] h-[34px] flex items-center justify-center bg-white text-black rounded-full transition-all disabled:opacity-50 hover:scale-105 active:scale-95 shadow-md"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[20px] h-[20px]">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </form>

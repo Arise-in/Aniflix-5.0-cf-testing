@@ -1,7 +1,7 @@
 "use client"
 import { useState, useEffect } from "react";
 
-function VideoProgressSave() {
+function useVideoProgressSave() {
   const [settings, setSettings] = useState({});
 
   useEffect(() => {
@@ -31,4 +31,4 @@ function VideoProgressSave() {
   return [getVideoProgress, UpdateVideoProgress];
 }
 
-export default VideoProgressSave;
+export default useVideoProgressSave;
