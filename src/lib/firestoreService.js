@@ -146,29 +146,53 @@ export const firestoreService = {
   async markAnimeStatus(uid, animeId, status, animeData = {}) {
     const statusRef = doc(db, 'users', uid, 'animeStatus', String(animeId));
     const userRef = doc(db, 'users', uid);
-    
+    const animeRef = doc(db, 'anime', String(animeId));
+
     const existingSnap = await getDoc(statusRef);
     const oldStatus = existingSnap.exists() ? existingSnap.data().status : null;
-    
+
     if (oldStatus && oldStatus !== status) {
-      await updateDoc(userRef, {
-        [`stats.${oldStatus}Count`]: increment(-1)
-      });
+      await updateDoc(userRef, { [`stats.${oldStatus}Count`]: increment(-1) });
     }
-    
+
     await setDoc(statusRef, {
       animeId: String(animeId),
       status,
       updatedAt: serverTimestamp(),
       ...animeData
     });
-    
+
     if (oldStatus !== status) {
-      await updateDoc(userRef, {
-        [`stats.${status}Count`]: increment(1)
-      });
+      await updateDoc(userRef, { [`stats.${status}Count`]: increment(1) });
     }
-    
+
+    // Maintain collectionCount on anime doc (increment on first add, decrement on remove)
+    try {
+      if (!oldStatus && status) {
+        await setDoc(animeRef, { collectionCount: increment(1) }, { merge: true });
+      }
+    } catch {}
+
+    return true;
+  },
+
+  async removeAnimeStatus(uid, animeId) {
+    const statusRef = doc(db, 'users', uid, 'animeStatus', String(animeId));
+    const userRef = doc(db, 'users', uid);
+    const animeRef = doc(db, 'anime', String(animeId));
+
+    const existingSnap = await getDoc(statusRef);
+    if (!existingSnap.exists()) return true;
+
+    const oldStatus = existingSnap.data().status;
+    await deleteDoc(statusRef);
+
+    if (oldStatus) {
+      await updateDoc(userRef, { [`stats.${oldStatus}Count`]: increment(-1) });
+      try {
+        await setDoc(animeRef, { collectionCount: increment(-1) }, { merge: true });
+      } catch {}
+    }
     return true;
   },
 
@@ -821,13 +845,80 @@ export const firestoreService = {
 
   async getAnimeListCount(animeId) {
     try {
-      const { collectionGroup } = await import('firebase/firestore');
-      const statusRef = collectionGroup(db, 'animeStatus');
-      const q = query(statusRef, where('animeId', '==', String(animeId)));
-      const snap = await getDocs(q);
-      return snap.size;
+      const animeRef = doc(db, 'anime', String(animeId));
+      const snap = await getDoc(animeRef);
+      if (snap.exists()) return snap.data().collectionCount || 0;
+      return 0;
     } catch (e) {
       return 0;
+    }
+  },
+
+  // ── Anime stats (views, likes, collections) realtime ──────────────────────
+
+  subscribeToAnimeStats(animeId, callback) {
+    const animeRef = doc(db, 'anime', String(animeId));
+    return onSnapshot(animeRef, (snap) => {
+      if (snap.exists()) {
+        const d = snap.data();
+        callback({ views: d.viewCount || 0, likes: d.likeCount || 0, collections: d.collectionCount || 0 });
+      } else {
+        callback({ views: 0, likes: 0, collections: 0 });
+      }
+    }, () => callback({ views: 0, likes: 0, collections: 0 }));
+  },
+
+  async trackEpisodeView(animeId, epNum, uid) {
+    try {
+      const animeRef = doc(db, 'anime', String(animeId));
+      const epKey = `ep_${epNum}_views`;
+      await setDoc(animeRef, {
+        viewCount: increment(1),
+        [epKey]: increment(1),
+        lastWatchedAt: serverTimestamp(),
+      }, { merge: true });
+
+      // Per-user dedup: track that this user viewed this episode (once per session)
+      if (uid) {
+        const viewRef = doc(db, 'anime', String(animeId), 'episodeViews', `${uid}_${epNum}`);
+        const existing = await getDoc(viewRef);
+        if (!existing.exists()) {
+          await setDoc(viewRef, { uid, epNum, viewedAt: serverTimestamp() });
+        }
+      }
+    } catch (e) {
+      // non-blocking
+    }
+  },
+
+  async toggleAnimeLike(animeId, uid) {
+    if (!uid) return { liked: false };
+    try {
+      const likeRef = doc(db, 'anime', String(animeId), 'likes', uid);
+      const animeRef = doc(db, 'anime', String(animeId));
+      const snap = await getDoc(likeRef);
+      if (snap.exists()) {
+        await deleteDoc(likeRef);
+        await setDoc(animeRef, { likeCount: increment(-1) }, { merge: true });
+        return { liked: false };
+      } else {
+        await setDoc(likeRef, { uid, likedAt: serverTimestamp() });
+        await setDoc(animeRef, { likeCount: increment(1) }, { merge: true });
+        return { liked: true };
+      }
+    } catch (e) {
+      return { liked: false };
+    }
+  },
+
+  async getUserAnimeLiked(animeId, uid) {
+    if (!uid) return false;
+    try {
+      const likeRef = doc(db, 'anime', String(animeId), 'likes', uid);
+      const snap = await getDoc(likeRef);
+      return snap.exists();
+    } catch {
+      return false;
     }
   },
 

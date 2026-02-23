@@ -16,6 +16,29 @@ import { redis } from '@/lib/rediscache';
 import { getRandomServer } from '@/utils/serverConfig'
 import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
 
+// Fetch AniZip episode metadata with Redis cache (24h TTL)
+async function getAnizipEpisodes(anilistId) {
+  if (!anilistId) return [];
+  const cacheKey = `anizip:${anilistId}`;
+  try {
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
+    }
+    const url = `https://api.ani.zip/mappings?anilist_id=${anilistId}`;
+    const resp = await fetch(url, { next: { revalidate: 86400 } });
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    const episodes = json.episodes ? Object.values(json.episodes) : [];
+    if (redis && episodes.length > 0) {
+      await redis.set(cacheKey, JSON.stringify(episodes), "EX", 60 * 60 * 24);
+    }
+    return episodes;
+  } catch {
+    return [];
+  }
+}
+
 
 async function resolveAnilistId(slug) {
   const baseUrl = getRandomServer().url;
@@ -102,12 +125,20 @@ async function AnimeWatch({ params, searchParams }) {
   const epId = searchParams.epid;
   const subdub = searchParams.type;
   
-  const data = await getInfo(id);
-  const aniId = data?.id || id;
-  // savedep is now handled client-side via localStorage in the player
+  // Fetch AniList info and AniZip episodes in parallel
+  const [data, anizipEpisodes] = await Promise.all([
+    getInfo(id),
+    getAnizipEpisodes(id),
+  ]);
+
+  // Find current episode from AniZip immediately (server-side)
+  const currentAnizipEp = anizipEpisodes.find(
+    (e) => String(e.episode || e.number) === String(epNum)
+  );
+  const initialEpTitle = currentAnizipEp?.title?.en || currentAnizipEp?.title?.['x-jat'] || null;
+  const initialEpDesc = currentAnizipEp?.overview || currentAnizipEp?.description || currentAnizipEp?.summary || null;
+
   const savedep = null;
-  // console.log(savedep)
-  // console.log(data)
 
     return (
       <>
@@ -129,6 +160,8 @@ async function AnimeWatch({ params, searchParams }) {
                     session={session}
                     animeId={id}
                     provider={provider}
+                    initialEpTitle={initialEpTitle}
+                    initialEpDesc={initialEpDesc}
                   />
                 </div>
             </div>

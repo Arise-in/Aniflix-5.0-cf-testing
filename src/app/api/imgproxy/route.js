@@ -1,0 +1,45 @@
+import { NextResponse } from "next/server";
+
+// Allowed domains for security
+const ALLOWED_HOSTS = [
+  "s4.anilist.co",
+  "artworks.thetvdb.com",
+  "media.kitsu.io",
+  "image.tmdb.org",
+  "cdn.noitatnemucod.net",
+  "img.flawlessfiles.com",
+  "lh3.googleusercontent.com",
+  "firebasestorage.googleapis.com",
+  "cdn.myanimelist.net",
+];
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const url = searchParams.get("url");
+
+  if (!url) return new NextResponse("Missing url", { status: 400 });
+
+  try {
+    const parsed = new URL(url);
+    if (!ALLOWED_HOSTS.includes(parsed.hostname)) {
+      return new NextResponse("Forbidden host", { status: 403 });
+    }
+
+    const res = await fetch(url, { next: { revalidate: 86400 } });
+    if (!res.ok) return new NextResponse("Upstream error", { status: res.status });
+
+    const buffer = await res.arrayBuffer();
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+
+    return new NextResponse(buffer, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=86400, immutable",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  } catch {
+    return new NextResponse("Proxy error", { status: 500 });
+  }
+}

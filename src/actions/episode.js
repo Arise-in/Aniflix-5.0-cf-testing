@@ -256,7 +256,24 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     refreshTriggered: false
   };
 
+  // Redis cache key — stable across servers since it's content-based
+  const cacheKey = `episodes:${id}`;
+  const cacheTTL = status ? 60 * 15 : 60 * 60 * 6; // 15min if airing, 6h if finished
+
   try {
+    // Return cached result unless refresh is forced
+    if (!refresh && redis) {
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.episodes?.length > 0) {
+            return { episodes: parsed.episodes, debugLogs: { ...debugLogs, cached: true } };
+          }
+        }
+      } catch {}
+    }
+
     let selectedServer;
     let baseUrl;
     
@@ -294,19 +311,22 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     const tmdbInfo = await getTMDBAnimeInfo(title);
     if (tmdbInfo) {
       debugLogs.tmdbId = tmdbInfo.tmdbId;
-      // We don't fetch all metadata here anymore if it's too many episodes
-      // but we prepare the map for the frontend
     }
 
     if (anizipData && anizipData.length > 0) {
       try {
-        // We pass a smaller slice of misses to CombineEpisodeMeta to prevent heavy initial load
-        // Only fetch TMDB metadata for the first 100 episodes initially
         const initialRange = zoroEpisodes.slice(0, 100).map(e => e.number);
         episodes = await CombineEpisodeMeta(episodes, anizipData, title, debugLogs, initialRange, tmdbInfo?.tmdbId);
       } catch (metaErr) {
         console.error("[META MERGE ERROR]", metaErr);
       }
+    }
+
+    // Cache the result
+    if (redis && episodes.length > 0) {
+      try {
+        await redis.set(cacheKey, JSON.stringify({ episodes }), "EX", cacheTTL);
+      } catch {}
     }
 
     return { episodes, debugLogs };

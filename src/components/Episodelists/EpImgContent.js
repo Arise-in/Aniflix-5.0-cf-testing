@@ -11,7 +11,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
 
     return (
       <Link
-        href={`/anime/watch/${data?.id}/${episode?.number}?host=${defaultProvider.toUpperCase()}&type=${subtype}&epid=${episode?.id || episode?.episodeId}`}
+          href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || "").toUpperCase()}&type=${subtype}&epid=${episode?.id || episode?.episodeId}`}
         key={episode?.id || episode?.episodeId}
         className={`relative flex flex-row items-center transition-all duration-300 ease-out hover:scale-[0.985] rounded-lg my-[5px] ${episode?.isFiller === true ? 'bg-amber-900/30' : 'bg-[#18181b] hover:bg-[#27272c]'} ${episode.number === parseInt(epnum) ? 'scale-[0.99] ring-1 opacity-60 hover:bg-[#18181b] pointer-events-none hover:shadow-lg ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
       >
