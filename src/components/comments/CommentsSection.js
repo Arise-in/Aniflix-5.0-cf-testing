@@ -121,40 +121,40 @@ const CommentItem = ({
               </button>
             </div>
           </div>
-          ) : (
-            <div className="mt-1">
-              {comment.spoiler ? (
-                <div className="mt-1">
-                  <p className={`text-white/70 text-[13px] leading-relaxed transition-all duration-200 ${spoilerRevealed ? '' : 'blur-sm select-none'}`}>
-                    {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
-                    {comment.text}
-                  </p>
-                  <button
-                    onClick={() => setSpoilerRevealed(v => !v)}
-                    className="mt-1 text-[11px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
-                  >
-                    {spoilerRevealed ? '▲ Hide Spoiler' : '⚠ Show Spoiler'}
-                  </button>
-                </div>
-              ) : (
-                <p className="text-white/75 text-[13px] leading-relaxed break-words">
+        ) : (
+          <div className="mt-1">
+            {comment.spoiler ? (
+              <div className="mt-1">
+                <p className={`text-white/70 text-[13px] leading-relaxed transition-all duration-200 ${spoilerRevealed ? '' : 'blur-sm select-none'}`}>
                   {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
                   {comment.text}
                 </p>
-              )}
-              {/* GIF render */}
-              {comment.gifUrl && (
-                <div className="mt-2 rounded-xl overflow-hidden max-w-[240px]">
-                  <img
-                    src={comment.gifUrl}
-                    alt="GIF"
-                    className="w-full h-auto block rounded-xl"
-                    loading="lazy"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+                <button
+                  onClick={() => setSpoilerRevealed(v => !v)}
+                  className="mt-1 text-[11px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
+                >
+                  {spoilerRevealed ? '▲ Hide Spoiler' : '⚠ Show Spoiler'}
+                </button>
+              </div>
+            ) : (
+              <p className="text-white/75 text-[13px] leading-relaxed break-words">
+                {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
+                {comment.text}
+              </p>
+            )}
+            {/* GIF render */}
+            {comment.gifUrl && (
+              <div className="mt-2 rounded-xl overflow-hidden max-w-[240px]">
+                <img
+                  src={comment.gifUrl}
+                  alt="GIF"
+                  className="w-full h-auto block rounded-xl"
+                  loading="lazy"
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Action row */}
         <div className="flex items-center gap-0.5 mt-2.5 flex-wrap">
@@ -203,14 +203,14 @@ const CommentItem = ({
                       onClick={() => { setEditingId(comment.id); setLocalEditText(comment.text); setOpenMenu(null); }}
                       className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/70 hover:text-white hover:bg-white/5 transition-colors"
                     >
-                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                       Edit
                     </button>
                     <button
                       onClick={() => { handleDelete(comment.id); setOpenMenu(null); }}
                       className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-red-400 hover:bg-red-500/10 transition-colors"
                     >
-                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2"/></svg>
+                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2" /></svg>
                       Delete
                     </button>
                   </>
@@ -220,7 +220,7 @@ const CommentItem = ({
                     onClick={() => { setReportingId(comment.id); setOpenMenu(null); }}
                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/70 hover:text-white hover:bg-white/5 transition-colors"
                   >
-                    <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                    <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
                     Report
                   </button>
                 )}
@@ -347,11 +347,11 @@ const CommentItem = ({
               />
             ))}
           </div>
-          )}
-        </div>
+        )}
       </div>
-    );
-  };
+    </div>
+  );
+};
 
 /* ─── Main section ─── */
 export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabled = true, onCountChange }) {
@@ -566,7 +566,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
 
       {/* ── Comment input ── */}
       <div className="flex gap-3 mb-8">
-          <div className="w-[38px] h-[38px] rounded-full bg-[#1e1e1e] overflow-hidden flex-shrink-0 mt-0.5">
+        <div className="w-[38px] h-[38px] rounded-full bg-[#1e1e1e] overflow-hidden flex-shrink-0 mt-0.5">
           <Image
             src={userProfile?.avatarURL || '/default-avatar.svg'}
             alt="Your avatar"
@@ -576,7 +576,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
           />
         </div>
         <form onSubmit={handleSubmitComment} className="flex-1">
-            <div className="bg-[#1a1a1a] rounded-2xl px-4 py-3 transition-all focus-within:bg-[#1e1e1e]">
+          <div className="bg-[#1a1a1a] rounded-2xl px-4 py-3 transition-all focus-within:bg-[#1e1e1e]">
             <textarea
               ref={textareaRef}
               value={newComment}
@@ -623,8 +623,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                   className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all border ${selectedGif ? 'text-[#a374d5] border-[#674795]/50 bg-[#674795]/10' : 'text-white/40 border-white/10 hover:text-white/70 hover:border-white/20 hover:bg-white/5'}`}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[13px] h-[13px]">
-                    <rect x="2" y="6" width="20" height="12" rx="3"/>
-                    <path d="M10 10v4m4-4v4m-4-2h2.5M16 10v4"/>
+                    <rect x="2" y="6" width="20" height="12" rx="3" />
+                    <path d="M10 10v4m4-4v4m-4-2h2.5M16 10v4" />
                   </svg>
                   GIF
                 </button>
@@ -672,10 +672,9 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
             </svg>
           </div>
           <p className="text-white/30 text-[14px] font-medium">No comments yet</p>
-            <p className="text-white/20 text-[12px] mt-1">Be the first to share your thoughts!</p>
-          </div>
-        )}
-      </div>
+          <p className="text-white/20 text-[12px] mt-1">Be the first to share your thoughts!</p>
+        </div>
+      )}
 
       {/* ── GIF Picker modal ── */}
       {showGifPicker && (
@@ -689,3 +688,4 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
     </div>
   );
 }
+
