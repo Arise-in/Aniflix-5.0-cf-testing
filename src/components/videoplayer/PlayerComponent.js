@@ -22,8 +22,11 @@ const PLAYER_TIPS = [
 // ── Server buffer: holds prefetched embed URLs per server ──────────────────────
 // Shape: { Filemoon: { available: true, embedUrl: '...' }, Cloudio: { available: false }, ... }
 const _serverBuffer = {};
+// Anikai buffer: { `${animeId}:${epNum}`: { available, src, downloadUrl, resolution } }
+const _anikaiBuffer = {};
 // Per-(animeId+epNum) prefetch promise — avoid duplicate fetches
 const _prefetchPromises = {};
+const _anikaiPrefetchPromises = {};
 
 function getPrefetchKey(animeId, epNum) {
     return `${animeId}:${epNum}`;
@@ -75,6 +78,45 @@ function getBufferedEmbed(animeId, epNum, serverName) {
     const entry = buf[serverName];
     if (!entry?.available) return null;
     return entry.embedUrl || null;
+}
+
+/**
+ * Fire-and-forget prefetch for AnimePahe (Anikai/Beru).
+ * Fills _anikaiBuffer[key] when resolved.
+ */
+function prefetchAnikai(titles, epNum, animeId) {
+    const key = getPrefetchKey(animeId, epNum);
+    if (_anikaiPrefetchPromises[key]) return _anikaiPrefetchPromises[key];
+
+    const params = new URLSearchParams();
+    titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+    params.set('ep', String(epNum));
+
+    const promise = fetch(`/api/anikai/prefetch?${params.toString()}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(json => {
+            if (json?.available && json?.src) {
+                _anikaiBuffer[key] = { available: true, src: json.src, downloadUrl: json.downloadUrl || null, resolution: json.resolution || '720', isDub: json.isDub ?? false };
+                console.log(`[PlayerComponent][Anikai] ✓ ep${epNum} available → ${json.src.slice(0, 60)}...`);
+            } else {
+                _anikaiBuffer[key] = { available: false };
+                console.log(`[PlayerComponent][Anikai] ✗ ep${epNum} not available`);
+            }
+            return json;
+        })
+        .catch(e => {
+            console.error('[PlayerComponent][Anikai] prefetch error:', e);
+            _anikaiBuffer[key] = { available: false };
+            return null;
+        });
+
+    _anikaiPrefetchPromises[key] = promise;
+    return promise;
+}
+
+function getBufferedAnikai(animeId, epNum) {
+    const key = getPrefetchKey(animeId, epNum);
+    return _anikaiBuffer[key] || null;
 }
 
 function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, savedep }) {
@@ -168,6 +210,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
         console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
 
+        // Fire Anikai prefetch in parallel (fire-and-forget)
+        prefetchAnikai(titles, parseInt(epNum), id);
+
         prefetchAllServers(titles, parseInt(epNum), id).then(json => {
             // Guard stale responses (user navigated away)
             if (prefetchKeyRef.current !== key) return;
@@ -224,12 +269,13 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
-            if (!id || (!resolvedEpId && selectedServer?.type !== 'aniflix')) {
+            if (!id || (!resolvedEpId && selectedServer?.type !== 'aniflix' && selectedServer?.type !== 'anikai')) {
                 setLoading(true);
                 return;
             }
 
             const isAniflixServer = selectedServer?.type === 'aniflix';
+            const isAnikaiServer = selectedServer?.type === 'anikai';
             const serverName = selectedServer?.name || null;
 
             // ── Early-exit: buffer already loaded this server+ep, nothing to do ──
@@ -259,6 +305,68 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         : 'sub';
 
             console.log(`[PlayerComponent] Resolving source — server=${serverName} isAniflix=${isAniflixServer} lang=${language} ep=${epNum}`);
+
+            // ── Anikai (AnimePahe/Beru) path ──────────────────────────────────────
+            if (isAnikaiServer) {
+                setPlayerMode('zoro'); // uses the same Vidstack HLS player
+
+                // Check buffer first (instant)
+                const buffered = getBufferedAnikai(id, epNum);
+                if (buffered?.available && buffered?.src) {
+                    console.log(`[PlayerComponent] ⚡ Anikai buffer HIT ep${epNum}`);
+                    const proxiedSrc = buffered.src; // already proxied by API route
+                    setSrc(proxiedSrc);
+                    setSubtitles([]);
+                    setThumbnails([]);
+                    setSkipTimes([]);
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            download: buffered.downloadUrl || null,
+                            skiptimes: [],
+                            epId: epId || null,
+                            provider: provider || null,
+                            epNum: epNum || null,
+                            subtype: buffered.isDub ? 'dub' : 'sub',
+                            src: proxiedSrc,
+                            isAniflix: false,
+                            isAnikai: true,
+                        },
+                    });
+                    setLoading(false);
+                    return;
+                }
+
+                // Await in-flight prefetch
+                const key = getPrefetchKey(id, epNum);
+                const json = await (_anikaiPrefetchPromises[key] || Promise.resolve(null));
+                const nowBuffered = getBufferedAnikai(id, epNum);
+                if (nowBuffered?.available && nowBuffered?.src) {
+                    console.log(`[PlayerComponent] ⚡ Anikai buffer HIT (post-await) ep${epNum}`);
+                    setSrc(nowBuffered.src);
+                    setSubtitles([]);
+                    setThumbnails([]);
+                    setSkipTimes([]);
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            download: nowBuffered.downloadUrl || null,
+                            skiptimes: [],
+                            epId: epId || null,
+                            provider: provider || null,
+                            epNum: epNum || null,
+                            subtype: nowBuffered.isDub ? 'dub' : 'sub',
+                            src: nowBuffered.src,
+                            isAniflix: false,
+                            isAnikai: true,
+                        },
+                    });
+                    setLoading(false);
+                    return;
+                }
+
+                // Anikai unavailable — fall through to Zoro
+                console.warn(`[PlayerComponent] Anikai unavailable for ep${epNum}, falling back to Zoro`);
+                toast.error('Beru unavailable, trying Bellion...', { duration: 3000 });
+            }
 
             // ── Aniflix path ─────────────────────────────────────────────────
             if (isAniflixServer) {
@@ -399,71 +507,78 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             // ── Zoro path ─────────────────────────────────────────────────────
             setPlayerMode('zoro');
 
-            const effectiveSubdub = dubLanguage !== 'sub'
-                ? (dubLanguage === 'english' ? 'dub' : dubLanguage)
-                : (subdub || 'sub');
-            const zoroLanguage = effectiveSubdub === 'dub' ? 'english' : 'sub';
+            console.log(`[PlayerComponent] Zoro path — epId=${resolvedEpId} trying dub first then sub`);
 
-            console.log(`[PlayerComponent] Zoro path — epId=${resolvedEpId} lang=${zoroLanguage}`);
+            const zoroTitles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
 
-            try {
-                const result = await resolveSource({
-                    zoroEpisodeId: resolvedEpId,
-                    aniflixMatch: aniflixMatchRef.current,
-                    episodeNumber: parseInt(epNum),
-                    language: zoroLanguage,
-                    server: 'Zoro',
-                    quality: 'hd-2',
-                });
-
-                const response = result?.data || result;
-
-                if (response?.sources?.length > 0) {
-                    const sources =
+            // Helper: attempt one Zoro category and return parsed response or null
+            const tryZoro = async (category) => {
+                try {
+                    const result = await resolveSource({
+                        zoroEpisodeId: resolvedEpId,
+                        aniflixMatch: aniflixMatchRef.current,
+                        episodeNumber: parseInt(epNum),
+                        language: category === 'dub' ? 'english' : 'sub',
+                        server: 'Zoro',
+                        quality: 'hd-2',
+                        titles: zoroTitles,
+                    });
+                    const response = result?.data || result;
+                    if (!response?.sources?.length) return null;
+                    const url =
                         response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
                         response.sources.find(i => i.quality === "1080p")?.url ||
                         response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
                         response.sources[0]?.url;
-
-                    if (sources) {
-                        console.log(`[PlayerComponent] ✓ Zoro source resolved: ${sources.slice(0, 60)}...`);
-                        const usedCategory = effectiveSubdub;
-                        const download = response?.download;
-                        const subtitlesArray = response.tracks || response.subtitles || [];
-                        const reFormSubtitles = subtitlesArray.map((i) => ({
-                            src: i?.file || i?.url,
-                            label: i?.label || i?.lang,
-                            kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
-                            default: i?.default || (i?.lang === "English"),
-                        }));
-
-                        let skiptime = [];
-                        if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
-                        if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
-
-                        setSrc(sources);
-                        setCurrentSubdub(usedCategory);
-                        setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
-                        setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
-                        setSkipTimes(skiptime);
-                        useNowPlaying.setState({
-                            nowPlaying: {
-                                download: download || null,
-                                skiptimes: skiptime,
-                                epId: epId || null,
-                                provider: provider || null,
-                                epNum: epNum || null,
-                                subtype: usedCategory,
-                                src: sources,
-                                isAniflix: false,
-                            },
-                        });
-                        setLoading(false);
-                        return;
-                    }
+                    if (!url) return null;
+                    return { url, response, category };
+                } catch {
+                    return null;
                 }
-            } catch (err) {
-                console.error('[PlayerComponent] Zoro resolve failed:', err);
+            };
+
+            // Try dub first, silently fall back to sub
+            let zoroResult = await tryZoro('dub');
+            if (!zoroResult) {
+                console.log('[PlayerComponent] Zoro dub unavailable, falling back to sub');
+                zoroResult = await tryZoro('sub');
+            }
+
+            if (zoroResult) {
+                const { url: sources, response, category: usedCategory } = zoroResult;
+                console.log(`[PlayerComponent] ✓ Zoro ${usedCategory} resolved: ${sources.slice(0, 60)}...`);
+                const download = response?.download;
+                const subtitlesArray = response.tracks || response.subtitles || [];
+                const reFormSubtitles = subtitlesArray.map((i) => ({
+                    src: i?.file || i?.url,
+                    label: i?.label || i?.lang,
+                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                    default: i?.default || (i?.lang === "English"),
+                }));
+
+                let skiptime = [];
+                if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
+                if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
+
+                setSrc(sources);
+                setCurrentSubdub(usedCategory);
+                setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
+                setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
+                setSkipTimes(skiptime);
+                useNowPlaying.setState({
+                    nowPlaying: {
+                        download: download || null,
+                        skiptimes: skiptime,
+                        epId: epId || null,
+                        provider: provider || null,
+                        epNum: epNum || null,
+                        subtype: usedCategory,
+                        src: sources,
+                        isAniflix: false,
+                    },
+                });
+                setLoading(false);
+                return;
             }
 
             // All paths exhausted
@@ -483,7 +598,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         };
 
         fetchSources();
-    }, [id, provider, resolvedEpId, epNum, subdub, selectedServer, dubLanguage]);
+    }, [id, provider, resolvedEpId, epNum, selectedServer]);
 
     useEffect(() => {
         if (episodeData) {
@@ -525,6 +640,14 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                     style={{ background: '#a855f733', borderColor: '#a855f755' }}
                                 >
                                     Cloudio · Hindi Dub
+                                </div>
+                            )}
+                            {isAnikaiServer && !loading && (
+                                <div
+                                    className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
+                                    style={{ background: '#a855f733', borderColor: '#a855f755' }}
+                                >
+                                    Beru · AnimePahe
                                 </div>
                             )}
                         </div>
@@ -580,11 +703,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                                 </div>
                                             </div>
                                             <h2 className="text-2xl font-bold text-white tracking-tight">Stream Unavailable</h2>
-                                            <p className="text-white/70 text-sm leading-relaxed">
-                                                {playerMode === 'aniflix'
-                                                    ? 'Hindi dub is not available for this episode. Please try a different server or switch to Sub/English dub.'
-                                                    : 'All servers (HD-1, HD-2, HD-3) failed to respond after multiple retries. The source might be down or restricted.'}
-                                            </p>
+                                              <p className="text-white/70 text-sm leading-relaxed">
+                                                  This episode is unavailable on the current server. Please try switching to a different server.
+                                              </p>
                                             <div className="pt-4">
                                                 <button
                                                     onClick={() => window.location.reload()}

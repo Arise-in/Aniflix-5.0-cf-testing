@@ -1,6 +1,6 @@
 .episodesection{
-    max-width: 85%;
     margin: auto;
+    padding: 0 10px;
 }
 .eptopsection{
     display: flex;
@@ -82,16 +82,9 @@
 }
 
 @media(max-width:1200px){
-    .episodesection{
-        max-width: 100% !important;
-    }
 }
 
 @media(max-width:900px){
-    .episodesection{
-        max-width: 92.5%;
-        margin: auto;
-    }
     .epdiv{
         width: 45px;
         margin: 3px;
@@ -133,15 +126,5 @@
 }
 
 @media(max-width:600px){
-    .episodesection{
-        max-width: 96%;
-        margin: auto;
-    }
-    /* .epimagelist{
-        height: 25rem;
-    } */
-    .headtitle{
-        font-size: 19px;
-    }
 }
 

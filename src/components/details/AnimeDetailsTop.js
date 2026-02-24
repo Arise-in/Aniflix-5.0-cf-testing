@@ -136,22 +136,13 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
                     : 'Add to List'
                 }</Button>
 
-                {aniflixMatch && (
-                  <Link 
-                    href={`https://aniflix.in/anime/${aniflixMatch.aid}`}
-                    target="_blank"
-                    className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
-                  >
-                    <Image src="/aniflix.svg" alt="Aniflix" width={18} height={18} />
-                    Watch hindi dubbed
-                  </Link>
-                )}
 
-                    {mangaId && (
-                      <Link 
-                        href={`/manga/anilist-${mangaId}`}
-                        className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
-                      >
+
+                  {process.env.NEXT_PUBLIC_SHOW_MANGA === 'on' && mangaId && (
+                    <Link 
+                      href={`/manga/anilist-${mangaId}`}
+                      className="px-4 py-2 bg-[#202020] hover:bg-[#252525] text-white rounded-xl font-bold text-sm hover:scale-105 transition-transform flex items-center gap-2 border border-white/5"
+                    >
                       <Image src="/anireads.svg" alt="Anireads" width={18} height={18} />
                       read manga
                     </Link>

@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Modal, ModalContent, ModalHeader, ModalBody, Button } from "@nextui-org/react";
+import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
 import Addtolist from '../details/Addtolist';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
@@ -57,6 +57,93 @@ const FlagIcon = () => (
     <line x1="4" y1="22" x2="4" y2="15" />
   </svg>
 );
+
+// ─── Add to List Shortcut Dropdown ──────────────────────────────────────────
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <polygon points="5 3 19 12 5 21 5 3" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+  </svg>
+);
+
+function AddToListDropdown({ list, onOpenEditor, onQuickStatus, className, label = 'Add to List', size = 'md' }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    document.addEventListener('touchstart', handler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('touchstart', handler);
+    };
+  }, []);
+
+  const currentStatus = list?.status || null;
+  const isWatching = currentStatus === 'watching';
+  const isFinished = currentStatus === 'completed';
+
+  const sizeClasses = size === 'sm'
+    ? 'h-8 px-4 text-[12px]'
+    : 'h-9 px-5 text-[13px]';
+
+  return (
+    <div className="relative flex-shrink-0" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`${sizeClasses} rounded-full bg-white text-black font-bold hover:bg-white/90 transition-all shadow-sm flex items-center gap-1.5 ${className || ''}`}
+      >
+        {label}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-[12px] h-[12px] opacity-60">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+6px)] z-[300] bg-[#111111] border border-white/10 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.7)] py-1.5 min-w-[170px] overflow-hidden">
+          <button
+            onClick={() => { onQuickStatus('watching'); setOpen(false); }}
+            className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors ${isWatching ? 'bg-white/5' : ''
+              }`}
+          >
+            <PlayIcon />
+            <span className="text-[13px] font-semibold text-white/90 leading-none">{isWatching ? '✓ Watching' : 'Watching'}</span>
+          </button>
+          <button
+            onClick={() => { onQuickStatus('completed'); setOpen(false); }}
+            className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors ${isFinished ? 'bg-white/5' : ''
+              }`}
+          >
+            <CheckIcon />
+            <span className="text-[13px] font-semibold text-white/90 leading-none">{isFinished ? '✓ Finished' : 'Finished'}</span>
+          </button>
+          <div className="my-1.5 border-t border-white/[0.06]" />
+          <button
+            onClick={() => { onOpenEditor(); setOpen(false); }}
+            className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
+          >
+            <EditIcon />
+            <span className="text-[13px] font-semibold text-[#22c55e] leading-none">Open editor</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ─── Glass Toast ──────────────────────────────────────────────────────────────
 function GlassToast({ servers, activeServer, onSelect, onClose }) {
@@ -214,6 +301,30 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   const [dominantColor, setDominantColor] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
 
+  const handleQuickStatus = useCallback(async (statusValue) => {
+    if (!user) { openAuthModal(); return; }
+    try {
+      const animeListData = {
+        progress: list?.progress || 0,
+        status: statusValue,
+        score: list?.score || 0,
+        startDate: statusValue === 'watching' && !list?.startDate ? new Date().toISOString().split('T')[0] : (list?.startDate || null),
+        finishDate: statusValue === 'completed' ? new Date().toISOString().split('T')[0] : (list?.finishDate || null),
+        repeat: list?.repeat || 0,
+        notes: list?.notes || null,
+        title: data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || null,
+        coverImage: data?.coverImage?.extraLarge || data?.coverImage?.large || null,
+      };
+      await firestoreService.markAnimeStatus(user.uid, data?.id, statusValue, animeListData);
+      setList({ id: data?.id, ...animeListData });
+      const { toast } = await import('sonner');
+      toast.success(statusValue === 'watching' ? 'Added to Watching' : 'Marked as Finished');
+    } catch (e) {
+      const { toast } = await import('sonner');
+      toast.error('Something went wrong');
+    }
+  }, [user, list, data, animetitle, openAuthModal]);
+
   const episodesList = Array.isArray(data?.episodes) ? data.episodes : [];
   const currentEpisode = episodesList.find(e =>
     String(e.number) === String(epNum) || e.id === epId
@@ -321,7 +432,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           <div className="flex items-center gap-3 flex-wrap">
             {/* Thumbnail */}
             {coverImage && (
-              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+              <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/15">
                   <Image src={coverImage} alt={title || ''} width={40} height={40} className="w-full h-full object-cover" />
                 </div>
@@ -330,7 +441,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
 
             {/* Title + users */}
             <div className="min-w-0 flex-1">
-              <Link href={`/anime/${data.id}`}>
+              <Link href={`/anime/info/${data.id}`}>
                 <p className="text-[14px] font-bold text-white truncate hover:underline leading-tight max-w-[320px] xl:max-w-[500px]">{title}</p>
               </Link>
               <p className="text-[12px] text-white/45 font-medium">
@@ -338,13 +449,12 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
               </p>
             </div>
 
-            {/* Add to List */}
-            <button
-              onClick={() => setOpenlist(o => !o)}
-              className="flex-shrink-0 h-9 px-5 rounded-full bg-white text-black text-[13px] font-bold hover:bg-white/90 transition-all shadow-sm"
-            >
-              Add to List
-            </button>
+            {/* Add to List shortcut dropdown */}
+            <AddToListDropdown
+              list={list}
+              onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+              onQuickStatus={handleQuickStatus}
+            />
 
             {/* Divider */}
             <div className="w-px h-6 bg-white/10 flex-shrink-0" />
@@ -417,7 +527,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           {/* Poster + Studio/Status/Aired + Title + synopsis */}
           <div className="mt-4 flex gap-4 pt-4 border-t border-white/[0.07]">
             {coverImage && (
-              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+              <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
                 <div className="w-[80px] xl:w-[96px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-lg">
                   <Image src={coverImage} alt={title || ''} fill className="object-cover" />
                 </div>
@@ -446,7 +556,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
                   </div>
                 )}
               </div>
-              <Link href={`/anime/${data.id}`}>
+              <Link href={`/anime/info/${data.id}`}>
                 <h1 className="text-[17px] xl:text-[19px] font-bold text-white leading-snug hover:underline mb-2">{title}</h1>
               </Link>
             </div>
@@ -493,24 +603,24 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           {/* Row: thumbnail + title/users + Add to List */}
           <div className="flex items-center gap-2.5 mb-3">
             {coverImage && (
-              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+              <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
                 <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
                   <Image src={coverImage} alt={title || ''} width={36} height={36} className="w-full h-full object-cover" />
                 </div>
               </Link>
             )}
             <div className="min-w-0 flex-1">
-              <Link href={`/anime/${data.id}`}>
+              <Link href={`/anime/info/${data.id}`}>
                 <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
               </Link>
               <p className="text-[11px] text-white/45">{userCount !== null ? `${formatCount(userCount)} users` : '...'}</p>
             </div>
-            <button
-              onClick={() => setOpenlist(o => !o)}
-              className="flex-shrink-0 h-8 px-4 rounded-full bg-white text-black text-[12px] font-bold"
-            >
-              Add to List
-            </button>
+            <AddToListDropdown
+              list={list}
+              onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+              onQuickStatus={handleQuickStatus}
+              size="sm"
+            />
           </div>
 
           {/* Scrollable action pills row */}
@@ -587,7 +697,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
           {/* Poster + meta + title */}
           <div className="mt-3 pt-3 border-t border-white/[0.07] flex gap-3">
             {coverImage && (
-              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
+              <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
                 <div className="w-[72px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-md">
                   <Image src={coverImage} alt={title || ''} fill className="object-cover" />
                 </div>
@@ -617,7 +727,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
                   </div>
                 )}
               </div>
-              <Link href={`/anime/${data.id}`}>
+              <Link href={`/anime/info/${data.id}`}>
                 <h1 className="text-[15px] font-bold text-white leading-snug hover:underline mb-1">{title}</h1>
               </Link>
             </div>
@@ -670,32 +780,31 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
         <Modal
           isOpen={openlist}
           onOpenChange={() => setOpenlist(o => !o)}
-          size="2xl"
+          size="3xl"
           backdrop="blur"
           placement="center"
           scrollBehavior="inside"
           classNames={{
-            base: "max-sm:m-0 max-sm:rounded-b-none max-sm:fixed max-sm:bottom-0",
-            wrapper: "max-sm:items-end"
+            base: "max-sm:m-0 max-sm:rounded-b-none max-sm:fixed max-sm:bottom-0 bg-[#111111] overflow-hidden",
+            wrapper: "max-sm:items-end",
+            body: "p-0",
+            closeButton: "top-3 right-3 z-10 text-white/50 hover:text-white hover:bg-white/10"
           }}
         >
           <ModalContent>
             {() => (
-              <>
-                <ModalHeader className="flex flex-col gap-1 border-b border-white/5 pb-4">Manage Your List</ModalHeader>
-                <ModalBody className="py-6">
-                  <Addtolist
-                    session={session}
-                    setList={setList}
-                    list={list}
-                    id={data?.id}
-                    eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24}
-                    Handlelist={() => setOpenlist(o => !o)}
-                    title={title}
-                    coverImage={coverImage}
-                  />
-                </ModalBody>
-              </>
+              <ModalBody>
+                <Addtolist
+                  session={session}
+                  setList={setList}
+                  list={list}
+                  id={data?.id}
+                  eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24}
+                  Handlelist={() => setOpenlist(o => !o)}
+                  title={title}
+                  coverImage={coverImage}
+                />
+              </ModalBody>
             )}
           </ModalContent>
         </Modal>

@@ -238,12 +238,26 @@ function extractSeasonInfo(title) {
 /**
  * Score a candidate ADATA record against a query.
  * Higher score = better match.
+ *
+ * Scoring tiers (minimum to pass = 500):
+ *  1000 — exact full-title match (name or jname)
+ *   800 — exact base-name match after season stripping
+ *   300 — Season bonus (added on top of base match)
+ *  -500 — wrong season penalty (prevents S1 stealing S2+ slots)
+ *
+ * Partial substring matches no longer score above the threshold,
+ * preventing unrelated anime from being returned when the query
+ * only appears as a fragment of a much longer title.
  */
 function scoreMatch(item, queryLower, queryBaseLower, querySeason) {
   const nameLower = item._nameLower;
   const jnameLower = item._jnameLower;
   const { baseName: itemBase, season: itemSeason } = extractSeasonInfo(item.name);
   const itemBaseLower = itemBase.toLowerCase();
+
+  // Also extract base from jname for Japanese title matching
+  const { baseName: itemJBase } = extractSeasonInfo(item.jname || '');
+  const itemJBaseLower = itemJBase.toLowerCase();
 
   let score = 0;
 
@@ -252,15 +266,26 @@ function scoreMatch(item, queryLower, queryBaseLower, querySeason) {
     score += 1000;
   }
 
-  // Exact base name match
-  if (itemBaseLower === queryBaseLower) {
-    score += 500;
-  } else if (itemBaseLower.includes(queryBaseLower) || queryBaseLower.includes(itemBaseLower)) {
-    // Partial base match — reward longer item name (more specific)
-    score += 100 + itemBaseLower.length;
+  // Exact base name match (after season stripping)
+  if (itemBaseLower === queryBaseLower || itemJBaseLower === queryBaseLower) {
+    score += 800;
+  } else {
+    // Partial match — only reward if the overlap ratio is very high
+    // to avoid false positives like "Magister" matching inside a long unrelated title
+    const longer = Math.max(itemBaseLower.length, queryBaseLower.length);
+    const shorter = Math.min(itemBaseLower.length, queryBaseLower.length);
+    const ratio = shorter / longer;
+
+    if (
+      (itemBaseLower.includes(queryBaseLower) || queryBaseLower.includes(itemBaseLower)) &&
+      ratio >= 0.85  // names must be at least 85% the same length
+    ) {
+      score += 200;
+    }
+    // else: no score — partial match with low ratio is ignored
   }
 
-  // Season number match
+  // Season number match bonus (only meaningful combined with a base match)
   if (itemSeason === querySeason) {
     score += 300;
   } else if (querySeason > 1 && itemSeason === 1) {
@@ -315,7 +340,8 @@ export async function findAniflixMatchByName(animeName) {
   }
 
   // Require a minimum score to avoid garbage matches
-  return bestScore >= 100 ? bestItem : null;
+  // 500 = exact base name match; anything below is a false positive
+  return bestScore >= 500 ? bestItem : null;
 }
 
 /**
@@ -382,7 +408,7 @@ export async function findAniflixMatchByTitles(titles) {
     }
   }
 
-  return globalBestScore >= 100 ? globalBestItem : null;
+  return globalBestScore >= 500 ? globalBestItem : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON } from './serverIcons';
+import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON, SERVER_5_ICON } from './serverIcons';
 
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
@@ -134,11 +134,35 @@ export function getRandomZoroKey() {
 }
 
 // ---------------------------------------------------------------------------
+// AnimePahe (Anikai) API key pool — random selection per request
+// ---------------------------------------------------------------------------
+
+let _cachedAnikaiKeys = null;
+
+export function getAnikaiKeys() {
+  if (_cachedAnikaiKeys) return _cachedAnikaiKeys;
+  const keys = [];
+  for (let i = 1; i <= 10; i++) {
+    const url = process.env[`ANIKAI_KEY_${i}_URL`];
+    if (url && url.trim() !== '') keys.push(url.trim().replace(/\/$/, ''));
+  }
+  if (keys.length === 0) {
+    const fallback = process.env.ANIKAI_URI || 'https://animepahe-api-xi.vercel.app';
+    keys.push(fallback.trim().replace(/\/$/, ''));
+  }
+  _cachedAnikaiKeys = keys;
+  return keys;
+}
+
+export function getRandomAnikaiKey() {
+  const keys = getAnikaiKeys();
+  return keys[Math.floor(Math.random() * keys.length)];
+}
+
+// ---------------------------------------------------------------------------
 // Legacy compatibility — getServers() now returns Zoro as a single logical
 // server regardless of how many keys are configured.
 // ---------------------------------------------------------------------------
-
-let _cachedServers = null;
 
 /**
  * Returns the LOGICAL server list shown in the UI.
@@ -146,7 +170,6 @@ let _cachedServers = null;
  * Aniflix Hindi servers (Filemoon, Cloudio, RpmShare) are separate entries.
  */
 export const getServers = () => {
-  if (_cachedServers) return _cachedServers;
 
   const servers = [];
 
@@ -218,11 +241,30 @@ export const getServers = () => {
     accentBorder: `rgba(${zoroRgb},0.40)`,
     accentText: zoroTheme,
     getUrl: () => getRandomZoroKey(),
-    url: getRandomZoroKey(),
-  });
+      url: getRandomZoroKey(),
+    });
 
-  _cachedServers = servers;
-  return servers;
+    // ── AnimePahe (Anikai/Beru) ────────────────────────────────────────────────
+    const beruTheme = (
+      process.env.NEXT_PUBLIC_SERVER_5_THEME || '#a855f7'
+    ).replace(/"/g, '');
+    const beruRgb = hexToRgb(beruTheme);
+    servers.push({
+      name: 'AnimePahe',
+      alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
+      type: 'anikai',
+      language: 'english',
+      priority: 5,
+      icon: SERVER_5_ICON || null,
+      theme: beruTheme,
+      accentBg: `rgba(${beruRgb},0.14)`,
+      accentBorder: `rgba(${beruRgb},0.40)`,
+      accentText: beruTheme,
+      getUrl: () => getRandomAnikaiKey(),
+      url: getRandomAnikaiKey(),
+    });
+
+    return servers;
 };
 
 /**
@@ -239,6 +281,13 @@ export function getAniflixServers() {
  */
 export function getZoroServer() {
   return getServers().find((s) => s.type === 'zoro') || null;
+}
+
+/**
+ * Returns the single logical AnimePahe (Anikai) server config.
+ */
+export function getAnikaiServer() {
+  return getServers().find((s) => s.type === 'anikai') || null;
 }
 
 /**

@@ -9,17 +9,17 @@ import EpImageList from "./Episodelists/EpImageList";
 import EpNumList from "./Episodelists/EpNumList";
 import EpImgContent from "./Episodelists/EpImgContent";
 import { toast } from "sonner";
-import { useSubtype, useServerConfig } from '@/lib/store';
+import { useSubtype } from '@/lib/store';
 import { useStore } from 'zustand';
-import { getServers, getMyServerAlias } from "@/utils/serverConfig";
+import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfig";
 
   function Episodesection({ data, id, progress, setUrl }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const subtype = useStore(useSubtype, (state) => state.subtype);
-  const { selectedServer, setSelectedServer } = useServerConfig();
   const servers = getServers();
   const myServerAlias = getMyServerAlias();
+  const zoroServerUrl = getZoroServer()?.url || null;
 
   const [loading, setloading] = useState(true);
   const [metaLoading, setMetaLoading] = useState(false);
@@ -127,17 +127,16 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
           setFetchedRanges(new Set());
           try {
             const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-            const serverUrl = selectedServer?.url || null;
-            
-            const extraParams = {
-              type: data?.type,
-              status: data?.status,
-              season: data?.season,
-              genres: data?.genres?.join(','),
-              start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
-            };
+              
+              const extraParams = {
+                type: data?.type,
+                status: data?.status,
+                season: data?.season,
+                genres: data?.genres?.join(','),
+                start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
+              };
 
-            const response = await getEpisodes(id, data?.status === "RELEASING", false, title, serverUrl, extraParams);
+              const response = await getEpisodes(id, data?.status === "RELEASING", false, title, zoroServerUrl, extraParams);
             
             const epList = response?.episodes || [];
             const debugLogs = response?.debugLogs;
@@ -165,7 +164,7 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
       if (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED') {
         fetchepisodes();
       }
-    }, [data?.id, selectedServer])
+    }, [data?.id])
 
     const handleProviderChange = (event) => {
       setdefaultProvider(event.target.value);
@@ -240,18 +239,17 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
       setloading(true);
       setFetchedRanges(new Set());
       try {
-        const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-        const serverUrl = selectedServer?.url || null;
-        
-        const extraParams = {
-          type: data?.type,
-          status: data?.status,
-          season: data?.season,
-          genres: data?.genres?.join(','),
-          start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
-        };
+          const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
+          
+          const extraParams = {
+            type: data?.type,
+            status: data?.status,
+            season: data?.season,
+            genres: data?.genres?.join(','),
+            start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
+          };
 
-        const response = await getEpisodes(id, data?.status === "RELEASING", true, title, serverUrl, extraParams);
+          const response = await getEpisodes(id, data?.status === "RELEASING", true, title, zoroServerUrl, extraParams);
         
         const epList = response?.episodes || [];
         const debugLogs = response?.debugLogs;
@@ -317,150 +315,35 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
         {!loading && <>
           {<>
             <div className={styles.epright}>
-              <div className={styles.selects}>
-                  <div className='flex items-center gap-2 min-w-[130px] mr-2'>
-                      <Select
+                <div className={styles.selects}>
+                    {totalEpisodes > 100 && (
+                      <div className="flex flex-col w-[120px] mr-2">
+                        <Select
                           label=""
-                          aria-label="API Server"
-                          placeholder="Select Server"
-                          size="sm"
-                          selectedKeys={selectedServer ? [selectedServer.name] : ["auto"]}
+                          aria-label="Episode Range"
+                          placeholder={`Episodes`}
+                          labelPlacement="outside"
+                          selectedKeys={[selectedRange.toString()]}
+                          disallowEmptySelection={true}
                           classNames={{
                             base: "!m-0 !p-0 ",
                             mainWrapper: "p-0 m-0 h-[34px]",
-                            trigger: "m-0 !min-h-[34px] !max-w-[125px] pr-0",
-                            value: "text-[12px] uppercase font-bold",
+                            trigger: "m-0 !min-h-[34px] !max-w-[115px] pr-0",
+                            value: "",
                             listbox: "m-0 p-0",
-                          }}
-                                  renderValue={(items) => {
-                                    return items.map((item) => {
-                                      const server = servers.find(s => s.name === item.key);
-                                        return (
-                                          <div key={item.key} className="flex items-center gap-2">
-                                            {server?.icon ? (
-                                              <div className="w-7 h-7 flex-shrink-0 flex items-center justify-center" dangerouslySetInnerHTML={{ __html: server.icon }} />
-                                            ) : null}
-                                            <span className="uppercase font-bold whitespace-nowrap text-[12px]">{item.key === "auto" ? "Auto" : item.key}</span>
-                                          </div>
-                                        );
-
-                                    });
-                                  }}
-                                  radius="sm"
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    const params = new URLSearchParams(searchParams);
-                                    
-                                    if (val === "auto") {
-                                        setSelectedServer(null);
-                                        params.set('host', 'ZORO');
-                                        toast.success("Switched to Auto Load Balancing");
-                                    } else {
-                                        const server = servers.find(s => s.name === val);
-                                        if (server) {
-                                            setSelectedServer(server);
-                                            params.set('host', server.name.toUpperCase());
-                                            toast.success(`Switched to ${server.name} server`);
-                                        }
-                                    }
-                                    router.replace(`?${params.toString()}`, { scroll: false });
-                                }}
-                          >
-                              <SelectItem key="auto" value="auto">
-                                  Auto
-                              </SelectItem>
-                              {servers.map((server) => (
-                                  <SelectItem 
-                                    key={server.name} 
-                                    value={server.name}
-                                    textValue={server.name}
-                                  >
-                                      <div className="flex items-center gap-2">
-                                        {server.icon ? <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center" dangerouslySetInnerHTML={{ __html: server.icon }} /> : null}
-                                        <span className="font-bold">{server.name.toUpperCase()} {server.name === myServerAlias ? "(ME)" : ""}</span>
-                                      </div>
-                                  </SelectItem>
-                              ))}
-                        </Select>
-                  </div>
-                  {totalEpisodes > 100 && (
-                    <div className="flex flex-col w-[120px] mr-2">
-                      <Select
-                        label=""
-                        aria-label="Episode Range"
-                        placeholder={`Episodes`}
-                        labelPlacement="outside"
-                        selectedKeys={[selectedRange.toString()]}
-                        disallowEmptySelection={true}
-                        // className="w-[130px] !h-[40px] !py-0"
-                        classNames={{
-                          base: "!m-0 !p-0 ",
-                          mainWrapper: "p-0 m-0 h-[34px]",
-                          trigger: "m-0 !min-h-[34px] !max-w-[115px] pr-0",
-                          value: "",
-                          listbox: "m-0 p-0",
-                        }}
-                        radius="sm"
-                        onChange={handleRangeChange}
-                      >
-                        {episodeRangeOptions?.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    </div>
-                  )}
-                      <div className="flex w-[100px] flex-col gap-2 mr-2">
-                          <Select
-                            label=""
-                            aria-label="SUB/DUB"
-                            placeholder={`SUB/DUB`}
-                            labelPlacement="outside"
-                            selectedKeys={suboptions ? (suboptions.includes(subtype) ? new Set([subtype]) : new Set([suboptions[0]])) : new Set()}
-                            classNames={{
-                            base: "!m-0 !p-0 ",
-                            mainWrapper: "p-0 m-0 !h-[34px]",
-                            trigger: "m-0 !min-h-[34px] !max-w-[100px] pr-0",
-                            value: "uppercase text-[12px] font-bold",
-                            listbox: "m-0 p-0",
-                          }}
-                          renderValue={(items) => {
-                            return items.map((item) => (
-                              <div key={item.key} className="flex items-center gap-1.5">
-                                {item.key === 'sub' ? (
-                                  <svg viewBox="0 0 32 32" className="w-3.5 h-3.5" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.6661 6.66699C4.29791 6.66699 3.99943 6.96547 3.99943 7.33366V24.667C3.99943 25.0352 4.29791 25.3337 4.6661 25.3337H27.3328C27.701 25.3337 27.9994 25.0352 27.9994 24.667V7.33366C27.9994 6.96547 27.701 6.66699 27.3328 6.66699H4.6661ZM8.66667 21.3333C8.29848 21.3333 8 21.0349 8 20.6667V11.3333C8 10.9651 8.29848 10.6667 8.66667 10.6667H14C14.3682 10.6667 14.6667 10.9651 14.6667 11.3333V12.6667C14.6667 13.0349 14.3682 13.3333 14 13.3333H10.8C10.7264 13.3333 10.6667 13.393 10.6667 13.4667V18.5333C10.6667 18.607 10.7264 18.6667 10.8 18.6667H14C14.3682 18.6667 14.6667 18.9651 14.6667 19.3333V20.6667C14.6667 21.0349 14.3682 21.3333 14 21.3333H8.66667ZM18 21.3333C17.6318 21.3333 17.3333 21.0349 17.3333 20.6667V11.3333C17.3333 10.9651 17.6318 10.6667 18 10.6667H23.3333C23.7015 10.6667 24 10.9651 24 11.3333V12.6667C24 13.0349 23.7015 13.3333 23.3333 13.3333H20.1333C20.0597 13.3333 20 13.393 20 13.4667V18.5333C20 18.607 20.0597 18.6667 20.1333 18.6667H23.3333C23.7015 18.6667 24 18.9651 24 19.3333V20.6667C24 21.0349 23.7015 21.3333 23.3333 21.3333H18Z" fill="currentColor"></path></svg>
-                                ) : (
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3m7 9c0 3.53-2.61 6.44-6 6.93V21h-2v-3.07c-3.39-.49-6-3.4-6-6.93h2a5 5 0 0 0 5 5a5 5 0 0 0 5-5z" /></svg>
-                                )}
-                                <span className="uppercase">{item.key}</span>
-                              </div>
-                            ));
                           }}
                           radius="sm"
-
-                        onChange={handleSubDub}
-                        disallowEmptySelection={true}
-                      >
-                        {suboptions?.map((type) => (
-                          <SelectItem 
-                            key={type} 
-                            value={type} 
-                            className="uppercase font-bold"
-                            startContent={
-                              type === 'sub' ? (
-                                <svg viewBox="0 0 32 32" className="w-4 h-4" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.6661 6.66699C4.29791 6.66699 3.99943 6.96547 3.99943 7.33366V24.667C3.99943 25.0352 4.29791 25.3337 4.6661 25.3337H27.3328C27.701 25.3337 27.9994 25.0352 27.9994 24.667V7.33366C27.9994 6.96547 27.701 6.66699 27.3328 6.66699H4.6661ZM8.66667 21.3333C8.29848 21.3333 8 21.0349 8 20.6667V11.3333C8 10.9651 8.29848 10.6667 8.66667 10.6667H14C14.3682 10.6667 14.6667 10.9651 14.6667 11.3333V12.6667C14.6667 13.0349 14.3682 13.3333 14 13.3333H10.8C10.7264 13.3333 10.6667 13.393 10.6667 13.4667V18.5333C10.6667 18.607 10.7264 18.6667 10.8 18.6667H14C14.3682 18.6667 14.6667 18.9651 14.6667 19.3333V20.6667C14.6667 21.0349 14.3682 21.3333 14 21.3333H8.66667ZM18 21.3333C17.6318 21.3333 17.3333 21.0349 17.3333 20.6667V11.3333C17.3333 10.9651 17.6318 10.6667 18 10.6667H23.3333C23.7015 10.6667 24 10.9651 24 11.3333V12.6667C24 13.0349 23.7015 13.3333 23.3333 13.3333H20.1333C20.0597 13.3333 20 13.393 20 13.4667V18.5333C20 18.607 20.0597 18.6667 20.1333 18.6667H23.3333C23.7015 18.6667 24 18.9651 24 19.3333V20.6667C24 21.0349 23.7015 21.3333 23.3333 21.3333H18Z" fill="currentColor"></path></svg>
-                              ) : (
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3m7 9c0 3.53-2.61 6.44-6 6.93V21h-2v-3.07c-3.39-.49-6-3.4-6-6.93h2a5 5 0 0 0 5 5a5 5 0 0 0 5-5z" /></svg>
-                              )
-                            }
-                          >
-                            {type}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    </div>
-                </div>
+                          onChange={handleRangeChange}
+                        >
+                          {episodeRangeOptions?.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </Select>
+                      </div>
+                    )}
+                  </div>
               <div className={styles.epchangeicons}>
                 <div className={styles.epchangeopt}>
                   <span
@@ -507,83 +390,29 @@ import { getServers, getMyServerAlias } from "@/utils/serverConfig";
           }
         </>}
       </div>
-      {showSelect && (
+      {showSelect && totalEpisodes > 100 && (
         <div className={styles.selectmobile}>
-            <div className="flex w-[75px] flex-col gap-2 mr-2">
-              <Select
-                  label=""
-                  aria-label="Switch"
-                  placeholder={`Switch`}
-                  labelPlacement="outside"
-                  selectedKeys={suboptions ? (suboptions.includes(subtype) ? new Set([subtype]) : new Set([suboptions[0]])) : new Set()}
-                  classNames={{
-                  base: "!m-0 !p-0 ",
-                  mainWrapper: "p-0 m-0 !h-[34px]",
-                  trigger: "m-0 !min-h-[34px] !max-w-[70px] pr-0",
-                  value: "",
-                  listbox: "m-0 p-0",
-                }}
-                radius="sm"
-                onChange={handleSubDub}
-                disallowEmptySelection={true}
-              >
-                {suboptions?.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {type}
-                  </SelectItem>
-                ))}
-              </Select>
-            </div>
-          {totalEpisodes > 100 && (
-            <div className="flex flex-col w-[120px] mr-2">
-              <Select
-                label=""
-                aria-label="Episode Range"
-                placeholder={`Episodes`}
-                labelPlacement="outside"
-                selectedKeys={[selectedRange.toString()]}
-                disallowEmptySelection={true}
-                // className="w-[130px] !h-[40px] !py-0"
-                classNames={{
-                  base: "!m-0 !p-0 ",
-                  mainWrapper: "p-0 m-0 h-[34px]",
-                  trigger: "m-0 !min-h-[34px] !max-w-[115px] pr-0",
-                  value: "",
-                  listbox: "m-0 p-0",
-                }}
-                radius="sm"
-                onChange={handleRangeChange}
-              >
-                {episodeRangeOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </Select>
-            </div>
-          )}
-          <div className="flex w-[133px] flex-col gap-2 mr-3">
+          <div className="flex flex-col w-[120px] mr-2">
             <Select
               label=""
-              aria-label="Switch"
-              placeholder={`Switch`}
+              aria-label="Episode Range"
+              placeholder={`Episodes`}
               labelPlacement="outside"
-              selectedKeys={[defaultProvider]}
-              // className="max-w-[150px] !h-[40px] !py-0"
+              selectedKeys={[selectedRange.toString()]}
+              disallowEmptySelection={true}
               classNames={{
                 base: "!m-0 !p-0 ",
                 mainWrapper: "p-0 m-0 h-[34px]",
-                trigger: "m-0 !min-h-[34px] !max-w-[128px] pr-0",
+                trigger: "m-0 !min-h-[34px] !max-w-[115px] pr-0",
                 value: "",
                 listbox: "m-0 p-0",
               }}
               radius="sm"
-              onChange={handleProviderChange}
-              disallowEmptySelection={true}
+              onChange={handleRangeChange}
             >
-              {episodeData?.map((item) => (
-                <SelectItem key={item.providerId} value={item.providerId}>
-                  {item.providerId}
+              {episodeRangeOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
                 </SelectItem>
               ))}
             </Select>

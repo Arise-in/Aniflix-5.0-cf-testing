@@ -1,6 +1,6 @@
 .detailstabs{
-    max-width: 85%;
-    margin: 0px auto 30px auto;
+    margin: 0px 0px 30px 0px;
+    padding: 0 10px;
 }
 
 .tabHeader {
@@ -104,15 +104,9 @@
 }
 
 @media(max-width:1200px){
-    .detailstabs{
-        max-width: 100% !important;
-    }
 }
 
 @media(max-width:900px){
-    .detailstabs{
-        max-width: 95%;
-    }
 }
 
 @media(max-width:768px){
@@ -129,9 +123,6 @@
 }
 
 @media(max-width:600px){
-    .detailstabs{
-        max-width: 98%;
-    }
 }
 
 .relations{

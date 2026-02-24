@@ -5,14 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import PlayerEpisodeList from "./PlayerEpisodeList";
 import { CommentsSection } from "@/components/comments/CommentsSection";
-import { useServerConfig, useTitle, useServerAvailability } from "@/lib/store";
+import { useServerConfig, useTitle, useServerAvailability, useNowPlaying } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
 import { getServers } from "@/utils/serverConfig";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
-import { Modal, ModalContent, ModalHeader, ModalBody, Button } from "@nextui-org/react";
+import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
 
 // ── Icons ──────────────────────────────────────────────────────────────────────
 const ThumbUp = ({ filled }) => (
@@ -53,6 +53,13 @@ const FlagIcon = () => (
     <line x1="4" y1="22" x2="4" y2="15" />
   </svg>
 );
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+);
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 const formatCount = (n) => {
@@ -63,11 +70,76 @@ const formatCount = (n) => {
 };
 const formatDate = (dateObj) => {
   if (!dateObj?.year) return null;
-  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const m = dateObj.month ? months[dateObj.month - 1] + " " : "";
   const d = dateObj.day ? dateObj.day + ", " : "";
   return `${m}${d}${dateObj.year}`;
 };
+
+// ── Add to List Shortcut Dropdown ─────────────────────────────────────────────
+const ATLPlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <polygon points="5 3 19 12 5 21 5 3" />
+  </svg>
+);
+const ATLCheckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+const ATLEditIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[14px] h-[14px] flex-shrink-0">
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+  </svg>
+);
+
+function AddToListDropdown({ list, onOpenEditor, onQuickStatus, size = 'md' }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    document.addEventListener('touchstart', h);
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('touchstart', h); };
+  }, []);
+  const isWatching = list?.status === 'watching';
+  const isFinished = list?.status === 'completed';
+  const sz = size === 'sm' ? 'h-8 px-4 text-[12px]' : 'h-9 px-5 text-[13px]';
+  return (
+    <div className="relative flex-shrink-0" ref={ref}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`${sz} rounded-full bg-white text-black font-bold hover:bg-white/90 transition-all shadow-sm flex items-center gap-1.5`}
+      >
+        Add to List
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[12px] h-[12px] opacity-60">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+6px)] z-[300] bg-[#111111] border border-white/10 rounded-xl shadow-[0_8px_30px_rgba(0,0,0,0.7)] py-1.5 min-w-[170px] overflow-hidden">
+          <button onClick={() => { onQuickStatus('watching'); setOpen(false); }}
+            className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors ${isWatching ? 'bg-white/5' : ''}`}>
+            <ATLPlayIcon />
+            <span className="text-[13px] font-semibold text-white/90 leading-none">{isWatching ? '✓ Watching' : 'Watching'}</span>
+          </button>
+          <button onClick={() => { onQuickStatus('completed'); setOpen(false); }}
+            className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors ${isFinished ? 'bg-white/5' : ''}`}>
+            <ATLCheckIcon />
+            <span className="text-[13px] font-semibold text-white/90 leading-none">{isFinished ? '✓ Finished' : 'Finished'}</span>
+          </button>
+          <div className="my-1.5 border-t border-white/[0.06]" />
+          <button onClick={() => { onOpenEditor(); setOpen(false); }}
+            className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left hover:bg-white/5 transition-colors">
+            <ATLEditIcon />
+            <span className="text-[13px] font-semibold text-[#22c55e] leading-none">Open editor</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ── Server icon renderer ───────────────────────────────────────────────────────
 function ServerIcon({ icon, size = 28 }) {
@@ -219,9 +291,9 @@ function DubDropdown({ activeLanguage, onSelect, onClose }) {
   }, [onClose]);
 
   const langs = [
-    { value: "hindi",   label: "Hindi Dub",   desc: "Cloudio / Filemoon" },
-    { value: "english", label: "English Dub",  desc: "Zoro · English dubbed" },
-    { value: "sub",     label: "Sub",           desc: "Zoro · Japanese with subs" },
+    { value: "hindi", label: "Hindi Dub", desc: "Cloudio / Filemoon" },
+    { value: "english", label: "English Dub", desc: "Zoro · English dubbed" },
+    { value: "sub", label: "Sub", desc: "Zoro · Japanese with subs" },
   ];
 
   return (
@@ -256,9 +328,9 @@ function DubMobileToast({ activeLanguage, onSelect, onClose }) {
   }, [onClose]);
 
   const langs = [
-    { value: "hindi",   label: "Hindi Dub",   desc: "Cloudio / Filemoon" },
-    { value: "english", label: "English Dub",  desc: "Zoro · English dubbed" },
-    { value: "sub",     label: "Sub",           desc: "Zoro · Japanese with subs" },
+    { value: "hindi", label: "Hindi Dub", desc: "Cloudio / Filemoon" },
+    { value: "english", label: "English Dub", desc: "Zoro · English dubbed" },
+    { value: "sub", label: "Sub", desc: "Zoro · Japanese with subs" },
   ];
 
   return (
@@ -298,6 +370,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [openlist, setOpenlist] = useState(false);
   const [list, setList] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
+
   // Dub button state
   const [showDubDropdown, setShowDubDropdown] = useState(false);    // desktop dropdown
   const [showDubMobileToast, setShowDubMobileToast] = useState(false); // mobile sheet
@@ -306,19 +379,19 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const dubBtnRef = useRef(null);
   const dubCollapseTimer = useRef(null);
   const longPressTimer = useRef(null);
-    const [dominantColor, setDominantColor] = useState(null);
-    const [episodeList, setEpisodeList] = useState(null);
-    const [cardExpanded, setCardExpanded] = useState(false);
-    const [commentsExpanded, setCommentsExpanded] = useState(false);
-    const [commentsCount, setCommentsCount] = useState(null);
-    const [isDesktop, setIsDesktop] = useState(false);
-    useEffect(() => {
-      const mq = window.matchMedia('(min-width: 640px)');
-      setIsDesktop(mq.matches);
-      const h = (e) => setIsDesktop(e.matches);
-      mq.addEventListener('change', h);
-      return () => mq.removeEventListener('change', h);
-    }, []);
+  const [dominantColor, setDominantColor] = useState(null);
+  const [episodeList, setEpisodeList] = useState(null);
+  const [cardExpanded, setCardExpanded] = useState(false);
+  const [commentsExpanded, setCommentsExpanded] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(null);
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)');
+    setIsDesktop(mq.matches);
+    const h = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', h);
+    return () => mq.removeEventListener('change', h);
+  }, []);
   const viewTrackedRef = useRef(false);
   const playerClickedRef = useRef(false);
   const viewTimerRef = useRef(null);
@@ -330,19 +403,40 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   const { user } = useAuth();
   const { openAuthModal } = useAuthModal();
-    const animetitle = useTitle((s) => s.animetitle) ?? 'english';
-    const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
-    const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
-    const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
-    const servers = getServers();
-    const serverAvailability = useServerAvailability((s) => s.availability);
-    const prefetchDone = useServerAvailability((s) => s.prefetchDone);
+  const animetitle = useTitle((s) => s.animetitle) ?? 'english';
+  const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
+  const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
+  const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
+  const servers = getServers();
+  const serverAvailability = useServerAvailability((s) => s.availability);
+  const prefetchDone = useServerAvailability((s) => s.prefetchDone);
+  const nowPlayingDownload = useNowPlaying((s) => s.nowPlaying?.download) ?? null;
 
-    // Filter: once prefetch is done, hide servers that have no episode available.
-    // Before prefetch completes, show all servers so user can still interact.
-    const visibleServers = prefetchDone
-        ? servers.filter(s => s.type === 'zoro' || serverAvailability[s.name] === true)
-        : servers;
+  const visibleServers = prefetchDone
+    ? servers.filter(s => s.type === 'zoro' || serverAvailability[s.name] === true)
+    : servers;
+
+  const handleQuickStatus = useCallback(async (statusValue) => {
+    if (!user) { openAuthModal(); return; }
+    const { firestoreService: fs } = await import('@/lib/firestoreService');
+    const { toast } = await import('sonner');
+    try {
+      const entry = {
+        progress: list?.progress || 0,
+        status: statusValue,
+        score: list?.score || 0,
+        startDate: statusValue === 'watching' && !list?.startDate ? new Date().toISOString().split('T')[0] : (list?.startDate || null),
+        finishDate: statusValue === 'completed' ? new Date().toISOString().split('T')[0] : (list?.finishDate || null),
+        repeat: list?.repeat || 0,
+        notes: list?.notes || null,
+        title: data?.title?.english || data?.title?.romaji || null,
+        coverImage: data?.coverImage?.extraLarge || data?.coverImage?.large || null,
+      };
+      await fs.markAnimeStatus(user.uid, data?.id, statusValue, entry);
+      setList({ id: data?.id, ...entry });
+      toast.success(statusValue === 'watching' ? 'Added to Watching' : 'Marked as Finished');
+    } catch { toast.error('Something went wrong'); }
+  }, [user, list, data, openAuthModal]);
 
   // Realtime stats subscription
   useEffect(() => {
@@ -351,46 +445,46 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     return () => unsub();
   }, [data?.id]);
 
-    // Track view: only after user clicks the player AND stays 60 seconds
-    useEffect(() => {
-      if (!data?.id || !epNum) return;
+  // Track view: only after user clicks the player AND stays 60 seconds
+  useEffect(() => {
+    if (!data?.id || !epNum) return;
 
-      // Reset state when episode changes
-      viewTrackedRef.current = false;
-      playerClickedRef.current = false;
+    // Reset state when episode changes
+    viewTrackedRef.current = false;
+    playerClickedRef.current = false;
+    if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
+
+    const startTimer = () => {
+      if (viewTrackedRef.current || viewTimerRef.current) return;
+      viewTimerRef.current = setTimeout(() => {
+        if (!viewTrackedRef.current) {
+          viewTrackedRef.current = true;
+          firestoreService.trackEpisodeView(data.id, epNum, user?.uid || null);
+        }
+      }, 60 * 1000); // 1 minute
+    };
+
+    // Listen for clicks inside the player iframe container
+    const playerContainer = document.getElementById('player-container');
+    const handlePlayerClick = () => {
+      playerClickedRef.current = true;
+      startTimer();
+      // Remove listener after first click
+      playerContainer?.removeEventListener('click', handlePlayerClick);
+      playerContainer?.removeEventListener('touchstart', handlePlayerClick);
+    };
+
+    if (playerContainer) {
+      playerContainer.addEventListener('click', handlePlayerClick);
+      playerContainer.addEventListener('touchstart', handlePlayerClick);
+    }
+
+    return () => {
       if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
-
-      const startTimer = () => {
-        if (viewTrackedRef.current || viewTimerRef.current) return;
-        viewTimerRef.current = setTimeout(() => {
-          if (!viewTrackedRef.current) {
-            viewTrackedRef.current = true;
-            firestoreService.trackEpisodeView(data.id, epNum, user?.uid || null);
-          }
-        }, 60 * 1000); // 1 minute
-      };
-
-      // Listen for clicks inside the player iframe container
-      const playerContainer = document.getElementById('player-container');
-      const handlePlayerClick = () => {
-        playerClickedRef.current = true;
-        startTimer();
-        // Remove listener after first click
-        playerContainer?.removeEventListener('click', handlePlayerClick);
-        playerContainer?.removeEventListener('touchstart', handlePlayerClick);
-      };
-
-      if (playerContainer) {
-        playerContainer.addEventListener('click', handlePlayerClick);
-        playerContainer.addEventListener('touchstart', handlePlayerClick);
-      }
-
-      return () => {
-        if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
-        playerContainer?.removeEventListener('click', handlePlayerClick);
-        playerContainer?.removeEventListener('touchstart', handlePlayerClick);
-      };
-    }, [data?.id, epNum, user?.uid]);
+      playerContainer?.removeEventListener('click', handlePlayerClick);
+      playerContainer?.removeEventListener('touchstart', handlePlayerClick);
+    };
+  }, [data?.id, epNum, user?.uid]);
 
   // Load user's like state
   useEffect(() => {
@@ -402,70 +496,70 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     if (user && data?.id) firestoreService.getAnimeStatus(user.uid, data.id).then(setList);
   }, [user, data?.id]);
 
-    const coverImage = data?.coverImage?.extraLarge || data?.coverImage?.large || data?.coverImage?.medium;
+  const coverImage = data?.coverImage?.extraLarge || data?.coverImage?.large || data?.coverImage?.medium;
 
-    // Top character: prefer MAIN role, fallback to first character
-    const topCharacter = data?.characters?.edges?.find(e => e?.role === "MAIN") || data?.characters?.edges?.[0];
-    const topCharacterImage = topCharacter?.node?.image?.large || null;
+  // Top character: prefer MAIN role, fallback to first character
+  const topCharacter = data?.characters?.edges?.find(e => e?.role === "MAIN") || data?.characters?.edges?.[0];
+  const topCharacterImage = topCharacter?.node?.image?.large || null;
 
-    // ── Dominant color extraction ─────────────────────────────────────────────
-    // Sample poster at low res, bucket pixels by hue, pick most saturated bucket,
-    // clamp to dark-safe range (low brightness, controlled saturation).
-    useEffect(() => {
-      if (!coverImage || typeof window === "undefined") return;
-      const img = new window.Image();
-      img.crossOrigin = "anonymous";
-      img.src = `/api/imgproxy?url=${encodeURIComponent(coverImage)}`;
-      img.onload = () => {
-        try {
-          const W = 32, H = 48;
-          const canvas = document.createElement("canvas");
-          canvas.width = W; canvas.height = H;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, W, H);
-          const px = ctx.getImageData(0, 0, W, H).data;
+  // ── Dominant color extraction ─────────────────────────────────────────────
+  // Sample poster at low res, bucket pixels by hue, pick most saturated bucket,
+  // clamp to dark-safe range (low brightness, controlled saturation).
+  useEffect(() => {
+    if (!coverImage || typeof window === "undefined") return;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = `/api/imgproxy?url=${encodeURIComponent(coverImage)}`;
+    img.onload = () => {
+      try {
+        const W = 32, H = 48;
+        const canvas = document.createElement("canvas");
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, W, H);
+        const px = ctx.getImageData(0, 0, W, H).data;
 
-          // Collect RGB samples, skip very dark / very light / near-grey pixels
-          const samples = [];
-          for (let i = 0; i < px.length; i += 4) {
-            const r = px[i], g = px[i+1], b = px[i+2];
-            const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
-            const sat = mx === 0 ? 0 : (mx - mn) / mx;
-            const lum = (r*0.299 + g*0.587 + b*0.114) / 255;
-            if (sat > 0.25 && lum > 0.08 && lum < 0.92) samples.push([r,g,b]);
+        // Collect RGB samples, skip very dark / very light / near-grey pixels
+        const samples = [];
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          const sat = mx === 0 ? 0 : (mx - mn) / mx;
+          const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+          if (sat > 0.25 && lum > 0.08 && lum < 0.92) samples.push([r, g, b]);
+        }
+
+        // If no saturated pixels, fall back to full average
+        const pool = samples.length > 20 ? samples : [];
+        if (pool.length === 0) {
+          let r = 0, g = 0, b = 0, n = 0;
+          for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+          pool.push([Math.round(r / n), Math.round(g / n), Math.round(b / n)]);
+        }
+
+        // Average the saturated pool → dominant hue
+        let tr = 0, tg = 0, tb = 0;
+        for (const [r, g, b] of pool) { tr += r; tg += g; tb += b; }
+        let dr = Math.round(tr / pool.length), dg = Math.round(tg / pool.length), db = Math.round(tb / pool.length);
+
+        // Convert dominant RGB → HSL, store raw hue for use in card bg + accents
+        const toHSL = (r, g, b) => {
+          r /= 255; g /= 255; b /= 255;
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          let h, s, l = (mx + mn) / 2;
+          if (mx === mn) { h = s = 0; } else {
+            const d = mx - mn;
+            s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+            switch (mx) { case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break; case g: h = ((b - r) / d + 2) / 6; break; default: h = ((r - g) / d + 4) / 6; }
           }
-
-          // If no saturated pixels, fall back to full average
-          const pool = samples.length > 20 ? samples : [];
-          if (pool.length === 0) {
-            let r=0,g=0,b=0,n=0;
-            for (let i=0;i<px.length;i+=4){r+=px[i];g+=px[i+1];b+=px[i+2];n++;}
-            pool.push([Math.round(r/n), Math.round(g/n), Math.round(b/n)]);
-          }
-
-          // Average the saturated pool → dominant hue
-          let tr=0,tg=0,tb=0;
-          for (const [r,g,b] of pool){tr+=r;tg+=g;tb+=b;}
-          let dr=Math.round(tr/pool.length), dg=Math.round(tg/pool.length), db=Math.round(tb/pool.length);
-
-            // Convert dominant RGB → HSL, store raw hue for use in card bg + accents
-            const toHSL = (r,g,b) => {
-              r/=255;g/=255;b/=255;
-              const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-              let h,s,l=(mx+mn)/2;
-              if(mx===mn){h=s=0;}else{
-                const d=mx-mn;
-                s=l>0.5?d/(2-mx-mn):d/(mx+mn);
-                switch(mx){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;default:h=((r-g)/d+4)/6;}
-              }
-              return [h*360,s*100,l*100];
-            };
-            const [h,s,l] = toHSL(dr,dg,db);
-            // Store raw HSL — cardBg and accents will clamp independently
-            setDominantColor({ h, s, l });
-        } catch {}
-      };
-    }, [coverImage]);
+          return [h * 360, s * 100, l * 100];
+        };
+        const [h, s, l] = toHSL(dr, dg, db);
+        // Store raw HSL — cardBg and accents will clamp independently
+        setDominantColor({ h, s, l });
+      } catch { }
+    };
+  }, [coverImage]);
 
   const handleServerSelect = useCallback((server) => {
     if (server.type === "zoro") setSelectedServer(null);
@@ -534,28 +628,28 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   if (!data) return null;
 
-    // Use fetched Zoro episode list (from PlayerEpisodeList) for real episode title/description
-    const currentEpisode = episodeList?.find(e => String(e.number) === String(epNum));
-    // Prefer server-fetched AniZip data (available immediately), fall back to client-fetched
-    const epTitle = currentEpisode?.title || initialEpTitle || null;
-    const epDescription = currentEpisode?.description || initialEpDesc || null;
+  // Use fetched Zoro episode list (from PlayerEpisodeList) for real episode title/description
+  const currentEpisode = episodeList?.find(e => String(e.number) === String(epNum));
+  // Prefer server-fetched AniZip data (available immediately), fall back to client-fetched
+  const epTitle = currentEpisode?.title || initialEpTitle || null;
+  const epDescription = currentEpisode?.description || initialEpDesc || null;
 
   const title = data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || data?.title?.native;
   const startDate = formatDate(data?.startDate);
   const endDate = formatDate(data?.endDate);
   const activeServerName = selectedServer?.name || "Zoro";
 
-    const dc = dominantColor;
+  const dc = dominantColor;
 
-        // Cinematic solid card background:
-        // Extract hue → clamp lightness 6-12%, saturation 30-55% → flat solid dark color
-        const hslToCSS = (h, s, l) => `hsl(${h.toFixed(1)}, ${s.toFixed(1)}%, ${l.toFixed(1)}%)`;
-        const cardBg = dc ? {
-          background: hslToCSS(dc.h, Math.min(55, Math.max(30, dc.s * 0.6)), Math.min(12, Math.max(6, dc.l * 0.25))),
-          transition: "background 0.7s ease",
-        } : {
-          background: "hsl(0, 0%, 8%)",
-        };
+  // Cinematic solid card background:
+  // Extract hue → clamp lightness 6-12%, saturation 30-55% → flat solid dark color
+  const hslToCSS = (h, s, l) => `hsl(${h.toFixed(1)}, ${s.toFixed(1)}%, ${l.toFixed(1)}%)`;
+  const cardBg = dc ? {
+    background: hslToCSS(dc.h, Math.min(55, Math.max(30, dc.s * 0.6)), Math.min(12, Math.max(6, dc.l * 0.25))),
+    transition: "background 0.7s ease",
+  } : {
+    background: "hsl(0, 0%, 8%)",
+  };
 
   const description = data?.description?.replace(/<[^>]*>?/gm, "") || "";
   const genres = data?.genres || [];
@@ -570,36 +664,38 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   const pill = "flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white flex-shrink-0";
 
-    return (
-      <div className="w-full">
-          {/* ── Top action area (transparent, no bg) ── */}
-          <div className="px-4 pt-5 pb-0">
+  return (
+    <div className="w-full">
+      {/* ── Top action area (transparent, no bg) ── */}
+      <div className="px-4 pt-5 pb-0">
 
         {/* ── Episode title ── */}
         <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3">
           {epTitle || `Episode ${epNum}`}
         </h2>
 
-          {/* ── DESKTOP action row ── */}
-          <div className="hidden sm:flex items-center gap-2.5 flex-wrap mb-5">
-            {(topCharacterImage || coverImage) && (
-              <Link href={`/anime/${data.id}`} className="flex-shrink-0">
-                <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/15">
-                  <Image src={topCharacterImage || coverImage} alt={topCharacter?.node?.name?.userPreferred || title || ""} width={40} height={40} className="w-full h-full object-cover" />
-                </div>
-              </Link>
-            )}
+        {/* ── DESKTOP action row ── */}
+        <div className="hidden sm:flex items-center gap-2.5 flex-wrap mb-5">
+          {(topCharacterImage || coverImage) && (
+            <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
+              <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/15">
+                <Image src={topCharacterImage || coverImage} alt={topCharacter?.node?.name?.userPreferred || title || ""} width={40} height={40} className="w-full h-full object-cover" />
+              </div>
+            </Link>
+          )}
           <div className="min-w-0 flex-1">
-            <Link href={`/anime/${data.id}`}>
+            <Link href={`/anime/info/${data.id}`}>
               <p className="text-[14px] font-bold text-white truncate hover:underline leading-tight max-w-[320px] xl:max-w-[500px]">{title}</p>
             </Link>
             <p className="text-[12px] text-white/45 font-medium">
               {animeStats.collections > 0 ? `In ${formatCount(animeStats.collections)} Collections` : "Add to your list"}
             </p>
           </div>
-          <button onClick={() => setOpenlist(o => !o)} className="flex-shrink-0 h-9 px-5 rounded-full bg-white text-black text-[13px] font-bold hover:bg-white/90 transition-all shadow-sm">
-            Add to List
-          </button>
+          <AddToListDropdown
+            list={list}
+            onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+            onQuickStatus={handleQuickStatus}
+          />
           <div className="w-px h-6 bg-white/10 flex-shrink-0" />
           <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-9 flex-shrink-0">
             <button onClick={handleLike} className={`flex items-center gap-1.5 px-3.5 h-full text-[13px] font-semibold border-r border-white/10 hover:bg-white/10 transition-colors ${liked ? "text-white" : "text-white/65"}`}>
@@ -650,33 +746,47 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             >
               <FlagIcon />
             </a>
-        </div>
+            {nowPlayingDownload && (
+              <a
+                href={nowPlayingDownload}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Download episode"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+              >
+                <DownloadIcon />
+              </a>
+            )}
+          </div>
 
-            {/* ── Mobile action row ── */}
-            <div className="sm:hidden mb-4">
-              <div className="flex items-center gap-2 mb-2.5">
-                {(topCharacterImage || coverImage) && (
-                  <Link href={`/anime/${data.id}`} className="flex-shrink-0">
-                    <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
-                      <Image src={topCharacterImage || coverImage} alt={topCharacter?.node?.name?.userPreferred || title || ""} width={36} height={36} className="w-full h-full object-cover" />
-                    </div>
-                  </Link>
-                )}
-              <div className="min-w-0 flex-1">
-                <Link href={`/anime/${data.id}`}>
-                  <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
-                </Link>
-                <p className="text-[11px] text-white/45">{animeStats.collections > 0 ? `In ${formatCount(animeStats.collections)} Collections` : "Add to list"}</p>
-              </div>
-              <button onClick={() => setOpenlist(o => !o)} className="flex-shrink-0 h-8 px-4 rounded-full bg-white text-black text-[12px] font-bold">
-                Add to List
-              </button>
+          {/* ── Mobile action row ── */}
+        <div className="sm:hidden mb-4">
+          <div className="flex items-center gap-2 mb-2.5">
+            {(topCharacterImage || coverImage) && (
+              <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
+                <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
+                  <Image src={topCharacterImage || coverImage} alt={topCharacter?.node?.name?.userPreferred || title || ""} width={36} height={36} className="w-full h-full object-cover" />
+                </div>
+              </Link>
+            )}
+            <div className="min-w-0 flex-1">
+              <Link href={`/anime/info/${data.id}`}>
+                <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
+              </Link>
+              <p className="text-[11px] text-white/45">{animeStats.collections > 0 ? `In ${formatCount(animeStats.collections)} Collections` : "Add to list"}</p>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5">
-              <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-8 flex-shrink-0">
-                <button onClick={handleLike} className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold border-r border-white/10 ${liked ? "text-white" : "text-white/65"}`}>
-                  <ThumbUp filled={liked} /><span>{formatCount(animeStats.likes)}</span>
-                </button>
+            <AddToListDropdown
+              list={list}
+              onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+              onQuickStatus={handleQuickStatus}
+              size="sm"
+            />
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+            <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-8 flex-shrink-0">
+              <button onClick={handleLike} className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold border-r border-white/10 ${liked ? "text-white" : "text-white/65"}`}>
+                <ThumbUp filled={liked} /><span>{formatCount(animeStats.likes)}</span>
+              </button>
               <button onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }} className={`flex items-center px-3 h-full ${disliked ? "text-white" : "text-white/65"}`}>
                 <ThumbDown filled={disliked} />
               </button>
@@ -700,29 +810,29 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
                 {selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}
               </span>
             </button>
-              {(() => {
-                const allSvrs = getServers();
-                const mobileActiveObj = allSvrs.find(s => s.name === activeServerName);
-                return (
-                  <button
-                    onClick={() => setShowMobileServers(true)}
-                    className="flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all"
-                    style={mobileActiveObj ? {
-                      background: mobileActiveObj.accentBg,
-                      border: `1px solid ${mobileActiveObj.accentBorder}`,
-                      color: mobileActiveObj.accentText,
-                    } : { background: "rgba(255,255,255,0.10)", color: "#fff" }}
-                  >
-                    {mobileActiveObj?.icon
-                      ? <ServerIcon icon={mobileActiveObj.icon} size={16} />
-                      : <MonitorIcon />}
-                    <span>{mobileActiveObj?.alias || mobileActiveObj?.name || "Server"}</span>
-                  </button>
-                );
-              })()}
-              <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
-                <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
-              </div>
+            {(() => {
+              const allSvrs = getServers();
+              const mobileActiveObj = allSvrs.find(s => s.name === activeServerName);
+              return (
+                <button
+                  onClick={() => setShowMobileServers(true)}
+                  className="flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all"
+                  style={mobileActiveObj ? {
+                    background: mobileActiveObj.accentBg,
+                    border: `1px solid ${mobileActiveObj.accentBorder}`,
+                    color: mobileActiveObj.accentText,
+                  } : { background: "rgba(255,255,255,0.10)", color: "#fff" }}
+                >
+                  {mobileActiveObj?.icon
+                    ? <ServerIcon icon={mobileActiveObj.icon} size={16} />
+                    : <MonitorIcon />}
+                  <span>{mobileActiveObj?.alias || mobileActiveObj?.name || "Server"}</span>
+                </button>
+              );
+            })()}
+            <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
+              <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
+            </div>
               <a
                 href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
                 target="_blank"
@@ -732,126 +842,137 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               >
                 <FlagIcon />
               </a>
+              {nowPlayingDownload && (
+                <a
+                  href={nowPlayingDownload}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Download episode"
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+                >
+                  <DownloadIcon />
+                </a>
+              )}
+            </div>
+        </div>
+      </div>{/* end top action area */}
+
+      {/* ── Info card: colored background, collapsible ── */}
+      <div className="rounded-xl mx-4 mt-3 overflow-hidden" style={cardBg}>
+        {/* ── Always-visible: views + date + episode synopsis ── */}
+        <button
+          onClick={() => setCardExpanded(e => !e)}
+          className="w-full text-left px-4 pt-4 pb-3 group"
+        >
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1.5">
+                {animeStats.views > 0 && (
+                  <span className="text-[13px] font-bold text-white">{formatCount(animeStats.views)} views</span>
+                )}
+                {startDate && (
+                  <span className="text-[13px] text-white/55">{startDate}</span>
+                )}
+              </div>
+              {epDescription && (
+                <p className={`text-[13px] text-white/80 leading-relaxed ${cardExpanded ? "" : "line-clamp-2"}`}>
+                  {epDescription}
+                </p>
+              )}
+              {!epDescription && description && !cardExpanded && (
+                <p className="text-[13px] text-white/80 leading-relaxed line-clamp-2">{description}</p>
+              )}
+            </div>
+            {/* Chevron */}
+            <div className={`flex-shrink-0 mt-0.5 text-white/50 group-hover:text-white/80 transition-all duration-200 ${cardExpanded ? "rotate-180" : ""}`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </div>
           </div>
-        </div>{/* end top action area */}
+        </button>
 
-          {/* ── Info card: colored background, collapsible ── */}
-          <div className="rounded-xl mx-4 mt-3 overflow-hidden" style={cardBg}>
-            {/* ── Always-visible: views + date + episode synopsis ── */}
-            <button
-              onClick={() => setCardExpanded(e => !e)}
-              className="w-full text-left px-4 pt-4 pb-3 group"
-            >
-              <div className="flex items-start gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    {animeStats.views > 0 && (
-                      <span className="text-[13px] font-bold text-white">{formatCount(animeStats.views)} views</span>
-                    )}
-                    {startDate && (
-                      <span className="text-[13px] text-white/55">{startDate}</span>
-                    )}
+        {/* ── Expanded content ── */}
+        {cardExpanded && (
+          <div className="px-4 pb-4">
+            <div className="border-t border-white/[0.10] pt-4 flex gap-4">
+              {/* Poster */}
+              {coverImage && (
+                <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
+                  <div className="w-[72px] sm:w-[88px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/15 shadow-lg">
+                    <Image src={coverImage} alt={title || ""} fill className="object-cover" />
                   </div>
-                  {epDescription && (
-                    <p className={`text-[13px] text-white/80 leading-relaxed ${cardExpanded ? "" : "line-clamp-2"}`}>
-                      {epDescription}
-                    </p>
+                </Link>
+              )}
+              <div className="flex-1 min-w-0">
+                <Link href={`/anime/info/${data.id}`}>
+                  <h3 className="text-[16px] sm:text-[18px] font-bold text-white leading-snug hover:underline mb-3">{title}</h3>
+                </Link>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2.5">
+                  {data?.studios?.nodes?.[0]?.name && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Studio</p>
+                      <p className="text-[12px] font-bold text-white leading-snug">{data.studios.nodes[0].name}</p>
+                    </div>
                   )}
-                  {!epDescription && description && !cardExpanded && (
-                    <p className="text-[13px] text-white/80 leading-relaxed line-clamp-2">{description}</p>
+                  {data?.status && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Status</p>
+                      <p className="text-[12px] font-bold text-white">{data.status}</p>
+                    </div>
                   )}
-                </div>
-                {/* Chevron */}
-                <div className={`flex-shrink-0 mt-0.5 text-white/50 group-hover:text-white/80 transition-all duration-200 ${cardExpanded ? "rotate-180" : ""}`}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
+                  {totalEpisodes && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Episodes</p>
+                      <p className="text-[12px] font-bold text-white">{totalEpisodes}</p>
+                    </div>
+                  )}
+                  {(startDate || endDate) && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Aired</p>
+                      <p className="text-[12px] font-bold text-white leading-snug">
+                        {startDate}{endDate && endDate !== startDate ? ` - ${endDate}` : ""}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
-            </button>
+            </div>
 
-            {/* ── Expanded content ── */}
-            {cardExpanded && (
-              <div className="px-4 pb-4">
-                <div className="border-t border-white/[0.10] pt-4 flex gap-4">
-                  {/* Poster */}
-                  {coverImage && (
-                    <Link href={`/anime/${data.id}`} className="flex-shrink-0">
-                      <div className="w-[72px] sm:w-[88px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/15 shadow-lg">
-                        <Image src={coverImage} alt={title || ""} fill className="object-cover" />
-                      </div>
-                    </Link>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/anime/${data.id}`}>
-                      <h3 className="text-[16px] sm:text-[18px] font-bold text-white leading-snug hover:underline mb-3">{title}</h3>
-                    </Link>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2.5">
-                      {data?.studios?.nodes?.[0]?.name && (
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Studio</p>
-                          <p className="text-[12px] font-bold text-white leading-snug">{data.studios.nodes[0].name}</p>
-                        </div>
-                      )}
-                      {data?.status && (
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Status</p>
-                          <p className="text-[12px] font-bold text-white">{data.status}</p>
-                        </div>
-                      )}
-                      {totalEpisodes && (
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Episodes</p>
-                          <p className="text-[12px] font-bold text-white">{totalEpisodes}</p>
-                        </div>
-                      )}
-                      {(startDate || endDate) && (
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-white/45 mb-0.5">Aired</p>
-                          <p className="text-[12px] font-bold text-white leading-snug">
-                            {startDate}{endDate && endDate !== startDate ? ` - ${endDate}` : ""}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Full synopsis */}
-                {description && (
-                  <div className="mt-4 pt-4 border-t border-white/[0.10]">
-                    <p className="text-[13px] text-white/75 leading-relaxed">{description}</p>
-                    {data?.source && <p className="text-[11px] text-white/35 mt-1.5 italic">(Source: {data.source})</p>}
-                  </div>
-                )}
-
-                {/* Genres */}
-                {genres.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {genres.map(g => (
-                      <span
-                        key={g}
-                        className="px-3 py-1 rounded-full text-[12px] font-semibold text-white"
-                          style={dc ? {
-                            background: `hsl(${dc.h.toFixed(1)}, ${Math.min(70, Math.max(45, dc.s * 0.8)).toFixed(1)}%, 28%)`,
-                            border: `1px solid hsl(${dc.h.toFixed(1)}, ${Math.min(80, Math.max(50, dc.s)).toFixed(1)}%, 38%)`,
-                          } : { background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.15)" }}
-                      >{g}</span>
-                    ))}
-                  </div>
-                )}
-
-                {/* Show less */}
-                <button onClick={() => setCardExpanded(false)} className="mt-4 text-[13px] font-semibold text-white/50 hover:text-white/80 transition-colors flex items-center gap-1 ml-auto">
-                  Show less
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 rotate-180">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
+            {/* Full synopsis */}
+            {description && (
+              <div className="mt-4 pt-4 border-t border-white/[0.10]">
+                <p className="text-[13px] text-white/75 leading-relaxed">{description}</p>
+                {data?.source && <p className="text-[11px] text-white/35 mt-1.5 italic">(Source: {data.source})</p>}
               </div>
             )}
+
+            {/* Genres */}
+            {genres.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {genres.map(g => (
+                  <span
+                    key={g}
+                    className="px-3 py-1 rounded-full text-[12px] font-semibold text-white"
+                    style={dc ? {
+                      background: `hsl(${dc.h.toFixed(1)}, ${Math.min(70, Math.max(45, dc.s * 0.8)).toFixed(1)}%, 28%)`,
+                      border: `1px solid hsl(${dc.h.toFixed(1)}, ${Math.min(80, Math.max(50, dc.s)).toFixed(1)}%, 38%)`,
+                    } : { background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.15)" }}
+                  >{g}</span>
+                ))}
+              </div>
+            )}
+
+            {/* Show less */}
+            <button onClick={() => setCardExpanded(false)} className="mt-4 text-[13px] font-semibold text-white/50 hover:text-white/80 transition-colors flex items-center gap-1 ml-auto">
+              Show less
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 rotate-180">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
           </div>
+        )}
+      </div>
 
       {/* ── Comments ── */}
       <div className="mt-2 px-4">
@@ -893,46 +1014,48 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
         <PlayerEpisodeList id={animeId} data={data} setwatchepdata={setEpisodeList} onprovider={provider} epnum={epNum} />
       </div>
 
-       {/* ── Mobile Server Toast ── */}
-       {showMobileServers && (
-         <MobileServerToast
-           servers={visibleServers}
-           activeServer={activeServerName}
-           onSelect={handleServerSelect}
-           onClose={() => setShowMobileServers(false)}
-         />
-       )}
+      {/* ── Mobile Server Toast ── */}
+      {showMobileServers && (
+        <MobileServerToast
+          servers={visibleServers}
+          activeServer={activeServerName}
+          onSelect={handleServerSelect}
+          onClose={() => setShowMobileServers(false)}
+        />
+      )}
 
-       {/* ── Dub Language Mobile Toast (long-press) ── */}
-       {showDubMobileToast && (
-         <DubMobileToast
-           activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
-           onSelect={handleDubSelect}
-           onClose={() => setShowDubMobileToast(false)}
-         />
-       )}
+      {/* ── Dub Language Mobile Toast (long-press) ── */}
+      {showDubMobileToast && (
+        <DubMobileToast
+          activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+          onSelect={handleDubSelect}
+          onClose={() => setShowDubMobileToast(false)}
+        />
+      )}
 
       {/* ── Add to List Modal ── */}
       {user ? (
-        <Modal isOpen={openlist} onOpenChange={() => setOpenlist(o => !o)} size="2xl" backdrop="blur" placement="center" scrollBehavior="inside"
-          classNames={{ base: "max-sm:m-0 max-sm:rounded-b-none max-sm:fixed max-sm:bottom-0", wrapper: "max-sm:items-end" }}>
+        <Modal isOpen={openlist} onOpenChange={() => setOpenlist(o => !o)} size="3xl" backdrop="blur" placement="center" scrollBehavior="inside"
+          classNames={{
+            base: "max-sm:m-0 max-sm:rounded-b-none max-sm:fixed max-sm:bottom-0 bg-[#111111] overflow-hidden",
+            wrapper: "max-sm:items-end",
+            body: "p-0",
+            closeButton: "top-3 right-3 z-10 text-white/50 hover:text-white hover:bg-white/10"
+          }}>
           <ModalContent>
             {() => (
-              <>
-                <ModalHeader className="flex flex-col gap-1 border-b border-white/5 pb-4">Manage Your List</ModalHeader>
-                <ModalBody className="py-6">
-                  <Addtolist
-                    session={session}
-                    setList={setList}
-                    list={list}
-                    id={data?.id}
-                    eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24}
-                    Handlelist={() => setOpenlist(o => !o)}
-                    title={title}
-                    coverImage={coverImage}
-                  />
-                </ModalBody>
-              </>
+              <ModalBody>
+                <Addtolist
+                  session={session}
+                  setList={setList}
+                  list={list}
+                  id={data?.id}
+                  eplength={data?.episodes || data?.nextAiringEpisode?.episode - 1 || 24}
+                  Handlelist={() => setOpenlist(o => !o)}
+                  title={title}
+                  coverImage={coverImage}
+                />
+              </ModalBody>
             )}
           </ModalContent>
         </Modal>

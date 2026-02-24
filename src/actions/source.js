@@ -2,6 +2,7 @@
 
 import { getRandomZoroKey, getZoroKeys, getAniflixServers, resolveAniflixServerConfig } from "@/utils/serverConfig";
 import { getAniflixEpisodeEmbed } from "@/utils/aniflixFetcher";
+import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -203,6 +204,42 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
 }
 
 // ---------------------------------------------------------------------------
+// AnimePahe (Anikai) source fetching
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch AnimePahe m3u8 source for a given episode.
+ * Returns { type: 'anikai', src, downloadUrl, resolution, serverName } or null.
+ */
+export async function getAnikaiSource(titles, episodeNumber) {
+  if (!titles?.length) return null;
+  try {
+    const result = await resolveAnimePaheSource(titles, episodeNumber);
+    if (!result?.src) return null;
+
+    // Apply proxy if configured
+    let src = result.src;
+    if (process.env.NEXT_PUBLIC_PROXY_URI) {
+      src = `${process.env.NEXT_PUBLIC_PROXY_URI}${encodeURIComponent(src)}`;
+    }
+
+    return {
+      type: 'anikai',
+      src,
+      rawSrc: result.src,
+      downloadUrl: result.downloadUrl || null,
+      resolution: result.resolution || '720',
+      isDub: result.isDub ?? false,
+      isM3U8: result.isM3U8 ?? true,
+      serverName: 'AnimePahe',
+    };
+  } catch (e) {
+    console.error('[getAnikaiSource] error:', e.message);
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Global fallback chain (PRD-defined order)
 // ---------------------------------------------------------------------------
 
@@ -218,16 +255,18 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
  *  6. Zoro HD-1
  *  7. Zoro other keys (already handled in getZoroSources)
  *  8. Zoro HD-2 Sub
+ *  9. AnimePahe (Anikai/Beru) — English sub/dub
  *
  * @param {object} params
  * @param {string} params.zoroEpisodeId   Zoro episode ID string
  * @param {object} params.aniflixMatch    Parsed Aniflix record (may be null)
  * @param {number} params.episodeNumber   Numeric episode number
- * @param {string} params.language        'english' | 'hindi'
- * @param {string} params.server          UI server name: 'Zoro' | 'Filemoon' | 'Cloudio' | 'RpmShare'
+ * @param {string} params.language        'english' | 'hindi' | 'sub'
+ * @param {string} params.server          UI server name: 'Zoro' | 'AnimePahe' | 'Filemoon' | 'Cloudio' | 'RpmShare'
  * @param {string} params.quality         Zoro quality hint: 'hd-2' | 'hd-3' | 'hd-1'
+ * @param {string[]} [params.titles]      Array of anime titles for AnimePahe matching
  *
- * @returns {Promise<{type: 'zoro'|'aniflix', data: object|{embedUrl: string}, serverName: string}|null>}
+ * @returns {Promise<{type: 'zoro'|'aniflix'|'anikai', data: object|{embedUrl: string}|null, serverName: string}|null>}
  */
 export async function resolveSource({
   zoroEpisodeId,
@@ -236,15 +275,24 @@ export async function resolveSource({
   language = "english",
   server = null,
   quality = "hd-2",
+  titles = [],
 }) {
   const isHindi = language === "hindi";
   const isZoroServer = server === "Zoro" || server === null;
+  const isAnikaiServer = server === "AnimePahe";
 
-  // ── A. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
-  if (isHindi && !isZoroServer) {
+  // ── A. AnimePahe (Beru/Anikai) path ───────────────────────────────────────
+  if (isAnikaiServer) {
+    const result = await getAnikaiSource(titles, episodeNumber);
+    if (result) return result;
+    // fallthrough to Zoro
+  }
+
+  // ── B. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
+  if (isHindi && !isZoroServer && !isAnikaiServer) {
     const result = await getAniflixSource(aniflixMatch, episodeNumber, server);
     if (result) {
-      return result; // already has { type: 'aniflix'|'cloudio-hls', ... }
+      return result;
     }
 
     // Aniflix fallback order: Cloudio → Filemoon → RpmShare
@@ -260,7 +308,7 @@ export async function resolveSource({
     console.warn(`[Source] Hindi exhausted ep${episodeNumber}, trying Zoro sub`);
   }
 
-  // ── B. English / Zoro path ─────────────────────────────────────────────────
+  // ── C. English / Zoro path ─────────────────────────────────────────────────
   if (zoroEpisodeId) {
     const zoroCategory = isHindi ? "sub" : language === "english" ? "dub" : "sub";
     const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality);
@@ -269,7 +317,7 @@ export async function resolveSource({
     }
   }
 
-  // ── C. Global last-resort: full Aniflix fallback even if user wanted English
+  // ── D. Global last-resort: full Aniflix fallback even if user wanted English
   if (aniflixMatch) {
     const result = await getAniflixSource(aniflixMatch, episodeNumber);
     if (result) return result;
