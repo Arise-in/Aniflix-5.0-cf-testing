@@ -40,6 +40,33 @@ const ChevronDown = ({ open }) => (
   </svg>
 );
 
+/* Glass style tokens */
+const glass = {
+  card: {
+    background: 'rgba(255,255,255,0.03)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255,255,255,0.07)',
+  },
+  input: {
+    background: 'rgba(255,255,255,0.04)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255,255,255,0.08)',
+  },
+  inputFocus: {
+    border: '1px solid rgba(103,71,149,0.45)',
+    boxShadow: '0 0 0 3px rgba(103,71,149,0.08)',
+  },
+  dropdown: {
+    background: 'rgba(18,14,28,0.92)',
+    backdropFilter: 'blur(24px)',
+    WebkitBackdropFilter: 'blur(24px)',
+    border: '1px solid rgba(255,255,255,0.1)',
+    boxShadow: '0 16px 48px rgba(0,0,0,0.6)',
+  },
+};
+
 /* ─── Single comment ─── */
 const CommentItem = ({
   comment, isReply = false, user, userProfile, userProfiles, formatTime,
@@ -57,9 +84,10 @@ const CommentItem = ({
   const [localReplyText, setLocalReplyText] = useState('');
   const [localReplySpoiler, setLocalReplySpoiler] = useState(false);
   const [spoilerRevealed, setSpoilerRevealed] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+  const [replyFocused, setReplyFocused] = useState(false);
   const menuRef = useRef(null);
 
-  // close menu on outside click
   useEffect(() => {
     if (openMenu !== comment.id) return;
     const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setOpenMenu(null); };
@@ -67,10 +95,13 @@ const CommentItem = ({
     return () => document.removeEventListener('mousedown', h);
   }, [openMenu, comment.id]);
 
-  const avatarSize = isReply ? 32 : 38;
+  const avatarSize = isReply ? 30 : 36;
 
   return (
-    <div className={`flex gap-3 ${isReply ? 'mt-3' : 'py-4 border-b border-white/[0.05]'}`}>
+    <div
+      className={`flex gap-3 ${isReply ? 'mt-2.5' : 'rounded-2xl px-4 py-3.5 mb-2 transition-all duration-300'}`}
+      style={!isReply ? glass.card : undefined}
+    >
       {/* Avatar col */}
       <div className="flex flex-col items-center flex-shrink-0">
         <Image
@@ -78,12 +109,16 @@ const CommentItem = ({
           alt={profile.username || 'User'}
           width={avatarSize}
           height={avatarSize}
-          className="rounded-full object-cover bg-[#2a2a2a] flex-shrink-0"
-          style={{ width: avatarSize, height: avatarSize }}
+          className="rounded-full object-cover flex-shrink-0"
+          style={{
+            width: avatarSize,
+            height: avatarSize,
+            border: '1.5px solid rgba(255,255,255,0.1)',
+          }}
         />
-        {/* Vertical thread line when replies are expanded */}
         {!isReply && replyCount > 0 && expandedReplies[comment.id] && (
-          <div className="w-[2px] flex-1 mt-2 bg-white/10 rounded-full min-h-[20px]" />
+          <div className="w-[2px] flex-1 mt-2 rounded-full min-h-[20px]"
+            style={{ background: 'rgba(255,255,255,0.08)' }} />
         )}
       </div>
 
@@ -93,7 +128,7 @@ const CommentItem = ({
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-bold text-white text-[13px] leading-none">{profile.username || 'Anonymous'}</span>
           <span className="text-[11px] text-white/30">{formatTime(comment.createdAt)}</span>
-          {comment.edited && <span className="text-[11px] text-white/25 italic">(edited)</span>}
+          {comment.edited && <span className="text-[11px] text-white/22 italic">(edited)</span>}
         </div>
 
         {/* Body */}
@@ -102,14 +137,19 @@ const CommentItem = ({
             <textarea
               value={localEditText}
               onChange={(e) => setLocalEditText(e.target.value)}
-              className="w-full bg-[#1e1e1e] border border-white/10 focus:border-[#674795] rounded-xl px-3 py-2 text-white text-[13px] resize-none focus:outline-none transition-colors"
+              className="w-full rounded-xl px-3 py-2.5 text-white text-[13px] resize-none focus:outline-none transition-all"
+              style={inputFocused
+                ? { ...glass.input, ...glass.inputFocus }
+                : glass.input}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               rows={3}
               autoFocus
             />
             <div className="flex gap-2 mt-2 justify-end">
               <button
                 onClick={() => { setEditingId(null); setLocalEditText(comment.text); }}
-                className="px-3 py-1.5 text-[12px] font-semibold text-white/60 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                className="px-3 py-1.5 text-[12px] font-semibold text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
               >
                 Cancel
               </button>
@@ -137,14 +177,14 @@ const CommentItem = ({
                 </button>
               </div>
             ) : (
-              <p className="text-white/75 text-[13px] leading-relaxed break-words">
+              <p className="text-white/72 text-[13px] leading-relaxed break-words">
                 {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
                 {comment.text}
               </p>
             )}
             {/* GIF render */}
             {comment.gifUrl && (
-              <div className="mt-2 rounded-xl overflow-hidden max-w-[240px]">
+              <div className="mt-2 rounded-xl overflow-hidden max-w-[220px]">
                 <img
                   src={comment.gifUrl}
                   alt="GIF"
@@ -157,11 +197,11 @@ const CommentItem = ({
         )}
 
         {/* Action row */}
-        <div className="flex items-center gap-0.5 mt-2.5 flex-wrap">
+        <div className="flex items-center gap-0.5 mt-2 flex-wrap">
           {/* Like */}
           <button
             onClick={() => handleLike(comment.id)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
           >
             <ThumbUpIcon filled={hasLiked} />
             {(comment.likes || []).length > 0 && <span>{(comment.likes || []).length}</span>}
@@ -170,18 +210,17 @@ const CommentItem = ({
           {/* Dislike */}
           <button
             onClick={() => handleDislike(comment.id)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasDisliked ? 'text-red-400 bg-red-500/10' : 'text-white/40 hover:text-white hover:bg-white/5'}`}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasDisliked ? 'text-red-400 bg-red-500/10' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
           >
             <ThumbDownIcon filled={hasDisliked} />
           </button>
 
-          {/* Separator dot */}
-          <span className="text-white/15 mx-1 text-[10px]">|</span>
+          <span className="text-white/12 mx-1 text-[10px]">|</span>
 
           {/* Reply */}
           <button
             onClick={() => { setReplyingTo(replyingTo === comment.id ? null : comment.id); setLocalReplyText(''); }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold text-white/40 hover:text-white hover:bg-white/5 transition-all"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold text-white/38 hover:text-white hover:bg-white/6 transition-all"
           >
             <ReplyIcon />
             Reply
@@ -191,17 +230,20 @@ const CommentItem = ({
           <div className="relative ml-auto" ref={menuRef}>
             <button
               onClick={() => setOpenMenu(openMenu === comment.id ? null : comment.id)}
-              className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white/30 hover:text-white hover:bg-white/5 transition-all"
+              className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white/28 hover:text-white hover:bg-white/6 transition-all"
             >
               <DotsIcon />
             </button>
             {openMenu === comment.id && (
-              <div className="absolute right-0 top-[calc(100%+4px)] bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl py-1.5 z-20 min-w-[120px] overflow-hidden">
+              <div
+                className="absolute right-0 top-[calc(100%+4px)] rounded-xl py-1.5 z-20 min-w-[120px] overflow-hidden"
+                style={glass.dropdown}
+              >
                 {isOwner && (
                   <>
                     <button
                       onClick={() => { setEditingId(comment.id); setLocalEditText(comment.text); setOpenMenu(null); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/70 hover:text-white hover:bg-white/5 transition-colors"
+                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
                     >
                       <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
                       Edit
@@ -218,7 +260,7 @@ const CommentItem = ({
                 {!isOwner && user && (
                   <button
                     onClick={() => { setReportingId(comment.id); setOpenMenu(null); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/70 hover:text-white hover:bg-white/5 transition-colors"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
                   >
                     <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
                     Report
@@ -231,17 +273,21 @@ const CommentItem = ({
 
         {/* Report form */}
         {reportingId === comment.id && (
-          <div className="mt-3 p-3 bg-[#1a1a1a] border border-white/8 rounded-xl">
-            <p className="text-[12px] font-semibold text-white/60 mb-2">Why are you reporting this?</p>
+          <div
+            className="mt-3 p-3.5 rounded-xl"
+            style={glass.card}
+          >
+            <p className="text-[12px] font-semibold text-white/55 mb-2">Why are you reporting this?</p>
             <input
               type="text"
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="Reason..."
-              className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/30 focus:outline-none focus:border-[#674795] transition-colors"
+              className="w-full rounded-lg px-3 py-2 text-[13px] text-white placeholder:text-white/28 focus:outline-none transition-all"
+              style={glass.input}
             />
             <div className="flex gap-2 mt-2.5 justify-end">
-              <button onClick={() => setReportingId(null)} className="px-3 py-1.5 text-[12px] font-semibold text-white/50 hover:text-white transition-colors rounded-lg hover:bg-white/5">Cancel</button>
+              <button onClick={() => setReportingId(null)} className="px-3 py-1.5 text-[12px] font-semibold text-white/45 hover:text-white transition-colors rounded-lg hover:bg-white/5">Cancel</button>
               <button onClick={() => handleReport(comment.id)} className="px-4 py-1.5 text-[12px] font-bold bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors">Submit</button>
             </div>
           </div>
@@ -253,22 +299,33 @@ const CommentItem = ({
             <Image
               src={userProfile?.avatarURL || '/default-avatar.svg'}
               alt="Your avatar"
-              width={30}
-              height={30}
-              className="rounded-full object-cover bg-[#2a2a2a] flex-shrink-0 mt-0.5"
+              width={28}
+              height={28}
+              className="rounded-full object-cover flex-shrink-0 mt-0.5"
+              style={{ border: '1.5px solid rgba(255,255,255,0.1)' }}
             />
             <div className="flex-1">
-              <div className="bg-[#1e1e1e] rounded-xl px-3 py-2.5 border border-white/8 focus-within:border-[#674795]/50 transition-all">
+              <div
+                className="rounded-xl px-3 py-2.5 transition-all duration-200"
+                style={replyFocused
+                  ? { ...glass.input, ...glass.inputFocus }
+                  : glass.input}
+              >
                 <textarea
                   value={localReplyText}
                   onChange={(e) => setLocalReplyText(e.target.value)}
                   placeholder={`Reply to ${profile.username || 'user'}...`}
-                  className="w-full bg-transparent text-white text-[13px] resize-none focus:outline-none leading-relaxed placeholder:text-white/30"
+                  className="w-full bg-transparent text-white text-[13px] resize-none focus:outline-none leading-relaxed placeholder:text-white/28"
                   rows={2}
                   autoFocus
+                  onFocus={() => setReplyFocused(true)}
+                  onBlur={() => setReplyFocused(false)}
                 />
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
-                  <label className="flex items-center gap-2 text-[12px] font-semibold text-white/40 cursor-pointer hover:text-white/70 transition-colors select-none">
+                <div
+                  className="flex items-center justify-between mt-2 pt-2"
+                  style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+                >
+                  <label className="flex items-center gap-2 text-[12px] font-semibold text-white/38 cursor-pointer hover:text-white/65 transition-colors select-none">
                     <input
                       type="checkbox"
                       checked={localReplySpoiler}
@@ -280,7 +337,7 @@ const CommentItem = ({
                   <div className="flex gap-2">
                     <button
                       onClick={() => { setReplyingTo(null); setLocalReplyText(''); setLocalReplySpoiler(false); }}
-                      className="px-3 py-1.5 text-[12px] font-semibold text-white/50 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
+                      className="px-3 py-1.5 text-[12px] font-semibold text-white/45 hover:text-white rounded-lg hover:bg-white/5 transition-colors"
                     >
                       Cancel
                     </button>
@@ -306,7 +363,7 @@ const CommentItem = ({
         {!isReply && replyCount > 0 && (
           <button
             onClick={() => loadReplies(comment.id)}
-            className="flex items-center gap-2 mt-3 text-[12px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors group"
+            className="flex items-center gap-2 mt-2.5 text-[12px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
           >
             <ChevronDown open={!!expandedReplies[comment.id]} />
             {expandedReplies[comment.id] ? 'Hide replies' : `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`}
@@ -315,7 +372,10 @@ const CommentItem = ({
 
         {/* Replies list */}
         {expandedReplies[comment.id] && replies[comment.id] && (
-          <div className="mt-1 pl-1 border-l-2 border-white/8 ml-1">
+          <div
+            className="mt-2 pl-3 ml-1"
+            style={{ borderLeft: '2px solid rgba(255,255,255,0.07)' }}
+          >
             {replies[comment.id].map((reply) => (
               <CommentItem
                 key={reply.id}
@@ -372,7 +432,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [userProfiles, setUserProfiles] = useState({});
   const [showGifPicker, setShowGifPicker] = useState(false);
-  const [selectedGif, setSelectedGif] = useState(null); // { id, url, preview }
+  const [selectedGif, setSelectedGif] = useState(null);
+  const [inputFocused, setInputFocused] = useState(false);
   const textareaRef = useRef(null);
   const sortRef = useRef(null);
 
@@ -490,10 +551,9 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   const formatTime = (timestamp) => {
     if (!timestamp) return '';
     const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
-    const now = new Date();
-    const diff = (now - date) / 1000;
+    const diff = (new Date() - date) / 1000;
     if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}mo ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
     if (diff < 31536000) return `${Math.floor(diff / 2592000)}mo ago`;
@@ -522,14 +582,17 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
     <div className="bg-transparent w-full overflow-x-hidden pt-2">
 
       {/* ── Header ── */}
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="hidden sm:block text-[15px] sm:text-[16px] font-bold text-white tracking-tight">
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="hidden sm:block text-[15px] font-bold text-white tracking-tight">
           {comments.length} {comments.length === 1 ? 'Comment' : 'Comments'}
         </h3>
 
         <div className="flex items-center gap-2">
           {epNum && (
-            <div className="flex items-center h-[34px] px-4 rounded-xl bg-[#1e1e1e] text-[13px] font-bold text-white/80">
+            <div
+              className="flex items-center h-[34px] px-4 rounded-xl text-[13px] font-bold text-white/70"
+              style={glass.card}
+            >
               EP {epNum}
             </div>
           )}
@@ -537,7 +600,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
           <div className="relative" ref={sortRef}>
             <button
               onClick={() => setShowSortDropdown(s => !s)}
-              className="flex items-center gap-2 h-[34px] px-3.5 rounded-xl bg-[#1e1e1e] text-[13px] font-bold text-white/80 hover:bg-[#252525] transition-all"
+              className="flex items-center gap-2 h-[34px] px-3.5 rounded-xl text-[13px] font-bold text-white/70 hover:text-white transition-all"
+              style={glass.card}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[13px] h-[13px]">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
@@ -545,14 +609,17 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
               Sort by
             </button>
             {showSortDropdown && (
-              <div className="absolute right-0 top-[calc(100%+6px)] bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl py-1.5 z-30 min-w-[140px]">
+              <div
+                className="absolute right-0 top-[calc(100%+6px)] rounded-xl py-1.5 z-30 min-w-[140px]"
+                style={glass.dropdown}
+              >
                 {['latest', 'top'].map(opt => (
                   <button
                     key={opt}
                     onClick={() => { setSortBy(opt); setShowSortDropdown(false); }}
-                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-semibold transition-colors ${sortBy === opt ? 'text-white bg-white/5' : 'text-white/50 hover:text-white hover:bg-white/5'}`}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-semibold transition-colors ${sortBy === opt ? 'text-white bg-white/5' : 'text-white/45 hover:text-white hover:bg-white/5'}`}
                   >
-                    <span className={`w-[13px] h-[13px] rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${sortBy === opt ? 'border-[#a374d5]' : 'border-white/30'}`}>
+                    <span className={`w-[13px] h-[13px] rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${sortBy === opt ? 'border-[#a374d5]' : 'border-white/25'}`}>
                       {sortBy === opt && <span className="w-[6px] h-[6px] rounded-full bg-[#a374d5]" />}
                     </span>
                     {opt === 'latest' ? 'Latest' : 'Top'}
@@ -565,18 +632,24 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
       </div>
 
       {/* ── Comment input ── */}
-      <div className="flex gap-3 mb-8">
-        <div className="w-[38px] h-[38px] rounded-full bg-[#1e1e1e] overflow-hidden flex-shrink-0 mt-0.5">
+      <div className="flex gap-3 mb-6">
+        <div className="w-[36px] h-[36px] rounded-full overflow-hidden flex-shrink-0 mt-0.5"
+          style={{ border: '1.5px solid rgba(255,255,255,0.1)' }}>
           <Image
             src={userProfile?.avatarURL || '/default-avatar.svg'}
             alt="Your avatar"
-            width={38}
-            height={38}
+            width={36}
+            height={36}
             className="w-full h-full object-cover"
           />
         </div>
         <form onSubmit={handleSubmitComment} className="flex-1">
-          <div className="bg-[#1a1a1a] rounded-2xl px-4 py-3 transition-all focus-within:bg-[#1e1e1e]">
+          <div
+            className="rounded-2xl px-4 py-3 transition-all duration-200"
+            style={inputFocused
+              ? { ...glass.input, ...glass.inputFocus }
+              : glass.input}
+          >
             <textarea
               ref={textareaRef}
               value={newComment}
@@ -585,8 +658,10 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                 e.target.style.height = 'auto';
                 e.target.style.height = e.target.scrollHeight + 'px';
               }}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               placeholder="What do you think about the story progression?"
-              className="w-full bg-transparent text-white text-[14px] font-medium resize-none focus:outline-none leading-relaxed placeholder:text-white/35 placeholder:font-medium overflow-hidden"
+              className="w-full bg-transparent text-white text-[14px] font-medium resize-none focus:outline-none leading-relaxed placeholder:text-white/28 placeholder:font-normal overflow-hidden"
               rows={1}
               style={{ minHeight: '28px' }}
             />
@@ -596,17 +671,21 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                 <img
                   src={selectedGif.preview || selectedGif.url}
                   alt="Selected GIF"
-                  className="max-h-[120px] rounded-lg"
+                  className="max-h-[110px] rounded-lg"
                 />
                 <button
                   type="button"
                   onClick={() => setSelectedGif(null)}
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white/70 hover:text-white text-[11px] border border-white/20"
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white/70 hover:text-white text-[11px]"
+                  style={{ border: '1px solid rgba(255,255,255,0.2)' }}
                 >✕</button>
               </div>
             )}
-            <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-white/5">
-              <label className="flex items-center gap-2 text-[13px] font-semibold text-white/45 cursor-pointer hover:text-white/75 transition-colors select-none">
+            <div
+              className="flex items-center justify-between mt-2.5 pt-2.5"
+              style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+            >
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-white/38 cursor-pointer hover:text-white/65 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={isSpoiler}
@@ -620,7 +699,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                 <button
                   type="button"
                   onClick={() => setShowGifPicker(true)}
-                  className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all border ${selectedGif ? 'text-[#a374d5] border-[#674795]/50 bg-[#674795]/10' : 'text-white/40 border-white/10 hover:text-white/70 hover:border-white/20 hover:bg-white/5'}`}
+                  className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all ${selectedGif ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white/65 hover:bg-white/6'}`}
+                  style={{ border: selectedGif ? '1px solid rgba(103,71,149,0.4)' : '1px solid rgba(255,255,255,0.09)' }}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[13px] h-[13px]">
                     <rect x="2" y="6" width="20" height="12" rx="3" />
@@ -628,13 +708,13 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                   </svg>
                   GIF
                 </button>
-                {/* submit arrow */}
+                {/* submit */}
                 <button
                   type="submit"
                   disabled={submitting || (!newComment.trim() && !selectedGif)}
-                  className="w-[32px] h-[32px] flex items-center justify-center bg-white text-black rounded-full transition-all disabled:opacity-40 hover:scale-105 active:scale-95 shadow"
+                  className="w-[32px] h-[32px] flex items-center justify-center bg-white text-black rounded-full transition-all disabled:opacity-35 hover:scale-105 active:scale-95 shadow-md"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[17px] h-[17px]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[16px] h-[16px]">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5M5 12l7-7 7 7" />
                   </svg>
                 </button>
@@ -646,14 +726,19 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
 
       {/* ── Comments list ── */}
       {loading ? (
-        <div className="space-y-6 py-4">
+        <div className="space-y-2 py-2">
           {[1, 2, 3].map(i => (
-            <div key={i} className="flex gap-3 animate-pulse">
-              <div className="w-[38px] h-[38px] rounded-full bg-white/8 flex-shrink-0" />
+            <div
+              key={i}
+              className="flex gap-3 animate-pulse rounded-2xl px-4 py-3.5"
+              style={glass.card}
+            >
+              <div className="w-[36px] h-[36px] rounded-full flex-shrink-0"
+                style={{ background: 'rgba(255,255,255,0.07)' }} />
               <div className="flex-1 space-y-2 pt-1">
-                <div className="h-3 bg-white/8 rounded-full w-28" />
-                <div className="h-3 bg-white/5 rounded-full w-full" />
-                <div className="h-3 bg-white/5 rounded-full w-3/4" />
+                <div className="h-3 rounded-full w-28" style={{ background: 'rgba(255,255,255,0.07)' }} />
+                <div className="h-3 rounded-full w-full" style={{ background: 'rgba(255,255,255,0.04)' }} />
+                <div className="h-3 rounded-full w-3/4" style={{ background: 'rgba(255,255,255,0.04)' }} />
               </div>
             </div>
           ))}
@@ -666,13 +751,16 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
         </div>
       ) : (
         <div className="text-center py-12">
-          <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-3">
+          <div
+            className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3"
+            style={{ background: 'rgba(255,255,255,0.04)' }}
+          >
             <svg className="w-5 h-5 text-white/20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
           </div>
-          <p className="text-white/30 text-[14px] font-medium">No comments yet</p>
-          <p className="text-white/20 text-[12px] mt-1">Be the first to share your thoughts!</p>
+          <p className="text-white/28 text-[14px] font-medium">No comments yet</p>
+          <p className="text-white/18 text-[12px] mt-1">Be the first to share your thoughts!</p>
         </div>
       )}
 
@@ -688,4 +776,3 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
     </div>
   );
 }
-

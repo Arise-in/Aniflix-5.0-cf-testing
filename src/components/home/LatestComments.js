@@ -1,25 +1,27 @@
 "use client";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { firestoreService } from '@/lib/firestoreService';
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { ChevronRight, ChevronLeft, MessageSquare, ThumbsUp } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MessageSquare, ThumbsUp, ChevronDown, ChevronUp } from 'lucide-react';
 import SectionHeading from './SectionHeading';
 
+const DEFAULT_VISIBLE = 5;
+const MAX_VISIBLE = 15;
+const LOAD_MORE_STEP = 5;
 
 export function LatestComments() {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userProfiles, setUserProfiles] = useState({});
-  const scrollRef = useRef(null);
+  const [visible, setVisible] = useState(DEFAULT_VISIBLE);
 
   useEffect(() => {
     const fetchRecentComments = async () => {
       try {
-        const recent = await firestoreService.getRecentComments(12);
+        const recent = await firestoreService.getRecentComments(MAX_VISIBLE);
         setComments(recent);
-        
         const uids = [...new Set(recent.map(c => c.uid))];
         const profiles = {};
         for (const uid of uids) {
@@ -27,59 +29,43 @@ export function LatestComments() {
           if (profile) profiles[uid] = profile;
         }
         setUserProfiles(profiles);
-      } catch (error) {
-        console.error("Error fetching latest comments:", error);
+      } catch (err) {
+        console.error('Error fetching latest comments:', err);
       } finally {
         setLoading(false);
       }
     };
-
     fetchRecentComments();
   }, []);
 
-    const formatTime = (timestamp) => {
-      if (!timestamp) return '';
-      const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
-      const now = new Date();
-      const diff = (now - date) / 1000;
-  
-      if (diff < 60) return 'Just now';
-      if (diff < 3600) {
-        const mins = Math.floor(diff / 60);
-        return `${mins} ${mins === 1 ? 'minute' : 'minutes'} ago`;
-      }
-      if (diff < 86400) {
-        const hours = Math.floor(diff / 3600);
-        return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-      }
-      if (diff < 604800) {
-        const days = Math.floor(diff / 86400);
-        return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-      }
-      return date.toLocaleDateString();
-    };
-
-  const scroll = (direction) => {
-    if (scrollRef.current) {
-      const scrollAmount = 444;
-      scrollRef.current.scrollBy({
-        left: direction === 'left' ? -scrollAmount : scrollAmount,
-        behavior: 'smooth'
-      });
-    }
+  const formatTime = (timestamp) => {
+    if (!timestamp) return '';
+    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
+    const diff = (Date.now() - date.getTime()) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
+    return `${Math.floor(diff / 2592000)}mo ago`;
   };
 
   if (loading) {
     return (
-        <div className="mt-10 px-4 xl:px-0">
+      <div className="mt-10 px-4 xl:px-0">
         <div className="flex items-center gap-2 mb-6">
-          <div className="w-1 h-7 bg-primary rounded-full"></div>
+          <div className="w-1 h-7 bg-primary rounded-full" />
           <h2 className="text-xl font-bold text-white">Recent Comments</h2>
-          <ChevronRight className="text-white ml-1" />
         </div>
-        <div className="flex gap-4 overflow-hidden">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-[#1a1a1a] rounded-xl p-4 animate-pulse min-w-[320px] h-[160px]" />
+        <div className="space-y-2">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div
+              key={i}
+              className="h-[88px] rounded-2xl animate-pulse"
+              style={{
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.06)',
+              }}
+            />
           ))}
         </div>
       </div>
@@ -88,99 +74,186 @@ export function LatestComments() {
 
   if (comments.length === 0) return null;
 
-    return (
-      <div className="mt-12 px-4 xl:px-0">
-        <div className="flex items-center justify-between mb-8">
-          <Link href="/comments" className="flex items-center group">
-            <SectionHeading title="Recent Comments" />
-          </Link>
-          
-          <div className="hidden sm:flex gap-3">
-            <button
-              onClick={() => scroll('left')}
-              className="p-2.5 bg-[#0a0a0a] hover:bg-[#151515] border border-white/5 rounded-full text-white transition-all shadow-lg active:scale-95 hover:border-primary/30"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={() => scroll('right')}
-              className="p-2.5 bg-[#0a0a0a] hover:bg-[#151515] border border-white/5 rounded-full text-white transition-all shadow-lg active:scale-95 hover:border-primary/30"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
+  const shown = comments.slice(0, visible);
+  const remaining = Math.min(comments.length, MAX_VISIBLE) - visible;
+  const canLoadMore = remaining > 0;
 
-        <div
-          ref={scrollRef}
-          className="flex gap-6 overflow-x-auto scrollbar-hide pb-6 -mx-4 px-4 sm:mx-0 sm:px-0"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {comments.map((comment, index) => {
+  return (
+    <div className="mt-12 px-4 xl:px-0">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-5">
+        <Link href="/comments">
+          <SectionHeading title="Recent Comments" />
+        </Link>
+        <span className="text-[11px] font-semibold text-white/25 tracking-wider uppercase">
+          {comments.length} total
+        </span>
+      </div>
+
+      {/* Stacked cards */}
+      <div className="space-y-2">
+        <AnimatePresence initial={false}>
+          {shown.map((comment, index) => {
             const profile = userProfiles[comment.uid] || {};
             return (
               <motion.div
                 key={comment.id}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05, duration: 0.4 }}
-                className="min-w-[420px] max-w-[420px] flex-shrink-0"
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{
+                  delay: index < DEFAULT_VISIBLE ? index * 0.035 : 0,
+                  duration: 0.28,
+                  ease: [0.25, 0.46, 0.45, 0.94],
+                }}
               >
-                <Link 
+                <Link
                   href={`/anime/watch/${comment.animeId}/1`}
-                  className="group block bg-[#0a0a0a] border border-white/5 rounded-2xl p-6 transition-all duration-500 hover:border-primary/20 hover:bg-[#0d0d0d] hover:shadow-[0_20px_40px_rgba(0,0,0,0.4)] h-full relative overflow-hidden"
+                  className="group block relative rounded-2xl px-5 py-4 overflow-hidden transition-all duration-300"
+                  style={{
+                    background: 'rgba(255,255,255,0.028)',
+                    backdropFilter: 'blur(20px)',
+                    WebkitBackdropFilter: 'blur(20px)',
+                    border: '1px solid rgba(255,255,255,0.065)',
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
+                    e.currentTarget.style.border = '1px solid rgba(103,71,149,0.28)';
+                    e.currentTarget.style.boxShadow = '0 0 0 1px rgba(103,71,149,0.1), 0 8px 32px rgba(103,71,149,0.08)';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = 'rgba(255,255,255,0.028)';
+                    e.currentTarget.style.border = '1px solid rgba(255,255,255,0.065)';
+                    e.currentTarget.style.boxShadow = 'none';
+                  }}
                 >
-                  <div className="flex items-start justify-between mb-5">
-                    <h4 className="text-[13px] font-bold text-white/70 group-hover:text-white transition-colors truncate max-w-[70%] tracking-wider uppercase">
-                      {comment.animeTitle || 'Unknown Anime'}
-                    </h4>
-                    <div className="flex items-center gap-4 text-zinc-600">
-                      <div className="flex items-center gap-1.5 transition-colors group-hover:text-primary/60">
-                        <MessageSquare className="w-4 h-4" />
-                        <span className="text-xs font-semibold">{comment.replyCount || 0}</span>
+                  {/* Shimmer on hover */}
+                  <div
+                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-2xl"
+                    style={{
+                      background: 'linear-gradient(120deg, rgba(103,71,149,0.07) 0%, transparent 55%)',
+                    }}
+                  />
+
+                  <div className="relative flex items-center gap-4">
+                    {/* Optional: small poster or GIF thumb */}
+                    {(comment.gifUrl || comment.animePoster) && (
+                      <div
+                        className="flex-shrink-0 rounded-xl overflow-hidden bg-black/30"
+                        style={
+                          comment.gifUrl
+                            ? { width: 68, height: 50 }
+                            : { width: 40, height: 56 }
+                        }
+                      >
+                        <img
+                          src={comment.gifUrl || comment.animePoster}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
                       </div>
-                      <div className="flex items-center gap-1.5 transition-colors group-hover:text-primary/60">
-                        <ThumbsUp className="w-4 h-4" />
-                        <span className="text-xs font-semibold">{comment.likes?.length || 0}</span>
+                    )}
+
+                    {/* Main content */}
+                    <div className="flex-1 min-w-0">
+                      {/* Anime title + ep */}
+                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                        <span className="text-[10.5px] font-bold text-white/45 uppercase tracking-wider truncate max-w-[60%] group-hover:text-white/65 transition-colors duration-200">
+                          {comment.animeTitle || 'Unknown Anime'}
+                        </span>
+                        {comment.epNum && (
+                          <>
+                            <span className="text-white/20 text-[9px]">·</span>
+                            <span className="text-[10.5px] font-semibold text-white/30">
+                              Ep {comment.epNum}
+                            </span>
+                          </>
+                        )}
                       </div>
+
+                      {/* Comment body */}
+                      <p className="text-[13px] font-medium text-white/65 group-hover:text-white/85 transition-colors duration-200 line-clamp-2 leading-snug">
+                        {comment.spoiler ? (
+                          <span className="text-[#a374d5]/60 italic text-[12px]">⚠ Spoiler hidden</span>
+                        ) : comment.text ? (
+                          comment.text
+                        ) : comment.gifUrl ? (
+                          <span className="text-white/35 italic text-[12px]">Sent a GIF</span>
+                        ) : ''}
+                      </p>
+                    </div>
+
+                    {/* Right stats */}
+                    <div className="flex-shrink-0 flex items-center gap-3 text-white/22 group-hover:text-white/40 transition-colors duration-200 ml-2">
+                      <span className="flex items-center gap-1 text-[11px] font-semibold">
+                        <MessageSquare className="w-3 h-3" />
+                        {comment.replyCount || 0}
+                      </span>
+                      <span className="flex items-center gap-1 text-[11px] font-semibold">
+                        <ThumbsUp className="w-3 h-3" />
+                        {comment.likes?.length || 0}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="relative mb-8">
-                    <p className="text-[15px] text-zinc-400 group-hover:text-zinc-200 transition-colors line-clamp-2 leading-relaxed font-medium">
-                      {comment.spoiler ? (
-                        <span className="text-primary/60 italic font-medium">Spoiler content hidden...</span>
-                      ) : (
-                        comment.text
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-3 mt-auto">
-                    <div className="relative">
-                      <Image
-                        src={profile.avatarURL || '/default-avatar.svg'}
-                        alt={profile.username || 'User'}
-                        width={38}
-                        height={38}
-                        className="rounded-full object-cover border-2 border-white/5 group-hover:border-primary/30 transition-all duration-500 shadow-xl"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[14px] font-bold text-primary truncate hover:text-primary/80 transition-colors">
-                        {profile.username || 'Anonymous'}
-                      </span>
-                      <span className="w-1 h-1 bg-zinc-700 rounded-full"></span>
-                      <span className="text-[12px] text-zinc-500 font-medium">
-                        {formatTime(comment.createdAt)}
-                      </span>
-                    </div>
+                  {/* Footer: avatar + name + time */}
+                  <div
+                    className="relative flex items-center gap-2 mt-3 pt-2.5"
+                    style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}
+                  >
+                    <Image
+                      src={profile.avatarURL || '/default-avatar.svg'}
+                      alt={profile.username || 'User'}
+                      width={22}
+                      height={22}
+                      className="rounded-full object-cover flex-shrink-0"
+                      style={{ border: '1.5px solid rgba(255,255,255,0.1)' }}
+                    />
+                    <span className="text-[11.5px] font-bold text-[#b084e0] truncate">
+                      {profile.username || 'Anonymous'}
+                    </span>
+                    <span className="text-white/18 text-[9px]">·</span>
+                    <span className="text-[11px] text-white/28 font-medium">
+                      {formatTime(comment.createdAt)}
+                    </span>
                   </div>
                 </Link>
               </motion.div>
             );
           })}
-        </div>
+        </AnimatePresence>
       </div>
-    );
+
+      {/* Controls */}
+      <div className="mt-3 flex flex-col gap-1.5">
+        {canLoadMore && (
+          <motion.button
+            onClick={() => setVisible(v => Math.min(v + LOAD_MORE_STEP, MAX_VISIBLE))}
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-[12px] font-bold text-white/40 hover:text-white/70 transition-all duration-250"
+            style={{
+              background: 'rgba(255,255,255,0.025)',
+              border: '1px solid rgba(255,255,255,0.06)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+            }}
+            whileHover={{ scale: 1.008 }}
+            whileTap={{ scale: 0.985 }}
+          >
+            <ChevronDown className="w-3.5 h-3.5" />
+            Show {Math.min(LOAD_MORE_STEP, remaining)} more
+          </motion.button>
+        )}
+        {visible > DEFAULT_VISIBLE && (
+          <button
+            onClick={() => setVisible(DEFAULT_VISIBLE)}
+            className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-semibold text-white/22 hover:text-white/45 transition-colors"
+          >
+            <ChevronUp className="w-3 h-3" />
+            Collapse
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
