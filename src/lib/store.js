@@ -61,18 +61,13 @@ export const useNowPlaying = create(
 );
 
 export const useServerConfig = create(
-    persist(
-        (set) => ({
-            selectedServer: null,
-            setSelectedServer: (selectedServer) => set({ selectedServer }),
-            // 'sub' | 'dub' | 'hindi' — desired audio track for the Zoro path
-            dubLanguage: 'sub',
-            setDubLanguage: (dubLanguage) => set({ dubLanguage }),
-        }),
-        {
-            name: "selectedServer",
-        }
-    )
+    (set) => ({
+        selectedServer: { name: "Filemoon", type: "aniflix" },
+        setSelectedServer: (selectedServer) => set({ selectedServer }),
+        // 'sub' | 'dub' | 'hindi' — desired audio track for the Zoro path
+        dubLanguage: 'sub',
+        setDubLanguage: (dubLanguage) => set({ dubLanguage }),
+    })
 );
 
 export const useDataInfo = create(

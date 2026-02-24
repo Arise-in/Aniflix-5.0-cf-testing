@@ -69,6 +69,18 @@ const formatDate = (dateObj) => {
   return `${m}${d}${dateObj.year}`;
 };
 
+// ── Server icon renderer ───────────────────────────────────────────────────────
+function ServerIcon({ icon, size = 28 }) {
+  if (!icon) return null;
+  return (
+    <span
+      className="flex-shrink-0 rounded-full overflow-hidden"
+      style={{ width: size, height: size, minWidth: size }}
+      dangerouslySetInnerHTML={{ __html: icon.replace(/width="[^"]*"/, `width="${size}"`).replace(/height="[^"]*"/, `height="${size}"`) }}
+    />
+  );
+}
+
 // ── Desktop Server Dropdown ────────────────────────────────────────────────────
 function ServerDropdown({ servers, activeServer, onSelect }) {
   const [open, setOpen] = useState(false);
@@ -79,25 +91,62 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
     return () => document.removeEventListener("mousedown", h);
   }, []);
   const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Cloudio: "Hindi dub · HLS · Best quality", Filemoon: "Hindi dub · Fast", RpmShare: "Hindi dub · Multi quality", Zoro: "English dub / sub" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub" };
+
+  // Find the active server object for the button label
+  const activeObj = allServers.find(s => s.name === activeServer);
+  const activeAlias = activeObj?.alias || activeObj?.name || "Server";
+
   return (
     <div className="relative hidden sm:block" ref={ref}>
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white">
-        <MonitorIcon /><span>Server</span>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-1.5 h-9 px-3.5 rounded-full transition-all text-[13px] font-semibold"
+        style={activeObj ? {
+          background: activeObj.accentBg,
+          border: `1px solid ${activeObj.accentBorder}`,
+          color: activeObj.accentText,
+        } : { background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.12)", color: "#fff" }}
+      >
+        {activeObj?.icon
+          ? <ServerIcon icon={activeObj.icon} size={18} />
+          : <MonitorIcon />}
+        <span>{activeAlias}</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[220px]">
+        <div className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#0e0e0e] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.7)] py-2 min-w-[230px]">
+          <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest px-4 pt-1 pb-2">Shadow Army</p>
           {allServers.map((s) => {
             const active = activeServer === s.name;
             return (
-              <button key={s.name} onClick={() => { onSelect(s); setOpen(false); }} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/5 transition-colors">
-                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${active ? "border-white bg-white/20" : "border-white/25"}`}>
-                  {active && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white"><polyline points="20 6 9 17 4 12" /></svg>}
+              <button
+                key={s.name}
+                onClick={() => { onSelect(s); setOpen(false); }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-all"
+                style={active ? { background: s.accentBg } : {}}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
+                onMouseLeave={e => { if (!active) e.currentTarget.style.background = ""; }}
+              >
+                {/* Icon circle with theme glow */}
+                <div
+                  className="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden"
+                  style={{ background: active ? s.accentBg : "rgba(255,255,255,0.06)", border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.1)"}` }}
+                >
+                  {s.icon
+                    ? <ServerIcon icon={s.icon} size={26} />
+                    : <MonitorIcon />}
                 </div>
-                <div>
-                  <p className={`text-[13px] font-semibold leading-tight ${active ? "text-white" : "text-white/65"}`}>{s.name}</p>
-                  <p className="text-[11px] text-white/35 mt-0.5">{descs[s.name] || "Multi quality"}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.75)" }}>
+                    {s.alias || s.name}
+                  </p>
+                  <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.30)" }}>{descs[s.name] || "Multi quality"}</p>
                 </div>
+                {active && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3.5 h-3.5 flex-shrink-0" style={{ color: s.accentText }}>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
               </button>
             );
           })}
@@ -116,25 +165,40 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
   const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Cloudio: "Hindi dub · HLS · Best quality", Filemoon: "Hindi dub · Fast", RpmShare: "Hindi dub · Multi quality", Zoro: "English dub / sub" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub" };
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={ref} className="relative w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: "rgba(22,22,30,0.95)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 20px 60px rgba(0,0,0,0.7)" }}>
+      <div ref={ref} className="relative w-full max-w-sm rounded-2xl overflow-hidden" style={{ background: "rgba(12,12,16,0.97)", border: "1px solid rgba(255,255,255,0.10)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}>
         <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-white/20" /></div>
-        <p className="text-center text-[13px] font-semibold text-white/50 uppercase tracking-wider pb-3 px-4">Select Server</p>
+        <p className="text-center text-[11px] font-bold text-white/30 uppercase tracking-widest pb-3 px-4">Shadow Army</p>
         <div className="pb-4">
           {allServers.map((s) => {
             const active = activeServer === s.name;
             return (
-              <button key={s.name} onClick={() => { onSelect(s); onClose(); }} className="w-full flex items-center gap-3 px-5 py-3.5 text-left active:bg-white/5 transition-colors">
-                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${active ? "border-white bg-white/20" : "border-white/25"}`}>
-                  {active && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white"><polyline points="20 6 9 17 4 12" /></svg>}
+              <button
+                key={s.name}
+                onClick={() => { onSelect(s); onClose(); }}
+                className="w-full flex items-center gap-3.5 px-5 py-3 text-left transition-all"
+                style={active ? { background: s.accentBg } : {}}
+              >
+                <div
+                  className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden"
+                  style={{ background: active ? s.accentBg : "rgba(255,255,255,0.06)", border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.1)"}` }}
+                >
+                  {s.icon ? <ServerIcon icon={s.icon} size={30} /> : <MonitorIcon />}
                 </div>
-                <div>
-                  <p className={`text-[15px] font-semibold leading-tight ${active ? "text-white" : "text-white/75"}`}>{s.name}</p>
-                  <p className="text-[12px] text-white/40 mt-0.5">{descs[s.name] || "Multi quality"}</p>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.85)" }}>
+                    {s.alias || s.name}
+                  </p>
+                  <p className="text-[12px] mt-0.5" style={{ color: "rgba(255,255,255,0.30)" }}>{descs[s.name] || "Multi quality"}</p>
                 </div>
+                {active && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4 flex-shrink-0" style={{ color: s.accentText }}>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
               </button>
             );
           })}
@@ -636,9 +700,26 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
                 {selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}
               </span>
             </button>
-              <button onClick={() => setShowMobileServers(true)} className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
-                <MonitorIcon /> Server
-              </button>
+              {(() => {
+                const allSvrs = getServers();
+                const mobileActiveObj = allSvrs.find(s => s.name === activeServerName);
+                return (
+                  <button
+                    onClick={() => setShowMobileServers(true)}
+                    className="flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all"
+                    style={mobileActiveObj ? {
+                      background: mobileActiveObj.accentBg,
+                      border: `1px solid ${mobileActiveObj.accentBorder}`,
+                      color: mobileActiveObj.accentText,
+                    } : { background: "rgba(255,255,255,0.10)", color: "#fff" }}
+                  >
+                    {mobileActiveObj?.icon
+                      ? <ServerIcon icon={mobileActiveObj.icon} size={16} />
+                      : <MonitorIcon />}
+                    <span>{mobileActiveObj?.alias || mobileActiveObj?.name || "Server"}</span>
+                  </button>
+                );
+              })()}
               <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
                 <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
               </div>

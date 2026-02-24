@@ -1,5 +1,11 @@
 import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON } from './serverIcons';
 
+function hexToRgb(hex) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
+
 // ---------------------------------------------------------------------------
 // Aniflix server configuration
 // Each entry maps a UI name to env-driven API/embed config
@@ -144,53 +150,74 @@ export const getServers = () => {
 
   const servers = [];
 
-  // ── Aniflix Hindi servers ──────────────────────────────────────────────────
-  servers.push({
-    name: 'Filemoon',
-    type: 'aniflix',
-    language: 'hindi',
-    priority: 1,
-    icon: SERVER_1_ICON || null,
-    theme: '#e68a00',
-    mode: 'iframe',
-  });
+    // ── Aniflix Hindi servers ──────────────────────────────────────────────────
+    const igrisTheme = (process.env.NEXT_PUBLIC_SERVER_1_THEME || '#ff0000').replace(/"/g, '');
+    const igrisRgb = hexToRgb(igrisTheme);
+    servers.push({
+      name: 'Filemoon',
+      alias: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Igris',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 1,
+      icon: SERVER_1_ICON || null,
+      theme: igrisTheme,
+      accentBg: `rgba(${igrisRgb},0.18)`,
+      accentBorder: `rgba(${igrisRgb},0.45)`,
+      accentText: igrisTheme,
+      mode: 'iframe',
+    });
 
+  const tuskTheme = (process.env.NEXT_PUBLIC_SERVER_2_THEME || '#30e222').replace(/"/g, '');
+  const tuskRgb = hexToRgb(tuskTheme);
   servers.push({
     name: 'RpmShare',
+    alias: process.env.NEXT_PUBLIC_SERVER_2_NAME || 'Tusk',
     type: 'aniflix',
     language: 'hindi',
     priority: 2,
     icon: SERVER_2_ICON || null,
-    theme: '#22c55e',
+    theme: tuskTheme,
+    accentBg: `rgba(${tuskRgb},0.18)`,
+    accentBorder: `rgba(${tuskRgb},0.45)`,
+    accentText: tuskTheme,
     mode: 'iframe',
   });
 
+  const tankTheme = (process.env.NEXT_PUBLIC_SERVER_3_THEME || '#14d0fa').replace(/"/g, '');
+  const tankRgb = hexToRgb(tankTheme);
   servers.push({
     name: 'Cloudio',
+    alias: 'Tank',
     type: 'aniflix',
     language: 'hindi',
     priority: 3,
     icon: SERVER_3_ICON || null,
-    theme: '#a855f7',
+    theme: tankTheme,
+    accentBg: `rgba(${tankRgb},0.18)`,
+    accentBorder: `rgba(${tankRgb},0.45)`,
+    accentText: tankTheme,
     mode: 'iframe',
   });
 
   // ── Zoro — single logical server (backed by random key selection) ──────────
-  const zoroTheme =
+  const zoroTheme = (
+    process.env.NEXT_PUBLIC_SERVER_4_THEME ||
     process.env.NEXT_PUBLIC_ZORO_THEME ||
-    process.env.NEXT_PUBLIC_SERVER_1_THEME?.replace(/"/g, '') ||
-    '#ff0000';
-
+    '#e1a023'
+  ).replace(/"/g, '');
+  const zoroRgb = hexToRgb(zoroTheme);
   servers.push({
     name: 'Zoro',
+    alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || 'Bellion',
     type: 'zoro',
     language: 'english',
     priority: 4,
     icon: SERVER_4_ICON || null,
     theme: zoroTheme,
-    // getUrl() returns a fresh random Zoro key every time it is called
+    accentBg: `rgba(${zoroRgb},0.14)`,
+    accentBorder: `rgba(${zoroRgb},0.40)`,
+    accentText: zoroTheme,
     getUrl: () => getRandomZoroKey(),
-    // Static url getter for legacy compat — returns a random key at cache-build time
     url: getRandomZoroKey(),
   });
 
