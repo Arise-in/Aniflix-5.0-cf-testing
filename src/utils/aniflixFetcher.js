@@ -13,6 +13,7 @@
 
 import { redis } from '@/lib/rediscache';
 import {
+  ANIFLIX_SERVER_CONFIGS,
   resolveAniflixServerConfig,
   buildAniflixApiUrl,
   buildAniflixEmbedUrl,
@@ -189,59 +190,205 @@ export async function getAniflixDataClient() {
 }
 
 // ---------------------------------------------------------------------------
-// Match helpers
+// Season normalisation + match helpers
 // ---------------------------------------------------------------------------
 
 /**
- * Find an Aniflix record by AniList ID.
- * The Aniflix API stores `aid` which is their own numeric ID — but since the
- * PRD says "Aniflix API conveniently returns AniList ID", we treat `aid` as
- * the AniList ID for mapping purposes.
- *
- * @param {number|string} anilistId
+ * Extract a canonical season number from a title string.
+ * Returns { baseName, season } where season defaults to 1 if none found.
+ * Examples:
+ *   "Jujutsu Kaisen Season 2"   → { baseName: "Jujutsu Kaisen", season: 2 }
+ *   "Jujutsu Kaisen 2nd Season" → { baseName: "Jujutsu Kaisen", season: 2 }
+ *   "My Hero Academia 2"        → { baseName: "My Hero Academia", season: 2 }
+ *   "Solo Leveling"             → { baseName: "Solo Leveling", season: 1 }
  */
-export async function findAniflixMatchByAnilistId(anilistId) {
-  if (!anilistId) return null;
-  const data = await getAniflixData();
-  const id = parseInt(anilistId, 10);
-  return data.find((item) => item.aid === id) || null;
+function extractSeasonInfo(title) {
+  if (!title) return { baseName: '', season: 1 };
+  let name = title.trim();
+  let season = 1;
+
+  const patterns = [
+    // "Season 2", "Season II"
+    /\bseason\s*(\d+)\b/i,
+    // "2nd Season", "3rd Season"
+    /\b(\d+)(?:st|nd|rd|th)\s+season\b/i,
+    // "S2" standalone (not part of SxxExx)
+    /(?:^|\s)s(\d+)(?:\s|$)/i,
+    // Trailing " 2" " 3" etc — e.g. "Boku no Hero Academia 2"
+    /\s+(\d+)\s*(?:-.*)?$/,
+  ];
+
+  for (const re of patterns) {
+    const m = name.match(re);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (!isNaN(n) && n >= 1 && n <= 20) {
+        season = n;
+        name = name.replace(re, '').replace(/\s{2,}/g, ' ').trim();
+        // Strip trailing dashes/hyphens left over
+        name = name.replace(/[-–]+\s*$/, '').trim();
+        break;
+      }
+    }
+  }
+
+  return { baseName: name.trim(), season };
+}
+
+/**
+ * Score a candidate ADATA record against a query.
+ * Higher score = better match.
+ */
+function scoreMatch(item, queryLower, queryBaseLower, querySeason) {
+  const nameLower = item._nameLower;
+  const jnameLower = item._jnameLower;
+  const { baseName: itemBase, season: itemSeason } = extractSeasonInfo(item.name);
+  const itemBaseLower = itemBase.toLowerCase();
+
+  let score = 0;
+
+  // Exact full name match (best possible)
+  if (nameLower === queryLower || jnameLower === queryLower) {
+    score += 1000;
+  }
+
+  // Exact base name match
+  if (itemBaseLower === queryBaseLower) {
+    score += 500;
+  } else if (itemBaseLower.includes(queryBaseLower) || queryBaseLower.includes(itemBaseLower)) {
+    // Partial base match — reward longer item name (more specific)
+    score += 100 + itemBaseLower.length;
+  }
+
+  // Season number match
+  if (itemSeason === querySeason) {
+    score += 300;
+  } else if (querySeason > 1 && itemSeason === 1) {
+    // Wrong season — penalise heavily so S1 doesn't steal S2+ matches
+    score -= 500;
+  }
+
+  return score;
 }
 
 /**
  * Find an Aniflix record by anime name (English or Japanese).
- * Uses strict lowercase equality first, then fuzzy word-overlap fallback.
+ * Uses scored matching so Season 2/3 titles win over Season 1 base-name matches.
+ *
+ * When called from the browser, routes through /api/aniflix/match to avoid
+ * fetching the large raw ADATA file on mobile.
  *
  * @param {string} animeName
  */
 export async function findAniflixMatchByName(animeName) {
   if (!animeName) return null;
+
+  // Client-side: use the API proxy route
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/aniflix/match?name=${encodeURIComponent(animeName)}`);
+      if (res.ok) {
+        const json = await res.json();
+        return json?.match || null;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  // Server-side: use in-process data
   const data = await getAniflixData();
   const lowerQuery = animeName.toLowerCase().trim();
+  const { baseName: queryBase, season: querySeason } = extractSeasonInfo(animeName);
+  const queryBaseLower = queryBase.toLowerCase();
 
-  // Strict exact match
-  const exact = data.find(
-    (item) => item._nameLower === lowerQuery || item._jnameLower === lowerQuery,
-  );
-  if (exact) return exact;
+  let bestScore = 0;
+  let bestItem = null;
 
-  // Partial / contains match
-  const partial = data.find(
-    (item) =>
-      item._nameLower.includes(lowerQuery) ||
-      lowerQuery.includes(item._nameLower) ||
-      item._jnameLower.includes(lowerQuery),
-  );
-  return partial || null;
+  for (const item of data) {
+    const s = scoreMatch(item, lowerQuery, queryBaseLower, querySeason);
+    if (s > bestScore) {
+      bestScore = s;
+      bestItem = item;
+    }
+  }
+
+  // Require a minimum score to avoid garbage matches
+  return bestScore >= 100 ? bestItem : null;
 }
 
 /**
- * Convenience: try AniList ID first, then name.
+ * Find an Aniflix record by AniList ID.
+ * NOTE: ADATA `aid` is NOT the AniList ID — it is an internal sequential key.
+ * This function is kept for API compatibility but always returns null.
+ * Use findAniflixMatchByName() or findAniflixMatch() instead.
+ *
+ * @param {number|string} _anilistId  (ignored)
+ */
+export async function findAniflixMatchByAnilistId(_anilistId) {
+  // aid !== AniList ID — matching by numeric ID is unreliable.
+  // Return null so callers fall through to name-based matching.
+  return null;
+}
+
+/**
+ * Convenience: try multiple title variants and return the best match.
+ * Accepts an array of candidate titles (e.g. english, romaji, native).
+ *
+ * When called from the browser, uses the /api/aniflix/match proxy route
+ * instead of fetching the large raw ADATA file directly — this fixes
+ * mobile browsers where large cross-origin fetches fail or time out.
+ *
+ * @param {string[]} titles
+ */
+export async function findAniflixMatchByTitles(titles) {
+  if (!titles?.length) return null;
+
+  // Client-side: use the API proxy route to avoid large mobile fetches
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams();
+      titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+      const res = await fetch(`/api/aniflix/match?${params.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.match) return json.match;
+      }
+    } catch (e) {
+      // silent fail
+    }
+    return null;
+  }
+
+  // Server-side: use in-process data (fast)
+  const data = await getAniflixData();
+
+  let globalBestScore = 0;
+  let globalBestItem = null;
+
+  for (const title of titles) {
+    if (!title) continue;
+    const lowerQuery = title.toLowerCase().trim();
+    const { baseName: queryBase, season: querySeason } = extractSeasonInfo(title);
+    const queryBaseLower = queryBase.toLowerCase();
+
+    for (const item of data) {
+      const s = scoreMatch(item, lowerQuery, queryBaseLower, querySeason);
+      if (s > globalBestScore) {
+        globalBestScore = s;
+        globalBestItem = item;
+      }
+    }
+  }
+
+  return globalBestScore >= 100 ? globalBestItem : null;
+}
+
+/**
+ * Convenience: try name matching (anilistId param ignored — kept for compat).
  */
 export async function findAniflixMatch(animeName, anilistId = null) {
-  if (anilistId) {
-    const byId = await findAniflixMatchByAnilistId(anilistId);
-    if (byId) return byId;
-  }
   return findAniflixMatchByName(animeName);
 }
 
@@ -252,8 +399,15 @@ export async function findAniflixMatch(animeName, anilistId = null) {
 const MAX_PAGES = parseInt(process.env.MAX_FETCH_PAGES || '3', 10);
 
 function extractEpisodeNumber(title) {
-  let match = title.match(/S\d+E(\d+)/i);
+  // "23 - Title" or "EP23" or plain number at start
+  let match = title.match(/^(\d{1,4})\s*[-–]/);
   if (match) return parseInt(match[1], 10);
+  match = title.match(/\bEP\s*(\d{1,4})\b/i);
+  if (match) return parseInt(match[1], 10);
+  // SxxEyy — return the relative episode number within the season
+  match = title.match(/S\d+E(\d+)/i);
+  if (match) return parseInt(match[1], 10);
+  // fallback: first standalone number
   match = title.match(/(?:^|\D)(\d{1,4})(?:\D|$)/);
   if (match) return parseInt(match[1], 10);
   return 1;
@@ -288,7 +442,7 @@ export async function fetchAniflixEpisodes(cname, folderId) {
     try {
       const cached = await redis.get(cacheKey);
       if (cached) return JSON.parse(cached);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   const allFiles = [];
@@ -334,7 +488,7 @@ export async function fetchAniflixEpisodes(cname, folderId) {
   if (redis) {
     try {
       await redis.set(cacheKey, JSON.stringify(unique), 'EX', cacheTtl);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   return unique;
@@ -350,6 +504,90 @@ export async function fetchAniflixEpisodes(cname, folderId) {
  */
 export async function getAniflixEpisodeEmbed(cname, folderId, episodeNumber) {
   const episodes = await fetchAniflixEpisodes(cname, folderId);
-  const ep = episodes.find((e) => e.episodeNumber === episodeNumber);
-  return ep?.embedUrl || null;
+  if (!episodes.length) return null;
+
+  // 1. Direct match by extracted episode number
+  let ep = episodes.find((e) => e.episodeNumber === episodeNumber);
+  if (ep?.embedUrl) return ep.embedUrl;
+
+  // 2. Position-based fallback: treat sorted list as 1-indexed
+  //    Useful when folder has SxxEyy files where episode numbers are season-relative
+  //    and the requested number is absolute (e.g. ep 26 in a folder with E01-E24)
+  const sorted = [...episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+  const byPosition = sorted[episodeNumber - 1];
+  if (byPosition?.embedUrl) return byPosition.embedUrl;
+
+  return null;
 }
+
+// ---------------------------------------------------------------------------
+// Cloudio HLS fetcher
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch episode list from Cloudio server.
+ * Cloudio API: GET /api/s_file_list/{cid}
+ * Returns files with file_code = master group ID (24-char hex)
+ */
+export async function fetchCloudioEpisodes(folderId) {
+  const config = ANIFLIX_SERVER_CONFIGS.Cloudio;
+
+  const cacheKey = `aniflix:eps:Cloudio:${folderId}`;
+  if (redis) {
+    try {
+      const cached = await redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch (e) { }
+  }
+
+  const apiUrl = config.apiUrlTemplate.replace('{FOLDER_ID}', folderId);
+  try {
+    console.log(`[AniflixFetcher] Fetching Cloudio episodes from:`, apiUrl);
+    const resp = await fetch(apiUrl, { next: { revalidate: 300 } });
+    if (!resp.ok) {
+      console.error(`[AniflixFetcher] Cloudio endpoint returned error HTTP:`, resp.status);
+      return [];
+    }
+    const data = await resp.json();
+    console.log(`[AniflixFetcher] Cloudio episodes fetch success. Returned files count:`, data?.result?.files?.length || 0);
+    const files = data?.result?.files || [];
+    if (!files.length) return [];
+
+    const episodes = files
+      .map((file) => {
+        const rawCode = file.file_code || file.link || file.url || '';
+        const fileCode = extractFileCode(rawCode);
+        return {
+          episodeNumber: extractEpisodeNumber(file.title || ''),
+          title: file.title || '',
+          file_code: fileCode,
+          thumbnail: file.thumbnail || file.splash_img || '',
+          embedUrl: buildAniflixEmbedUrl(config, fileCode),
+          serverName: config.name,
+        };
+      })
+      .sort((a, b) => a.episodeNumber - b.episodeNumber);
+
+    // Deduplicate by episodeNumber
+    const seen = new Set();
+    const unique = episodes.filter((e) => {
+      if (seen.has(e.episodeNumber)) return false;
+      seen.add(e.episodeNumber);
+      return true;
+    });
+
+    const cacheTtl = parseInt(process.env.EPISODES_CACHE_TIME || '300', 10);
+    if (redis) {
+      try {
+        await redis.set(cacheKey, JSON.stringify(unique), 'EX', cacheTtl);
+      } catch (e) { }
+    }
+
+    return unique;
+  } catch (err) {
+    console.error('[AniflixFetcher] Cloudio fetchEpisodes error:', err.message);
+    return [];
+  }
+}
+
+// Removed Native HLS builder functions for Cloudio

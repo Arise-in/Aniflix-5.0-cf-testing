@@ -25,6 +25,9 @@ const APP_DESCRIPTION = "Discover a world of anime without interruptions on Aris
 
 export const viewport = {
   themeColor: '#674795',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export const metadata = {

@@ -16,45 +16,45 @@ import ShareButton from '@/components/ShareButton';
 // ─── Icons ────────────────────────────────────────────────────────────────────
 const ThumbUp = ({ filled }) => (
   <svg viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>
+    <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
   </svg>
 );
 
 const ThumbDown = ({ filled }) => (
   <svg viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>
+    <path d="M17 14V2M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
   </svg>
 );
 
 const MicIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-    <line x1="12" y1="19" x2="12" y2="23"/>
-    <line x1="8" y1="23" x2="16" y2="23"/>
+    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" y1="19" x2="12" y2="23" />
+    <line x1="8" y1="23" x2="16" y2="23" />
   </svg>
 );
 
 const MonitorIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <rect x="2" y="3" width="20" height="14" rx="2"/>
-    <line x1="8" y1="21" x2="16" y2="21"/>
-    <line x1="12" y1="17" x2="12" y2="21"/>
+    <rect x="2" y="3" width="20" height="14" rx="2" />
+    <line x1="8" y1="21" x2="16" y2="21" />
+    <line x1="12" y1="17" x2="12" y2="21" />
   </svg>
 );
 
 const ShareIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
   </svg>
 );
 
 const FlagIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
-    <line x1="4" y1="22" x2="4" y2="15"/>
+    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+    <line x1="4" y1="22" x2="4" y2="15" />
   </svg>
 );
 
@@ -117,7 +117,7 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
                 <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center transition-all ${isActive ? 'border-white bg-white/20' : 'border-white/25'}`}>
                   {isActive && (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white">
-                      <polyline points="20 6 9 17 4 12"/>
+                      <polyline points="20 6 9 17 4 12" />
                     </svg>
                   )}
                 </div>
@@ -180,7 +180,7 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
                 <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${isActive ? 'border-white bg-white/20' : 'border-white/25'}`}>
                   {isActive && (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white">
-                      <polyline points="20 6 9 17 4 12"/>
+                      <polyline points="20 6 9 17 4 12" />
                     </svg>
                   )}
                 </div>
@@ -255,11 +255,20 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
         ctx.drawImage(img, 0, 0, 10, 15);
         const px = ctx.getImageData(0, 0, 10, 15).data;
         let r = 0, g = 0, b = 0, n = 0;
-        for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i+1]; b += px[i+2]; n++; }
-        setDominantColor({ r: Math.round(r/n), g: Math.round(g/n), b: Math.round(b/n) });
-      } catch {}
+        for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+        setDominantColor({ r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) });
+      } catch { }
     };
   }, [coverImage]);
+
+  const [hasHindiServer, setHasHindiServer] = useState(false);
+  useEffect(() => {
+    import('@/utils/aniflixFetcher').then(({ findAniflixMatchByTitles }) => {
+      findAniflixMatchByTitles([data?.title?.english, data?.title?.romaji, data?.title?.native]).then(match => {
+        setHasHindiServer(!!match);
+      });
+    });
+  }, [data]);
 
   const dc = dominantColor;
   const bgStyle = dc ? {
@@ -268,8 +277,8 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
 
   const formatCount = (n) => {
     if (n === null || n === undefined) return '...';
-    if (n >= 1000000) return `${(n/1000000).toFixed(1)}M`;
-    if (n >= 1000) return `${(n/1000).toFixed(1)}K`;
+    if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
     return String(n);
   };
 
@@ -284,7 +293,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
 
   const formatDate = (dateObj) => {
     if (!dateObj?.year) return null;
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const m = dateObj.month ? months[dateObj.month - 1] + ' ' : '';
     const d = dateObj.day ? dateObj.day + ', ' : '';
     return `${m}${d}${dateObj.year}`;
@@ -314,7 +323,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             {coverImage && (
               <Link href={`/anime/${data.id}`} className="flex-shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white/15">
-                  <Image src={coverImage} alt={title||''} width={40} height={40} className="w-full h-full object-cover"/>
+                  <Image src={coverImage} alt={title || ''} width={40} height={40} className="w-full h-full object-cover" />
                 </div>
               </Link>
             )}
@@ -358,12 +367,22 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             </div>
 
             {/* Dub */}
-            <button
-              onClick={() => { const s = servers.find(s => s.type === 'aniflix'); if (s) handleServerSelect(s); }}
-              className={pill}
-            >
-              <MicIcon /> Dub
-            </button>
+            {hasHindiServer && (
+              <button
+                onClick={() => {
+                  if (selectedServer?.type === 'aniflix') {
+                    setSelectedServer(null); // Switch back to Sub
+                  } else {
+                    const s = servers.find(s => s.type === 'aniflix');
+                    if (s) handleServerSelect(s); // Switch to Dub
+                  }
+                }}
+                className={`${pill} ${selectedServer?.type === 'aniflix' ? '!bg-white/30' : ''}`}
+                title={selectedServer?.type === 'aniflix' ? "Switch to Sub" : "Switch to Hindi Dub"}
+              >
+                <MicIcon /> {selectedServer?.type === 'aniflix' ? "Sub" : "Dub"}
+              </button>
+            )}
 
             {/* Server – desktop dropdown */}
             <ServerDropdown servers={servers} activeServer={activeServerName} onSelect={handleServerSelect} />
@@ -400,7 +419,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             {coverImage && (
               <Link href={`/anime/${data.id}`} className="flex-shrink-0">
                 <div className="w-[80px] xl:w-[96px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-lg">
-                  <Image src={coverImage} alt={title||''} fill className="object-cover"/>
+                  <Image src={coverImage} alt={title || ''} fill className="object-cover" />
                 </div>
               </Link>
             )}
@@ -476,7 +495,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             {coverImage && (
               <Link href={`/anime/${data.id}`} className="flex-shrink-0">
                 <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
-                  <Image src={coverImage} alt={title||''} width={36} height={36} className="w-full h-full object-cover"/>
+                  <Image src={coverImage} alt={title || ''} width={36} height={36} className="w-full h-full object-cover" />
                 </div>
               </Link>
             )}
@@ -513,12 +532,22 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             </div>
 
             {/* Dub */}
-            <button
-              onClick={() => { const s = servers.find(s => s.type === 'aniflix'); if (s) handleServerSelect(s); }}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0"
-            >
-              <MicIcon /> Dub
-            </button>
+            {hasHindiServer && (
+              <button
+                onClick={() => {
+                  if (selectedServer?.type === 'aniflix') {
+                    setSelectedServer(null); // Switch back to Sub
+                  } else {
+                    const s = servers.find(s => s.type === 'aniflix');
+                    if (s) handleServerSelect(s); // Switch to Dub
+                  }
+                }}
+                className={`flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0 ${selectedServer?.type === 'aniflix' ? '!bg-white/30' : ''}`}
+                title={selectedServer?.type === 'aniflix' ? "Switch to Sub" : "Switch to Hindi Dub"}
+              >
+                <MicIcon /> {selectedServer?.type === 'aniflix' ? "Sub" : "Dub"}
+              </button>
+            )}
 
             {/* Server – mobile toast */}
             <button
@@ -560,7 +589,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             {coverImage && (
               <Link href={`/anime/${data.id}`} className="flex-shrink-0">
                 <div className="w-[72px] aspect-[2/3] relative rounded-lg overflow-hidden border border-white/10 shadow-md">
-                  <Image src={coverImage} alt={title||''} fill className="object-cover"/>
+                  <Image src={coverImage} alt={title || ''} fill className="object-cover" />
                 </div>
               </Link>
             )}

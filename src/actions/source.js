@@ -1,6 +1,6 @@
 "use server";
 
-import { getRandomZoroKey, getZoroKeys, getAniflixServers } from "@/utils/serverConfig";
+import { getRandomZoroKey, getZoroKeys, getAniflixServers, resolveAniflixServerConfig } from "@/utils/serverConfig";
 import { getAniflixEpisodeEmbed } from "@/utils/aniflixFetcher";
 
 // ---------------------------------------------------------------------------
@@ -129,12 +129,13 @@ export async function getZoroSources(
 // ---------------------------------------------------------------------------
 
 /**
- * Resolve an Aniflix embed URL for a specific episode.
+ * Resolve source for a specific Aniflix server.
+ * - Cloudio → returns { type: 'cloudio-hls', src, sources, downloadUrl, serverName }
+ * - Others  → returns { type: 'aniflix',    embedUrl, serverName }
  *
- * @param {object} aniflixMatch  Parsed Aniflix record (from findAniflixMatch)
+ * @param {object} aniflixMatch  Parsed Aniflix record
  * @param {number} episodeNumber
  * @param {string} [preferredServer]  'Filemoon' | 'Cloudio' | 'RpmShare'
- * @returns {Promise<{embedUrl: string, serverName: string}|null>}
  */
 export async function getAniflixSource(aniflixMatch, episodeNumber, preferredServer = null) {
   if (!aniflixMatch) return null;
@@ -142,21 +143,26 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
   const { cname, cid, servers } = aniflixMatch;
   if (!cname?.length) return null;
 
-    // Build ordered list of servers to try (priority: Filemoon > RpmShare)
-    // Note: "Cloudio" proxy is defunct; "Aniflix" cname in dataset maps to RpmShare
-    const PRIORITY_ORDER = ["Filemoon", "RpmShare", "Aniflix"];
+  // Priority: Cloudio first, then Filemoon, then RpmShare as fallbacks.
+  const PRIORITY_ORDER = ["Cloudio", "Aniflix", "Filemoon", "RpmShare"];
 
   // Put preferred server first if specified
   let orderedCnames = [...cname];
   if (preferredServer) {
-    orderedCnames = [
-      preferredServer,
-      ...orderedCnames.filter(
-        (n) => n.toLowerCase() !== preferredServer.toLowerCase(),
-      ),
-    ];
+    const isPreferred = (cn) => {
+      if (cn.toLowerCase() === preferredServer.toLowerCase()) return true;
+      const config = resolveAniflixServerConfig(cn);
+      if (config && config.name.toLowerCase() === preferredServer.toLowerCase()) return true;
+      return false;
+    };
+    orderedCnames.sort((a, b) => {
+      const aPref = isPreferred(a);
+      const bPref = isPreferred(b);
+      if (aPref && !bPref) return -1;
+      if (!aPref && bPref) return 1;
+      return 0;
+    });
   } else {
-    // Sort by PRIORITY_ORDER
     orderedCnames.sort((a, b) => {
       const ai = PRIORITY_ORDER.findIndex(
         (p) => p.toLowerCase() === a.toLowerCase(),
@@ -172,10 +178,12 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
     const folderId = servers?.[cn] || cid[cname.indexOf(cn)];
     if (!folderId) continue;
 
+    // Aniflix servers: iframe embed
     try {
       const embedUrl = await getAniflixEpisodeEmbed(cn, folderId, episodeNumber);
       if (embedUrl) {
-        return { embedUrl, serverName: cn };
+        const canonicalName = resolveAniflixServerConfig(cn)?.name || cn;
+        return { type: 'aniflix', embedUrl, serverName: canonicalName };
       }
     } catch (err) {
       console.error(`[AniflixSource] ${cn} ep${episodeNumber} failed:`, err.message);
@@ -227,16 +235,16 @@ export async function resolveSource({
   if (isHindi && !isZoroServer) {
     const result = await getAniflixSource(aniflixMatch, episodeNumber, server);
     if (result) {
-      return { type: "aniflix", ...result };
+      return result; // already has { type: 'aniflix'|'cloudio-hls', ... }
     }
 
-      // Aniflix fallback order: Filemoon → RpmShare (Cloudio proxy is dead)
-      const fallbackServers = ["Filemoon", "RpmShare"].filter(
+    // Aniflix fallback order: Cloudio → Filemoon → RpmShare
+    const fallbackServers = ["Cloudio", "Filemoon", "RpmShare"].filter(
       (s) => s !== server,
     );
     for (const fb of fallbackServers) {
       const fbResult = await getAniflixSource(aniflixMatch, episodeNumber, fb);
-      if (fbResult) return { type: "aniflix", ...fbResult };
+      if (fbResult) return fbResult;
     }
 
     // Hindi completely failed — fall through to Zoro sub
@@ -255,7 +263,7 @@ export async function resolveSource({
   // ── C. Global last-resort: full Aniflix fallback even if user wanted English
   if (aniflixMatch) {
     const result = await getAniflixSource(aniflixMatch, episodeNumber);
-    if (result) return { type: "aniflix", ...result };
+    if (result) return result;
   }
 
   return null;

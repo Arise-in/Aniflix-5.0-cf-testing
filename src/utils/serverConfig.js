@@ -13,15 +13,30 @@ export const ANIFLIX_SERVER_CONFIGS = {
     apiKey: process.env.ANIFLIX_FILEMOON_API || '42605q5ytvlhmu9eris67',
     language: 'hindi',
     priority: 1, // lowest number = highest priority in Hindi fallback
+    mode: 'iframe',
   },
   RpmShare: {
     name: 'RpmShare',
     apiUrlTemplate: process.env.ANIFLIX_RPMSHARE_AURL ||
       'https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}',
-    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || 'https://aniflix.rpmvip.com/#',
+    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || 'https://rpmshare.com/e/',
     apiKey: process.env.ANIFLIX_RPMSHARE_API || '',
     language: 'hindi',
     priority: 2,
+    mode: 'iframe',
+  },
+  // Cloudio: Iframe embed server
+  // API: https://cloudi0.pages.dev/api/s_file_list/{cid}
+  // Embed stream: https://cloudi0.pages.dev/embed/master/{file_code}
+  Cloudio: {
+    name: 'Cloudio',
+    apiUrlTemplate: process.env.ANIFLIX_CLOUDIO_AURL ||
+      'https://cloudi0.pages.dev/api/s_file_list/{FOLDER_ID}',
+    embedUrl: process.env.ANIFLIX_CLOUDIO_EURL || 'https://cloudi0.pages.dev/embed/master/',
+    apiKey: '',
+    language: 'hindi',
+    priority: 3, // fallback after Filemoon and RpmShare
+    mode: 'iframe', // Native iframe instead of HLS
   },
 };
 
@@ -30,7 +45,9 @@ const CNAME_ALIAS_MAP = {
   filemoon: 'Filemoon',
   rpmshare: 'RpmShare',
   rpmdshare: 'RpmShare',
-  // "aniflix" cname in dataset is skipped (Cloudio proxy defunct, folder IDs incompatible with RpmShare)
+  // "Aniflix" cname in ADATA maps to the Cloudio HLS server
+  aniflix: 'Cloudio',
+  cloudio: 'Cloudio',
 };
 
 /**
@@ -128,23 +145,35 @@ export const getServers = () => {
   const servers = [];
 
   // ── Aniflix Hindi servers ──────────────────────────────────────────────────
-    servers.push({
-      name: 'Filemoon',
-      type: 'aniflix',
-      language: 'hindi',
-      priority: 1,
-      icon: SERVER_1_ICON || null,
-      theme: '#e68a00',
-    });
+  servers.push({
+    name: 'Filemoon',
+    type: 'aniflix',
+    language: 'hindi',
+    priority: 1,
+    icon: SERVER_1_ICON || null,
+    theme: '#e68a00',
+    mode: 'iframe',
+  });
 
-    servers.push({
-      name: 'RpmShare',
-      type: 'aniflix',
-      language: 'hindi',
-      priority: 2,
-      icon: SERVER_2_ICON || null,
-      theme: '#22c55e',
-    });
+  servers.push({
+    name: 'RpmShare',
+    type: 'aniflix',
+    language: 'hindi',
+    priority: 2,
+    icon: SERVER_2_ICON || null,
+    theme: '#22c55e',
+    mode: 'iframe',
+  });
+
+  servers.push({
+    name: 'Cloudio',
+    type: 'aniflix',
+    language: 'hindi',
+    priority: 3,
+    icon: SERVER_3_ICON || null,
+    theme: '#a855f7',
+    mode: 'iframe',
+  });
 
   // ── Zoro — single logical server (backed by random key selection) ──────────
   const zoroTheme =

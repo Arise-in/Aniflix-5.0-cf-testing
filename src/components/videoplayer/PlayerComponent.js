@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { resolveSource } from '@/actions/source';
-import { findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
+import { findAniflixMatchByTitles } from '@/utils/aniflixFetcher';
 import Player from './VidstackPlayer/player';
 import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
@@ -27,6 +27,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const searchParams = useSearchParams();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const { selectedServer, setSelectedServer } = useServerConfig();
+    const dubLanguage = useServerConfig(s => s.dubLanguage || 'sub');
     const settings = useStore(useSettings, (state) => state.settings);
     const myServerAlias = getMyServerAlias();
     const servers = getServers();
@@ -46,6 +47,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const [aniflixEmbedUrl, setAniflixEmbedUrl] = useState(null);
     const [aniflixServerName, setAniflixServerName] = useState(null);
 
+    // Cloudio HLS mode — shows a badge over Vidstack player
+    const [cloudioMode, setCloudioMode] = useState(false);
+
     // Shared state
     const [playerMode, setPlayerMode] = useState('zoro'); // 'zoro' | 'aniflix'
     const [error, setError] = useState(false);
@@ -56,28 +60,23 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     // Aniflix match (resolve once per id)
     const [aniflixMatch, setAniflixMatch] = useState(null);
     const aniflixMatchRef = useRef(null);
+    const aniflixMatchPromiseRef = useRef(null);
 
     useEffect(() => {
         let cancelled = false;
         const fetchMatch = async () => {
-            let match = null;
-            if (id && !isNaN(id)) {
-                match = await findAniflixMatchByAnilistId(parseInt(id, 10));
-            }
-            if (!match) {
-                const titles = [
-                    data?.title?.english,
-                    data?.title?.romaji,
-                    data?.title?.native,
-                ].filter(Boolean);
-                for (const t of titles) {
-                    match = await findAniflixMatchByName(t);
-                    if (match) break;
-                }
-            }
+            const titles = [
+                data?.title?.english,
+                data?.title?.romaji,
+                data?.title?.native,
+            ].filter(Boolean);
+            const promise = findAniflixMatchByTitles(titles);
+            aniflixMatchPromiseRef.current = promise;
+            const match = await promise;
             if (!cancelled) {
                 setAniflixMatch(match || null);
                 aniflixMatchRef.current = match || null;
+                aniflixMatchPromiseRef.current = null;
             }
         };
         fetchMatch();
@@ -125,6 +124,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             setIsPlayerReady(false);
             setSrc(null);
             setAniflixEmbedUrl(null);
+            setCloudioMode(false);
 
             const isAniflixServer = selectedServer?.type === 'aniflix';
             const serverName = selectedServer?.name || null;
@@ -134,33 +134,48 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             const language = isAniflixServer
                 ? 'hindi'
                 : typeParam === 'dub'
-                ? 'english'
-                : typeParam === 'hindi'
-                ? 'hindi'
-                : 'sub';
+                    ? 'english'
+                    : typeParam === 'hindi'
+                        ? 'hindi'
+                        : 'sub';
 
-            // For Aniflix path we need the aniflixMatch — wait if still null and id is ready
+            // ── Aniflix path ─────────────────────────────────────────────────
+            console.log(`[PlayerComponent] Started resolving source.`);
+            console.log(`[PlayerComponent] Server:`, serverName, `Is Aniflix:`, isAniflixServer, `Language Param:`, language);
+
+            // For Aniflix path we need the aniflixMatch — reuse already-running fetch if available
             let localMatch = aniflixMatchRef.current;
-            if (isAniflixServer && !localMatch && id) {
-                // Attempt a quick re-fetch if match not yet resolved
+            if (isAniflixServer && !localMatch) {
+                console.log(`[PlayerComponent] Aniflix match missing. Awaiting match fetch...`);
                 try {
-                    if (!isNaN(id)) localMatch = await findAniflixMatchByAnilistId(parseInt(id, 10));
-                    if (!localMatch) {
-                        const titles = [data?.title?.english, data?.title?.romaji].filter(Boolean);
-                        for (const t of titles) {
-                            localMatch = await findAniflixMatchByName(t);
-                            if (localMatch) break;
-                        }
+                    // Reuse the existing promise if it's already running (avoids duplicate fetch)
+                    if (aniflixMatchPromiseRef.current) {
+                        localMatch = await aniflixMatchPromiseRef.current;
+                    } else {
+                        const titles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
+                        localMatch = await findAniflixMatchByTitles(titles);
                     }
                     aniflixMatchRef.current = localMatch;
                     setAniflixMatch(localMatch);
-                } catch (e) {}
+                    console.log(`[PlayerComponent] Resolved aniflix match:`, localMatch);
+                } catch (e) {
+                    console.error(`[PlayerComponent] Failed to fetch Aniflix Match:`, e);
+                }
             }
 
             // ── Aniflix path ─────────────────────────────────────────────────
             if (isAniflixServer) {
                 setPlayerMode('aniflix');
                 try {
+                    console.log(`[PlayerComponent] Calling resolveSource with:`, {
+                        zoroEpisodeId: resolvedEpId,
+                        aniflixMatch: localMatch,
+                        episodeNumber: parseInt(epNum),
+                        language: 'hindi',
+                        server: serverName,
+                        quality: 'hd-2',
+                    });
+
                     const result = await resolveSource({
                         zoroEpisodeId: resolvedEpId || null,
                         aniflixMatch: localMatch,
@@ -170,10 +185,41 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         quality: 'hd-2',
                     });
 
+                    console.log(`[PlayerComponent] Output of resolveSource for Aniflix:`, result);
+
+                    // ── Cloudio HLS: feed directly into Vidstack (ambient effects work!) ──
+                    if (result?.type === 'cloudio-hls' && result.src) {
+                        console.log(`[PlayerComponent] Successfully resolved Cloudio HLS:`, result.src);
+                        setPlayerMode('zoro'); // use Vidstack player
+                        setSrc(result.src);
+                        setSubtitles([]);
+                        setThumbnails([]);
+                        setSkipTimes([]);
+                        setCurrentSubdub('dub');
+                        setCloudioMode(true); // show Cloudio badge over Vidstack
+                        useNowPlaying.setState({
+                            nowPlaying: {
+                                epId: epId || null,
+                                provider: provider || null,
+                                epNum: epNum || null,
+                                subtype: 'hindi',
+                                src: result.src,
+                                isAniflix: false,
+                                download: result.downloadUrl || null,
+                                skiptimes: [],
+                            },
+                        });
+                        setLoading(false);
+                        return;
+                    }
+
+                    // ── Filemoon / RpmShare: iframe embed ──────────────────────────────
                     if (result?.type === 'aniflix' && result.embedUrl) {
+                        console.log(`[PlayerComponent] Successfully resolved Aniflix iframe:`, result.embedUrl);
                         setAniflixEmbedUrl(result.embedUrl);
                         setAniflixServerName(result.serverName);
                         setCurrentSubdub('dub');
+                        setIsPlayerReady(true); // no Vidstack — skip the isPlayerReady gate
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
@@ -189,9 +235,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                     }
 
                     // Aniflix failed — try Zoro sub as fallback
+                    console.warn(`[PlayerComponent] resolveSource returned without valid Cloudio or iframe embed for Aniflix. Trying Zoro fallback.`);
                     toast.error(`${serverName} unavailable, trying Zoro...`, { duration: 3000 });
                 } catch (err) {
-                    console.error('[PlayerComponent] Aniflix resolve failed:', err);
+                    console.error('[PlayerComponent] Error resolving Aniflix source:', err);
                     toast.error(`${serverName} failed, trying Zoro...`, { duration: 3000 });
                 }
             }
@@ -199,7 +246,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             // ── Zoro path (default or Aniflix fallback) ──────────────────────
             setPlayerMode('zoro');
 
-            const effectiveSubdub = subdub || 'sub';
+            // Use store dubLanguage (set by Dub picker) or fall back to URL param / prop
+            const effectiveSubdub = dubLanguage !== 'sub'
+                ? (dubLanguage === 'english' ? 'dub' : dubLanguage)
+                : (subdub || 'sub');
             const flow = ['hd-2', 'hd-3', 'hd-1', 'raw'];
             const categoriesToTry = effectiveSubdub === 'dub' ? ['dub', 'sub'] : [effectiveSubdub];
 
@@ -214,29 +264,29 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                     toast.info('Dub not available, switching to sub', { duration: 3000 });
                 }
 
-                let currentFlowIndex = 0;
+                  let currentFlowIndex = 0;
 
-                while (!success && currentFlowIndex < flow.length) {
-                    const quality = flow[currentFlowIndex];
-                    let attempts = 0;
-                    const maxAttempts = 3;
+                  while (!success && currentFlowIndex < flow.length) {
+                      const quality = flow[currentFlowIndex];
+                      let attempts = 0;
+                      const maxAttempts = 2;
 
-                    while (!success && attempts < maxAttempts) {
-                        attempts++;
-                        setRetryCount(attempts);
-                        setCurrentQuality(quality.toUpperCase());
+                      while (!success && attempts < maxAttempts) {
+                          attempts++;
+                          setRetryCount(attempts);
+                          setCurrentQuality(quality.toUpperCase());
 
-                        try {
-                            console.log(`[FETCH ATTEMPT] Category: ${category}, Quality: ${quality}, Attempt: ${attempts}/3`);
+                          try {
+                              console.log(`[FETCH ATTEMPT] Category: ${category}, Quality: ${quality}, Attempt: ${attempts}/2`);
 
-                            const result = await resolveSource({
-                                zoroEpisodeId: resolvedEpId,
-                                aniflixMatch: aniflixMatchRef.current,
-                                episodeNumber: parseInt(epNum),
-                                language: category === 'dub' ? 'english' : 'sub',
-                                server: 'Zoro',
-                                quality,
-                            });
+                              const result = await resolveSource({
+                                  zoroEpisodeId: resolvedEpId,
+                                  aniflixMatch: aniflixMatchRef.current,
+                                  episodeNumber: parseInt(epNum),
+                                  language: category === 'dub' ? 'english' : 'sub',
+                                  server: 'Zoro',
+                                  quality,
+                              });
 
                             const response = result?.data || result;
 
@@ -297,10 +347,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         } catch (err) {
                             console.error(`Attempt ${attempts} failed for ${category}/${quality}:`, err);
                         }
-
-                        if (!success && attempts < maxAttempts) {
-                            await new Promise(resolve => setTimeout(resolve, 1000));
-                        }
                     }
 
                     if (!success) {
@@ -326,7 +372,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         };
 
         fetchSources();
-    }, [id, provider, resolvedEpId, epNum, subdub, selectedServer]);
+    }, [id, provider, resolvedEpId, epNum, subdub, selectedServer, dubLanguage]);
 
     useEffect(() => {
         if (episodeData) {
@@ -342,7 +388,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     }, [groupedEp?.currentep?.img, groupedEp?.currentep?.image, data?.bannerImage, data?.coverImage?.extraLarge]);
 
     return (
-        <div className='xl:w-[99%]'>
+        <div className='xl:w-[99%]' id="player-container">
             <div>
                 <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
 
@@ -362,6 +408,15 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                 poster={thumbnail}
                                 onReady={() => setIsPlayerReady(true)}
                             />
+                            {/* Cloudio Hindi Dub badge — shown when stream came from Cloudio HLS */}
+                            {cloudioMode && !loading && (
+                                <div
+                                    className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
+                                    style={{ background: '#a855f733', borderColor: '#a855f755' }}
+                                >
+                                    Cloudio · Hindi Dub
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -388,7 +443,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
                     {/* ── Loading / Error overlay ───────────────────────────── */}
                     <AnimatePresence>
-                        {(loading || (!isPlayerReady && !error) || error) && (
+                        {(loading || (playerMode === 'zoro' && !isPlayerReady && !error) || error) && (
                             <motion.div
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
@@ -443,9 +498,11 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                             <p className="text-white font-medium text-lg animate-pulse">
                                                 {playerMode === 'aniflix'
                                                     ? `Loading Hindi Dub...`
-                                                    : retryCount > 0
-                                                    ? `Initializing Player (${retryCount}/3)...`
-                                                    : 'Initializing Player...'}
+                                                    : cloudioMode
+                                                        ? `Loading Cloudio HLS...`
+                                                        : retryCount > 0
+                                                            ? `Initializing Player (${retryCount}/3)...`
+                                                            : 'Initializing Player...'}
                                             </p>
                                             {groupedEp?.currentep?.title && (
                                                 <p className="text-white/60 text-sm max-w-[300px] truncate">
@@ -455,7 +512,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                         </div>
                                         <div className="flex items-center justify-center gap-2 w-full mt-2 px-4">
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 flex-shrink-0" style={{ color: activeServerTheme }}>
-                                                <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7ZM9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Zm0-2h6v-1H9v1Z"/>
+                                                <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7ZM9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Zm0-2h6v-1H9v1Z" />
                                             </svg>
                                             <p className="text-white/50 text-xs italic whitespace-nowrap">
                                                 {randomTip}

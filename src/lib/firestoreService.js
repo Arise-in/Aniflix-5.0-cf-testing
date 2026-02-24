@@ -870,6 +870,32 @@ export const firestoreService = {
 
   async trackEpisodeView(animeId, epNum, uid) {
     try {
+      const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const MAX_VIEWS_PER_DAY = 4;
+      const now = Date.now();
+
+      // ── Per-user rate limiting via localStorage ──────────────────────────────
+      // Key: "viewLog_<uid|anon>_<animeId>"  Value: JSON array of timestamps (last 4 of today)
+      const storageKey = `viewLog_${uid || 'anon'}_${animeId}`;
+      let log = [];
+      try {
+        log = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      } catch { log = []; }
+
+      // Keep only entries from the last 24 hours
+      log = log.filter(t => now - t < ONE_DAY_MS);
+
+      // Rule 1: max 4 views per day
+      if (log.length >= MAX_VIEWS_PER_DAY) return;
+
+      // Rule 2: at least 6 hours since the last view
+      if (log.length > 0 && now - log[log.length - 1] < SIX_HOURS_MS) return;
+
+      // ── Passed all checks — record view ─────────────────────────────────────
+      log.push(now);
+      try { localStorage.setItem(storageKey, JSON.stringify(log)); } catch {}
+
       const animeRef = doc(db, 'anime', String(animeId));
       const epKey = `ep_${epNum}_views`;
       await setDoc(animeRef, {
@@ -878,13 +904,10 @@ export const firestoreService = {
         lastWatchedAt: serverTimestamp(),
       }, { merge: true });
 
-      // Per-user dedup: track that this user viewed this episode (once per session)
+      // Per-user Firestore record (for admin analytics)
       if (uid) {
         const viewRef = doc(db, 'anime', String(animeId), 'episodeViews', `${uid}_${epNum}`);
-        const existing = await getDoc(viewRef);
-        if (!existing.exists()) {
-          await setDoc(viewRef, { uid, epNum, viewedAt: serverTimestamp() });
-        }
+        await setDoc(viewRef, { uid, epNum, viewedAt: serverTimestamp() }, { merge: true });
       }
     } catch (e) {
       // non-blocking

@@ -73,7 +73,7 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
     return () => document.removeEventListener("mousedown", h);
   }, []);
   const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Filemoon: "Hindi dub, Fast", RpmShare: "Hindi dub, Multi quality", Zoro: "Soft sub, Multi quality" };
+  const descs = { Cloudio: "Hindi dub · HLS · Best quality", Filemoon: "Hindi dub · Fast", RpmShare: "Hindi dub · Multi quality", Zoro: "English dub / sub" };
   return (
     <div className="relative hidden sm:block" ref={ref}>
       <button onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white">
@@ -110,7 +110,7 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
   const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Filemoon: "Hindi dub, Fast", RpmShare: "Hindi dub, Multi quality", Zoro: "Soft sub, Multi quality" };
+  const descs = { Cloudio: "Hindi dub · HLS · Best quality", Filemoon: "Hindi dub · Fast", RpmShare: "Hindi dub · Multi quality", Zoro: "English dub / sub" };
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
@@ -138,6 +138,88 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
   );
 }
 
+// ── Dub Language Picker — Desktop dropdown ─────────────────────────────────────
+function DubDropdown({ activeLanguage, onSelect, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
+    // slight delay so the right-click that opened this doesn't immediately close it
+    const t = setTimeout(() => document.addEventListener("mousedown", h), 80);
+    return () => { clearTimeout(t); document.removeEventListener("mousedown", h); };
+  }, [onClose]);
+
+  const langs = [
+    { value: "hindi",   label: "Hindi Dub",   desc: "Cloudio / Filemoon" },
+    { value: "english", label: "English Dub",  desc: "Zoro · English dubbed" },
+    { value: "sub",     label: "Sub",           desc: "Zoro · Japanese with subs" },
+  ];
+
+  return (
+    <div ref={ref} className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[210px]">
+      <p className="text-[11px] font-semibold text-white/35 uppercase tracking-wider px-4 pb-2 pt-1">Select Language</p>
+      {langs.map(l => {
+        const active = activeLanguage === l.value;
+        return (
+          <button key={l.value} onClick={() => { onSelect(l.value); onClose(); }}
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/5 transition-colors">
+            <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${active ? "border-white bg-white/20" : "border-white/25"}`}>
+              {active && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white"><polyline points="20 6 9 17 4 12" /></svg>}
+            </div>
+            <div>
+              <p className={`text-[13px] font-semibold leading-tight ${active ? "text-white" : "text-white/65"}`}>{l.label}</p>
+              <p className="text-[11px] text-white/35 mt-0.5">{l.desc}</p>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Dub Language Picker — Mobile bottom sheet toast ────────────────────────────
+function DubMobileToast({ activeLanguage, onSelect, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
+    const t = setTimeout(() => document.addEventListener("touchstart", h), 80);
+    return () => { clearTimeout(t); document.removeEventListener("touchstart", h); };
+  }, [onClose]);
+
+  const langs = [
+    { value: "hindi",   label: "Hindi Dub",   desc: "Cloudio / Filemoon" },
+    { value: "english", label: "English Dub",  desc: "Zoro · English dubbed" },
+    { value: "sub",     label: "Sub",           desc: "Zoro · Japanese with subs" },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div ref={ref} className="relative w-full max-w-sm rounded-2xl overflow-hidden"
+        style={{ background: "rgba(22,22,30,0.95)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 20px 60px rgba(0,0,0,0.7)" }}>
+        <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-white/20" /></div>
+        <p className="text-center text-[13px] font-semibold text-white/50 uppercase tracking-wider pb-3 px-4">Select Language</p>
+        <div className="pb-4">
+          {langs.map(l => {
+            const active = activeLanguage === l.value;
+            return (
+              <button key={l.value} onClick={() => { onSelect(l.value); onClose(); }}
+                className="w-full flex items-center gap-3 px-5 py-3.5 text-left active:bg-white/5 transition-colors">
+                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${active ? "border-white bg-white/20" : "border-white/25"}`}>
+                  {active && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white"><polyline points="20 6 9 17 4 12" /></svg>}
+                </div>
+                <div>
+                  <p className={`text-[15px] font-semibold leading-tight ${active ? "text-white" : "text-white/75"}`}>{l.label}</p>
+                  <p className="text-[12px] text-white/40 mt-0.5">{l.desc}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main ───────────────────────────────────────────────────────────────────────
 export default function WatchInfoSection({ data, epNum, epId, session, animeId, provider, initialEpTitle, initialEpDesc }) {
   const [liked, setLiked] = useState(false);
@@ -146,15 +228,24 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [openlist, setOpenlist] = useState(false);
   const [list, setList] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
+  // Dub button state
+  const [showDubDropdown, setShowDubDropdown] = useState(false);    // desktop dropdown
+  const [showDubMobileToast, setShowDubMobileToast] = useState(false); // mobile sheet
+  const [activeDubLang, setActiveDubLang] = useState("hindi");       // tracks last chosen lang
+  const dubBtnRef = useRef(null);
+  const longPressTimer = useRef(null);
   const [dominantColor, setDominantColor] = useState(null);
   const [episodeList, setEpisodeList] = useState(null);
   const [cardExpanded, setCardExpanded] = useState(false);
   const viewTrackedRef = useRef(false);
+  const playerClickedRef = useRef(false);
+  const viewTimerRef = useRef(null);
 
   const { user } = useAuth();
   const { openAuthModal } = useAuthModal();
   const animetitle = useStore(useTitle, (s) => s.animetitle);
   const { selectedServer, setSelectedServer } = useServerConfig();
+  const setDubLanguage = useServerConfig(s => s.setDubLanguage);
   const servers = getServers();
 
   // Realtime stats subscription
@@ -164,12 +255,46 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     return () => unsub();
   }, [data?.id]);
 
-  // Track view once per episode session
-  useEffect(() => {
-    if (!data?.id || !epNum || viewTrackedRef.current) return;
-    viewTrackedRef.current = true;
-    firestoreService.trackEpisodeView(data.id, epNum, user?.uid || null);
-  }, [data?.id, epNum, user?.uid]);
+    // Track view: only after user clicks the player AND stays 60 seconds
+    useEffect(() => {
+      if (!data?.id || !epNum) return;
+
+      // Reset state when episode changes
+      viewTrackedRef.current = false;
+      playerClickedRef.current = false;
+      if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
+
+      const startTimer = () => {
+        if (viewTrackedRef.current || viewTimerRef.current) return;
+        viewTimerRef.current = setTimeout(() => {
+          if (!viewTrackedRef.current) {
+            viewTrackedRef.current = true;
+            firestoreService.trackEpisodeView(data.id, epNum, user?.uid || null);
+          }
+        }, 60 * 1000); // 1 minute
+      };
+
+      // Listen for clicks inside the player iframe container
+      const playerContainer = document.getElementById('player-container');
+      const handlePlayerClick = () => {
+        playerClickedRef.current = true;
+        startTimer();
+        // Remove listener after first click
+        playerContainer?.removeEventListener('click', handlePlayerClick);
+        playerContainer?.removeEventListener('touchstart', handlePlayerClick);
+      };
+
+      if (playerContainer) {
+        playerContainer.addEventListener('click', handlePlayerClick);
+        playerContainer.addEventListener('touchstart', handlePlayerClick);
+      }
+
+      return () => {
+        if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
+        playerContainer?.removeEventListener('click', handlePlayerClick);
+        playerContainer?.removeEventListener('touchstart', handlePlayerClick);
+      };
+    }, [data?.id, epNum, user?.uid]);
 
   // Load user's like state
   useEffect(() => {
@@ -250,6 +375,63 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     if (server.type === "zoro") setSelectedServer(null);
     else setSelectedServer({ name: server.name, type: "aniflix" });
   }, [setSelectedServer]);
+
+  // Handle language selection from the Dub picker
+  const handleDubSelect = useCallback((lang) => {
+    setActiveDubLang(lang);
+    if (lang === "hindi") {
+      // Pick first Aniflix/Hindi server (Cloudio preferred due to priority order)
+      const hindiServer = servers.find(s => s.type === "aniflix");
+      if (hindiServer) {
+        setSelectedServer({ name: hindiServer.name, type: "aniflix" });
+        setDubLanguage("hindi");
+      }
+    } else {
+      // English dub or sub → Zoro
+      setSelectedServer(null);
+      setDubLanguage(lang); // 'english' or 'sub'
+    }
+  }, [servers, setSelectedServer, setDubLanguage]);
+
+  // Single left-click: smart auto toggle
+  // - If currently on Zoro → switch to Hindi (Cloudio/Filemoon)
+  // - If currently on Hindi → switch back to Zoro (sub)
+  const handleDubClick = useCallback(() => {
+    const isOnHindi = !!selectedServer && selectedServer.type === "aniflix";
+    if (isOnHindi) {
+      // toggle off → go back to Zoro sub
+      setActiveDubLang("sub");
+      setSelectedServer(null);
+      setDubLanguage("sub");
+    } else {
+      // toggle on → try Hindi first
+      const hindiServer = servers.find(s => s.type === "aniflix");
+      if (hindiServer) {
+        setActiveDubLang("hindi");
+        setSelectedServer({ name: hindiServer.name, type: "aniflix" });
+        setDubLanguage("hindi");
+      }
+    }
+  }, [selectedServer, servers, setSelectedServer, setDubLanguage]);
+
+  // Right-click (desktop): open language picker dropdown
+  const handleDubRightClick = useCallback((e) => {
+    e.preventDefault();
+    setShowDubDropdown(d => !d);
+  }, []);
+
+  // Long press (mobile): open bottom sheet
+  const handleDubTouchStart = useCallback(() => {
+    longPressTimer.current = setTimeout(() => {
+      setShowDubMobileToast(true);
+    }, 500);
+  }, []);
+  const handleDubTouchEnd = useCallback(() => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  }, []);
 
   const handleLike = useCallback(async () => {
     if (!user) { openAuthModal(); return; }
@@ -337,14 +519,40 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               <ThumbDown filled={disliked} />
             </button>
           </div>
-          <button onClick={() => { const s = servers.find(s => s.type === "aniflix"); if (s) handleServerSelect(s); }} className={pill}>
-            <MicIcon /> Dub
-          </button>
+          {/* ── Smart Dub button (desktop) ──
+              Left-click  → toggle Hindi ↔ Zoro
+              Right-click → language picker dropdown */}
+          <div className="relative flex-shrink-0 hidden sm:block" ref={dubBtnRef}>
+            <button
+              onClick={handleDubClick}
+              onContextMenu={handleDubRightClick}
+              className={`flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white hover:bg-white/20"}`}
+              title="Left-click to toggle Hindi/Zoro · Right-click for language picker"
+            >
+              <MicIcon />
+              <span>{selectedServer?.type === "aniflix" ? "Hindi" : "Dub"}</span>
+            </button>
+            {showDubDropdown && (
+              <DubDropdown
+                activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+                onSelect={handleDubSelect}
+                onClose={() => setShowDubDropdown(false)}
+              />
+            )}
+          </div>
           <ServerDropdown servers={servers} activeServer={activeServerName} onSelect={handleServerSelect} />
           <div className="flex items-center h-9 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
             <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3.5 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white/90 hover:text-white" />
           </div>
-          <button className={pill}><FlagIcon /> Report</button>
+            <a
+              href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Report an issue"
+              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+            >
+              <FlagIcon />
+            </a>
         </div>
 
             {/* ── Mobile action row ── */}
@@ -372,22 +580,38 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
                 <button onClick={handleLike} className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold border-r border-white/10 ${liked ? "text-white" : "text-white/65"}`}>
                   <ThumbUp filled={liked} /><span>{formatCount(animeStats.likes)}</span>
                 </button>
-                <button onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }} className={`flex items-center px-3 h-full ${disliked ? "text-white" : "text-white/65"}`}>
-                  <ThumbDown filled={disliked} />
-                </button>
-              </div>
-              <button onClick={() => { const s = servers.find(s => s.type === "aniflix"); if (s) handleServerSelect(s); }} className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
-                <MicIcon /> Dub
+              <button onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }} className={`flex items-center px-3 h-full ${disliked ? "text-white" : "text-white/65"}`}>
+                <ThumbDown filled={disliked} />
               </button>
+            </div>
+            {/* ── Smart Dub button (mobile) ──
+                Tap → toggle Hindi ↔ Zoro
+                Long-press → language picker bottom sheet */}
+            <button
+              onClick={handleDubClick}
+              onTouchStart={handleDubTouchStart}
+              onTouchEnd={handleDubTouchEnd}
+              onTouchCancel={handleDubTouchEnd}
+              className={`flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-colors ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white"}`}
+            >
+              <MicIcon />
+              <span>{selectedServer?.type === "aniflix" ? "Hindi" : "Dub"}</span>
+            </button>
               <button onClick={() => setShowMobileServers(true)} className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
                 <MonitorIcon /> Server
               </button>
               <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
                 <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
               </div>
-              <button className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
-                <FlagIcon /> Report
-              </button>
+              <a
+                href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Report an issue"
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+              >
+                <FlagIcon />
+              </a>
             </div>
           </div>
         </div>{/* end top action area */}
@@ -519,20 +743,29 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
         />
       </div>
 
-      {/* ── Episode list ── */}
-      <div className="mt-4 w-[98%] mx-auto lg:w-full">
+      {/* ── Episode list — mobile only (desktop version is in the right pane) ── */}
+      <div className="mt-4 w-[98%] mx-auto lg:hidden">
         <PlayerEpisodeList id={animeId} data={data} setwatchepdata={setEpisodeList} onprovider={provider} epnum={epNum} />
       </div>
 
-      {/* ── Mobile Server Toast ── */}
-      {showMobileServers && (
-        <MobileServerToast
-          servers={servers}
-          activeServer={activeServerName}
-          onSelect={handleServerSelect}
-          onClose={() => setShowMobileServers(false)}
-        />
-      )}
+       {/* ── Mobile Server Toast ── */}
+       {showMobileServers && (
+         <MobileServerToast
+           servers={servers}
+           activeServer={activeServerName}
+           onSelect={handleServerSelect}
+           onClose={() => setShowMobileServers(false)}
+         />
+       )}
+
+       {/* ── Dub Language Mobile Toast (long-press) ── */}
+       {showDubMobileToast && (
+         <DubMobileToast
+           activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+           onSelect={handleDubSelect}
+           onClose={() => setShowDubMobileToast(false)}
+         />
+       )}
 
       {/* ── Add to List Modal ── */}
       {user ? (

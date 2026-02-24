@@ -154,14 +154,15 @@
     opacity: 0.5;
 } */
 .epcondiv {
-    width: 230px;
+    width: 160px;
     border-radius: 8px;
     position: relative;
-    height: 124px;
-    margin: 0 20px 0 0;
+    height: 88px;
+    margin: 0 14px 0 0;
     display: flex;
     justify-content: center;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .epimgcon {
@@ -200,8 +201,13 @@
 }
 
 .epimgtitle{
-    font-size: 18px;
-    padding: 5px 0;
+    font-size: 14px;
+    padding: 3px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 .epimgdescription{
@@ -245,20 +251,15 @@
         max-width: 60%;
     }
     .epcondiv{
-        width: 180px;
-        height: 90px;
+        width: 130px;
+        height: 73px;
     }
     .epimgtitle{
-        overflow: hidden;
-        text-overflow: ellipsis;
-        display: -webkit-box;
-       -webkit-box-orient: vertical;
-        -webkit-line-clamp: 1;
-        font-size: 15px;
+        font-size: 13px;
         padding: 0;
-        margin: 6px 0;
+        margin: 4px 0;
     }
     .epimgdescription{
-        font-size: 13px;
+        font-size: 12px;
     }
 }

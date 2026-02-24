@@ -275,8 +275,10 @@ query ($id: Int) {
                   romaji
                   native
                   english
+                  userPreferred
                 }
                 format
+                bannerImage
                 coverImage{
                   large
                   extraLarge
@@ -284,31 +286,37 @@ query ($id: Int) {
                 episodes
                 chapters
                 status
+                season
+                seasonYear
               }
             }
         }
-      recommendations {
-        nodes {
-            mediaRecommendation {
-                id
-                title {
-                    romaji
-                    english
-                }
-                coverImage {
-                    extraLarge
-                    large
-                }
-                episodes
-                status
-                format
-                nextAiringEpisode {
-                  airingAt
-                  timeUntilAiring
-                  episode
-                }
-            }
-    }
+       recommendations {
+       nodes {
+           mediaRecommendation {
+               id
+               title {
+                   romaji
+                   english
+                   userPreferred
+               }
+               coverImage {
+                   extraLarge
+                   large
+               }
+               bannerImage
+               episodes
+               status
+               format
+               season
+               seasonYear
+               nextAiringEpisode {
+                 airingAt
+                 timeUntilAiring
+                 episode
+               }
+           }
+   }
 }
 characters {
   edges { 
