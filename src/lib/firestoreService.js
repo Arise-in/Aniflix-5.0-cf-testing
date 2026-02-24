@@ -283,7 +283,7 @@ export const firestoreService = {
     const commentsRef = collection(db, 'anime', String(animeId), 'comments');
     const docRef = await addDoc(commentsRef, {
       uid,
-      text: commentData.text,
+      text: commentData.text || '',
       createdAt: serverTimestamp(),
       likes: [],
       dislikes: [],
@@ -293,7 +293,10 @@ export const firestoreService = {
       replyToUsername: commentData.replyToUsername || null,
       animeId: String(animeId),
       animeTitle: commentData.animeTitle || 'Unknown Anime',
-      animePoster: commentData.animePoster || null
+      animePoster: commentData.animePoster || null,
+      // GIF support — store only id + cdn url, never the full blob
+      gifId: commentData.gifId || null,
+      gifUrl: commentData.gifUrl || null,
     });
     
     if (commentData.parentId) {

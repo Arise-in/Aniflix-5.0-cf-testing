@@ -1,10 +1,11 @@
 "use client";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import Link from 'next/link';
+const GifPicker = lazy(() => import('./GifPicker'));
 
 /* ─── Icons ─── */
 const ThumbUpIcon = ({ filled }) => (
@@ -120,29 +121,40 @@ const CommentItem = ({
               </button>
             </div>
           </div>
-        ) : (
-          <div className="mt-1">
-            {comment.spoiler ? (
-              <div className="mt-1">
-                <p className={`text-white/70 text-[13px] leading-relaxed transition-all duration-200 ${spoilerRevealed ? '' : 'blur-sm select-none'}`}>
+          ) : (
+            <div className="mt-1">
+              {comment.spoiler ? (
+                <div className="mt-1">
+                  <p className={`text-white/70 text-[13px] leading-relaxed transition-all duration-200 ${spoilerRevealed ? '' : 'blur-sm select-none'}`}>
+                    {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
+                    {comment.text}
+                  </p>
+                  <button
+                    onClick={() => setSpoilerRevealed(v => !v)}
+                    className="mt-1 text-[11px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
+                  >
+                    {spoilerRevealed ? '▲ Hide Spoiler' : '⚠ Show Spoiler'}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-white/75 text-[13px] leading-relaxed break-words">
                   {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
                   {comment.text}
                 </p>
-                <button
-                  onClick={() => setSpoilerRevealed(v => !v)}
-                  className="mt-1 text-[11px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
-                >
-                  {spoilerRevealed ? '▲ Hide Spoiler' : '⚠ Show Spoiler'}
-                </button>
-              </div>
-            ) : (
-              <p className="text-white/75 text-[13px] leading-relaxed break-words">
-                {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
-                {comment.text}
-              </p>
-            )}
-          </div>
-        )}
+              )}
+              {/* GIF render */}
+              {comment.gifUrl && (
+                <div className="mt-2 rounded-xl overflow-hidden max-w-[240px]">
+                  <img
+                    src={comment.gifUrl}
+                    alt="GIF"
+                    className="w-full h-auto block rounded-xl"
+                    loading="lazy"
+                  />
+                </div>
+              )}
+            </div>
+          )}
 
         {/* Action row */}
         <div className="flex items-center gap-0.5 mt-2.5 flex-wrap">
@@ -335,11 +347,11 @@ const CommentItem = ({
               />
             ))}
           </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 /* ─── Main section ─── */
 export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabled = true, onCountChange }) {
@@ -359,6 +371,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   const [sortBy, setSortBy] = useState('latest');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [userProfiles, setUserProfiles] = useState({});
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [selectedGif, setSelectedGif] = useState(null); // { id, url, preview }
   const textareaRef = useRef(null);
   const sortRef = useRef(null);
 
@@ -399,12 +413,20 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   const handleSubmitComment = async (e) => {
     e.preventDefault();
     if (!user) { toast.error('Please sign in to comment'); return; }
-    if (!newComment.trim()) { toast.error('Comment cannot be empty'); return; }
+    if (!newComment.trim() && !selectedGif) { toast.error('Comment cannot be empty'); return; }
     setSubmitting(true);
     try {
-      await firestoreService.addComment(animeId, user.uid, { text: newComment.trim(), spoiler: isSpoiler, animeTitle, animePoster });
+      await firestoreService.addComment(animeId, user.uid, {
+        text: newComment.trim(),
+        spoiler: isSpoiler,
+        animeTitle,
+        animePoster,
+        gifId: selectedGif?.id || null,
+        gifUrl: selectedGif?.url || null,
+      });
       setNewComment('');
       setIsSpoiler(false);
+      setSelectedGif(null);
       toast.success('Comment posted!');
     } catch { toast.error('Failed to post comment'); }
     finally { setSubmitting(false); }
@@ -568,6 +590,21 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
               rows={1}
               style={{ minHeight: '28px' }}
             />
+            {/* GIF preview */}
+            {selectedGif && (
+              <div className="relative mt-2 inline-block">
+                <img
+                  src={selectedGif.preview || selectedGif.url}
+                  alt="Selected GIF"
+                  className="max-h-[120px] rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedGif(null)}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-black/80 rounded-full flex items-center justify-center text-white/70 hover:text-white text-[11px] border border-white/20"
+                >✕</button>
+              </div>
+            )}
             <div className="flex items-center justify-between mt-2.5 pt-2.5 border-t border-white/5">
               <label className="flex items-center gap-2 text-[13px] font-semibold text-white/45 cursor-pointer hover:text-white/75 transition-colors select-none">
                 <input
@@ -579,18 +616,22 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                 Spoiler
               </label>
               <div className="flex items-center gap-2">
-                {/* image icon */}
-                <button type="button" className="w-[32px] h-[32px] flex items-center justify-center text-white/30 hover:text-white/70 hover:bg-white/5 transition-all rounded-full">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[17px] h-[17px]">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
+                {/* GIF button */}
+                <button
+                  type="button"
+                  onClick={() => setShowGifPicker(true)}
+                  className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all border ${selectedGif ? 'text-[#a374d5] border-[#674795]/50 bg-[#674795]/10' : 'text-white/40 border-white/10 hover:text-white/70 hover:border-white/20 hover:bg-white/5'}`}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[13px] h-[13px]">
+                    <rect x="2" y="6" width="20" height="12" rx="3"/>
+                    <path d="M10 10v4m4-4v4m-4-2h2.5M16 10v4"/>
                   </svg>
+                  GIF
                 </button>
                 {/* submit arrow */}
                 <button
                   type="submit"
-                  disabled={submitting || !newComment.trim()}
+                  disabled={submitting || (!newComment.trim() && !selectedGif)}
                   className="w-[32px] h-[32px] flex items-center justify-center bg-white text-black rounded-full transition-all disabled:opacity-40 hover:scale-105 active:scale-95 shadow"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-[17px] h-[17px]">
@@ -631,8 +672,19 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
             </svg>
           </div>
           <p className="text-white/30 text-[14px] font-medium">No comments yet</p>
-          <p className="text-white/20 text-[12px] mt-1">Be the first to share your thoughts!</p>
-        </div>
+            <p className="text-white/20 text-[12px] mt-1">Be the first to share your thoughts!</p>
+          </div>
+        )}
+      </div>
+
+      {/* ── GIF Picker modal ── */}
+      {showGifPicker && (
+        <Suspense fallback={null}>
+          <GifPicker
+            onSelect={(gif) => { setSelectedGif(gif); setShowGifPicker(false); }}
+            onClose={() => setShowGifPicker(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

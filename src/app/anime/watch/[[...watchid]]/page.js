@@ -173,10 +173,10 @@ async function AnimeWatch({ params, searchParams }) {
               {/* ── Right: Episodes (desktop) + Seasons + Recommendations ── */}
                 <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
                   {/* Desktop sidebar */}
-                  <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
-                    <DesktopEpisodeList id={id} data={data} provider={provider} epNum={epNum} />
-                    <SeasonsSection data={data} currentId={id} />
-                    <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations"/>
+                    <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
+                      <DesktopEpisodeList id={id} data={data} provider={provider} epNum={epNum} />
+                      <div className="mt-6"><SeasonsSection data={data} currentId={id} /></div>
+                      <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations"/>
                   </div>
                   {/* Mobile: show below the player/info section */}
                   <div className="lg:hidden px-2 mt-2 space-y-4">

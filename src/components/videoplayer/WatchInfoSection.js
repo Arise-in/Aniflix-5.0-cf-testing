@@ -34,6 +34,13 @@ const MicIcon = () => (
     <line x1="8" y1="23" x2="16" y2="23" />
   </svg>
 );
+const SubCCIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M7 12h2m0 0a2 2 0 1 0 0-2H7v4h2a2 2 0 1 0 0-2z" />
+    <path d="M15 12h2m0 0a2 2 0 1 0 0-2h-2v4h2a2 2 0 1 0 0-2z" />
+  </svg>
+);
 const MonitorIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
     <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -403,26 +410,13 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     }
   }, [servers, setSelectedServer, setDubLanguage]);
 
-  // Single left-click: smart auto toggle
-  // - If currently on Zoro → switch to Hindi (Cloudio/Filemoon)
-  // - If currently on Hindi → switch back to Zoro (sub)
+  // Single left-click: cycle Hindi → English → Sub → Hindi …
   const handleDubClick = useCallback(() => {
-    const isOnHindi = !!selectedServer && selectedServer.type === "aniflix";
-    if (isOnHindi) {
-      // toggle off → go back to Zoro sub
-      setActiveDubLang("sub");
-      setSelectedServer(null);
-      setDubLanguage("sub");
-    } else {
-      // toggle on → try Hindi first
-      const hindiServer = servers.find(s => s.type === "aniflix");
-      if (hindiServer) {
-        setActiveDubLang("hindi");
-        setSelectedServer({ name: hindiServer.name, type: "aniflix" });
-        setDubLanguage("hindi");
-      }
-    }
-  }, [selectedServer, servers, setSelectedServer, setDubLanguage]);
+    const cycle = ["hindi", "english", "sub"];
+    const current = selectedServer?.type === "aniflix" ? "hindi" : activeDubLang;
+    const nextLang = cycle[(cycle.indexOf(current) + 1) % cycle.length];
+    handleDubSelect(nextLang);
+  }, [selectedServer, activeDubLang, handleDubSelect]);
 
   // Right-click (desktop): open language picker dropdown
   const handleDubRightClick = useCallback((e) => {
@@ -537,11 +531,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               onClick={handleDubClick}
               onContextMenu={handleDubRightClick}
               className={`flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white hover:bg-white/20"}`}
-              title="Left-click to toggle Hindi/Zoro · Right-click for language picker"
-            >
-              <MicIcon />
-              <span>{selectedServer?.type === "aniflix" ? "Hindi" : "Dub"}</span>
-            </button>
+                title="Click to cycle: Hindi → English → Sub · Right-click for picker"
+                >
+                  {(selectedServer?.type !== "aniflix" && activeDubLang === "sub") ? <SubCCIcon /> : <MicIcon />}
+                  <span>{selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}</span>
+                </button>
             {showDubDropdown && (
               <DubDropdown
                 activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
@@ -602,11 +596,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               onTouchStart={handleDubTouchStart}
               onTouchEnd={handleDubTouchEnd}
               onTouchCancel={handleDubTouchEnd}
-              className={`flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-colors ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white"}`}
-            >
-              <MicIcon />
-              <span>{selectedServer?.type === "aniflix" ? "Hindi" : "Dub"}</span>
-            </button>
+                className={`flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold flex-shrink-0 transition-colors ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white"}`}
+                >
+                  {(selectedServer?.type !== "aniflix" && activeDubLang === "sub") ? <SubCCIcon /> : <MicIcon />}
+                  <span>{selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}</span>
+                </button>
               <button onClick={() => setShowMobileServers(true)} className="flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 text-[12px] font-semibold text-white flex-shrink-0">
                 <MonitorIcon /> Server
               </button>

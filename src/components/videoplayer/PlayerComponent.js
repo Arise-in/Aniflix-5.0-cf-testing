@@ -53,8 +53,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     // Shared state
     const [playerMode, setPlayerMode] = useState('zoro'); // 'zoro' | 'aniflix'
     const [error, setError] = useState(false);
-    const [retryCount, setRetryCount] = useState(0);
-    const [currentQuality, setCurrentQuality] = useState('hd-2');
     const [isPlayerReady, setIsPlayerReady] = useState(false);
 
     // Aniflix match (resolve once per id)
@@ -246,129 +244,83 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             // ── Zoro path (default or Aniflix fallback) ──────────────────────
             setPlayerMode('zoro');
 
-            // Use store dubLanguage (set by Dub picker) or fall back to URL param / prop
             const effectiveSubdub = dubLanguage !== 'sub'
                 ? (dubLanguage === 'english' ? 'dub' : dubLanguage)
                 : (subdub || 'sub');
-            const flow = ['hd-2', 'hd-3', 'hd-1', 'raw'];
-            const categoriesToTry = effectiveSubdub === 'dub' ? ['dub', 'sub'] : [effectiveSubdub];
+            const zoroLanguage = effectiveSubdub === 'dub' ? 'english' : 'sub';
 
-            let success = false;
-            let usedCategory = effectiveSubdub;
-
-            for (const category of categoriesToTry) {
-                if (success) break;
-
-                if (category !== effectiveSubdub) {
-                    console.log(`[DUB FALLBACK] Dub unavailable, falling back to sub`);
-                    toast.info('Dub not available, switching to sub', { duration: 3000 });
-                }
-
-                  let currentFlowIndex = 0;
-
-                  while (!success && currentFlowIndex < flow.length) {
-                      const quality = flow[currentFlowIndex];
-                      let attempts = 0;
-                      const maxAttempts = 2;
-
-                      while (!success && attempts < maxAttempts) {
-                          attempts++;
-                          setRetryCount(attempts);
-                          setCurrentQuality(quality.toUpperCase());
-
-                          try {
-                              console.log(`[FETCH ATTEMPT] Category: ${category}, Quality: ${quality}, Attempt: ${attempts}/2`);
-
-                              const result = await resolveSource({
-                                  zoroEpisodeId: resolvedEpId,
-                                  aniflixMatch: aniflixMatchRef.current,
-                                  episodeNumber: parseInt(epNum),
-                                  language: category === 'dub' ? 'english' : 'sub',
-                                  server: 'Zoro',
-                                  quality,
-                              });
-
-                            const response = result?.data || result;
-
-                            if (response?.sources && response.sources.length > 0) {
-                                const sources =
-                                    response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
-                                    response.sources.find(i => i.quality === "1080p")?.url ||
-                                    response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
-                                    response.sources[0]?.url;
-
-                                if (sources) {
-                                    setSrc(sources);
-                                    setCurrentSubdub(category);
-                                    usedCategory = category;
-
-                                    const download = response?.download;
-                                    let subtitlesArray = response.tracks || response.subtitles || [];
-                                    const reFormSubtitles = subtitlesArray.map((i) => ({
-                                        src: i?.file || i?.url,
-                                        label: i?.label || i?.lang,
-                                        kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
-                                        default: i?.default || (i?.lang === "English"),
-                                    }));
-
-                                    setSubtitles(reFormSubtitles.filter((s) => s.kind !== 'thumbnails'));
-                                    setThumbnails(reFormSubtitles.filter((s) => s.kind === 'thumbnails'));
-
-                                    let skiptime = [];
-                                    const intro = response?.intro;
-                                    const outro = response?.outro;
-
-                                    if (intro && intro.start !== undefined && intro.end !== undefined && intro.end > 0) {
-                                        skiptime.push({ startTime: intro.start, endTime: intro.end, text: 'Opening' });
-                                    }
-                                    if (outro && outro.start !== undefined && outro.end !== undefined && outro.end > 0) {
-                                        skiptime.push({ startTime: outro.start, endTime: outro.end, text: 'Ending' });
-                                    }
-
-                                    useNowPlaying.setState({
-                                        nowPlaying: {
-                                            download: download || null,
-                                            skiptimes: skiptime || [],
-                                            epId: epId || null,
-                                            provider: provider || null,
-                                            epNum: epNum || null,
-                                            subtype: category,
-                                            src: sources,
-                                            isAniflix: false,
-                                        },
-                                    });
-
-                                    setSkipTimes(skiptime);
-                                    setLoading(false);
-                                    success = true;
-                                    break;
-                                }
-                            }
-                        } catch (err) {
-                            console.error(`Attempt ${attempts} failed for ${category}/${quality}:`, err);
-                        }
-                    }
-
-                    if (!success) {
-                        currentFlowIndex++;
-                    }
-                }
-            }
-
-            if (!success) {
-                setError(true);
-                setLoading(false);
-                useNowPlaying.setState({
-                    nowPlaying: {
-                        download: null,
-                        skiptimes: [],
-                        epId: epId || null,
-                        provider: provider || null,
-                        epNum: epNum || null,
-                        subtype: subdub || null,
-                    },
+            try {
+                const result = await resolveSource({
+                    zoroEpisodeId: resolvedEpId,
+                    aniflixMatch: aniflixMatchRef.current,
+                    episodeNumber: parseInt(epNum),
+                    language: zoroLanguage,
+                    server: 'Zoro',
+                    quality: 'hd-2',
                 });
+
+                const response = result?.data || result;
+
+                if (response?.sources?.length > 0) {
+                    const sources =
+                        response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
+                        response.sources.find(i => i.quality === "1080p")?.url ||
+                        response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
+                        response.sources[0]?.url;
+
+                    if (sources) {
+                        const usedCategory = effectiveSubdub;
+                        const download = response?.download;
+                        const subtitlesArray = response.tracks || response.subtitles || [];
+                        const reFormSubtitles = subtitlesArray.map((i) => ({
+                            src: i?.file || i?.url,
+                            label: i?.label || i?.lang,
+                            kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                            default: i?.default || (i?.lang === "English"),
+                        }));
+
+                        let skiptime = [];
+                        if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
+                        if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
+
+                        setSrc(sources);
+                        setCurrentSubdub(usedCategory);
+                        setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
+                        setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
+                        setSkipTimes(skiptime);
+                        useNowPlaying.setState({
+                            nowPlaying: {
+                                download: download || null,
+                                skiptimes: skiptime,
+                                epId: epId || null,
+                                provider: provider || null,
+                                epNum: epNum || null,
+                                subtype: usedCategory,
+                                src: sources,
+                                isAniflix: false,
+                            },
+                        });
+                        setLoading(false);
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error('[PlayerComponent] Zoro resolve failed:', err);
             }
+
+            // All paths exhausted
+            setError(true);
+            setLoading(false);
+            useNowPlaying.setState({
+                nowPlaying: {
+                    download: null,
+                    skiptimes: [],
+                    epId: epId || null,
+                    provider: provider || null,
+                    epNum: epNum || null,
+                    subtype: subdub || null,
+                },
+            });
         };
 
         fetchSources();
@@ -495,15 +447,13 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                             </Spinner.Root>
                                         </div>
                                         <div className="text-center space-y-2">
-                                            <p className="text-white font-medium text-lg animate-pulse">
-                                                {playerMode === 'aniflix'
-                                                    ? `Loading Hindi Dub...`
-                                                    : cloudioMode
-                                                        ? `Loading Cloudio HLS...`
-                                                        : retryCount > 0
-                                                            ? `Initializing Player (${retryCount}/3)...`
-                                                            : 'Initializing Player...'}
-                                            </p>
+                                              <p className="text-white font-medium text-lg animate-pulse">
+                                                  {playerMode === 'aniflix'
+                                                      ? `Loading Hindi Dub...`
+                                                      : cloudioMode
+                                                          ? `Loading Cloudio HLS...`
+                                                          : 'Initializing Player...'}
+                                              </p>
                                             {groupedEp?.currentep?.title && (
                                                 <p className="text-white/60 text-sm max-w-[300px] truncate">
                                                     {groupedEp.currentep.title}

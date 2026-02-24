@@ -179,6 +179,36 @@
     cursor: pointer;
 }
 
+.searchBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: #18181b;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 7px 12px;
+    margin-top: 10px;
+    transition: border-color 0.2s ease;
+}
+
+.searchBar:focus-within {
+    border-color: rgba(255,255,255,0.25);
+}
+
+.searchInput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: white;
+    font-size: 13px;
+    min-width: 0;
+}
+
+.searchInput::placeholder {
+    color: rgba(255,255,255,0.3);
+}
+
 @media(max-width:1024px){
     .providerContainer {
         flex-wrap: wrap;

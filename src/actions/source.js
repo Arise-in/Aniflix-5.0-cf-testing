@@ -7,14 +7,30 @@ import { getAniflixEpisodeEmbed } from "@/utils/aniflixFetcher";
 // Zoro / HiAnime source fetching
 // ---------------------------------------------------------------------------
 
+// In-process source cache: key = `${episodeId}:${category}:${quality}`, ttl 5 min
+const _sourceCache = new Map();
+const SOURCE_CACHE_TTL = 5 * 60 * 1000;
+
+function getCachedSource(episodeId, category, quality) {
+  const key = `${episodeId}:${category}:${quality}`;
+  const entry = _sourceCache.get(key);
+  if (entry && Date.now() - entry.ts < SOURCE_CACHE_TTL) return entry.data;
+  return null;
+}
+
+function setCachedSource(episodeId, category, quality, data) {
+  const key = `${episodeId}:${category}:${quality}`;
+  _sourceCache.set(key, { data, ts: Date.now() });
+}
+
 /**
  * Fetch sources from ONE specific Zoro API base URL.
- * Does NOT do any load balancing — caller is responsible for key selection.
+ * Timeout reduced to 7 s for snappy fallback.
  */
 async function fetchZoroSources(baseUrl, episodeId, category, server) {
   const url = `${baseUrl}/api/v2/hianime/episode/sources?animeEpisodeId=${episodeId}&server=${server}&category=${category}`;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), 7000);
 
   try {
     const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
@@ -26,7 +42,6 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
 
     const { data } = json;
 
-    // Proxy M3U8 sources through the configured proxy to bypass CORS/geo-blocks
     if (data.sources && process.env.NEXT_PUBLIC_PROXY_URI) {
       data.sources = data.sources.map((s) => ({
         ...s,
@@ -37,50 +52,40 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
     return data;
   } catch (err) {
     clearTimeout(timeoutId);
-    if (err.name !== "AbortError") {
-      console.error(`[ZoroFetch] Error for ${baseUrl}:`, err.message);
-    }
     return null;
   }
 }
 
 /**
- * Fetch Zoro sources with random key selection and per-quality fallback.
- *
- * Strategy:
- *  - Pick a RANDOM Zoro key (not round-robin)
- *  - If it fails, try remaining keys in random order
- *  - Returns { data, usedKey } or null
- *
- * @param {string} episodeId  Zoro episode ID (e.g. "one-piece-100?ep=2345")
- * @param {string} category   'sub' | 'dub'
- * @param {string} quality    'hd-2' | 'hd-3' | 'hd-1' | 'raw'
+ * Race ALL available Zoro keys in parallel for a given quality+category.
+ * Returns the first successful result.
  */
-async function fetchZoroWithRandomKey(episodeId, category, quality) {
+async function fetchZoroParallel(episodeId, category, quality) {
   const keys = getZoroKeys();
   if (!keys.length) return null;
 
-  // Shuffle a copy of the keys array
-  const shuffled = [...keys].sort(() => Math.random() - 0.5);
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = keys.length;
 
-  for (const key of shuffled) {
-    const data = await fetchZoroSources(key, episodeId, category, quality);
-    if (data) {
-      console.log(`[Zoro] ✓ key=${key.slice(-20)} cat=${category} q=${quality}`);
-      return { data, usedKey: key };
+    for (const key of keys) {
+      fetchZoroSources(key, episodeId, category, quality).then((data) => {
+        remaining--;
+        if (data && !settled) {
+          settled = true;
+          console.log(`[Zoro] ✓ key=${key.slice(-20)} cat=${category} q=${quality}`);
+          resolve(data);
+        } else if (remaining === 0 && !settled) {
+          resolve(null);
+        }
+      });
     }
-    console.warn(`[Zoro] ✗ key=${key.slice(-20)} cat=${category} q=${quality}`);
-  }
-  return null;
+  });
 }
 
 /**
  * Main Zoro source getter.
- * Tries all qualities in order for the given category; falls back to sub if dub fails.
- *
- * Global Zoro fallback order (per PRD):
- *   HD-2 → HD-3 → HD-1 → raw
- *   then if dub fails: re-try as sub (HD-2 → HD-3 → HD-1)
+ * Races all keys in parallel per quality tier; falls back sub→dub automatically.
  */
 export async function getZoroSources(
   episodeId,
@@ -88,36 +93,40 @@ export async function getZoroSources(
   preferredQuality = "hd-2",
   specificKey = null,
 ) {
-  // Quality priority as per PRD
-  const qualityOrder = ["hd-2", "hd-3", "hd-1", "raw"];
+  // Cache hit
+  const cached = getCachedSource(episodeId, category, preferredQuality);
+  if (cached) {
+    console.log(`[Zoro] cache hit ${episodeId} ${category} ${preferredQuality}`);
+    return cached;
+  }
 
-  // Reorder: start from preferredQuality
+  const qualityOrder = ["hd-2", "hd-3", "hd-1", "raw"];
   const pIdx = qualityOrder.indexOf(preferredQuality);
   const orderedQualities =
     pIdx > 0
       ? [...qualityOrder.slice(pIdx), ...qualityOrder.slice(0, pIdx)]
       : qualityOrder;
 
-  // If a specific Zoro key was pinned (e.g. from selectedServer), try that first
+  // If a specific key is pinned, try it first (single key, sequential qualities)
   if (specificKey) {
     for (const quality of orderedQualities) {
       const data = await fetchZoroSources(specificKey, episodeId, category, quality);
-      if (data) return data;
+      if (data) { setCachedSource(episodeId, category, quality, data); return data; }
     }
   }
 
-  // Try with random key selection across all qualities
+  // Race all keys in parallel per quality (hd-2 first, then fallbacks)
   for (const quality of orderedQualities) {
-    const result = await fetchZoroWithRandomKey(episodeId, category, quality);
-    if (result) return result.data;
+    const data = await fetchZoroParallel(episodeId, category, quality);
+    if (data) { setCachedSource(episodeId, category, quality, data); return data; }
   }
 
   // Dub fallback → sub
   if (category === "dub") {
     console.log(`[Zoro] Dub exhausted, falling back to sub`);
     for (const quality of orderedQualities) {
-      const result = await fetchZoroWithRandomKey(episodeId, "sub", quality);
-      if (result) return result.data;
+      const data = await fetchZoroParallel(episodeId, "sub", quality);
+      if (data) { setCachedSource(episodeId, "sub", quality, data); return data; }
     }
   }
 
