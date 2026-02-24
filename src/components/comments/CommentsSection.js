@@ -342,7 +342,7 @@ const CommentItem = ({
 };
 
 /* ─── Main section ─── */
-export function CommentsSection({ animeId, animeTitle, animePoster, epNum }) {
+export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabled = true, onCountChange }) {
   const { user, userProfile } = useAuth();
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
@@ -368,14 +368,18 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const onCountChangeRef = useRef(onCountChange);
+  useEffect(() => { onCountChangeRef.current = onCountChange; });
+
   useEffect(() => {
-    if (!animeId) return;
+    if (!animeId || !enabled) return;
     const unsubscribe = firestoreService.subscribeToComments(animeId, (newComments) => {
       setComments(newComments);
       setLoading(false);
+      onCountChangeRef.current?.(newComments.length);
     });
     return () => unsubscribe();
-  }, [animeId]);
+  }, [animeId, enabled]);
 
   useEffect(() => {
     const fetchUserProfiles = async () => {
@@ -497,13 +501,13 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum }) {
 
       {/* ── Header ── */}
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-[17px] sm:text-[18px] font-bold text-white tracking-tight">
-          {comments.length} Comments
+        <h3 className="hidden sm:block text-[15px] sm:text-[16px] font-bold text-white tracking-tight">
+          {comments.length} {comments.length === 1 ? 'Comment' : 'Comments'}
         </h3>
 
         <div className="flex items-center gap-2">
           {epNum && (
-              <div className="flex items-center h-[34px] px-4 rounded-xl bg-[#1e1e1e] text-[13px] font-bold text-white/80">
+            <div className="flex items-center h-[34px] px-4 rounded-xl bg-[#1e1e1e] text-[13px] font-bold text-white/80">
               EP {epNum}
             </div>
           )}

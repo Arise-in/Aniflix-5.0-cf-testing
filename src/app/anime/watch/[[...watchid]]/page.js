@@ -7,7 +7,6 @@ export const runtime = 'edge';
 import NextAiringDate from "@/components/videoplayer/NextAiringDate";
 import PlayerAnimeCard from "@/components/videoplayer/PlayerAnimeCard";
 import Navbarcomponent from "@/components/navbar/Navbar";
-import { VisualEngine } from "@/components/videoplayer/VidstackPlayer/components/AmbientCanvas";
 import { getAuthSessionEdge } from "@/lib/auth-edge";
 import { headers } from "next/headers";
 import { redis } from '@/lib/rediscache';
@@ -15,6 +14,7 @@ import { getRandomServer } from '@/utils/serverConfig'
 import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
 import SeasonsSection from "@/components/videoplayer/SeasonsSection"
 import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
+
 
 const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), { ssr: false });
 
@@ -151,8 +151,7 @@ async function AnimeWatch({ params, searchParams }) {
           <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
               {/* ── Left: Player + info + comments ── */}
               <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
-                <PlayerComponent id={id} epId={epId} provider={provider} epNum={epNum} data={data} subdub={subdub} session={session} savedep={savedep}/>
-                <VisualEngine />
+                  <PlayerComponent id={id} epId={epId} provider={provider} epNum={epNum} data={data} subdub={subdub} session={session} savedep={savedep}/>
                 {data?.status === 'RELEASING' &&
                     <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />
                 }

@@ -238,6 +238,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     const [episodeList, setEpisodeList] = useState(null);
     const [cardExpanded, setCardExpanded] = useState(false);
     const [commentsExpanded, setCommentsExpanded] = useState(false);
+    const [commentsCount, setCommentsCount] = useState(null);
+    const [isDesktop, setIsDesktop] = useState(false);
+    useEffect(() => {
+      const mq = window.matchMedia('(min-width: 640px)');
+      setIsDesktop(mq.matches);
+      const h = (e) => setIsDesktop(e.matches);
+      mq.addEventListener('change', h);
+      return () => mq.removeEventListener('change', h);
+    }, []);
   const viewTrackedRef = useRef(false);
   const playerClickedRef = useRef(false);
   const viewTimerRef = useRef(null);
@@ -741,7 +750,16 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           onClick={() => setCommentsExpanded(e => !e)}
           className="sm:hidden w-full flex items-center justify-between py-3 border-b border-white/[0.07]"
         >
-          <span className="text-[15px] font-bold text-white">Comments</span>
+          <div className="flex items-center gap-2">
+            {commentsCount !== null && (
+              <span className="text-[15px] font-bold text-white">{commentsCount}</span>
+            )}
+            <span className="text-[15px] font-bold text-white">Comments</span>
+            {/* comment bubble icon */}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[17px] h-[17px] text-white/60">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </div>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
             className={`w-4 h-4 text-white/50 transition-transform duration-200 ${commentsExpanded ? "rotate-180" : ""}`}>
             <polyline points="6 9 12 15 18 9" />
@@ -754,6 +772,8 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             animeTitle={data?.title?.english || data?.title?.romaji}
             animePoster={data?.coverImage?.large || data?.coverImage?.medium}
             epNum={epNum}
+            enabled={isDesktop || commentsExpanded}
+            onCountChange={setCommentsCount}
           />
         </div>
       </div>
