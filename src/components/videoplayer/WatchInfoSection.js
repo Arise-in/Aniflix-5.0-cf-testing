@@ -234,9 +234,10 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [activeDubLang, setActiveDubLang] = useState("hindi");       // tracks last chosen lang
   const dubBtnRef = useRef(null);
   const longPressTimer = useRef(null);
-  const [dominantColor, setDominantColor] = useState(null);
-  const [episodeList, setEpisodeList] = useState(null);
-  const [cardExpanded, setCardExpanded] = useState(false);
+    const [dominantColor, setDominantColor] = useState(null);
+    const [episodeList, setEpisodeList] = useState(null);
+    const [cardExpanded, setCardExpanded] = useState(false);
+    const [commentsExpanded, setCommentsExpanded] = useState(false);
   const viewTrackedRef = useRef(false);
   const playerClickedRef = useRef(false);
   const viewTimerRef = useRef(null);
@@ -735,12 +736,26 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
       {/* ── Comments ── */}
       <div className="mt-2 px-4">
-        <CommentsSection
-          animeId={animeId}
-          animeTitle={data?.title?.english || data?.title?.romaji}
-          animePoster={data?.coverImage?.large || data?.coverImage?.medium}
-          epNum={epNum}
-        />
+        {/* Mobile: collapsible header */}
+        <button
+          onClick={() => setCommentsExpanded(e => !e)}
+          className="sm:hidden w-full flex items-center justify-between py-3 border-b border-white/[0.07]"
+        >
+          <span className="text-[15px] font-bold text-white">Comments</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            className={`w-4 h-4 text-white/50 transition-transform duration-200 ${commentsExpanded ? "rotate-180" : ""}`}>
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        {/* Desktop: always visible | Mobile: only when expanded */}
+        <div className={`${commentsExpanded ? "block" : "hidden"} sm:block`}>
+          <CommentsSection
+            animeId={animeId}
+            animeTitle={data?.title?.english || data?.title?.romaji}
+            animePoster={data?.coverImage?.large || data?.coverImage?.medium}
+            epNum={epNum}
+          />
+        </div>
       </div>
 
       {/* ── Episode list — mobile only (desktop version is in the right pane) ── */}
