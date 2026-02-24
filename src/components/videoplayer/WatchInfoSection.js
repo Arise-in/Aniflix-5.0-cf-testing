@@ -6,7 +6,6 @@ import Link from "next/link";
 import PlayerEpisodeList from "./PlayerEpisodeList";
 import { CommentsSection } from "@/components/comments/CommentsSection";
 import { useServerConfig, useTitle } from "@/lib/store";
-import { useStore } from "zustand";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
@@ -260,9 +259,10 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   const { user } = useAuth();
   const { openAuthModal } = useAuthModal();
-  const animetitle = useStore(useTitle, (s) => s.animetitle);
-  const { selectedServer, setSelectedServer } = useServerConfig();
-  const setDubLanguage = useServerConfig(s => s.setDubLanguage);
+    const animetitle = useTitle((s) => s.animetitle) ?? 'english';
+    const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
+    const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
+    const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
   const servers = getServers();
 
   // Realtime stats subscription

@@ -9,13 +9,12 @@ export default function Template({children}){
     return(
         <>
             {/* <AnimatePresence mode={'wait'} initial={false}> */}
-                <motion.div 
-                    key={pathname}
-                    initial={{ opacity: 0, y: 0 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    // exit={{ opacity: 0, y: 0 }}
-                    // transition={{ delay: 0.05 }}
-                >
+            <motion.div 
+                key={pathname}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+            >
                     {/* Completing page exit animation and load new page */}
                         {children}
                 </motion.div>    

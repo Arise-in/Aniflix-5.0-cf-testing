@@ -152,6 +152,12 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const handleRedirectResult = async () => {
+      // Only call getRedirectResult if we actually triggered a redirect sign-in.
+      // This avoids an unnecessary Firebase network round-trip on every page load,
+      // which was delaying setLoading(false) and causing intermittent blank layouts.
+      const pendingRedirect = typeof window !== 'undefined' && sessionStorage.getItem('pendingGoogleRedirect');
+      if (!pendingRedirect) return;
+
       try {
         const result = await getRedirectResult(auth);
         if (result && result.user) {
@@ -159,7 +165,7 @@ export function AuthProvider({ children }) {
           await handleGooglePostSignIn(result.user, referralCode);
           if (typeof window !== 'undefined') {
             localStorage.removeItem('pendingReferralCode');
-            localStorage.removeItem('referralCode'); // Clear this too if it exists
+            localStorage.removeItem('referralCode');
           }
           toast.success('Signed in with Google!');
         }
@@ -167,6 +173,10 @@ export function AuthProvider({ children }) {
         console.error("Redirect sign-in error:", error);
         if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
           toast.error(error.message);
+        }
+      } finally {
+        if (typeof window !== 'undefined') {
+          sessionStorage.removeItem('pendingGoogleRedirect');
         }
       }
     };
@@ -283,6 +293,7 @@ export function AuthProvider({ children }) {
       
       // Use redirect flow for mobile OR standalone PWA to avoid popup issues
       if (isMobile || isStandalone) {
+        if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
         await signInWithRedirect(auth, googleProvider);
         return { success: true }; // User will be redirected
       }
@@ -294,8 +305,9 @@ export function AuthProvider({ children }) {
       if (error.code === 'auth/popup-closed-by-user') {
         // If popup was closed, we can try redirect as a fallback
         try {
-          toast.info('Popup closed. Trying redirect method...');
-          await signInWithRedirect(auth, googleProvider);
+            toast.info('Popup closed. Trying redirect method...');
+            if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
+            await signInWithRedirect(auth, googleProvider);
           return { success: true };
         } catch (redirectError) {
           return { success: false, error: 'Sign-in cancelled' };

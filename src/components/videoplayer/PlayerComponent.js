@@ -8,7 +8,6 @@ import Player from './VidstackPlayer/player';
 import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
 import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings } from '../../lib/store';
-import { useStore } from "zustand";
 import { getServers, getMyServerAlias } from '@/utils/serverConfig';
 
 const PLAYER_TIPS = [
@@ -25,10 +24,11 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
     const router = useRouter();
     const searchParams = useSearchParams();
-    const animetitle = useStore(useTitle, (state) => state.animetitle);
-    const { selectedServer, setSelectedServer } = useServerConfig();
-    const dubLanguage = useServerConfig(s => s.dubLanguage || 'sub');
-    const settings = useStore(useSettings, (state) => state.settings);
+    const animetitle = useTitle((state) => state.animetitle) ?? 'english';
+    const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
+    const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
+    const dubLanguage = useServerConfig((s) => s.dubLanguage) ?? 'sub';
+    const settings = useSettings((state) => state.settings) ?? {};
     const myServerAlias = getMyServerAlias();
     const servers = getServers();
 
