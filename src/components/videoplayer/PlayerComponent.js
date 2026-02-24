@@ -1,13 +1,12 @@
 "use client"
-import React, { useEffect, useState, useMemo, useRef } from 'react'
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { resolveSource } from '@/actions/source';
-import { findAniflixMatchByTitles } from '@/utils/aniflixFetcher';
 import Player from './VidstackPlayer/player';
 import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
-import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings } from '../../lib/store';
+import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability } from '../../lib/store';
 import { getServers, getMyServerAlias } from '@/utils/serverConfig';
 
 const PLAYER_TIPS = [
@@ -19,6 +18,64 @@ const PLAYER_TIPS = [
     "Press C for captions",
     "Scroll to adjust volume",
 ];
+
+// ── Server buffer: holds prefetched embed URLs per server ──────────────────────
+// Shape: { Filemoon: { available: true, embedUrl: '...' }, Cloudio: { available: false }, ... }
+const _serverBuffer = {};
+// Per-(animeId+epNum) prefetch promise — avoid duplicate fetches
+const _prefetchPromises = {};
+
+function getPrefetchKey(animeId, epNum) {
+    return `${animeId}:${epNum}`;
+}
+
+/**
+ * Fire-and-forget parallel prefetch for all Aniflix servers.
+ * Fills _serverBuffer[key] as each server resolves.
+ * Returns the promise so callers can await the first available server.
+ */
+function prefetchAllServers(titles, epNum, animeId) {
+    const key = getPrefetchKey(animeId, epNum);
+    if (_prefetchPromises[key]) return _prefetchPromises[key];
+
+    const params = new URLSearchParams();
+    titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+    params.set('ep', String(epNum));
+
+    const promise = fetch(`/api/aniflix/prefetch?${params.toString()}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(json => {
+            if (!json) {
+                console.warn('[PlayerComponent][Prefetch] API returned no data');
+                return null;
+            }
+            console.log(`[PlayerComponent][Prefetch] Results for ep${epNum}:`, json.results);
+            console.log(`[PlayerComponent][Prefetch] Available servers: [${json.availableServers?.join(', ')}]`);
+            console.log(`[PlayerComponent][Prefetch] First available: ${json.firstAvailable}`);
+            _serverBuffer[key] = json.results || {};
+            return json;
+        })
+        .catch(e => {
+            console.error('[PlayerComponent][Prefetch] fetch error:', e);
+            return null;
+        });
+
+    _prefetchPromises[key] = promise;
+    return promise;
+}
+
+/**
+ * Get buffered embed URL for a specific server+episode.
+ * Returns null if not yet fetched or not available.
+ */
+function getBufferedEmbed(animeId, epNum, serverName) {
+    const key = getPrefetchKey(animeId, epNum);
+    const buf = _serverBuffer[key];
+    if (!buf) return null;
+    const entry = buf[serverName];
+    if (!entry?.available) return null;
+    return entry.embedUrl || null;
+}
 
 function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, savedep }) {
 
@@ -35,7 +92,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const [episodeData, setepisodeData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [groupedEp, setGroupedEp] = useState(null);
-
 
     // Zoro mode
     const [src, setSrc] = useState(null);
@@ -55,31 +111,17 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const [error, setError] = useState(false);
     const [isPlayerReady, setIsPlayerReady] = useState(false);
 
-    // Aniflix match (resolve once per id)
+    // Prefetch state — tracks availability of each server for current ep
+    const [serverAvailability, setServerAvailability] = useState({}); // { Filemoon: true/false, ... }
+    const [prefetchDone, setPrefetchDone] = useState(false);
+    const prefetchKeyRef = useRef(null);
+    const setGlobalAvailability = useServerAvailability((s) => s.setAvailability);
+    const resetGlobalAvailability = useServerAvailability((s) => s.resetAvailability);
+
+    // Aniflix match (from prefetch)
     const [aniflixMatch, setAniflixMatch] = useState(null);
     const aniflixMatchRef = useRef(null);
-    const aniflixMatchPromiseRef = useRef(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        const fetchMatch = async () => {
-            const titles = [
-                data?.title?.english,
-                data?.title?.romaji,
-                data?.title?.native,
-            ].filter(Boolean);
-            const promise = findAniflixMatchByTitles(titles);
-            aniflixMatchPromiseRef.current = promise;
-            const match = await promise;
-            if (!cancelled) {
-                setAniflixMatch(match || null);
-                aniflixMatchRef.current = match || null;
-                aniflixMatchPromiseRef.current = null;
-            }
-        };
-        fetchMatch();
-        return () => { cancelled = true; };
-    }, [id]);
+    const autoSwitchedRef = useRef(null); // tracks "animeId:ep:serverName" auto-switched combos
 
     const randomTip = useMemo(() => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)], [epId]);
 
@@ -107,6 +149,76 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         }
     }, [epId, episodeData, epNum]);
 
+    // ── Parallel prefetch: fire immediately on mount / ep change ─────────────
+    useEffect(() => {
+        if (!id || !epNum || !data) return;
+
+        const titles = [
+            data?.title?.english,
+            data?.title?.romaji,
+            data?.title?.native,
+        ].filter(Boolean);
+
+        const key = getPrefetchKey(id, epNum);
+        prefetchKeyRef.current = key;
+        autoSwitchedRef.current = null; // reset on ep change
+        setPrefetchDone(false);
+        setServerAvailability({});
+        resetGlobalAvailability();
+
+        console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
+
+        prefetchAllServers(titles, parseInt(epNum), id).then(json => {
+            // Guard stale responses (user navigated away)
+            if (prefetchKeyRef.current !== key) return;
+
+            if (json?.match) {
+                aniflixMatchRef.current = json.match;
+                setAniflixMatch(json.match);
+            }
+
+            const availability = {};
+            for (const [sName, entry] of Object.entries(json?.results || {})) {
+                availability[sName] = entry.available === true;
+            }
+            setServerAvailability(availability);
+            setGlobalAvailability(availability);
+            setPrefetchDone(true);
+
+            console.log(`[PlayerComponent][Prefetch] serverAvailability updated:`, availability);
+
+            // ── Auto-switch: if user hasn't picked a server yet and Aniflix has
+            //    a result ready in the buffer, switch immediately — no wait.
+            // Read fresh from store (closure value may be stale after ~400ms)
+            const currentServer = useServerConfig.getState().selectedServer;
+            if (!currentServer && json?.firstAvailable && json?.results?.[json.firstAvailable]?.available) {
+                const autoServer = getServers().find(s => s.name === json.firstAvailable && s.type === 'aniflix');
+                if (autoServer) {
+                    const embedUrl = json.results[json.firstAvailable].embedUrl;
+                        console.log(`[PlayerComponent][Prefetch] ⚡ Auto-switching to ${autoServer.name} from buffer → ${embedUrl}`);
+                        autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
+                        setSelectedServer(autoServer);
+                    setAniflixEmbedUrl(embedUrl);
+                    setAniflixServerName(autoServer.name);
+                    setPlayerMode('aniflix');
+                    setCurrentSubdub('dub');
+                    setIsPlayerReady(true);
+                    setLoading(false);
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            epId: epId || null,
+                            provider: provider || null,
+                            epNum: epNum || null,
+                            subtype: 'hindi',
+                            src: null,
+                            isAniflix: true,
+                        },
+                    });
+                }
+            }
+        });
+    }, [id, epNum, data]);
+
     // ── Main source resolution effect ────────────────────────────────────────
     useEffect(() => {
         useDataInfo.setState({ dataInfo: data });
@@ -117,6 +229,19 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                 return;
             }
 
+            const isAniflixServer = selectedServer?.type === 'aniflix';
+            const serverName = selectedServer?.name || null;
+
+            // ── Early-exit: buffer already loaded this server+ep, nothing to do ──
+            if (isAniflixServer && serverName) {
+                const autoKey = `${id}:${epNum}:${serverName}`;
+                if (autoSwitchedRef.current === autoKey) {
+                    console.log(`[PlayerComponent] fetchSources skipped — auto-switch already handled ${serverName} ep${epNum}`);
+                    autoSwitchedRef.current = null; // clear so manual re-trigger works
+                    return;
+                }
+            }
+
             setError(false);
             setLoading(true);
             setIsPlayerReady(false);
@@ -124,10 +249,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             setAniflixEmbedUrl(null);
             setCloudioMode(false);
 
-            const isAniflixServer = selectedServer?.type === 'aniflix';
-            const serverName = selectedServer?.name || null;
-
-            // Determine language from subdub / searchParams / selectedServer
             const typeParam = searchParams?.get('type') || subdub || 'sub';
             const language = isAniflixServer
                 ? 'hindi'
@@ -137,43 +258,80 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         ? 'hindi'
                         : 'sub';
 
-            // ── Aniflix path ─────────────────────────────────────────────────
-            console.log(`[PlayerComponent] Started resolving source.`);
-            console.log(`[PlayerComponent] Server:`, serverName, `Is Aniflix:`, isAniflixServer, `Language Param:`, language);
-
-            // For Aniflix path we need the aniflixMatch — reuse already-running fetch if available
-            let localMatch = aniflixMatchRef.current;
-            if (isAniflixServer && !localMatch) {
-                console.log(`[PlayerComponent] Aniflix match missing. Awaiting match fetch...`);
-                try {
-                    // Reuse the existing promise if it's already running (avoids duplicate fetch)
-                    if (aniflixMatchPromiseRef.current) {
-                        localMatch = await aniflixMatchPromiseRef.current;
-                    } else {
-                        const titles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
-                        localMatch = await findAniflixMatchByTitles(titles);
-                    }
-                    aniflixMatchRef.current = localMatch;
-                    setAniflixMatch(localMatch);
-                    console.log(`[PlayerComponent] Resolved aniflix match:`, localMatch);
-                } catch (e) {
-                    console.error(`[PlayerComponent] Failed to fetch Aniflix Match:`, e);
-                }
-            }
+            console.log(`[PlayerComponent] Resolving source — server=${serverName} isAniflix=${isAniflixServer} lang=${language} ep=${epNum}`);
 
             // ── Aniflix path ─────────────────────────────────────────────────
             if (isAniflixServer) {
                 setPlayerMode('aniflix');
-                try {
-                    console.log(`[PlayerComponent] Calling resolveSource with:`, {
-                        zoroEpisodeId: resolvedEpId,
-                        aniflixMatch: localMatch,
-                        episodeNumber: parseInt(epNum),
-                        language: 'hindi',
-                        server: serverName,
-                        quality: 'hd-2',
-                    });
 
+                // ✅ Check buffer FIRST — instant switch if already prefetched
+                const buffered = getBufferedEmbed(id, epNum, serverName);
+                if (buffered) {
+                    console.log(`[PlayerComponent] ⚡ Buffer HIT for ${serverName} ep${epNum} → ${buffered}`);
+                    setAniflixEmbedUrl(buffered);
+                    setAniflixServerName(serverName);
+                    setCurrentSubdub('dub');
+                    setIsPlayerReady(true);
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            epId: epId || null,
+                            provider: provider || null,
+                            epNum: epNum || null,
+                            subtype: 'hindi',
+                            src: null,
+                            isAniflix: true,
+                        },
+                    });
+                    setLoading(false);
+                    return;
+                }
+
+                console.log(`[PlayerComponent] Buffer MISS for ${serverName} ep${epNum} — awaiting in-flight prefetch...`);
+
+                // Prefetch is already in-flight — just await it and use the buffer result directly
+                try {
+                    const key = getPrefetchKey(id, epNum);
+                    const json = await (_prefetchPromises[key] || Promise.resolve(null));
+
+                    if (json?.match) {
+                        aniflixMatchRef.current = json.match;
+                        setAniflixMatch(json.match);
+                    }
+
+                    // After prefetch resolves, check buffer again — it should now be populated
+                    const nowBuffered = getBufferedEmbed(id, epNum, serverName);
+                    if (nowBuffered) {
+                        console.log(`[PlayerComponent] ⚡ Buffer HIT (post-await) for ${serverName} ep${epNum} → ${nowBuffered}`);
+                        setAniflixEmbedUrl(nowBuffered);
+                        setAniflixServerName(serverName);
+                        setCurrentSubdub('dub');
+                        setIsPlayerReady(true);
+                        useNowPlaying.setState({
+                            nowPlaying: {
+                                epId: epId || null,
+                                provider: provider || null,
+                                epNum: epNum || null,
+                                subtype: 'hindi',
+                                src: null,
+                                isAniflix: true,
+                            },
+                        });
+                        setLoading(false);
+                        return;
+                    }
+
+                    console.warn(`[PlayerComponent] Prefetch completed but ${serverName} is unavailable. Falling back.`);
+                    setError(true);
+                    setLoading(false);
+                    return;
+                } catch (e) {
+                    console.error(`[PlayerComponent] Failed to await prefetch:`, e);
+                }
+
+                // Absolute fallback — resolveSource (should rarely reach here)
+                let localMatch = aniflixMatchRef.current;
+
+                try {
                     const result = await resolveSource({
                         zoroEpisodeId: resolvedEpId || null,
                         aniflixMatch: localMatch,
@@ -183,18 +341,17 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         quality: 'hd-2',
                     });
 
-                    console.log(`[PlayerComponent] Output of resolveSource for Aniflix:`, result);
+                    console.log(`[PlayerComponent] resolveSource result for ${serverName}:`, result?.type, result?.embedUrl || result?.src);
 
-                    // ── Cloudio HLS: feed directly into Vidstack (ambient effects work!) ──
                     if (result?.type === 'cloudio-hls' && result.src) {
-                        console.log(`[PlayerComponent] Successfully resolved Cloudio HLS:`, result.src);
-                        setPlayerMode('zoro'); // use Vidstack player
+                        console.log(`[PlayerComponent] ✓ Cloudio HLS: ${result.src}`);
+                        setPlayerMode('zoro');
                         setSrc(result.src);
                         setSubtitles([]);
                         setThumbnails([]);
                         setSkipTimes([]);
                         setCurrentSubdub('dub');
-                        setCloudioMode(true); // show Cloudio badge over Vidstack
+                        setCloudioMode(true);
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
@@ -211,20 +368,19 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         return;
                     }
 
-                    // ── Filemoon / RpmShare: iframe embed ──────────────────────────────
                     if (result?.type === 'aniflix' && result.embedUrl) {
-                        console.log(`[PlayerComponent] Successfully resolved Aniflix iframe:`, result.embedUrl);
+                        console.log(`[PlayerComponent] ✓ Aniflix iframe: ${result.embedUrl}`);
                         setAniflixEmbedUrl(result.embedUrl);
                         setAniflixServerName(result.serverName);
                         setCurrentSubdub('dub');
-                        setIsPlayerReady(true); // no Vidstack — skip the isPlayerReady gate
+                        setIsPlayerReady(true);
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
                                 provider: provider || null,
                                 epNum: epNum || null,
                                 subtype: 'hindi',
-                                src: null,       // null prevents VisualEngine from trying HLS on iframe URL
+                                src: null,
                                 isAniflix: true,
                             },
                         });
@@ -232,22 +388,23 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         return;
                     }
 
-                    // Aniflix failed — try Zoro sub as fallback
-                    console.warn(`[PlayerComponent] resolveSource returned without valid Cloudio or iframe embed for Aniflix. Trying Zoro fallback.`);
+                    console.warn(`[PlayerComponent] ${serverName} returned no valid result. Falling back to Zoro.`);
                     toast.error(`${serverName} unavailable, trying Zoro...`, { duration: 3000 });
                 } catch (err) {
-                    console.error('[PlayerComponent] Error resolving Aniflix source:', err);
+                    console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
                     toast.error(`${serverName} failed, trying Zoro...`, { duration: 3000 });
                 }
             }
 
-            // ── Zoro path (default or Aniflix fallback) ──────────────────────
+            // ── Zoro path ─────────────────────────────────────────────────────
             setPlayerMode('zoro');
 
             const effectiveSubdub = dubLanguage !== 'sub'
                 ? (dubLanguage === 'english' ? 'dub' : dubLanguage)
                 : (subdub || 'sub');
             const zoroLanguage = effectiveSubdub === 'dub' ? 'english' : 'sub';
+
+            console.log(`[PlayerComponent] Zoro path — epId=${resolvedEpId} lang=${zoroLanguage}`);
 
             try {
                 const result = await resolveSource({
@@ -269,6 +426,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         response.sources[0]?.url;
 
                     if (sources) {
+                        console.log(`[PlayerComponent] ✓ Zoro source resolved: ${sources.slice(0, 60)}...`);
                         const usedCategory = effectiveSubdub;
                         const download = response?.download;
                         const subtitlesArray = response.tracks || response.subtitles || [];
@@ -309,6 +467,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             }
 
             // All paths exhausted
+            console.error(`[PlayerComponent] All sources exhausted for ep${epNum}`);
             setError(true);
             setLoading(false);
             useNowPlaying.setState({
@@ -344,9 +503,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             <div>
                 <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
 
-                    {/* ── Zoro Vidstack player ──────────────────────────────── */}
-                    {!error && playerMode === 'zoro' && (
-                        <div className={`h-full w-full ${!loading && src ? 'block' : 'hidden'}`}>
+                      {/* ── Zoro Vidstack player ──────────────────────────────── */}
+                      {!error && playerMode === 'zoro' && src && (
+                          <div className="h-full w-full">
                             <Player
                                 dataInfo={data}
                                 id={id}
@@ -360,7 +519,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                 poster={thumbnail}
                                 onReady={() => setIsPlayerReady(true)}
                             />
-                            {/* Cloudio Hindi Dub badge — shown when stream came from Cloudio HLS */}
                             {cloudioMode && !loading && (
                                 <div
                                     className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
@@ -383,7 +541,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                 title={`Episode ${epNum} - Hindi Dub (${aniflixServerName})`}
                                 onLoad={() => setIsPlayerReady(true)}
                             />
-                            {/* Server badge */}
                             <div
                                 className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border"
                                 style={{ background: `${activeServerTheme}33`, borderColor: `${activeServerTheme}55` }}
@@ -393,9 +550,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         </div>
                     )}
 
-                    {/* ── Loading / Error overlay ───────────────────────────── */}
-                    <AnimatePresence>
-                        {(loading || (playerMode === 'zoro' && !isPlayerReady && !error) || error) && (
+                      {/* ── Loading / Error overlay ───────────────────────────── */}
+                      <AnimatePresence>
+                          {(error || loading || (playerMode === 'zoro' && !src)) && (
                             <motion.div
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
@@ -447,13 +604,13 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                             </Spinner.Root>
                                         </div>
                                         <div className="text-center space-y-2">
-                                              <p className="text-white font-medium text-lg animate-pulse">
-                                                  {playerMode === 'aniflix'
-                                                      ? `Loading Hindi Dub...`
-                                                      : cloudioMode
-                                                          ? `Loading Cloudio HLS...`
-                                                          : 'Initializing Player...'}
-                                              </p>
+                                            <p className="text-white font-medium text-lg animate-pulse">
+                                                {playerMode === 'aniflix'
+                                                    ? `Loading Hindi Dub...`
+                                                    : cloudioMode
+                                                        ? `Loading Cloudio HLS...`
+                                                        : 'Initializing Player...'}
+                                            </p>
                                             {groupedEp?.currentep?.title && (
                                                 <p className="text-white/60 text-sm max-w-[300px] truncate">
                                                     {groupedEp.currentep.title}

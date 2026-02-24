@@ -3,6 +3,7 @@ import { Select, SelectItem, Input, Textarea, Button } from "@nextui-org/react";
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { useAuth } from '@/components/providers/AuthContext';
+import Image from 'next/image';
 
 const statusOptions = [
     { name: "Watching", value: "watching" },
@@ -13,6 +14,14 @@ const statusOptions = [
     { name: "Dropped", value: "dropped" },
 ];
 
+const TrashIcon = () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[16px] h-[16px]">
+        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <line x1="10" y1="11" x2="10" y2="17" />
+        <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+);
+
 function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage }) {
     const { user } = useAuth();
     const [status, setStatus] = useState(list?.status || '');
@@ -20,7 +29,7 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
     const [progress, setProgress] = useState(list?.progress || 0);
     const [startDate, setStartDate] = useState(list?.startDate || '');
     const [finishDate, setFinishDate] = useState(list?.finishDate || '');
-    const [rewatches, setRewatches] = useState(list?.repeat || 0); 
+    const [rewatches, setRewatches] = useState(list?.repeat || 0);
     const [notes, setNotes] = useState(list?.notes || '');
 
     useEffect(() => {
@@ -32,14 +41,6 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
             fetchStatus();
         }
     }, [user, id, list, setList]);
-
-    const extractDateInfo = (dateString) => {
-        const dateObj = new Date(dateString);
-        const year = dateObj.getFullYear();
-        const month = dateObj.getMonth() + 1;
-        const day = dateObj.getDate();
-        return { year, month, day };
-    };
 
     const handleProgressChange = (e) => {
         const newProgress = e.target.value;
@@ -80,13 +81,13 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
             };
 
             await firestoreService.markAnimeStatus(user.uid, id, status, animeListData);
-            
+
             const updatedEntry = {
                 id: id,
                 ...animeListData
             };
             setList(updatedEntry);
-            
+
             toast.success("List entry updated");
             Handlelist();
         } catch (error) {
@@ -99,12 +100,6 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
         if (!user) return;
         try {
             await firestoreService.removeFromWatchlist(user.uid, id);
-            // Also need to remove status if we want to completely delete
-            // For now, let's just clear the status in Firestore if that's what's intended
-            // But markAnimeStatus handles the counts. 
-            // Maybe I should add a clearAnimeStatus to firestoreService?
-            // Let's check firestoreService again.
-            
             setList(null);
             toast.success("List entry deleted");
             Handlelist();
@@ -115,142 +110,179 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
     }
 
 
-    // console.log(notes)
     return (
-        <div className='md:px-1'>
-            <form action="" onSubmit={handleSubmit}>
-                <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6'>
-                    <Select
-                        labelPlacement="outside"
-                        label="Status"
-                        placeholder="Status"
-                        selectedKeys={[status]}
-                        onChange={(e) => setStatus(e.target.value)}
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            trigger: "m-0 !min-h-[42px] w-full pr-0",
-                            value: "text-sm",
-                            listbox: "m-0 p-0",
-                        }}
-                        radius="md"
-                        disallowEmptySelection={true}
-                    >
-                        {statusOptions.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.name}
-                            </SelectItem>
-                        ))}
-                    </Select>
-                    <Input
-                        key="score"
-                        type="number"
-                        label="Score"
-                        labelPlacement="outside"
-                        placeholder="Score"
-                        radius="md"
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            inputWrapper: "m-0 !min-h-[42px] w-full",
-                            input: "text-sm"
-                        }}
-                        value={score}
-                        onChange={handleScoreChange}
-                    />
-                    <Input
-                        key="progress"
-                        type="number"
-                        label="Progress"
-                        labelPlacement="outside"
-                        placeholder="Progress"
-                        radius="md"
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            inputWrapper: "m-0 !min-h-[42px] w-full",
-                            input: "text-sm"
-                        }}
-                        max={eplength}
-                        value={progress}
-                        onChange={handleProgressChange}
-                    />
-                    <Input
-                        key="startdate"
-                        type="date"
-                        label="Start Date"
-                        labelPlacement="outside"
-                        placeholder="Start Date"
-                        radius="md"
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            inputWrapper: "m-0 !min-h-[42px] w-full ",
-                            input: "text-sm"
-                        }}
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                    />
-                    <Input
-                        key="finishdate"
-                        type="date"
-                        label="Finish Date"
-                        labelPlacement="outside"
-                        placeholder="Finish Date"
-                        radius="md"
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            inputWrapper: "m-0 !min-h-[42px] w-full ",
-                            input: "text-sm"
-                        }}
-                        value={finishDate}
-                        onChange={(e) => setFinishDate(e.target.value)}
-                    />
-                    <Input
-                        key="rewatches"
-                        type="number"
-                        label="Total Rewatches"
-                        labelPlacement="outside"
-                        placeholder="Total Rewatches"
-                        radius="md"
-                        classNames={{
-                            mainWrapper: "p-0 m-0 !h-[42px]",
-                            inputWrapper: "m-0 !min-h-[42px] w-full ",
-                            input: "text-sm"
-                        }}
-                        value={rewatches}
-                        onChange={(e) => setRewatches(e.target.value)}
-                    />
+        <div className="flex flex-col sm:flex-row gap-6 w-full">
+            {/* Left: Poster */}
+            {coverImage && (
+                <div className="hidden sm:block w-[180px] lg:w-[230px] shrink-0">
+                    <div className="w-full aspect-[2/3] relative rounded-xl overflow-hidden shadow-lg border border-white/10">
+                        <Image src={coverImage} alt={title || "Cover"} fill className="object-cover" />
+                    </div>
                 </div>
-                <Textarea
-                    variant="flat"
-                    label="Notes"
-                    placeholder="Enter Something..."
-                    labelPlacement="outside"
-                    className="max-w-full"
-                    minRows={1}
-                    disableAnimation={true}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                />
-                <div className='mt-6 mb-4 flex flex-row gap-4 items-center justify-end w-full'>
-                    <Button 
-                        color="danger" 
+            )}
+
+            {/* Right: Info and Form */}
+            <div className="flex-1 flex flex-col w-full min-w-0">
+                <h2 className="text-[18px] lg:text-[20px] font-bold text-white mb-5 leading-tight pr-4">
+                    {title}
+                </h2>
+                <form action="" onSubmit={handleSubmit} className="flex flex-col flex-1">
+                    <div className='grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-4 mb-4'>
+                        <Select
+                            label="Status"
+                            labelPlacement="outside"
+                            placeholder="Status"
+                            selectedKeys={[status]}
+                            onChange={(e) => setStatus(e.target.value)}
+                            classNames={{
+                                trigger: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                listbox: "p-0",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            radius="md"
+                            size="sm"
+                            disallowEmptySelection={true}
+                        >
+                            {statusOptions.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.name}
+                                </SelectItem>
+                            ))}
+                        </Select>
+
+                        <Input
+                            key="startdate"
+                            type="date"
+                            label="Start date"
+                            labelPlacement="outside"
+                            placeholder="dd-mm-yyyy"
+                            radius="md"
+                            variant="flat"
+                            classNames={{
+                                inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                        />
+                        <Input
+                            key="finishdate"
+                            type="date"
+                            label="End date"
+                            labelPlacement="outside"
+                            placeholder="dd-mm-yyyy"
+                            radius="md"
+                            variant="flat"
+                            classNames={{
+                                inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            value={finishDate}
+                            onChange={(e) => setFinishDate(e.target.value)}
+                        />
+
+                        <Input
+                            key="score"
+                            type="number"
+                            label="Score"
+                            labelPlacement="outside"
+                            placeholder="0"
+                            radius="md"
+                            variant="flat"
+                            classNames={{
+                                inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            value={score}
+                            onChange={handleScoreChange}
+                        />
+
+                        <Input
+                            key="progress"
+                            type="number"
+                            label="Episode watched"
+                            labelPlacement="outside"
+                            placeholder="0"
+                            radius="md"
+                            variant="flat"
+                            classNames={{
+                                inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            max={eplength}
+                            value={progress}
+                            onChange={handleProgressChange}
+                        />
+
+                        <Input
+                            key="rewatches"
+                            type="number"
+                            label="Total rewatches"
+                            labelPlacement="outside"
+                            placeholder="0"
+                            radius="md"
+                            variant="flat"
+                            classNames={{
+                                inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 w-full min-h-10",
+                                label: "text-white/60 text-[12px] font-medium pb-1"
+                            }}
+                            value={rewatches}
+                            onChange={(e) => setRewatches(e.target.value)}
+                        />
+                    </div>
+
+                    <Textarea
                         variant="flat"
-                        radius='md' 
-                        size="md" 
-                        onClick={deleteList} 
-                        className={`${list && list?.status!==null ? 'flex' : 'hidden'} font-medium`}
-                    >
-                        Delete
-                    </Button>
-                    <Button 
-                        className='bg-[#674795] text-white font-medium px-8' 
-                        type='submit' 
-                        radius="md" 
-                        size="md" 
-                        isDisabled={!status ? true : false}
-                    >
-                        Save
-                    </Button>
-                </div>
-            </form>
+                        label="Notes"
+                        placeholder="Add a note."
+                        labelPlacement="outside"
+                        className="max-w-full mb-6"
+                        minRows={2}
+                        disableAnimation={true}
+                        classNames={{
+                            inputWrapper: "bg-[#18181b] border border-transparent hover:border-white/10 text-[13px]",
+                            label: "text-white/60 text-[12px] font-medium pb-1"
+                        }}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                    />
+
+                    <div className='mt-auto flex justify-between items-center w-full'>
+                        <Button
+                            isIconOnly
+                            color="danger"
+                            variant="flat"
+                            radius='md'
+                            size="md"
+                            onClick={deleteList}
+                            className={`bg-red-500/10 text-red-500 hover:bg-red-500/20 ${list && list?.status !== null ? 'flex' : 'invisible'}`}
+                        >
+                            <TrashIcon />
+                        </Button>
+                        <div className="flex gap-2.5">
+                            <Button
+                                variant="light"
+                                className='text-white/70 font-medium px-4 bg-white/5 hover:bg-white/10 hover:text-white'
+                                radius="md"
+                                size="md"
+                                onClick={Handlelist}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                className='bg-white text-black hover:bg-white/90 font-bold px-6 border-none'
+                                type='submit'
+                                variant="solid"
+                                radius="md"
+                                size="md"
+                                isDisabled={!status}
+                            >
+                                Save changes
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+            </div>
         </div>
     )
 }

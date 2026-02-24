@@ -88,3 +88,15 @@ export const useAccentColor = create(
         setAccentColor: (accentColor) => set({ accentColor }),
     }),
 );
+
+// ── Server availability (set by PlayerComponent after prefetch, read by WatchInfoSection) ──
+// availability: { Filemoon: true|false, RpmShare: true|false, Cloudio: true|false }
+// prefetchDone: false until the first prefetch completes
+export const useServerAvailability = create(
+    (set) => ({
+        availability: {},
+        prefetchDone: false,
+        setAvailability: (availability) => set({ availability, prefetchDone: true }),
+        resetAvailability: () => set({ availability: {}, prefetchDone: false }),
+    }),
+);
