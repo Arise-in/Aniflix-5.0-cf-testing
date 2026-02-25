@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Captions } from 'lucide-react';
 
 import Image from "next/image";
 import Link from "next/link";
@@ -193,13 +194,7 @@ const MicIcon = () => (
     <line x1="8" y1="23" x2="16" y2="23" />
   </svg>
 );
-const SubCCIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
-    <rect x="2" y="6" width="20" height="12" rx="2" />
-    <path d="M7 12h2m0 0a2 2 0 1 0 0-2H7v4h2a2 2 0 1 0 0-2z" />
-    <path d="M15 12h2m0 0a2 2 0 1 0 0-2h-2v4h2a2 2 0 1 0 0-2z" />
-  </svg>
-);
+const SubCCIcon = () => <Captions className="w-[15px] h-[15px]" />;
 const MonitorIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
     <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -441,7 +436,7 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
 }
 
 // ── Dub Language Picker — Desktop dropdown ─────────────────────────────────────
-function DubDropdown({ activeLanguage, onSelect, onClose }) {
+function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
@@ -450,11 +445,12 @@ function DubDropdown({ activeLanguage, onSelect, onClose }) {
     return () => { clearTimeout(t); document.removeEventListener("mousedown", h); };
   }, [onClose]);
 
-  const langs = [
+  const allLangs = [
     { value: "hindi", label: "Hindi Dub", desc: "Cloudio / Filemoon" },
     { value: "english", label: "English Dub", desc: "Zoro · English dubbed" },
     { value: "sub", label: "Sub", desc: "Zoro · Japanese with subs" },
   ];
+  const langs = hindiAvailable ? allLangs : allLangs.filter(l => l.value !== "hindi");
 
   return (
     <div ref={ref} className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[210px]">
@@ -479,7 +475,7 @@ function DubDropdown({ activeLanguage, onSelect, onClose }) {
 }
 
 // ── Dub Language Picker — Mobile bottom sheet toast ────────────────────────────
-function DubMobileToast({ activeLanguage, onSelect, onClose }) {
+function DubMobileToast({ activeLanguage, onSelect, onClose, hindiAvailable }) {
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
@@ -487,11 +483,12 @@ function DubMobileToast({ activeLanguage, onSelect, onClose }) {
     return () => { clearTimeout(t); document.removeEventListener("touchstart", h); };
   }, [onClose]);
 
-  const langs = [
+  const allLangs = [
     { value: "hindi", label: "Hindi Dub", desc: "Cloudio / Filemoon" },
     { value: "english", label: "English Dub", desc: "Zoro · English dubbed" },
     { value: "sub", label: "Sub", desc: "Zoro · Japanese with subs" },
   ];
+  const langs = hindiAvailable ? allLangs : allLangs.filter(l => l.value !== "hindi");
 
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
@@ -581,6 +578,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           serverAvailability[s.name] === true
         )
       : servers;
+
+  // Only show Hindi option when at least one aniflix server passed availability check
+  const hindiAvailable = prefetchDone
+    ? visibleServers.some(s => s.type === 'aniflix')
+    : true; // before prefetch completes, optimistically allow it
 
   const handleQuickStatus = useCallback(async (statusValue) => {
     if (!user) { openAuthModal(); return; }
@@ -734,6 +736,8 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   // Handle language selection from the Dub picker
   const handleDubSelect = useCallback((lang) => {
+    // Guard: if Hindi is requested but no aniflix server is available, fall through to English
+    if (lang === "hindi" && !hindiAvailable) lang = "english";
     setActiveDubLang(lang);
     if (lang === "hindi") {
       // Pick first visible Aniflix/Hindi server
@@ -747,15 +751,17 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       setSelectedServer(null);
       setDubLanguage(lang); // 'english' or 'sub'
     }
-  }, [visibleServers, setSelectedServer, setDubLanguage]);
+  }, [hindiAvailable, visibleServers, setSelectedServer, setDubLanguage]);
 
   // Single left-click: cycle Hindi → English → Sub → Hindi …
+  // Skip Hindi entirely if no aniflix server is available
   const handleDubClick = useCallback(() => {
-    const cycle = ["hindi", "english", "sub"];
+    const cycle = hindiAvailable ? ["hindi", "english", "sub"] : ["english", "sub"];
     const current = selectedServer?.type === "aniflix" ? "hindi" : activeDubLang;
-    const nextLang = cycle[(cycle.indexOf(current) + 1) % cycle.length];
+    const idx = cycle.indexOf(current);
+    const nextLang = cycle[(idx === -1 ? 0 : idx + 1) % cycle.length];
     handleDubSelect(nextLang);
-  }, [selectedServer, activeDubLang, handleDubSelect]);
+  }, [hindiAvailable, selectedServer, activeDubLang, handleDubSelect]);
 
   // Right-click (desktop): open language picker dropdown
   const handleDubRightClick = useCallback((e) => {
@@ -892,11 +898,12 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               </span>
             </button>
             {showDubDropdown && (
-              <DubDropdown
-                activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
-                onSelect={handleDubSelect}
-                onClose={() => setShowDubDropdown(false)}
-              />
+                <DubDropdown
+                  activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+                  onSelect={handleDubSelect}
+                  onClose={() => setShowDubDropdown(false)}
+                  hindiAvailable={hindiAvailable}
+                />
             )}
           </div>
           <ServerDropdown servers={visibleServers} activeServer={activeServerName} onSelect={handleServerSelect} />
@@ -1192,6 +1199,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
           onSelect={handleDubSelect}
           onClose={() => setShowDubMobileToast(false)}
+          hindiAvailable={hindiAvailable}
         />
       )}
 
