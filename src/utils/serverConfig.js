@@ -137,25 +137,25 @@ export function getRandomZoroKey() {
 // AnimePahe (Anikai) API key pool — random selection per request
 // ---------------------------------------------------------------------------
 
-let _cachedAnikaiKeys = null;
+let _cachedAnimePaheKeys = null;
 
-export function getAnikaiKeys() {
-  if (_cachedAnikaiKeys) return _cachedAnikaiKeys;
+export function getAnimePaheKeys() {
+  if (_cachedAnimePaheKeys) return _cachedAnimePaheKeys;
   const keys = [];
   for (let i = 1; i <= 10; i++) {
-    const url = process.env[`ANIKAI_KEY_${i}_URL`];
+    const url = process.env[`ANIMEPAHE_KEY_${i}_URL`] || process.env[`ANIKAI_KEY_${i}_URL`];
     if (url && url.trim() !== '') keys.push(url.trim().replace(/\/$/, ''));
   }
   if (keys.length === 0) {
-    const fallback = process.env.ANIKAI_URI || 'https://animepahe-api-xi.vercel.app';
+    const fallback = process.env.ANIMEPAHE_URI || process.env.ANIKAI_URI || 'https://animepahe-api-xi.vercel.app';
     keys.push(fallback.trim().replace(/\/$/, ''));
   }
-  _cachedAnikaiKeys = keys;
+  _cachedAnimePaheKeys = keys;
   return keys;
 }
 
-export function getRandomAnikaiKey() {
-  const keys = getAnikaiKeys();
+export function getRandomAnimePaheKey() {
+  const keys = getAnimePaheKeys();
   return keys[Math.floor(Math.random() * keys.length)];
 }
 
@@ -173,22 +173,22 @@ export const getServers = () => {
 
   const servers = [];
 
-    // ── Aniflix Hindi servers ──────────────────────────────────────────────────
-    const igrisTheme = (process.env.NEXT_PUBLIC_SERVER_1_THEME || '#ff0000').replace(/"/g, '');
-    const igrisRgb = hexToRgb(igrisTheme);
-    servers.push({
-      name: 'Filemoon',
-      alias: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Igris',
-      type: 'aniflix',
-      language: 'hindi',
-      priority: 1,
-      icon: SERVER_1_ICON || null,
-      theme: igrisTheme,
-      accentBg: `rgba(${igrisRgb},0.18)`,
-      accentBorder: `rgba(${igrisRgb},0.45)`,
-      accentText: igrisTheme,
-      mode: 'iframe',
-    });
+  // ── Aniflix Hindi servers ──────────────────────────────────────────────────
+  const igrisTheme = (process.env.NEXT_PUBLIC_SERVER_1_THEME || '#ff0000').replace(/"/g, '');
+  const igrisRgb = hexToRgb(igrisTheme);
+  servers.push({
+    name: 'Filemoon',
+    alias: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Igris',
+    type: 'aniflix',
+    language: 'hindi',
+    priority: 1,
+    icon: SERVER_1_ICON || null,
+    theme: igrisTheme,
+    accentBg: `rgba(${igrisRgb},0.18)`,
+    accentBorder: `rgba(${igrisRgb},0.45)`,
+    accentText: igrisTheme,
+    mode: 'iframe',
+  });
 
   const tuskTheme = (process.env.NEXT_PUBLIC_SERVER_2_THEME || '#30e222').replace(/"/g, '');
   const tuskRgb = hexToRgb(tuskTheme);
@@ -241,30 +241,30 @@ export const getServers = () => {
     accentBorder: `rgba(${zoroRgb},0.40)`,
     accentText: zoroTheme,
     getUrl: () => getRandomZoroKey(),
-      url: getRandomZoroKey(),
-    });
+    url: getRandomZoroKey(),
+  });
 
-    // ── AnimePahe (Anikai/Beru) ────────────────────────────────────────────────
-    const beruTheme = (
-      process.env.NEXT_PUBLIC_SERVER_5_THEME || '#a855f7'
-    ).replace(/"/g, '');
-    const beruRgb = hexToRgb(beruTheme);
-    servers.push({
-      name: 'AnimePahe',
-      alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
-      type: 'anikai',
-      language: 'english',
-      priority: 5,
-      icon: SERVER_5_ICON || null,
-      theme: beruTheme,
-      accentBg: `rgba(${beruRgb},0.14)`,
-      accentBorder: `rgba(${beruRgb},0.40)`,
-      accentText: beruTheme,
-      getUrl: () => getRandomAnikaiKey(),
-      url: getRandomAnikaiKey(),
-    });
+  // ── AnimePahe (Beru) ──────────────────────────────────────────────────
+  const beruTheme = (
+    process.env.NEXT_PUBLIC_SERVER_5_THEME || '#a855f7'
+  ).replace(/"/g, '');
+  const beruRgb = hexToRgb(beruTheme);
+  servers.push({
+    name: 'AnimePahe',
+    alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
+    type: 'animepahe',
+    language: 'english',
+    priority: 5,
+    icon: SERVER_5_ICON || null,
+    theme: beruTheme,
+    accentBg: `rgba(${beruRgb},0.14)`,
+    accentBorder: `rgba(${beruRgb},0.40)`,
+    accentText: beruTheme,
+    getUrl: () => getRandomAnimePaheKey(),
+    url: getRandomAnimePaheKey(),
+  });
 
-    return servers;
+  return servers;
 };
 
 /**
@@ -284,10 +284,10 @@ export function getZoroServer() {
 }
 
 /**
- * Returns the single logical AnimePahe (Anikai) server config.
+ * Returns the single logical AnimePahe server config.
  */
-export function getAnikaiServer() {
-  return getServers().find((s) => s.type === 'anikai') || null;
+export function getAnimePaheServer() {
+  return getServers().find((s) => s.type === 'animepahe') || null;
 }
 
 /**

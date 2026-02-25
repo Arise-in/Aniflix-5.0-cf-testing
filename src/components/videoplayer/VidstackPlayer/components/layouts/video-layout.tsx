@@ -106,9 +106,8 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
           <TimeGroup />
           <Titleb />
           <div className={styles.spacer} />
-          <Buttons.Caption tooltipPlacement="top"/>
-          <Buttons.Download tooltipPlacement='top'/>
-          <Menus.Settings placement="top end" tooltipPlacement="top end" subtitles={subtitles}/>
+            <Buttons.Caption tooltipPlacement="top"/>
+            <Menus.Settings placement="top end" tooltipPlacement="top end" subtitles={subtitles}/>
           {/* <Buttons.ChromeCast tooltipPlacement='top'/> */}
           <Buttons.PIP tooltipPlacement="top" />
           <Buttons.Fullscreen tooltipPlacement="top end" />

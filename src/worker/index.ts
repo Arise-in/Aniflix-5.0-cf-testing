@@ -45,26 +45,26 @@ interface Env extends CacheEnv {
 // ---------------------------------------------------------------------------
 const TTL = {
   /** Search results: moderately hot, change daily */
-  SEARCH:   { redis: 3600,  kv: 300  },
+  SEARCH: { redis: 3600, kv: 300 },
   /** Episode lists: semi-stable, change weekly */
   EPISODES: { redis: 86400, kv: 1800 },
   /** Anime schedule: changes every ~15 min */
-  SCHEDULE: { redis: 900,   kv: 120  },
+  SCHEDULE: { redis: 900, kv: 120 },
   /** Anime metadata (AniList data): stable, change rarely */
   METADATA: { redis: 86400, kv: 3600 },
   /** Default fallback */
-  DEFAULT:  { redis: 300,   kv: 60   },
+  DEFAULT: { redis: 300, kv: 60 },
 } as const;
 
 // ---------------------------------------------------------------------------
 // Route classification
 // ---------------------------------------------------------------------------
 function getTtlForPath(pathname: string): { redis: number; kv: number } {
-  if (pathname.includes('/api/search'))           return TTL.SEARCH;
+  if (pathname.includes('/api/search')) return TTL.SEARCH;
   if (pathname.includes('/api/aniflix/episodes')) return TTL.EPISODES;
-  if (pathname.includes('/api/anikai'))           return TTL.EPISODES;
-  if (pathname.includes('/api/schedule'))         return TTL.SCHEDULE;
-  if (pathname.includes('/api/aniflix/match'))    return TTL.METADATA;
+  if (pathname.includes('/api/animepahe')) return TTL.EPISODES;
+  if (pathname.includes('/api/schedule')) return TTL.SCHEDULE;
+  if (pathname.includes('/api/aniflix/match')) return TTL.METADATA;
   return TTL.DEFAULT;
 }
 
@@ -77,12 +77,12 @@ function isCacheable(req: Request, url: URL): boolean {
   const p = url.pathname;
 
   // Never cache auth, user-specific, or write endpoints
-  if (p.startsWith('/api/auth'))  return false;
+  if (p.startsWith('/api/auth')) return false;
   if (p.startsWith('/api/watch')) return false;
-  if (p.startsWith('/api/user'))  return false;
+  if (p.startsWith('/api/user')) return false;
 
   // Cache all other /api/* routes
-  if (p.startsWith('/api/'))      return true;
+  if (p.startsWith('/api/')) return true;
 
   // Cache SSR pages (optional — comment out if you only want API caching)
   // if (!p.includes('.'))           return true;
@@ -209,7 +209,7 @@ export default {
     // ------------------------------------------------------------------
     const responseText = await originRes.text();
     let parsed: unknown = responseText;
-    try { parsed = JSON.parse(responseText); } catch {}
+    try { parsed = JSON.parse(responseText); } catch { }
 
     // Use waitUntil so cache writes don't block the response
     ctx.waitUntil(
@@ -234,7 +234,7 @@ export default {
     const routesToWarm = [
       '/api/schedule',
       '/api/aniflix/prefetch',
-      '/api/anikai/prefetch',
+      '/api/animepahe/prefetch',
     ];
 
     const origin = env.ORIGIN_URL;
@@ -253,7 +253,7 @@ export default {
             if (!res.ok) return;
             const text = await res.text();
             let parsed: unknown = text;
-            try { parsed = JSON.parse(text); } catch {}
+            try { parsed = JSON.parse(text); } catch { }
             await cacheSet(env, key, parsed, { kvTtl: ttl.kv, redisTtl: ttl.redis });
           } catch {
             // Silently skip warming failures

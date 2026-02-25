@@ -204,14 +204,14 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
 }
 
 // ---------------------------------------------------------------------------
-// AnimePahe (Anikai) source fetching
+// AnimePahe source fetching
 // ---------------------------------------------------------------------------
 
 /**
  * Fetch AnimePahe m3u8 source for a given episode.
- * Returns { type: 'anikai', src, downloadUrl, resolution, serverName } or null.
+ * Returns { type: 'animepahe', src, downloadUrl, resolution, serverName } or null.
  */
-export async function getAnikaiSource(titles, episodeNumber) {
+export async function getAnimePaheSource(titles, episodeNumber) {
   if (!titles?.length) return null;
   try {
     const result = await resolveAnimePaheSource(titles, episodeNumber);
@@ -224,7 +224,7 @@ export async function getAnikaiSource(titles, episodeNumber) {
     }
 
     return {
-      type: 'anikai',
+      type: 'animepahe',
       src,
       rawSrc: result.src,
       downloadUrl: result.downloadUrl || null,
@@ -234,7 +234,7 @@ export async function getAnikaiSource(titles, episodeNumber) {
       serverName: 'AnimePahe',
     };
   } catch (e) {
-    console.error('[getAnikaiSource] error:', e.message);
+    console.error('[getAnimePaheSource] error:', e.message);
     return null;
   }
 }
@@ -255,7 +255,7 @@ export async function getAnikaiSource(titles, episodeNumber) {
  *  6. Zoro HD-1
  *  7. Zoro other keys (already handled in getZoroSources)
  *  8. Zoro HD-2 Sub
- *  9. AnimePahe (Anikai/Beru) — English sub/dub
+ *  9. AnimePahe (Beru) — English sub/dub
  *
  * @param {object} params
  * @param {string} params.zoroEpisodeId   Zoro episode ID string
@@ -266,7 +266,7 @@ export async function getAnikaiSource(titles, episodeNumber) {
  * @param {string} params.quality         Zoro quality hint: 'hd-2' | 'hd-3' | 'hd-1'
  * @param {string[]} [params.titles]      Array of anime titles for AnimePahe matching
  *
- * @returns {Promise<{type: 'zoro'|'aniflix'|'anikai', data: object|{embedUrl: string}|null, serverName: string}|null>}
+ * @returns {Promise<{type: 'zoro'|'aniflix'|'animepahe', data: object|{embedUrl: string}|null, serverName: string}|null>}
  */
 export async function resolveSource({
   zoroEpisodeId,
@@ -279,17 +279,17 @@ export async function resolveSource({
 }) {
   const isHindi = language === "hindi";
   const isZoroServer = server === "Zoro" || server === null;
-  const isAnikaiServer = server === "AnimePahe";
+  const isAnimePaheServer = server === "AnimePahe";
 
-  // ── A. AnimePahe (Beru/Anikai) path ───────────────────────────────────────
-  if (isAnikaiServer) {
-    const result = await getAnikaiSource(titles, episodeNumber);
+  // ── A. AnimePahe (Beru) path ───────────────────────────────────────
+  if (isAnimePaheServer) {
+    const result = await getAnimePaheSource(titles, episodeNumber);
     if (result) return result;
     // fallthrough to Zoro
   }
 
   // ── B. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
-  if (isHindi && !isZoroServer && !isAnikaiServer) {
+  if (isHindi && !isZoroServer && !isAnimePaheServer) {
     const result = await getAniflixSource(aniflixMatch, episodeNumber, server);
     if (result) {
       return result;

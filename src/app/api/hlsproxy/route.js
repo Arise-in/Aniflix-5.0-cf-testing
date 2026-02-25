@@ -10,6 +10,20 @@ import { NextResponse } from 'next/server';
 
 export const runtime = 'edge';
 
+function buildProxyUrl(target, referer) {
+  const encoded = encodeURIComponent(target);
+  const externalProxy = process.env.NEXT_PUBLIC_PROXY_URI?.trim();
+
+  if (externalProxy) {
+    // External proxy base already includes ?url= suffix per wrangler.toml config
+    const base = `${externalProxy}${encoded}`;
+    return referer ? `${base}&referer=${encodeURIComponent(referer)}` : base;
+  }
+
+  const base = `/api/hlsproxy?url=${encoded}`;
+  return referer ? `${base}&referer=${encodeURIComponent(referer)}` : base;
+}
+
 // Allow any vault-*.uwucdn.top or vault-*.owocdn.top subdomain (AnimePahe CDNs)
 function isAllowed(hostname) {
   if (/^vault-[\w]+\.uwucdn\.top$/.test(hostname)) return true;
@@ -21,6 +35,9 @@ function isAllowed(hostname) {
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const targetUrl = searchParams.get('url');
+  // Optional: caller can pass the embed page URL (e.g. https://kwik.cx/e/HuhxhD13kZai)
+  // so we use it as the Referer. Falls back to https://kwik.cx/
+  const embedUrl = searchParams.get('referer');
 
   if (!targetUrl) {
     return new NextResponse('Missing url param', { status: 400 });
@@ -37,13 +54,21 @@ export async function GET(request) {
     return new NextResponse('Forbidden host: ' + parsed.hostname, { status: 403 });
   }
 
+  // Determine the best Referer to send:
+  // 1. If caller passed ?referer=<kwik-embed-url>, use that
+  // 2. Otherwise default to https://kwik.cx/
+  const refererHeader = embedUrl || 'https://kwik.cx/';
+  const originHeader = (() => {
+    try { return new URL(refererHeader).origin; } catch { return 'https://kwik.cx'; }
+  })();
+
   try {
     const upstream = await fetch(targetUrl, {
       cache: 'no-store',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Referer': 'https://kwik.cx/',
-        'Origin': 'https://kwik.cx',
+        'Referer': refererHeader,
+        'Origin': originHeader,
       },
     });
 
@@ -62,22 +87,22 @@ export async function GET(request) {
       const text = await upstream.text();
       const baseUrl = targetUrl.substring(0, targetUrl.lastIndexOf('/') + 1);
 
-      const rewritten = text
-        .split('\n')
-        .map((line) => {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith('#')) return line;
+        const rewritten = text
+          .split('\n')
+          .map((line) => {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith('#')) return line;
 
-          // Absolute URL
-          if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-            return `/api/hlsproxy?url=${encodeURIComponent(trimmed)}`;
-          }
+            // Absolute URL
+              if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+                return buildProxyUrl(trimmed, refererHeader);
+              }
 
-          // Relative URL — resolve against base
-          const absolute = new URL(trimmed, baseUrl).href;
-          return `/api/hlsproxy?url=${encodeURIComponent(absolute)}`;
-        })
-        .join('\n');
+              // Relative URL — resolve against base
+              const absolute = new URL(trimmed, baseUrl).href;
+              return buildProxyUrl(absolute, refererHeader);
+          })
+          .join('\n');
 
       return new NextResponse(rewritten, {
         status: 200,

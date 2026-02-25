@@ -14,6 +14,166 @@ import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
 
+// ── Download Modal ─────────────────────────────────────────────────────────────
+function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
+  if (!isOpen) return null;
+
+  const isAnimePahe = !!nowPlaying?.isAnimePahe;
+  const isAniflix = !!nowPlaying?.isAniflix;
+  const downloads = nowPlaying?.downloads || [];
+  const fallbackUrl = nowPlaying?.download || null;
+
+  // Group downloads: sub (isDub=false) and eng (isDub=true)
+  const subDownloads = downloads.filter(d => !d.isDub);
+  const dubDownloads = downloads.filter(d => d.isDub);
+
+  // Byse Hindi dub page: derive from animeTitle
+  const byseSearchQuery = animeTitle ? encodeURIComponent(animeTitle) : '';
+  const byseUrl = `https://byse.sx/search?q=${byseSearchQuery}`;
+
+  return (
+    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center px-4 pb-6 sm:pb-0">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="relative w-full max-w-md rounded-2xl overflow-hidden"
+        style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.10)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <div>
+            <p className="text-[16px] font-bold text-white">Download Episode {epNum}</p>
+            <p className="text-[12px] text-white/40 mt-0.5">{animeTitle}</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div className="px-5 pb-5 space-y-3 max-h-[70vh] overflow-y-auto">
+
+          {/* AnimePahe: show sub + dub quality options */}
+          {isAnimePahe && downloads.length > 0 && (
+            <>
+              {subDownloads.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">Sub · Japanese</p>
+                  <div className="space-y-1.5">
+                    {subDownloads.map((d, i) => (
+                      <a
+                        key={i}
+                        href={d.download}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
+                        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.15)", border: "1px solid rgba(168,85,247,0.3)" }}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                          </div>
+                          <div>
+                            <p className="text-[13px] font-semibold text-white leading-tight">{d.resolution}p</p>
+                            <p className="text-[11px] text-white/40">{d.fansub} · {d.filesize}</p>
+                          </div>
+                        </div>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {dubDownloads.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2 mt-1">Eng Dub</p>
+                  <div className="space-y-1.5">
+                    {dubDownloads.map((d, i) => (
+                      <a
+                        key={i}
+                        href={d.download}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
+                        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(234,179,8,0.12)", border: "1px solid rgba(234,179,8,0.3)" }}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-yellow-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                          </div>
+                          <div>
+                            <p className="text-[13px] font-semibold text-white leading-tight">{d.resolution}p · Eng Dub</p>
+                            <p className="text-[11px] text-white/40">{d.fansub} · {d.filesize}</p>
+                          </div>
+                        </div>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Hindi Dub (aniflix/cloudio) → redirect to byse */}
+          {(isAniflix || (!isAnimePahe && !isAniflix && !fallbackUrl)) && (
+            <div>
+              <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">Hindi Dub</p>
+              <a
+                href={byseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between w-full px-4 py-3 rounded-xl transition-colors group"
+                style={{ background: "rgba(168,85,247,0.08)", border: "1px solid rgba(168,85,247,0.25)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(168,85,247,0.35)" }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-purple-300 leading-tight">Download Hindi Dub</p>
+                    <p className="text-[11px] text-white/40">Opens byse.sx search</p>
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </a>
+            </div>
+          )}
+
+          {/* Zoro/generic fallback */}
+          {!isAnimePahe && !isAniflix && fallbackUrl && (
+            <div>
+              <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">Download</p>
+              <a
+                href={fallbackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between w-full px-4 py-3 rounded-xl transition-colors group"
+                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)" }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-white/70"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-white leading-tight">Download Episode</p>
+                    <p className="text-[11px] text-white/40">Best available quality</p>
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </a>
+            </div>
+          )}
+
+          {/* Nothing available */}
+          {!isAnimePahe && !isAniflix && !fallbackUrl && (
+            <p className="text-[13px] text-white/40 text-center py-4">No download available for this episode</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Icons ──────────────────────────────────────────────────────────────────────
 const ThumbUp = ({ filled }) => (
   <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-[15px] h-[15px]">
@@ -162,7 +322,7 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "anikai")];
+  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "animepahe")];
   const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub", AnimePahe: "English · High speed" };
 
   // Find the active server object for the button label
@@ -236,7 +396,7 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
     setTimeout(() => document.addEventListener("touchstart", h), 50);
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
-  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "anikai")];
+  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "animepahe")];
   const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub", AnimePahe: "English · High speed" };
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
@@ -370,6 +530,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [openlist, setOpenlist] = useState(false);
   const [list, setList] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
 
   // Dub button state
   const [showDubDropdown, setShowDubDropdown] = useState(false);    // desktop dropdown
@@ -410,11 +571,16 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const servers = getServers();
   const serverAvailability = useServerAvailability((s) => s.availability);
   const prefetchDone = useServerAvailability((s) => s.prefetchDone);
-  const nowPlayingDownload = useNowPlaying((s) => s.nowPlaying?.download) ?? null;
+  const nowPlaying = useNowPlaying((s) => s.nowPlaying) ?? {};
+  const nowPlayingDownload = nowPlaying?.download ?? null;
 
-  const visibleServers = prefetchDone
-    ? servers.filter(s => s.type === 'zoro' || serverAvailability[s.name] === true)
-    : servers;
+    const visibleServers = prefetchDone
+      ? servers.filter(s =>
+          s.type === 'zoro' ||
+          s.type === 'animepahe' ||
+          serverAvailability[s.name] === true
+        )
+      : servers;
 
   const handleQuickStatus = useCallback(async (statusValue) => {
     if (!user) { openAuthModal(); return; }
@@ -563,7 +729,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   const handleServerSelect = useCallback((server) => {
     if (server.type === "zoro") setSelectedServer(null);
-    else setSelectedServer({ name: server.name, type: "aniflix" });
+    else setSelectedServer({ name: server.name, type: server.type });
   }, [setSelectedServer]);
 
   // Handle language selection from the Dub picker
@@ -746,17 +912,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           >
             <FlagIcon />
           </a>
-          {nowPlayingDownload && (
-            <a
-              href={nowPlayingDownload}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Download episode"
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-            >
-              <DownloadIcon />
-            </a>
-          )}
+            {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
+              <button
+                onClick={() => setShowDownloadModal(true)}
+                title="Download episode"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+              >
+                <DownloadIcon />
+              </button>
+            )}
         </div>
 
         {/* ── Mobile action row ── */}
@@ -842,17 +1006,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             >
               <FlagIcon />
             </a>
-            {nowPlayingDownload && (
-              <a
-                href={nowPlayingDownload}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Download episode"
-                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-              >
-                <DownloadIcon />
-              </a>
-            )}
+              {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
+                <button
+                  onClick={() => setShowDownloadModal(true)}
+                  title="Download episode"
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+                >
+                  <DownloadIcon />
+                </button>
+              )}
           </div>
         </div>
       </div>{/* end top action area */}
@@ -1032,6 +1194,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           onClose={() => setShowDubMobileToast(false)}
         />
       )}
+
+      {/* ── Download Modal ── */}
+      <DownloadModal
+        isOpen={showDownloadModal}
+        onClose={() => setShowDownloadModal(false)}
+        nowPlaying={nowPlaying}
+        animeTitle={title}
+        epNum={epNum}
+      />
 
       {/* ── Add to List Modal ── */}
       {user ? (

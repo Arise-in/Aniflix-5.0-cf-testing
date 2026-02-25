@@ -13,7 +13,7 @@
  *    → { sources: [{ url, isM3U8, resolution, isDub, download }], ids: { anilist_id } }
  */
 
-import { getAnikaiKeys } from './serverConfig';
+import { getAnimePaheKeys } from './serverConfig';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -77,7 +77,7 @@ function titleScore(query, candidate) {
 }
 
 async function fetchWithFallback(path, timeout = 10000) {
-  const keys = getAnikaiKeys();
+  const keys = getAnimePaheKeys();
   for (const base of keys) {
     const url = `${base}${path}`;
     const controller = new AbortController();
@@ -105,7 +105,9 @@ async function fetchWithFallback(path, timeout = 10000) {
  * Strategy:
  *   1. Try all title variants, for each collect candidates.
  *   2. Score every candidate against all titles — pick best.
- *   3. Optionally confirm with anilistId if provided.
+ *   3. If anilistId provided, also try fetching the first episode of the best
+ *      candidate and checking ids.anilist_id from the play API as confirmation.
+ *      If mismatch and score is weak (<700), reject.
  *
  * Returns { session, title, episodes, animeId } or null.
  */
@@ -229,8 +231,8 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
 
 /**
  * Get streaming sources for an episode.
- * Prefers dub, falls back to sub.
- * Returns { src, downloadUrl, resolution, isDub, isM3U8 } or null.
+ * Prefers sub (highest res), returns all sources and downloads.
+ * Returns { src, embed, downloadUrl, resolution, isDub, isM3U8, allSources, downloads, anilistId } or null.
  *
  * NOTE: src is the raw m3u8 URL — must be proxied via /api/hlsproxy before use.
  */
@@ -246,7 +248,8 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
   const sortByRes = (arr) =>
     [...arr].sort((a, b) => (parseInt(b.resolution) || 0) - (parseInt(a.resolution) || 0));
 
-  const preferred = sortByRes(dubSources.length ? dubSources : subSources);
+  // Prefer sub (highest res), fall back to dub if no sub
+  const preferred = sortByRes(subSources.length ? subSources : dubSources);
   const best = preferred[0];
 
   console.log(`[AnimePahe] Using ${best.isDub ? 'dub' : 'sub'} source @ ${best.resolution}p for ep session ${episodeSession.slice(0, 12)}...`);
@@ -258,14 +261,20 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
     data.sources?.find(s => s.download);
   const downloadUrl = downloadEntry?.download || best.download || null;
 
+  // AniList ID from the API response (used to confirm match)
+  const anilistId = data.ids?.anilist_id || data.ids?.anilist || null;
+
   return {
     src: best.url,           // raw m3u8 — proxy before use
+    embed: best.embed || null,
     isM3U8: best.isM3U8 ?? true,
     resolution: best.resolution || '720',
     isDub: best.isDub ?? false,
     downloadUrl,
-    embed: best.embed || null,
-    allSources: data.sources,
+    allSources: data.sources,   // all quality/dub variants
+    downloads: data.downloads || [], // structured download list
+    anilistId: anilistId ? parseInt(anilistId) : null,
+    ids: data.ids || null,
   };
 }
 

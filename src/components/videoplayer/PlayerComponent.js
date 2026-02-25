@@ -22,11 +22,11 @@ const PLAYER_TIPS = [
 // ── Server buffer: holds prefetched embed URLs per server ──────────────────────
 // Shape: { Filemoon: { available: true, embedUrl: '...' }, Cloudio: { available: false }, ... }
 const _serverBuffer = {};
-// Anikai buffer: { `${animeId}:${epNum}`: { available, src, downloadUrl, resolution } }
-const _anikaiBuffer = {};
+// AnimePahe buffer: { `${animeId}:${epNum}`: { available, src, downloadUrl, resolution } }
+const _animePaheBuffer = {};
 // Per-(animeId+epNum) prefetch promise — avoid duplicate fetches
 const _prefetchPromises = {};
-const _anikaiPrefetchPromises = {};
+const _animePahePrefetchPromises = {};
 
 function getPrefetchKey(animeId, epNum) {
     return `${animeId}:${epNum}`;
@@ -81,43 +81,52 @@ function getBufferedEmbed(animeId, epNum, serverName) {
 }
 
 /**
- * Fire-and-forget prefetch for AnimePahe (Anikai/Beru).
- * Fills _anikaiBuffer[key] when resolved.
+ * Fire-and-forget prefetch for AnimePahe (Beru).
+ * Fills _animePaheBuffer[key] when resolved.
  */
-function prefetchAnikai(titles, epNum, animeId, anilistId = null) {
+function prefetchAnimePahe(titles, epNum, animeId, anilistId = null) {
     const key = getPrefetchKey(animeId, epNum);
-    if (_anikaiPrefetchPromises[key]) return _anikaiPrefetchPromises[key];
+    if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
 
     const params = new URLSearchParams();
     titles.filter(Boolean).forEach(t => params.append('titles[]', t));
     params.set('ep', String(epNum));
     if (anilistId) params.set('anilistId', String(anilistId));
 
-    const promise = fetch(`/api/anikai/prefetch?${params.toString()}`)
+    const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
         .then(r => r.ok ? r.json() : null)
         .then(json => {
             if (json?.available && json?.src) {
-                _anikaiBuffer[key] = { available: true, src: json.src, downloadUrl: json.downloadUrl || null, resolution: json.resolution || '720', isDub: json.isDub ?? false };
-                console.log(`[PlayerComponent][Anikai] ✓ ep${epNum} available → ${json.src.slice(0, 60)}...`);
+                _animePaheBuffer[key] = {
+                    available: true,
+                    src: json.src,
+                    embed: json.embed || null,
+                    downloadUrl: json.downloadUrl || null,
+                    resolution: json.resolution || '720',
+                    isDub: json.isDub ?? false,
+                    allSources: json.allSources || [],
+                    downloads: json.downloads || [],
+                };
+                console.log(`[PlayerComponent][AnimePahe] ✓ ep${epNum} available → ${json.src.slice(0, 60)}...`);
             } else {
-                _anikaiBuffer[key] = { available: false };
-                console.log(`[PlayerComponent][Anikai] ✗ ep${epNum} not available`);
+                _animePaheBuffer[key] = { available: false };
+                console.log(`[PlayerComponent][AnimePahe] ✗ ep${epNum} not available`);
             }
             return json;
         })
         .catch(e => {
-            console.error('[PlayerComponent][Anikai] prefetch error:', e);
-            _anikaiBuffer[key] = { available: false };
+            console.error('[PlayerComponent][AnimePahe] prefetch error:', e);
+            _animePaheBuffer[key] = { available: false };
             return null;
         });
 
-    _anikaiPrefetchPromises[key] = promise;
+    _animePahePrefetchPromises[key] = promise;
     return promise;
 }
 
-function getBufferedAnikai(animeId, epNum) {
+function getBufferedAnimePahe(animeId, epNum) {
     const key = getPrefetchKey(animeId, epNum);
-    return _anikaiBuffer[key] || null;
+    return _animePaheBuffer[key] || null;
 }
 
 function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, savedep }) {
@@ -149,8 +158,14 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     // Cloudio HLS mode — shows a badge over Vidstack player
     const [cloudioMode, setCloudioMode] = useState(false);
 
+    // AnimePahe iframe + quality selector
+    const [animePaheEmbedUrl, setAnimePaheEmbedUrl] = useState(null);
+    const [animePaheSources, setAnimePaheSources] = useState([]); // all quality variants
+    const [animePaheQuality, setAnimePaheQuality] = useState(null); // currently selected source
+    const [showQualityMenu, setShowQualityMenu] = useState(false);
+
     // Shared state
-    const [playerMode, setPlayerMode] = useState('zoro'); // 'zoro' | 'aniflix'
+    const [playerMode, setPlayerMode] = useState('zoro'); // 'zoro' | 'aniflix' | 'animepahe'
     const [error, setError] = useState(false);
     const [isPlayerReady, setIsPlayerReady] = useState(false);
 
@@ -177,6 +192,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         const zoroSrv = servers.find(s => s.type === 'zoro');
         return zoroSrv?.theme || '#ff0000';
     }, [selectedServer, servers]);
+
+    const isAniflixServer = useMemo(() => selectedServer?.type === 'aniflix', [selectedServer]);
+    const isAnimePaheServer = useMemo(() => selectedServer?.type === 'animepahe', [selectedServer]);
+    const serverName = useMemo(() => selectedServer?.name || null, [selectedServer]);
 
     const [currentSubdub, setCurrentSubdub] = useState(subdub || 'sub');
     const [resolvedEpId, setResolvedEpId] = useState(epId);
@@ -212,10 +231,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
 
         // Fire prefetches in parallel
-        const p1 = prefetchAnikai(titles, parseInt(epNum), id, id);
+        const p1 = prefetchAnimePahe(titles, parseInt(epNum), id, id);
         const p2 = prefetchAllServers(titles, parseInt(epNum), id);
 
-        Promise.all([p1, p2]).then(([anikaiJson, aniflixJson]) => {
+        Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
             // Guard stale responses (user navigated away)
             if (prefetchKeyRef.current !== key) return;
 
@@ -229,8 +248,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             for (const [sName, entry] of Object.entries(aniflixJson?.results || {})) {
                 availability[sName] = entry.available === true;
             }
-            // Anikai result
-            if (anikaiJson?.available) {
+            // AnimePahe result
+            if (animePaheJson?.available) {
                 availability['AnimePahe'] = true;
             }
 
@@ -277,14 +296,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
-            if (!id || (!resolvedEpId && selectedServer?.type !== 'aniflix' && selectedServer?.type !== 'anikai')) {
+            if (!id || (!resolvedEpId && !isAniflixServer && !isAnimePaheServer)) {
                 setLoading(true);
                 return;
             }
-
-            const isAniflixServer = selectedServer?.type === 'aniflix';
-            const isAnikaiServer = selectedServer?.type === 'anikai';
-            const serverName = selectedServer?.name || null;
 
             // ── Early-exit: buffer already loaded this server+ep, nothing to do ──
             if (isAniflixServer && serverName) {
@@ -301,6 +316,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             setIsPlayerReady(false);
             setSrc(null);
             setAniflixEmbedUrl(null);
+            setAnimePaheEmbedUrl(null);
+            setAnimePaheSources([]);
+            setAnimePaheQuality(null);
+            setShowQualityMenu(false);
             setCloudioMode(false);
 
             const typeParam = searchParams?.get('type') || subdub || 'sub';
@@ -314,65 +333,61 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
             console.log(`[PlayerComponent] Resolving source — server=${serverName} isAniflix=${isAniflixServer} lang=${language} ep=${epNum}`);
 
-            // ── Anikai (AnimePahe/Beru) path ──────────────────────────────────────
-            if (isAnikaiServer) {
-                setPlayerMode('zoro'); // uses the same Vidstack HLS player
+            // ── AnimePahe (Beru) path — iframe embed mode ──────────────────
+            if (isAnimePaheServer) {
+                setPlayerMode('animepahe');
 
-                // Check buffer first (instant)
-                const buffered = getBufferedAnikai(id, epNum);
-                if (buffered?.available && buffered?.src) {
-                    console.log(`[PlayerComponent] ⚡ Anikai buffer HIT ep${epNum}`);
-                    const proxiedSrc = buffered.src; // already proxied by API route
-                    setSrc(proxiedSrc);
-                    setSubtitles([]);
-                    setThumbnails([]);
-                    setSkipTimes([]);
+                const loadAnimePahe = (buf) => {
+                    // allSources from API: [{ url, embed, resolution, isDub, ... }]
+                    const sources = buf.allSources || [];
+                    // Pick best default: highest-res sub, fallback dub
+                    const subSrcs = sources.filter(s => !s.isDub).sort((a, b) => (parseInt(b.resolution) || 0) - (parseInt(a.resolution) || 0));
+                    const dubSrcs = sources.filter(s => s.isDub).sort((a, b) => (parseInt(b.resolution) || 0) - (parseInt(a.resolution) || 0));
+                    const sorted = [...subSrcs, ...dubSrcs];
+                    const best = sorted[0] || null;
+                    const embedUrl = best?.embed || null;
+
+                    setAnimePaheSources(sorted);
+                    setAnimePaheQuality(best);
+                    setAnimePaheEmbedUrl(embedUrl);
                     useNowPlaying.setState({
                         nowPlaying: {
-                            download: buffered.downloadUrl || null,
+                            download: buf.downloadUrl || null,
+                            downloads: buf.downloads || [],
+                            allSources: sources,
                             skiptimes: [],
                             epId: epId || null,
                             provider: provider || null,
                             epNum: epNum || null,
-                            subtype: buffered.isDub ? 'dub' : 'sub',
-                            src: proxiedSrc,
+                            subtype: best?.isDub ? 'dub' : 'sub',
+                            src: embedUrl,
                             isAniflix: false,
-                            isAnikai: true,
+                            isAnimePahe: true,
                         },
                     });
                     setLoading(false);
+                };
+
+                // Check buffer first (instant)
+                const buffered = getBufferedAnimePahe(id, epNum);
+                if (buffered?.available) {
+                    console.log(`[PlayerComponent] ⚡ AnimePahe buffer HIT ep${epNum}`);
+                    loadAnimePahe(buffered);
                     return;
                 }
 
                 // Await in-flight prefetch
                 const key = getPrefetchKey(id, epNum);
-                const json = await (_anikaiPrefetchPromises[key] || Promise.resolve(null));
-                const nowBuffered = getBufferedAnikai(id, epNum);
-                if (nowBuffered?.available && nowBuffered?.src) {
-                    console.log(`[PlayerComponent] ⚡ Anikai buffer HIT (post-await) ep${epNum}`);
-                    setSrc(nowBuffered.src);
-                    setSubtitles([]);
-                    setThumbnails([]);
-                    setSkipTimes([]);
-                    useNowPlaying.setState({
-                        nowPlaying: {
-                            download: nowBuffered.downloadUrl || null,
-                            skiptimes: [],
-                            epId: epId || null,
-                            provider: provider || null,
-                            epNum: epNum || null,
-                            subtype: nowBuffered.isDub ? 'dub' : 'sub',
-                            src: nowBuffered.src,
-                            isAniflix: false,
-                            isAnikai: true,
-                        },
-                    });
-                    setLoading(false);
+                await (_animePahePrefetchPromises[key] || Promise.resolve(null));
+                const nowBuffered = getBufferedAnimePahe(id, epNum);
+                if (nowBuffered?.available) {
+                    console.log(`[PlayerComponent] ⚡ AnimePahe buffer HIT (post-await) ep${epNum}`);
+                    loadAnimePahe(nowBuffered);
                     return;
                 }
 
-                // Anikai unavailable — fall through to Zoro
-                console.warn(`[PlayerComponent] Anikai unavailable for ep${epNum}, falling back to Zoro`);
+                // AnimePahe unavailable — fall through to Zoro
+                console.warn(`[PlayerComponent] AnimePahe unavailable for ep${epNum}, falling back to Zoro`);
                 toast.error('Beru unavailable, trying Bellion...', { duration: 3000 });
             }
 
@@ -650,7 +665,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                     Cloudio · Hindi Dub
                                 </div>
                             )}
-                            {isAnikaiServer && !loading && (
+                            {isAnimePaheServer && !loading && (
                                 <div
                                     className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
                                     style={{ background: '#a855f733', borderColor: '#a855f755' }}
