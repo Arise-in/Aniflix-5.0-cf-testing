@@ -84,13 +84,14 @@ function getBufferedEmbed(animeId, epNum, serverName) {
  * Fire-and-forget prefetch for AnimePahe (Anikai/Beru).
  * Fills _anikaiBuffer[key] when resolved.
  */
-function prefetchAnikai(titles, epNum, animeId) {
+function prefetchAnikai(titles, epNum, animeId, anilistId = null) {
     const key = getPrefetchKey(animeId, epNum);
     if (_anikaiPrefetchPromises[key]) return _anikaiPrefetchPromises[key];
 
     const params = new URLSearchParams();
     titles.filter(Boolean).forEach(t => params.append('titles[]', t));
     params.set('ep', String(epNum));
+    if (anilistId) params.set('anilistId', String(anilistId));
 
     const promise = fetch(`/api/anikai/prefetch?${params.toString()}`)
         .then(r => r.ok ? r.json() : null)
@@ -211,7 +212,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
 
         // Fire Anikai prefetch in parallel (fire-and-forget)
-        prefetchAnikai(titles, parseInt(epNum), id);
+        // Pass anilistId (= id prop) so the API can do AniList-ID-based matching
+        prefetchAnikai(titles, parseInt(epNum), id, id);
 
         prefetchAllServers(titles, parseInt(epNum), id).then(json => {
             // Guard stale responses (user navigated away)

@@ -23,8 +23,7 @@ import { findAniflixMatchByTitles } from '@/utils/aniflixFetcher';
 import { getAniflixEpisodeEmbed } from '@/utils/aniflixFetcher';
 import { ANIFLIX_SERVER_CONFIGS } from '@/utils/serverConfig';
 
-// Server-side only (needs Redis + full ADATA)
-export const runtime = 'nodejs';
+export const runtime = 'edge';
 
 const PRIORITY_ORDER = ['Cloudio', 'Filemoon', 'RpmShare'];
 

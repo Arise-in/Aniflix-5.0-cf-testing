@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const runtime = 'edge';
+
 // Allowed domains for security
 const ALLOWED_HOSTS = [
   "s4.anilist.co",

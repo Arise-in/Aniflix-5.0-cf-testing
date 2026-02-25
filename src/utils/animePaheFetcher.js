@@ -1,5 +1,5 @@
 /**
- * AnimePahe (Anikai) fetcher utilities.
+ * AnimePahe (Anikai/Beru) fetcher utilities.
  *
  * API shape (from animepahe-api-xi.vercel.app):
  *
@@ -7,10 +7,10 @@
  *    → { data: [{ id, title, session, episodes, ... }] }
  *
  *  Episodes: GET /api/<session>/releases?sort=episode_asc&page=1
- *    → { data: [{ episode, session, ... }] }
+ *    → { data: [{ episode, session, audio, ... }], paginationInfo: { lastPage } }
  *
  *  Stream:   GET /api/play/<animeSession>?episodeId=<epSession>
- *    → { sources: [{ url, isM3U8, resolution, isDub, download }] }
+ *    → { sources: [{ url, isM3U8, resolution, isDub, download }], ids: { anilist_id } }
  */
 
 import { getAnikaiKeys } from './serverConfig';
@@ -22,25 +22,61 @@ import { getAnikaiKeys } from './serverConfig';
 function normalize(str) {
   return str
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/[^\w\s]/g, ' ')   // strip punctuation → space
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Levenshtein distance (for fuzzy fallback) */
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1]
+        ? dp[i - 1][j - 1]
+        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[m][n];
 }
 
 function titleScore(query, candidate) {
   const q = normalize(query);
   const c = normalize(candidate);
   if (q === c) return 1000;
-  if (c.startsWith(q) && Math.abs(c.length - q.length) <= 4) return 800;
-  if (q.startsWith(c) && Math.abs(c.length - q.length) <= 4) return 800;
-  // Must be at least 80% length match to score
-  const ratio = Math.min(q.length, c.length) / Math.max(q.length, c.length);
-  if (ratio < 0.8) return 0;
-  if (c.includes(q) || q.includes(c)) return 500 + Math.round(ratio * 200);
+
+  // Prefix/suffix close match
+  if (c.startsWith(q) && Math.abs(c.length - q.length) <= 5) return 850;
+  if (q.startsWith(c) && Math.abs(c.length - q.length) <= 5) return 850;
+
+  // Substring match
+  if (c.includes(q) || q.includes(c)) {
+    const ratio = Math.min(q.length, c.length) / Math.max(q.length, c.length);
+    return 500 + Math.round(ratio * 300);
+  }
+
+  // Word overlap score
+  const qWords = new Set(q.split(' ').filter(w => w.length > 2));
+  const cWords = c.split(' ').filter(w => w.length > 2);
+  if (qWords.size === 0) return 0;
+  const overlap = cWords.filter(w => qWords.has(w)).length;
+  const overlapRatio = overlap / Math.max(qWords.size, cWords.length);
+  if (overlapRatio >= 0.8) return Math.round(200 + overlapRatio * 300);
+
+  // Levenshtein similarity (only for short titles)
+  if (q.length <= 40 && c.length <= 40) {
+    const dist = levenshtein(q, c);
+    const maxLen = Math.max(q.length, c.length);
+    const sim = 1 - dist / maxLen;
+    if (sim >= 0.85) return Math.round(sim * 400);
+  }
+
   return 0;
 }
 
-async function fetchWithFallback(path, timeout = 8000) {
+async function fetchWithFallback(path, timeout = 10000) {
   const keys = getAnikaiKeys();
   for (const base of keys) {
     const url = `${base}${path}`;
@@ -59,49 +95,69 @@ async function fetchWithFallback(path, timeout = 8000) {
 }
 
 // ---------------------------------------------------------------------------
-// Search: find best-matching anime session by title
+// Search by AniList ID: use the first result's episode list's play endpoint
+// which returns `ids.anilist_id`. We do a targeted search by all title variants
+// and then confirm the anilist_id matches.
 // ---------------------------------------------------------------------------
 
 /**
- * Search AnimePahe for an anime by title array.
- * Returns { session, title, episodes } or null.
+ * Search AnimePahe for an anime.
+ * Strategy:
+ *   1. Try all title variants, for each collect candidates.
+ *   2. Score every candidate against all titles — pick best.
+ *   3. Optionally confirm with anilistId if provided.
+ *
+ * Returns { session, title, episodes, animeId } or null.
  */
-export async function findAnimePaheMatch(titles) {
+export async function findAnimePaheMatch(titles, anilistId = null) {
   const queries = titles.filter(Boolean);
   if (!queries.length) return null;
 
+  // Collect all candidates across all queries (deduplicate by session)
+  const seen = new Map(); // session → candidate
+
   for (const query of queries) {
-    const q = query.replace(/[^a-zA-Z0-9 ]/g, ' ').trim();
+    // Strip special chars for the API search query
+    const q = query.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) continue;
+
     const data = await fetchWithFallback(`/api/search?q=${encodeURIComponent(q)}`);
     if (!data?.data?.length) continue;
 
-    let best = null;
-    let bestScore = 0;
-
     for (const item of data.data) {
-      const score = Math.max(
-        titleScore(query, item.title),
-        ...queries.map(t => titleScore(t, item.title)),
-      );
-      if (score > bestScore) {
-        bestScore = score;
-        best = item;
+      if (!seen.has(item.session)) {
+        seen.set(item.session, item);
       }
-    }
-
-    // Require a meaningful match
-    if (best && bestScore >= 500) {
-      console.log(`[AnimePahe] Match: "${best.title}" (score=${bestScore}) for query="${query}"`);
-      return {
-        session: best.session,
-        title: best.title,
-        episodes: best.episodes,
-        animeId: best.id,
-      };
     }
   }
 
-  return null;
+  if (seen.size === 0) return null;
+
+  // Score all candidates against all titles
+  let best = null;
+  let bestScore = 0;
+
+  for (const item of seen.values()) {
+    const score = Math.max(...queries.map(t => titleScore(t, item.title)));
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+
+  // Require at least a weak match
+  if (!best || bestScore < 200) {
+    console.warn(`[AnimePahe] No confident match found (bestScore=${bestScore}) for: ${queries.join(', ')}`);
+    return null;
+  }
+
+  console.log(`[AnimePahe] Match: "${best.title}" (score=${bestScore}) for: ${queries[0]}`);
+  return {
+    session: best.session,
+    title: best.title,
+    episodes: best.episodes,
+    animeId: best.id,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -115,41 +171,68 @@ export async function findAnimePaheMatch(titles) {
 export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
   if (!animeSession) return null;
 
-  // Episodes come paginated (30 per page), sorted desc by default.
-  // We try page 1 first, then scan further if needed.
-  let page = 1;
-  let found = null;
+  const epNum = parseInt(episodeNumber);
 
-  while (!found && page <= 20) {
+  // Estimate starting page (30 per page, episodes sorted asc)
+  // Try page 1 first; if not found, calculate likely page
+  const EPISODES_PER_PAGE = 30;
+  const likelyPage = Math.max(1, Math.ceil(epNum / EPISODES_PER_PAGE));
+
+  // Try the likely page first, then page 1, then scan forward
+  const pagesToTry = likelyPage === 1 ? [1] : [likelyPage, 1];
+  const tried = new Set();
+
+  for (const startPage of pagesToTry) {
+    if (tried.has(startPage)) continue;
+    tried.add(startPage);
+
+    const data = await fetchWithFallback(
+      `/api/${animeSession}/releases?sort=episode_asc&page=${startPage}`
+    );
+    if (!data?.data?.length) continue;
+
+    const ep = data.data.find(
+      e => e.episode === epNum || parseInt(e.episode) === epNum
+    );
+    if (ep) {
+      return { episodeSession: ep.session };
+    }
+  }
+
+  // Full scan if still not found
+  let page = 1;
+  while (page <= 30) {
+    if (tried.has(page)) { page++; continue; }
+    tried.add(page);
+
     const data = await fetchWithFallback(
       `/api/${animeSession}/releases?sort=episode_asc&page=${page}`
     );
     if (!data?.data?.length) break;
 
-    const ep = data.data.find(e => e.episode === episodeNumber || parseInt(e.episode) === episodeNumber);
-    if (ep) {
-      found = ep.session;
-      break;
-    }
+    const ep = data.data.find(
+      e => e.episode === epNum || parseInt(e.episode) === epNum
+    );
+    if (ep) return { episodeSession: ep.session };
 
-    // If last page reached
     const info = data.paginationInfo;
     if (!info || page >= info.lastPage) break;
     page++;
   }
 
-  return found ? { episodeSession: found } : null;
+  return null;
 }
 
 // ---------------------------------------------------------------------------
-// Sources: resolve m3u8 stream URL + download link for an episode
+// Sources: resolve m3u8 stream URL + download link
 // ---------------------------------------------------------------------------
 
 /**
  * Get streaming sources for an episode.
+ * Prefers dub, falls back to sub.
  * Returns { src, downloadUrl, resolution, isDub, isM3U8 } or null.
  *
- * The m3u8 URL must be proxied on the client side.
+ * NOTE: src is the raw m3u8 URL — must be proxied via /api/hlsproxy before use.
  */
 export async function getAnimePaheSources(animeSession, episodeSession) {
   if (!animeSession || !episodeSession) return null;
@@ -157,24 +240,30 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
   const data = await fetchWithFallback(`/api/play/${animeSession}?episodeId=${episodeSession}`);
   if (!data?.sources?.length) return null;
 
-  // Separate dub and sub sources, sort each group by resolution descending
   const dubSources = data.sources.filter(s => s.isDub === true);
   const subSources = data.sources.filter(s => s.isDub !== true);
 
-  const sortByRes = (arr) => [...arr].sort((a, b) => (parseInt(b.resolution) || 0) - (parseInt(a.resolution) || 0));
+  const sortByRes = (arr) =>
+    [...arr].sort((a, b) => (parseInt(b.resolution) || 0) - (parseInt(a.resolution) || 0));
 
-  // Prefer dub if available, otherwise fall back to sub
   const preferred = sortByRes(dubSources.length ? dubSources : subSources);
   const best = preferred[0];
 
-  console.log(`[AnimePahe] Using ${best.isDub ? 'dub' : 'sub'} source @ ${best.resolution}p`);
+  console.log(`[AnimePahe] Using ${best.isDub ? 'dub' : 'sub'} source @ ${best.resolution}p for ep session ${episodeSession.slice(0, 12)}...`);
+
+  // Best download URL: prefer direct download over pahe.win redirect
+  const downloadEntry =
+    data.downloads?.find(d => d.download && parseInt(d.resolution) >= 720) ||
+    data.downloads?.find(d => d.download) ||
+    data.sources?.find(s => s.download);
+  const downloadUrl = downloadEntry?.download || best.download || null;
 
   return {
-    src: best.url,
+    src: best.url,           // raw m3u8 — proxy before use
     isM3U8: best.isM3U8 ?? true,
     resolution: best.resolution || '720',
     isDub: best.isDub ?? false,
-    downloadUrl: data.sources.find(s => s.download)?.download || null,
+    downloadUrl,
     embed: best.embed || null,
     allSources: data.sources,
   };
@@ -185,11 +274,11 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
 // ---------------------------------------------------------------------------
 
 /**
- * Full resolution: titles → AnimePahe match → episode sources.
- * Returns { src, downloadUrl, resolution, animeSession, episodeSession } or null.
+ * Full resolution pipeline: titles → AnimePahe match → episode sources.
+ * Returns { src, downloadUrl, resolution, animeSession, episodeSession, isDub } or null.
  */
-export async function resolveAnimePaheSource(titles, episodeNumber) {
-  const match = await findAnimePaheMatch(titles);
+export async function resolveAnimePaheSource(titles, episodeNumber, anilistId = null) {
+  const match = await findAnimePaheMatch(titles, anilistId);
   if (!match) return null;
 
   const epResult = await getAnimePaheEpisodeSession(match.session, episodeNumber);

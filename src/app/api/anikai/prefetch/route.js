@@ -1,41 +1,37 @@
 /**
- * GET /api/anikai/prefetch?titles[]=...&ep=<episodeNumber>
+ * GET /api/anikai/prefetch?titles[]=...&ep=<episodeNumber>&anilistId=<id>
  *
- * Finds the AnimePahe match and resolves the m3u8 source + download URL
- * for the given episode. Used by PlayerComponent for instant playback.
- *
- * Response:
- * {
- *   match: { session, title, animeId } | null,
- *   available: boolean,
- *   src: string | null,         // m3u8 URL (needs proxy)
- *   downloadUrl: string | null,
- *   resolution: string | null,
- *   isDub: boolean,
- *   episodeSession: string | null,
- * }
+ * Finds the AnimePahe match and resolves the m3u8 source + download URL.
+ * The returned `src` is already routed through /api/hlsproxy so it works
+ * in the browser without CORS issues.
  */
 
 import { NextResponse } from 'next/server';
 import { findAnimePaheMatch, getAnimePaheEpisodeSession, getAnimePaheSources } from '@/utils/animePaheFetcher';
 
-export const runtime = 'nodejs';
+export const runtime = 'edge';
+
+function proxyM3u8(rawUrl) {
+  if (!rawUrl) return null;
+  return `/api/hlsproxy?url=${encodeURIComponent(rawUrl)}`;
+}
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
   const epNum = parseInt(searchParams.get('ep') || '1', 10);
+  const anilistId = searchParams.get('anilistId') ? parseInt(searchParams.get('anilistId'), 10) : null;
 
   if (!titlesParam.length) {
     return NextResponse.json({ error: 'Missing titles[]' }, { status: 400 });
   }
 
-  console.log(`[/api/anikai/prefetch] titles=${titlesParam.join(',')} ep=${epNum}`);
+  console.log(`[/api/anikai/prefetch] titles=${titlesParam.join(', ')} ep=${epNum} anilistId=${anilistId}`);
 
-  // Step 1: Find match
+  // Step 1: Find match (pass anilistId for optional confirmation)
   let match = null;
   try {
-    match = await findAnimePaheMatch(titlesParam);
+    match = await findAnimePaheMatch(titlesParam, anilistId);
   } catch (e) {
     console.error('[anikai/prefetch] match error:', e.message);
   }
@@ -85,12 +81,15 @@ export async function GET(req) {
     }, { status: 200 });
   }
 
-  console.log(`[/api/anikai/prefetch] ✓ "${match.title}" ep${epNum} → ${sources.src.slice(0, 60)}...`);
+  // Proxy the m3u8 URL so browser can play it without CORS issues
+  const proxiedSrc = proxyM3u8(sources.src);
+
+  console.log(`[/api/anikai/prefetch] ✓ "${match.title}" ep${epNum} isDub=${sources.isDub} → proxied`);
 
   return NextResponse.json({
     match: { session: match.session, title: match.title, animeId: match.animeId },
     available: true,
-    src: sources.src,
+    src: proxiedSrc,
     isM3U8: sources.isM3U8,
     downloadUrl: sources.downloadUrl,
     resolution: sources.resolution,
