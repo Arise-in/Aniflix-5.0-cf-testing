@@ -665,12 +665,98 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                     Cloudio · Hindi Dub
                                 </div>
                             )}
-                            {isAnimePaheServer && !loading && (
-                                <div
-                                    className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
-                                    style={{ background: '#a855f733', borderColor: '#a855f755' }}
-                                >
-                                    Beru · AnimePahe
+
+                        </div>
+                    )}
+
+                    {/* ── AnimePahe (Beru) iframe + quality selector ────────── */}
+                    {!error && playerMode === 'animepahe' && !loading && animePaheEmbedUrl && (
+                        <div className="h-full w-full relative">
+                            <iframe
+                                key={animePaheEmbedUrl}
+                                src={animePaheEmbedUrl}
+                                className="w-full h-full border-0"
+                                allowFullScreen
+                                allow="autoplay; fullscreen; picture-in-picture"
+                                title={`Episode ${epNum} - Beru`}
+                                onLoad={() => setIsPlayerReady(true)}
+                            />
+
+                            {/* Quality badge + dropdown — top left */}
+                            {animePaheSources.length > 0 && (
+                                <div className="absolute top-2 left-2 z-20">
+                                    <button
+                                        onClick={() => setShowQualityMenu(v => !v)}
+                                        className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer"
+                                        style={{ background: 'rgba(34,197,94,0.2)', borderColor: 'rgba(34,197,94,0.4)' }}
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-80">
+                                            <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+                                            <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
+                                        </svg>
+                                        <span>{animePaheQuality?.resolution ? `${animePaheQuality.resolution}p` : 'Quality'}</span>
+                                        {animePaheQuality?.isDub && <span className="opacity-60 text-[10px]">· Dub</span>}
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`w-3 h-3 transition-transform ${showQualityMenu ? 'rotate-180' : ''}`}>
+                                            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" clipRule="evenodd" />
+                                        </svg>
+                                    </button>
+
+                                    {/* Dropdown menu */}
+                                    {showQualityMenu && (
+                                        <div
+                                            className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-2xl"
+                                            style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(12px)' }}
+                                        >
+                                            {/* Sub sources */}
+                                            {animePaheSources.filter(s => !s.isDub).length > 0 && (
+                                                <>
+                                                    <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
+                                                    {animePaheSources.filter(s => !s.isDub).map((src, i) => (
+                                                        <button
+                                                            key={`sub-${src.resolution}-${i}`}
+                                                            onClick={() => {
+                                                                setAnimePaheQuality(src);
+                                                                setAnimePaheEmbedUrl(src.embed);
+                                                                setShowQualityMenu(false);
+                                                            }}
+                                                            className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                                                        >
+                                                            <span>{src.resolution}p</span>
+                                                            {animePaheQuality?.embed === src.embed && (
+                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
+                                                                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
+                                                                </svg>
+                                                            )}
+                                                        </button>
+                                                    ))}
+                                                </>
+                                            )}
+                                            {/* Dub sources */}
+                                            {animePaheSources.filter(s => s.isDub).length > 0 && (
+                                                <>
+                                                    <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
+                                                    {animePaheSources.filter(s => s.isDub).map((src, i) => (
+                                                        <button
+                                                            key={`dub-${src.resolution}-${i}`}
+                                                            onClick={() => {
+                                                                setAnimePaheQuality(src);
+                                                                setAnimePaheEmbedUrl(src.embed);
+                                                                setShowQualityMenu(false);
+                                                            }}
+                                                            className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                                                        >
+                                                            <span>{src.resolution}p · Dub</span>
+                                                            {animePaheQuality?.embed === src.embed && (
+                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
+                                                                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
+                                                                </svg>
+                                                            )}
+                                                        </button>
+                                                    ))}
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -698,7 +784,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
                     {/* ── Loading / Error overlay ───────────────────────────── */}
                     <AnimatePresence>
-                        {(error || loading || (playerMode === 'zoro' && !src)) && (
+                        {(error || loading || (playerMode === 'zoro' && !src) || (playerMode === 'animepahe' && !animePaheEmbedUrl)) && (
                             <motion.div
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
@@ -749,11 +835,13 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                         </div>
                                         <div className="text-center space-y-2">
                                             <p className="text-white font-medium text-lg animate-pulse">
-                                                {playerMode === 'aniflix'
-                                                    ? `Loading Hindi Dub...`
-                                                    : cloudioMode
-                                                        ? `Loading Cloudio HLS...`
-                                                        : 'Initializing Player...'}
+                                              {playerMode === 'aniflix'
+                                                      ? `Loading Hindi Dub...`
+                                                      : playerMode === 'animepahe'
+                                                          ? 'Loading Beru...'
+                                                          : cloudioMode
+                                                              ? `Loading Cloudio HLS...`
+                                                              : 'Initializing Player...'}
                                             </p>
                                             {groupedEp?.currentep?.title && (
                                                 <p className="text-white/60 text-sm max-w-[300px] truncate">
