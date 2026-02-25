@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 
 const FALLBACK_IMAGES = [
     'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21459-RoPwgrZ32gM3.jpg',
@@ -14,7 +15,7 @@ const FALLBACK_IMAGES = [
     'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx127230-FlochcFsyoF4.png',
 ];
 
-const ImageWithFallback = ({ src, fallbackSrc, alt, className, ...props }) => {
+const ImageWithFallback = ({ src, fallbackSrc, alt, className, width, height, fill, sizes, style, ...props }) => {
     const [imgSrc, setImgSrc] = useState(src);
     const [hasError, setHasError] = useState(false);
 
@@ -31,13 +32,34 @@ const ImageWithFallback = ({ src, fallbackSrc, alt, className, ...props }) => {
         }
     };
 
+    const resolvedSrc = imgSrc || fallbackSrc || FALLBACK_IMAGES[0];
+
+    if (fill) {
+        return (
+            <Image
+                src={resolvedSrc}
+                alt={alt || ''}
+                fill
+                sizes={sizes || '100vw'}
+                className={className}
+                style={style}
+                onError={handleError}
+                unoptimized={hasError}
+            />
+        );
+    }
+
     return (
-        <img
-            {...props}
-            src={imgSrc || (fallbackSrc || FALLBACK_IMAGES[0])}
-            alt={alt}
+        <Image
+            src={resolvedSrc}
+            alt={alt || ''}
+            width={width || 300}
+            height={height || 400}
             className={className}
+            style={style}
+            sizes={sizes}
             onError={handleError}
+            unoptimized={hasError}
         />
     );
 };

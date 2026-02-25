@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Combobox, Dialog, Transition } from "@headlessui/react";
 import axios from "axios";
+import Image from "next/image";
 import Link from 'next/link'
 import UseDebounce from "@/utils/UseDebounce";
 import { AdvancedSearch } from "@/lib/Anilistfunctions";
@@ -128,15 +129,15 @@ function Search() {
                                                                 }`
                                                             }>
                                                             <Link href={`/anime/info/${item.id}`} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
-                                                                <div className="shrink-0">
-                                                                    <img
-                                                                        src={item.image || item.coverImage.large}
-                                                                        alt="image"
-                                                                        width={52}
-                                                                        height={70}
-                                                                        className="rounded"
-                                                                    />
-                                                                </div>
+                                                            <div className="shrink-0">
+                                                                <Image
+                                                                    src={item.image || item.coverImage.large}
+                                                                    alt={item.title?.[animetitle] || item.title?.romaji || 'Anime cover'}
+                                                                    width={52}
+                                                                    height={70}
+                                                                    className="rounded"
+                                                                />
+                                                            </div>
                                                             </Link>
                                                             <Link href={`/anime/info/${item.id}`} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
                                                                 <div className="flex flex-col overflow-hidden">

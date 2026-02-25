@@ -14,7 +14,7 @@ function MediaCard({ anime, session }) {
 
     useEffect(() => {
         setList(anime);
-    }, [])
+    }, [anime])
 
     function Handlelist() {
         setOpenlist(!openlist);

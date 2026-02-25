@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import styles from '../styles/Episodesection.module.css'
@@ -36,7 +36,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
   const [dubcount, setDubcount] = useState(0);
   const [currentEpisodes, setCurrentEpisodes] = useState(null);  
   const [tmdbId, setTmdbId] = useState(null);
-  const [fetchedRanges, setFetchedRanges] = useState(new Set());
+  const fetchedRangesRef = useRef(new Set());
 
   useEffect(() => {
     const listtype = localStorage.getItem('eplisttype');
@@ -59,14 +59,14 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
   };
 
   // Helper to fetch metadata for a range and update state
-  const fetchMetadataForRange = async (rangeStr, episodesToUpdate, currentTmdbId) => {
-    if (!currentTmdbId || fetchedRanges.has(rangeStr)) return;
-    
+  const fetchMetadataForRange = useCallback(async (rangeStr, episodesToUpdate, currentTmdbId) => {
+    if (!currentTmdbId || fetchedRangesRef.current.has(rangeStr)) return;
+
     // Check if any episode in this range is missing an image
     const missingImages = episodesToUpdate.filter(ep => isDefaultImage(ep.img)).map(ep => ep.number);
-    
+
     if (missingImages.length === 0) {
-      setFetchedRanges(prev => new Set(prev).add(rangeStr));
+      fetchedRangesRef.current = new Set(fetchedRangesRef.current).add(rangeStr);
       return;
     }
 
@@ -74,16 +74,14 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
     try {
       const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
       const response = await getEpisodesMetadata(title, currentTmdbId, missingImages);
-      
-            if (response.success && response.metadata) {
-              const filledCount = Object.keys(response.metadata).length;
-              
-              // Update episodeData state by merging metadata
+
+      if (response.success && response.metadata) {
+        // Update episodeData state by merging metadata
         setEpisodeData(prev => {
           if (!prev) return prev;
           return prev.map(provider => ({
             ...provider,
-            episodes: Array.isArray(provider.episodes) 
+            episodes: Array.isArray(provider.episodes)
               ? provider.episodes.map(ep => {
                   const meta = response.metadata[ep.number.toString()];
                   if (meta) {
@@ -111,20 +109,20 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
                 }
           }));
         });
-        
-        setFetchedRanges(prev => new Set(prev).add(rangeStr));
+
+        fetchedRangesRef.current = new Set(fetchedRangesRef.current).add(rangeStr);
       }
     } catch (err) {
       console.error("Metadata fetch error:", err);
     } finally {
       setMetaLoading(false);
     }
-  };
+  }, [data?.title?.english, data?.title?.native, data?.title?.romaji]);
 
-      useEffect(() => {
-        const fetchepisodes = async () => {
-          setloading(true);
-          setFetchedRanges(new Set());
+        useEffect(() => {
+          const fetchepisodes = async () => {
+            setloading(true);
+            fetchedRangesRef.current = new Set();
           try {
             const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
               
@@ -161,10 +159,27 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           setloading(false)
         }
       }
-      if (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED') {
-        fetchepisodes();
-      }
-    }, [data?.id])
+        if (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED') {
+          fetchepisodes();
+        }
+        }, [
+          data,
+          data?.id,
+          data?.genres,
+          data?.season,
+          data?.startDate?.day,
+          data?.startDate?.month,
+          data?.startDate?.year,
+          data?.status,
+          data?.title?.english,
+          data?.title?.native,
+          data?.title?.romaji,
+          data?.type,
+          defaultProvider,
+          id,
+          subtype,
+          zoroServerUrl,
+        ])
 
     const handleProviderChange = (event) => {
       setdefaultProvider(event.target.value);
@@ -177,7 +192,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           : (subtype === 'dub' ? provider?.episodes?.slice(0, dubcount) : provider?.episodes);
       
       setCurrentEpisodes(filteredEp ?? []);
-    }, [subtype, episodeData, defaultProvider]);
+    }, [subtype, episodeData, defaultProvider, dubcount]);
 
     const totalEpisodes = currentEpisodes?.length || 0;
 
@@ -216,20 +231,20 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           const selectedEpisodes = currentEpisodes.slice(start - 1, end);
           setFilteredEpisodes(selectedEpisodes);
           
-          // Trigger fetch for the current range (handles both initial 1-100 and subsequent ranges)
-          if (tmdbId && selectedEpisodes && !fetchedRanges.has(selectedRange)) {
-            fetchMetadataForRange(selectedRange, selectedEpisodes, tmdbId);
-          }
+            // Trigger fetch for the current range (handles both initial 1-100 and subsequent ranges)
+            if (tmdbId && selectedEpisodes && !fetchedRangesRef.current.has(selectedRange)) {
+              fetchMetadataForRange(selectedRange, selectedEpisodes, tmdbId);
+            }
         } else {
           const initialEpisodes = currentEpisodes.slice(0, 100);
           setFilteredEpisodes(initialEpisodes || null);
           setSelectedRange("1-100");
-          if (tmdbId && initialEpisodes && !fetchedRanges.has("1-100")) {
+          if (tmdbId && initialEpisodes && !fetchedRangesRef.current.has("1-100")) {
             fetchMetadataForRange("1-100", initialEpisodes, tmdbId);
           }
         }
       }
-    }, [currentEpisodes, tmdbId]); // Added tmdbId to ensure it triggers after it's loaded
+    }, [currentEpisodes, fetchMetadataForRange, selectedRange, tmdbId]); // Added tmdbId to ensure it triggers after it's loaded
 
     const reverseOrder = () => {
       setReversed(!reversed)
@@ -237,7 +252,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
 
     const refreshEpisodes = async () => {
       setloading(true);
-      setFetchedRanges(new Set());
+      fetchedRangesRef.current = new Set();
       try {
           const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
           
@@ -262,7 +277,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
             initialRangeFilled: debugLogs.filledFromTMDB
           });
           if (debugLogs.filledFromTMDB > 0) {
-            setFetchedRanges(new Set(["1-100"]));
+            fetchedRangesRef.current = new Set(["1-100"]);
           }
         }
 
@@ -291,7 +306,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           setUrl(null);
         }
       }
-    }, [currentEpisodes, progress, defaultProvider]);
+      }, [currentEpisodes, progress, defaultProvider, data?.id, data?.nextAiringEpisode, subtype, setUrl]);
 
 
   return (

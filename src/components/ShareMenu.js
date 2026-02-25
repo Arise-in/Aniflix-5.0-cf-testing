@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Share2, Link2, Send, Users, X, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { firestoreService } from '@/lib/firestoreService';
@@ -15,57 +15,57 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
   const [sharing, setSharing] = useState({});
   const [activeTab, setActiveTab] = useState('in-app'); // 'in-app' or 'external'
 
+  const fetchFriends = useCallback(async () => {
+    setLoading(true);
+    try {
+      // Get following (Friends manually added), referrals (automatic friends), and fans (followers who might be friends)
+      const [following, referrals, followers] = await Promise.all([
+        firestoreService.getFollowing(user.uid),
+        firestoreService.getUserReferrals(user.uid),
+        firestoreService.getFollowers(user.uid)
+      ]);
+
+      // Merge all connections into a unique friends list
+      // 1. People you follow (Friends)
+      // 2. People you referred (Automatic Friends)
+      // 3. People who follow you (Fans - we allow sharing with them too)
+      
+      const mergedList = [...following];
+      
+      // Add referrals if not already in list
+      referrals.forEach(ref => {
+        if (!mergedList.find(f => f.uid === (ref.uid || ref.id))) {
+          mergedList.push({
+            uid: ref.uid || ref.id,
+            username: ref.username,
+            avatarURL: ref.avatarURL
+          });
+        }
+      });
+
+      // Add followers if not already in list (Fans are also friends you can share with)
+      followers.forEach(fan => {
+        if (!mergedList.find(f => f.uid === fan.uid)) {
+          mergedList.push(fan);
+        }
+      });
+
+      const friendsList = mergedList.filter(f => f && f.uid !== user.uid);
+      console.log("ShareMenu - Total Connected Friends:", friendsList);
+      
+      setFriends(friendsList);
+    } catch (error) {
+      console.error("Error fetching friends:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (isOpen && user) {
       fetchFriends();
     }
-  }, [isOpen, user]);
-
-    const fetchFriends = async () => {
-      setLoading(true);
-      try {
-        // Get following (Friends manually added), referrals (automatic friends), and fans (followers who might be friends)
-        const [following, referrals, followers] = await Promise.all([
-          firestoreService.getFollowing(user.uid),
-          firestoreService.getUserReferrals(user.uid),
-          firestoreService.getFollowers(user.uid)
-        ]);
-
-        // Merge all connections into a unique friends list
-        // 1. People you follow (Friends)
-        // 2. People you referred (Automatic Friends)
-        // 3. People who follow you (Fans - we allow sharing with them too)
-        
-        const mergedList = [...following];
-        
-        // Add referrals if not already in list
-        referrals.forEach(ref => {
-          if (!mergedList.find(f => f.uid === (ref.uid || ref.id))) {
-            mergedList.push({
-              uid: ref.uid || ref.id,
-              username: ref.username,
-              avatarURL: ref.avatarURL
-            });
-          }
-        });
-
-        // Add followers if not already in list (Fans are also friends you can share with)
-        followers.forEach(fan => {
-          if (!mergedList.find(f => f.uid === fan.uid)) {
-            mergedList.push(fan);
-          }
-        });
-
-        const friendsList = mergedList.filter(f => f && f.uid !== user.uid);
-        console.log("ShareMenu - Total Connected Friends:", friendsList);
-        
-        setFriends(friendsList);
-      } catch (error) {
-        console.error("Error fetching friends:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  }, [isOpen, user, fetchFriends]);
 
     const handleInAppShare = async (friend) => {
     if (!user) {

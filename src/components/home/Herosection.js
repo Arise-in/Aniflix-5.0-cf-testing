@@ -197,13 +197,14 @@ function Herosection({ data }) {
             { threshold: 0.1 }
         );
 
-        if (herosectionRef.current) {
-            observer.observe(herosectionRef.current);
+        const el = herosectionRef.current;
+        if (el) {
+            observer.observe(el);
         }
 
         return () => {
-            if (herosectionRef.current) {
-                observer.unobserve(herosectionRef.current);
+            if (el) {
+                observer.unobserve(el);
             }
         };
     }, []);

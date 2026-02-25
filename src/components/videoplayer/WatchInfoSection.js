@@ -162,8 +162,8 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub" };
+  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "anikai")];
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub", AnimePahe: "English · High speed" };
 
   // Find the active server object for the button label
   const activeObj = allServers.find(s => s.name === activeServer);
@@ -236,8 +236,8 @@ function MobileServerToast({ servers, activeServer, onSelect, onClose }) {
     setTimeout(() => document.addEventListener("touchstart", h), 50);
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
-  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro")];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub" };
+  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "anikai")];
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Zoro: "English dub / sub", AnimePahe: "English · High speed" };
   return (
     <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
@@ -737,29 +737,29 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           <div className="flex items-center h-9 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
             <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3.5 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white/90 hover:text-white" />
           </div>
+          <a
+            href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Report an issue"
+            className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+          >
+            <FlagIcon />
+          </a>
+          {nowPlayingDownload && (
             <a
-              href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+              href={nowPlayingDownload}
               target="_blank"
               rel="noopener noreferrer"
-              title="Report an issue"
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+              title="Download episode"
+              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
             >
-              <FlagIcon />
+              <DownloadIcon />
             </a>
-            {nowPlayingDownload && (
-              <a
-                href={nowPlayingDownload}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Download episode"
-                className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-              >
-                <DownloadIcon />
-              </a>
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* ── Mobile action row ── */}
+        {/* ── Mobile action row ── */}
         <div className="sm:hidden mb-4">
           <div className="flex items-center gap-2 mb-2.5">
             {(topCharacterImage || coverImage) && (
@@ -833,27 +833,27 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             <div className="flex items-center h-8 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
               <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
             </div>
+            <a
+              href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Report an issue"
+              className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+            >
+              <FlagIcon />
+            </a>
+            {nowPlayingDownload && (
               <a
-                href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+                href={nowPlayingDownload}
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Report an issue"
-                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+                title="Download episode"
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
               >
-                <FlagIcon />
+                <DownloadIcon />
               </a>
-              {nowPlayingDownload && (
-                <a
-                  href={nowPlayingDownload}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Download episode"
-                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-                >
-                  <DownloadIcon />
-                </a>
-              )}
-            </div>
+            )}
+          </div>
         </div>
       </div>{/* end top action area */}
 

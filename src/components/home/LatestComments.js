@@ -146,13 +146,15 @@ export function LatestComments() {
                             : { width: 40, height: 56 }
                         }
                       >
-                        <img
-                          src={comment.gifUrl || comment.animePoster}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      </div>
+                          <Image
+                            src={comment.gifUrl || comment.animePoster}
+                            alt=""
+                            width={68}
+                            height={56}
+                            unoptimized={!!comment.gifUrl}
+                            className="w-full h-full object-cover"
+                            />
+                        </div>
                     )}
 
                     {/* Main content */}

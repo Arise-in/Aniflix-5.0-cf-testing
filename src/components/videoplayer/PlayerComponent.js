@@ -211,23 +211,29 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
         console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
 
-        // Fire Anikai prefetch in parallel (fire-and-forget)
-        // Pass anilistId (= id prop) so the API can do AniList-ID-based matching
-        prefetchAnikai(titles, parseInt(epNum), id, id);
+        // Fire prefetches in parallel
+        const p1 = prefetchAnikai(titles, parseInt(epNum), id, id);
+        const p2 = prefetchAllServers(titles, parseInt(epNum), id);
 
-        prefetchAllServers(titles, parseInt(epNum), id).then(json => {
+        Promise.all([p1, p2]).then(([anikaiJson, aniflixJson]) => {
             // Guard stale responses (user navigated away)
             if (prefetchKeyRef.current !== key) return;
 
-            if (json?.match) {
-                aniflixMatchRef.current = json.match;
-                setAniflixMatch(json.match);
+            if (aniflixJson?.match) {
+                aniflixMatchRef.current = aniflixJson.match;
+                setAniflixMatch(aniflixJson.match);
             }
 
             const availability = {};
-            for (const [sName, entry] of Object.entries(json?.results || {})) {
+            // Aniflix results
+            for (const [sName, entry] of Object.entries(aniflixJson?.results || {})) {
                 availability[sName] = entry.available === true;
             }
+            // Anikai result
+            if (anikaiJson?.available) {
+                availability['AnimePahe'] = true;
+            }
+
             setServerAvailability(availability);
             setGlobalAvailability(availability);
             setPrefetchDone(true);
@@ -236,15 +242,15 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
             // ── Auto-switch: if user hasn't picked a server yet and Aniflix has
             //    a result ready in the buffer, switch immediately — no wait.
-            // Read fresh from store (closure value may be stale after ~400ms)
+            // Read fresh from store (closure value may be stale after prefetch delay)
             const currentServer = useServerConfig.getState().selectedServer;
-            if (!currentServer && json?.firstAvailable && json?.results?.[json.firstAvailable]?.available) {
-                const autoServer = getServers().find(s => s.name === json.firstAvailable && s.type === 'aniflix');
+            if (!currentServer && aniflixJson?.firstAvailable && aniflixJson?.results?.[aniflixJson.firstAvailable]?.available) {
+                const autoServer = getServers().find(s => s.name === aniflixJson.firstAvailable && s.type === 'aniflix');
                 if (autoServer) {
-                    const embedUrl = json.results[json.firstAvailable].embedUrl;
-                        console.log(`[PlayerComponent][Prefetch] ⚡ Auto-switching to ${autoServer.name} from buffer → ${embedUrl}`);
-                        autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
-                        setSelectedServer(autoServer);
+                    const embedUrl = aniflixJson.results[aniflixJson.firstAvailable].embedUrl;
+                    console.log(`[PlayerComponent][Prefetch] ⚡ Auto-switching to ${autoServer.name} from buffer → ${embedUrl}`);
+                    autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
+                    setSelectedServer(autoServer);
                     setAniflixEmbedUrl(embedUrl);
                     setAniflixServerName(autoServer.name);
                     setPlayerMode('aniflix');
@@ -620,9 +626,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             <div>
                 <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
 
-                      {/* ── Zoro Vidstack player ──────────────────────────────── */}
-                      {!error && playerMode === 'zoro' && src && (
-                          <div className="h-full w-full">
+                    {/* ── Zoro Vidstack player ──────────────────────────────── */}
+                    {!error && playerMode === 'zoro' && src && (
+                        <div className="h-full w-full">
                             <Player
                                 dataInfo={data}
                                 id={id}
@@ -675,9 +681,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         </div>
                     )}
 
-                      {/* ── Loading / Error overlay ───────────────────────────── */}
-                      <AnimatePresence>
-                          {(error || loading || (playerMode === 'zoro' && !src)) && (
+                    {/* ── Loading / Error overlay ───────────────────────────── */}
+                    <AnimatePresence>
+                        {(error || loading || (playerMode === 'zoro' && !src)) && (
                             <motion.div
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
@@ -705,9 +711,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                                 </div>
                                             </div>
                                             <h2 className="text-2xl font-bold text-white tracking-tight">Stream Unavailable</h2>
-                                              <p className="text-white/70 text-sm leading-relaxed">
-                                                  This episode is unavailable on the current server. Please try switching to a different server.
-                                              </p>
+                                            <p className="text-white/70 text-sm leading-relaxed">
+                                                This episode is unavailable on the current server. Please try switching to a different server.
+                                            </p>
                                             <div className="pt-4">
                                                 <button
                                                     onClick={() => window.location.reload()}

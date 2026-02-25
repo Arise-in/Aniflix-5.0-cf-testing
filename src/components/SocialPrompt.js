@@ -1,5 +1,6 @@
 "use client"
 import React, { useState, useEffect } from 'react';
+import NextImage from 'next/image';
 import { AnimatePresence } from 'framer-motion';
 import { MotionDiv } from '@/utils/MotionDiv';
 import { 
@@ -110,15 +111,13 @@ const SocialPrompt = () => {
                 }}
             >
                 {!imgError ? (
-                    <img 
+                    <NextImage
                         src={app.logo}
                         alt={app.name}
-                        style={{
-                            width: '20px',
-                            height: '20px',
-                            objectFit: 'contain',
-                            borderRadius: '4px'
-                        }}
+                        width={20}
+                        height={20}
+                        unoptimized
+                        style={{ objectFit: 'contain', borderRadius: '4px' }}
                         onError={() => setImgError(true)}
                     />
                 ) : (

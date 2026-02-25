@@ -93,7 +93,7 @@ const CommentItem = ({
     const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setOpenMenu(null); };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
-  }, [openMenu, comment.id]);
+    }, [openMenu, comment.id, setOpenMenu]);
 
   const avatarSize = isReply ? 30 : 36;
 
@@ -183,16 +183,18 @@ const CommentItem = ({
               </p>
             )}
             {/* GIF render */}
-            {comment.gifUrl && (
-              <div className="mt-2 rounded-xl overflow-hidden max-w-[220px]">
-                <img
-                  src={comment.gifUrl}
-                  alt="GIF"
-                  className="w-full h-auto block rounded-xl"
-                  loading="lazy"
-                />
-              </div>
-            )}
+              {comment.gifUrl && (
+                <div className="mt-2 rounded-xl overflow-hidden max-w-[220px]">
+                  <Image
+                    src={comment.gifUrl}
+                    alt="GIF"
+                    width={220}
+                    height={160}
+                    unoptimized
+                    className="w-full h-auto block rounded-xl"
+                  />
+                </div>
+              )}
           </div>
         )}
 
@@ -431,6 +433,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   const [sortBy, setSortBy] = useState('latest');
   const [showSortDropdown, setShowSortDropdown] = useState(false);
   const [userProfiles, setUserProfiles] = useState({});
+  const userProfilesRef = useRef({});
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [selectedGif, setSelectedGif] = useState(null);
   const [inputFocused, setInputFocused] = useState(false);
@@ -447,6 +450,10 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   useEffect(() => { onCountChangeRef.current = onCountChange; });
 
   useEffect(() => {
+    userProfilesRef.current = userProfiles;
+  }, [userProfiles]);
+
+  useEffect(() => {
     if (!animeId || !enabled) return;
     const unsubscribe = firestoreService.subscribeToComments(animeId, (newComments) => {
       setComments(newComments);
@@ -461,14 +468,20 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
       const uids = [...new Set(comments.map(c => c.uid))];
       const profiles = {};
       for (const uid of uids) {
-        if (!userProfiles[uid]) {
+        if (!userProfilesRef.current[uid]) {
           const profile = await firestoreService.getUserProfile(uid);
           if (profile) profiles[uid] = profile;
         }
       }
-      setUserProfiles(prev => ({ ...prev, ...profiles }));
+
+      if (Object.keys(profiles).length > 0) {
+        setUserProfiles(prev => ({ ...prev, ...profiles }));
+      }
     };
-    if (comments.length > 0) fetchUserProfiles();
+
+    if (comments.length > 0) {
+      fetchUserProfiles();
+    }
   }, [comments]);
 
   const handleSubmitComment = async (e) => {
@@ -666,13 +679,17 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
               style={{ minHeight: '28px' }}
             />
             {/* GIF preview */}
-            {selectedGif && (
-              <div className="relative mt-2 inline-block">
-                <img
-                  src={selectedGif.preview || selectedGif.url}
-                  alt="Selected GIF"
-                  className="max-h-[110px] rounded-lg"
-                />
+              {selectedGif && (
+                <div className="relative mt-2 inline-block">
+                  <Image
+                    src={selectedGif.preview || selectedGif.url}
+                    alt="Selected GIF"
+                    width={220}
+                    height={110}
+                    unoptimized
+                    className="max-h-[110px] rounded-lg"
+                    style={{ width: 'auto', maxHeight: '110px' }}
+                  />
                 <button
                   type="button"
                   onClick={() => setSelectedGif(null)}

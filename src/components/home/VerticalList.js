@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import styles from '../../styles/VerticalList.module.css';
 import Link from 'next/link';
-// import Image from 'next/image';
+import Image from 'next/image';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import SectionHeading from './SectionHeading';
@@ -65,11 +65,13 @@ const VerticalList = ({ data, id, mobiledata }) => {
           </div>
           <div className={styles.vcardcontent}>
             <div className={styles.vcardleft}>
-              <img
-                src={anime?.coverImage?.large}
-                alt=""
-                className={styles.vcardimg}
-              />
+                <Image
+                  src={anime?.coverImage?.large}
+                  alt={anime?.title?.[animetitle] || anime?.title?.romaji || ''}
+                  width={46}
+                  height={65}
+                  className={styles.vcardimg}
+                />
               <div className={styles.vcardinfo}>
                 <div className={styles.linktitle}>
                   <Link

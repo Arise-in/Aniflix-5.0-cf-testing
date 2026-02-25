@@ -1,5 +1,6 @@
 "use client"
 import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
 import styles from '../../styles/Schedule.module.css';
 import Link from 'next/link';
 import SectionHeading from './SectionHeading';
@@ -109,13 +110,15 @@ export default function EstimatedSchedule() {
                                         {item.time}
                                         {airing && <span className={styles.liveIndicator}>LIVE</span>}
                                     </div>
-                                    {item.poster && (
-                                        <img 
-                                            src={item.poster} 
-                                            alt={item.name} 
-                                            className={styles.animeThumb}
-                                        />
-                                    )}
+                        {item.poster && (
+                            <Image
+                                src={item.poster}
+                                alt={item.name}
+                                width={40}
+                                height={56}
+                                className={styles.animeThumb}
+                            />
+                        )}
                                     <div className={styles.animeTitle}>{item.name}</div>
                                     <div className={styles.episodeBtn}>
                                         <svg viewBox="0 0 24 24" className={styles.playIcon}><path d="M8 5v14l11-7z"/></svg>

@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword,
@@ -37,7 +37,7 @@ export function AuthProvider({ children }) {
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const createUserProfile = async (uid, data) => {
+  const createUserProfile = useCallback(async (uid, data) => {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
     
@@ -77,10 +77,10 @@ export function AuthProvider({ children }) {
     
     const updatedSnap = await getDoc(userRef);
     return updatedSnap.data();
-  };
+  }, []);
 
 
-  const fetchUserProfile = async (uid) => {
+  const fetchUserProfile = useCallback(async (uid) => {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
@@ -96,9 +96,9 @@ export function AuthProvider({ children }) {
       return data;
     }
     return null;
-  };
+  }, []);
 
-  const handleGooglePostSignIn = async (firebaseUser, referralCode = null) => {
+  const handleGooglePostSignIn = useCallback(async (firebaseUser, referralCode = null) => {
     try {
       const userRef = doc(db, 'users', firebaseUser.uid);
       const userSnap = await getDoc(userRef);
@@ -148,7 +148,7 @@ export function AuthProvider({ children }) {
       console.error("Error in handleGooglePostSignIn:", error);
       return { success: false, error: error.message };
     }
-  };
+  }, [createUserProfile, fetchUserProfile]);
 
   useEffect(() => {
     const handleRedirectResult = async () => {
@@ -215,7 +215,7 @@ export function AuthProvider({ children }) {
       });
 
       return () => unsubscribe();
-    }, []);
+    }, [fetchUserProfile, handleGooglePostSignIn]);
 
   const signInWithEmail = async (email, password) => {
     try {

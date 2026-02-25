@@ -226,7 +226,7 @@ export default function UserProfilePage() {
     };
 
     fetchProfile();
-  }, [username, currentUser?.uid, router]);
+    }, [username, currentUser, router]);
 
   useEffect(() => {
     const fetchMisc = async () => {

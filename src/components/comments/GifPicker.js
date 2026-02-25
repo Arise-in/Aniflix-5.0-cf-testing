@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 
 const GIPHY_KEY = process.env.NEXT_PUBLIC_GIPHY_API_KEY;
 const LIMIT = 24;
@@ -149,12 +150,14 @@ export default function GifPicker({ onSelect, onClose }) {
                   className="break-inside-avoid cursor-pointer rounded-lg overflow-hidden group relative"
                   onClick={() => onSelect({ id: gif.id, url: original, preview })}
                 >
-                  <img
-                    src={preview}
-                    alt={gif.title}
-                    className="w-full h-auto block group-hover:scale-105 transition-transform duration-200"
-                    loading="lazy"
-                  />
+                    <Image
+                      src={preview}
+                      alt={gif.title || 'GIF'}
+                      width={200}
+                      height={150}
+                      unoptimized
+                      className="w-full h-auto block group-hover:scale-105 transition-transform duration-200"
+                    />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors rounded-lg" />
                 </div>
               );

@@ -65,6 +65,7 @@ boxShadow: '0 0 40px rgba(103, 71, 149, 0.5)',
 >
 <img
 src={avatar || 'https://arise.aniflix.in/ios/180.png'}
+alt="User avatar"
 style={{
 width: '100%',
 height: '100%',
@@ -133,7 +134,7 @@ Invited you to join Arise
 </div>
 
 <div style={{ display: 'flex', alignItems: 'center' }}>
-<img src="https://arise.aniflix.in/ios/180.png" style={{ width: '60px', height: '60px', marginRight: '20px' }} />
+<img src="https://arise.aniflix.in/ios/180.png" alt="ARISE logo" style={{ width: '60px', height: '60px', marginRight: '20px' }} />
 <div style={{ display: 'flex', flexDirection: 'column' }}>
 <span style={{ fontSize: '32px', fontWeight: 'bold', color: 'white', letterSpacing: '2px' }}>ARISE</span>
 <span style={{ fontSize: '18px', color: '#f8b133', fontWeight: 'bold' }}>arise.aniflix.in</span>
@@ -195,9 +196,10 @@ return new ImageResponse(
                 position: 'relative',
               }}
             >
-              <img
-                src={image || 'https://arise.aniflix.in/ios/180.png'}
-                style={{
+                <img
+                  src={image || 'https://arise.aniflix.in/ios/180.png'}
+                  alt="Anime cover"
+                  style={{
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
