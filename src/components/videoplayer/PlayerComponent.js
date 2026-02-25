@@ -222,6 +222,18 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         ].filter(Boolean);
 
         const key = getPrefetchKey(id, epNum);
+
+        // Evict stale cache for the previous key so navigating back doesn't
+        // replay a resolved promise that may have had wrong/empty data
+        const prevKey = prefetchKeyRef.current;
+        if (prevKey && prevKey !== key) {
+            delete _prefetchPromises[prevKey];
+            delete _serverBuffer[prevKey];
+            delete _animePahePrefetchPromises[prevKey];
+            delete _animePaheBuffer[prevKey];
+            console.log(`[PlayerComponent][Prefetch] Evicted stale cache for key=${prevKey}`);
+        }
+
         prefetchKeyRef.current = key;
         autoSwitchedRef.current = null; // reset on ep change
         setPrefetchDone(false);
@@ -263,10 +275,11 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             //    a result ready in the buffer, switch immediately — no wait.
             // Read fresh from store (closure value may be stale after prefetch delay)
             const currentServer = useServerConfig.getState().selectedServer;
-            if (!currentServer && aniflixJson?.firstAvailable && aniflixJson?.results?.[aniflixJson.firstAvailable]?.available) {
+            if (!currentServer && aniflixJson?.firstAvailable) {
                 const autoServer = getServers().find(s => s.name === aniflixJson.firstAvailable && s.type === 'aniflix');
-                if (autoServer) {
-                    const embedUrl = aniflixJson.results[aniflixJson.firstAvailable].embedUrl;
+                // Double-check: the embedUrl must actually be present in the buffer
+                const embedUrl = _serverBuffer[key]?.[aniflixJson.firstAvailable]?.embedUrl;
+                if (autoServer && embedUrl) {
                     console.log(`[PlayerComponent][Prefetch] ⚡ Auto-switching to ${autoServer.name} from buffer → ${embedUrl}`);
                     autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
                     setSelectedServer(autoServer);
@@ -286,6 +299,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                             isAniflix: true,
                         },
                     });
+                } else {
+                    console.log(`[PlayerComponent][Prefetch] firstAvailable=${aniflixJson.firstAvailable} but embedUrl missing from buffer — skipping auto-switch`);
                 }
             }
         });
@@ -306,7 +321,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                 const autoKey = `${id}:${epNum}:${serverName}`;
                 if (autoSwitchedRef.current === autoKey) {
                     console.log(`[PlayerComponent] fetchSources skipped — auto-switch already handled ${serverName} ep${epNum}`);
-                    autoSwitchedRef.current = null; // clear so manual re-trigger works
+                    // Keep autoSwitchedRef set; it is cleared on ep/anime change
                     return;
                 }
             }
@@ -451,10 +466,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         return;
                     }
 
-                    console.warn(`[PlayerComponent] Prefetch completed but ${serverName} is unavailable. Falling back.`);
-                    setError(true);
-                    setLoading(false);
-                    return;
+                    console.warn(`[PlayerComponent] Prefetch completed but ${serverName} is unavailable. Falling through to Zoro.`);
+                    toast.error(`${serverName} unavailable, trying Zoro...`, { duration: 3000 });
+                    // fall through — do NOT return; Zoro path continues below
                 } catch (e) {
                     console.error(`[PlayerComponent] Failed to await prefetch:`, e);
                 }
