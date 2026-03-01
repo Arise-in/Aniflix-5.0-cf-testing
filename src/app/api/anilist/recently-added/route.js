@@ -1,0 +1,38 @@
+import { NextResponse } from 'next/server';
+import { recentlyAdded } from '@/lib/anilistqueries';
+
+const ANILIST_API = 'https://graphql.anilist.co';
+
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const perPage = Math.min(parseInt(searchParams.get('perPage') || '50', 10), 50);
+
+  try {
+    const res = await fetch(ANILIST_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query: recentlyAdded, variables: { page, perPage } }),
+      next: { revalidate: 1800 },
+    });
+
+    if (!res.ok) {
+      return NextResponse.json({ media: [], pageInfo: null }, { status: 502 });
+    }
+
+    const json = await res.json();
+    const pageData = json?.data?.Page;
+
+    return NextResponse.json(
+      { media: pageData?.media || [], pageInfo: pageData?.pageInfo || null },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+        },
+      }
+    );
+  } catch (err) {
+    console.error('[/api/anilist/recently-added]', err);
+    return NextResponse.json({ media: [], pageInfo: null }, { status: 500 });
+  }
+}

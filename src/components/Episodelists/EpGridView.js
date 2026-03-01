@@ -3,7 +3,7 @@ import React, { useRef, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
+function EpGridView({ data, epdata, defaultProvider, subtype, epnum, hindiEpisodes = [] }) {
   const activeRef = useRef(null)
 
   useEffect(() => {
@@ -20,6 +20,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {epdata.map((episode) => {
         const isActive = episode.number === parseInt(epnum)
+        const isHindi = hindiEpisodes.includes(episode.number);
         const thumb = episode?.img || episode?.image || fallback
         return (
           <Link
@@ -37,6 +38,12 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
                 <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
                   EP {episode.number}
                 </span>
+                {/* Hindi badge */}
+                {isHindi && (
+                  <span className="absolute top-1 left-1 text-[9px] font-bold bg-orange-600 text-white px-1.5 py-0.5 rounded shadow-lg z-10">
+                    HINDI
+                  </span>
+                )}
                 {/* Playing indicator */}
                 {isActive && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/30">

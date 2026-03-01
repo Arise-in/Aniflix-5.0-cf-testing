@@ -128,6 +128,11 @@ function ItemContent({ anime, cardid, landscape }) {
             onMouseLeave={handleMouseLeave}
         >
             <div className={`${styles.cardimgcontainer}`}>
+                {anime.isHindi && (
+                    <div className={styles.hindiBadge}>
+                        Hindi Dub
+                    </div>
+                )}
                 {daysLeft && (
                     <div className={styles.daysLeftBadge}>
                         {daysLeft}

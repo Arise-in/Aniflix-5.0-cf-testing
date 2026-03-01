@@ -67,18 +67,24 @@ async function getHomePage() {
         maxAnizip: 24,
       });
 
-      const data = {
-        herodata,
-        populardata,
-        top100data,
-        seasonaldata,
-        moviesdata,
-        topUpcomingAnimes: topUpcomingAnimes || [],
-        genreStripData: genreStripData || [],
-        hianimeData: {
-          latestEpisodeAnimes: enrichedRecentEpisodes || []
-        }
-      };
+        const sortedEnrichedRecentEpisodes = (enrichedRecentEpisodes || []).sort((a, b) => {
+          if (a.isHindi && !b.isHindi) return -1;
+          if (!a.isHindi && b.isHindi) return 1;
+          return 0;
+        });
+
+        const data = {
+          herodata,
+          populardata,
+          top100data,
+          seasonaldata,
+          moviesdata,
+          topUpcomingAnimes: topUpcomingAnimes || [],
+          genreStripData: genreStripData || [],
+          hianimeData: {
+            latestEpisodeAnimes: sortedEnrichedRecentEpisodes || []
+          }
+        };
       const cacheTime = 60 * 60 * 2;
       const hasRecentEpisodes = Array.isArray(enrichedRecentEpisodes) && enrichedRecentEpisodes.length > 0;
       if (redis && hasRecentEpisodes) {

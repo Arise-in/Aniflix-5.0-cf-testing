@@ -863,8 +863,13 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       <div className="px-4 pt-5 pb-0">
 
         {/* ── Episode title ── */}
-        <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3">
+        <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3 flex items-center gap-2">
           {epTitle || `Episode ${epNum}`}
+          {isHindiSelected && (
+            <span className="text-[10px] bg-orange-600 text-white px-2 py-0.5 rounded font-extrabold uppercase tracking-tighter shadow-lg shadow-orange-900/40 border border-orange-500/50">
+              Hindi Dub
+            </span>
+          )}
         </h2>
 
         {/* ── DESKTOP action row ── */}

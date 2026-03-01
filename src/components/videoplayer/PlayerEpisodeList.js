@@ -11,7 +11,7 @@ import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import Skeleton from "react-loading-skeleton";
 import { useSubtype, useServerConfig } from '@/lib/store';
 import { useStore } from 'zustand';
-import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
+import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName, fetchAniflixEpisodes } from '@/utils/aniflixFetcher';
 import { toast } from 'sonner';
 
 /**
@@ -75,6 +75,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   // Aniflix match
   const [aniflixMatch, setAniflixMatch] = useState(null);
   const [aniflixLoading, setAniflixLoading] = useState(true);
+  const [hindiEpisodes, setHindiEpisodes] = useState([]);
 
   // Language/server UI state
   // langMode: 'sub' | 'dub-english' | 'dub-hindi'
@@ -121,6 +122,30 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     fetchMatch();
     return () => { cancelled = true; };
   }, [id, data]);
+
+  // ── Fetch Hindi episodes ──────────────────────────────────────────────────
+  useEffect(() => {
+    const fetchHindi = async () => {
+      if (!aniflixMatch) {
+        setHindiEpisodes([]);
+        return;
+      }
+      try {
+        const allEps = [];
+        for (const server of aniflixMatch.cname || []) {
+          const folderId = aniflixMatch.servers?.[server];
+          if (!folderId) continue;
+          const eps = await fetchAniflixEpisodes(server, folderId);
+          allEps.push(...eps);
+        }
+        const uniqueEps = Array.from(new Set(allEps.map(e => e.episodeNumber)));
+        setHindiEpisodes(uniqueEps);
+      } catch (e) {
+        console.error('Error fetching Hindi episodes:', e);
+      }
+    };
+    fetchHindi();
+  }, [aniflixMatch]);
 
   // ── Initialise language mode based on subtype store ───────────────────────
   useEffect(() => {
@@ -442,21 +467,22 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                       : filteredEp;
                     return (
                       <>
-                        {eplisttype === 1 && (
-                          <div className="mt-3">
-                            <EpGridView data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
-                          </div>
-                        )}
-                        {eplisttype === 2 && (
-                          <div className="mt-3">
-                            <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
-                          </div>
-                        )}
-                        {eplisttype === 3 && (
-                          <div className={styles.epnumlist}>
-                            <EpNumList data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
-                          </div>
-                        )}
+                          {eplisttype === 1 && (
+                            <div className="mt-3">
+                              <EpGridView data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
+                            </div>
+                          )}
+                          {eplisttype === 2 && (
+                            <div className="mt-3">
+                              <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
+                            </div>
+                          )}
+                          {eplisttype === 3 && (
+                            <div className={styles.epnumlist}>
+                              <EpNumList data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
+                            </div>
+                          )}
+
                       </>
                     );
                   })()}
