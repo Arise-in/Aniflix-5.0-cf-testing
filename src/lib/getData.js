@@ -1,6 +1,17 @@
 "use server"
 import { redis } from "@/lib/rediscache";
-import { getRandomServer, getServers } from "@/utils/serverConfig";
+import { getRandomServer, getServers, getZoroKeys } from "@/utils/serverConfig";
+
+async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 export async function getHomeData() {
     const servers = getServers();
@@ -11,7 +22,7 @@ export async function getHomeData() {
         const url = `${server.url}/api/v2/hianime/home`;
         
         try {
-            const res = await fetch(url, { next: { revalidate: 3600 } });
+            const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } }, 7000);
             if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
             
             const jsonResponse = await res.json();
@@ -27,7 +38,7 @@ export async function getHomeData() {
     // Fallback to default if all configured servers fail
     const defaultServer = getRandomServer();
     try {
-        const res = await fetch(`${defaultServer.url}/api/v2/hianime/home`);
+        const res = await fetchWithTimeout(`${defaultServer.url}/api/v2/hianime/home`, {}, 7000);
         const jsonResponse = await res.json();
         return jsonResponse.data;
     } catch (error) {
@@ -37,44 +48,86 @@ export async function getHomeData() {
 }
 
 export async function getRecentEpisodes() {
-    const url = `${process.env.API_ZORO}/api/v2/hianime/category/recently-updated`;
-    
-    try {
-        const res = await fetch(url);
-        const jsonResponse = await res.json();
+    return getRecentEpisodesByPage(1);
+}
 
-        const { data } = jsonResponse;
-        
-        if (!data || !data.animes) {
-            return [];
+function normalizeBase(url) {
+    if (!url || typeof url !== 'string') return '';
+    return url.trim().replace(/\/+$/, '');
+}
+
+function mapRecentAnimeItem(i) {
+    const subId = i.episodes?.sub;
+    const dubId = i.episodes?.dub;
+    const latestEpId = subId || dubId;
+
+    return {
+        ...i,
+        id: i.id,
+        title: {
+            romaji: i.name,
+            english: i.name
+        },
+        status: i.type,
+        format: i.type,
+        totalEpisodes: (subId > 10000 ? 0 : subId || 0) + (dubId > 10000 ? 0 : dubId || 0),
+        currentEpisode: i.episodes?.sub || i.episodes?.dub || 0,
+        coverImage: i.poster,
+        latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : ''
+    };
+}
+
+export async function getRecentEpisodesByPage(page = 1) {
+    const safePage = Math.max(1, Number(page) || 1);
+    const zoroBases = Array.from(new Set([
+        ...getZoroKeys().map(normalizeBase),
+        normalizeBase(process.env.API_ZORO),
+        normalizeBase(process.env.ZORO_URI),
+        normalizeBase(getRandomServer()?.url),
+    ].filter(Boolean)));
+
+    const recentPath = `/api/v2/hianime/category/recently-updated?page=${safePage}`;
+
+    for (const base of zoroBases) {
+        try {
+            const res = await fetchWithTimeout(
+                `${base}${recentPath}`,
+                { cache: "no-store", next: { revalidate: 0 } },
+                6000
+            );
+            if (!res.ok) continue;
+            const jsonResponse = await res.json();
+            const animes = jsonResponse?.data?.animes;
+            if (Array.isArray(animes) && animes.length > 0) {
+                return animes.map(mapRecentAnimeItem);
+            }
+        } catch (error) {
+            console.error(`Error fetching Recent Episodes page ${safePage} from ${base}:`, error);
+            continue;
         }
-        
-        return data.animes.map((i) => {
-            // In recently-updated, sub/dub often contain the latest episode IDs
-            const subId = i.episodes?.sub;
-            const dubId = i.episodes?.dub;
-            const latestEpId = subId || dubId;
-            
-            return {
-                ...i,
-                id: i.id,
-                title: {
-                    romaji: i.name,
-                    english: i.name
-                },
-                status: i.type,
-                format: i.type,
-                // If the numbers are huge, they are likely IDs, not counts
-                totalEpisodes: (subId > 10000 ? 0 : subId || 0) + (dubId > 10000 ? 0 : dubId || 0),
-                currentEpisode: i.episodes?.sub || i.episodes?.dub || 0,
-                coverImage: i.poster,
-                latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : ''
-            };
-        });
-    } catch (error) {
-        console.error("Error fetching Recent Episodes:", error);
-        return [];
     }
+
+    // Fallback: derive from home endpoint when recently-updated page is unavailable
+    for (const base of zoroBases) {
+        try {
+            const res = await fetchWithTimeout(
+                `${base}/api/v2/hianime/home`,
+                { cache: "no-store", next: { revalidate: 0 } },
+                6000
+            );
+            if (!res.ok) continue;
+            const jsonResponse = await res.json();
+            const fallbackAnimes = jsonResponse?.data?.latestEpisodeAnimes;
+            if (Array.isArray(fallbackAnimes) && fallbackAnimes.length > 0) {
+                return fallbackAnimes.map(mapRecentAnimeItem);
+            }
+        } catch (error) {
+            console.error(`Error fetching home fallback for recent episodes from ${base}:`, error);
+            continue;
+        }
+    }
+
+    return [];
 }
 
 export async function getSchedule(date) {
@@ -86,7 +139,7 @@ export async function getSchedule(date) {
         const url = `${server.url}/api/v2/hianime/schedule?date=${date}`;
         
         try {
-            const res = await fetch(url, { next: { revalidate: 3600 } });
+            const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } }, 7000);
             if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
             
             const jsonResponse = await res.json();

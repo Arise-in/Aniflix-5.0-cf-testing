@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useDraggable } from 'react-use-draggable-scroll';
 import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
 import styles from '@/styles/TopUpcoming.module.css';
+
+const UPCOMING_PAGE_SIZE = 50;
 
 function stripHtml(value = '') {
   return value
@@ -86,14 +88,56 @@ function TopUpcomingSection({ data = [] }) {
   const { events } = useDraggable(containerRef);
   const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(true);
+  const [items, setItems] = useState(data || []);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState((data || []).length >= UPCOMING_PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const handleScroll = () => {
+  useEffect(() => {
+    setItems(data || []);
+    setPage(1);
+    setHasMore((data || []).length >= UPCOMING_PAGE_SIZE);
+  }, [data]);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+
+    const nextPage = page + 1;
+    try {
+      const resp = await fetch(`/api/anilist/upcoming?page=${nextPage}&perPage=${UPCOMING_PAGE_SIZE}`, {
+        cache: 'no-store',
+      });
+      const json = await resp.json();
+      const incoming = Array.isArray(json?.data) ? json.data : [];
+
+      setItems((prev) => {
+        const existing = new Set(prev.map((entry) => entry.id));
+        const deduped = incoming.filter((entry) => !existing.has(entry.id));
+        return [...prev, ...deduped];
+      });
+      setPage(nextPage);
+      if (incoming.length < UPCOMING_PAGE_SIZE) {
+        setHasMore(false);
+      }
+    } catch {
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, page]);
+
+  const handleScroll = useCallback(() => {
     const node = containerRef.current;
     if (!node) return;
     const maxScroll = node.scrollWidth - node.clientWidth;
     setShowLeftFade(node.scrollLeft > 24);
     setShowRightFade(node.scrollLeft < maxScroll - 24);
-  };
+
+    if (hasMore && !loadingMore && node.scrollLeft + node.clientWidth >= node.scrollWidth - 220) {
+      loadMore();
+    }
+  }, [hasMore, loadingMore, loadMore]);
 
   const scrollByAmount = (amount) => {
     const node = containerRef.current;
@@ -103,7 +147,7 @@ function TopUpcomingSection({ data = [] }) {
 
   useEffect(() => {
     handleScroll();
-  }, [data.length]);
+  }, [items.length, handleScroll]);
 
   const getTitle = (anime) =>
     anime?.title?.[animetitle] || anime?.title?.english || anime?.title?.romaji || anime?.title?.userPreferred || 'Untitled';
@@ -127,7 +171,7 @@ function TopUpcomingSection({ data = [] }) {
         <span className={`${styles.rightFade} ${showRightFade ? styles.fadeActive : ''}`} onClick={() => scrollByAmount(560)} />
 
         <div className={styles.carousel} ref={containerRef} onScroll={handleScroll} {...events}>
-          {data.map((anime) => {
+          {items.map((anime) => {
             const cleanDescription = stripHtml(anime?.description || '');
             const displayDescription = cleanDescription.length > 360
               ? `${cleanDescription.slice(0, 360)}...`
@@ -182,7 +226,16 @@ function TopUpcomingSection({ data = [] }) {
             );
           })}
 
-          {!data.length && (
+          {loadingMore && (
+            Array.from({ length: 2 }).map((_, index) => (
+              <div key={`more-${index}`} className={`${styles.card} ${styles.skeletonCard}`}>
+                <div className={styles.skeletonPoster} />
+                <div className={styles.skeletonBody} />
+              </div>
+            ))
+          )}
+
+          {!items.length && (
             Array.from({ length: 3 }).map((_, index) => (
               <div key={index} className={`${styles.card} ${styles.skeletonCard}`}>
                 <div className={styles.skeletonPoster} />

@@ -1,5 +1,5 @@
 "use server"
-import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming } from "./anilistqueries";
+import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds } from "./anilistqueries";
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
     try {
@@ -147,7 +147,7 @@ export const MoviesAnilist = async () => {
     }
 }
 
-export const TopUpcomingAnilist = async () => {
+export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
     const now = new Date();
     const todayFuzzy = Number(
         `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
@@ -163,8 +163,8 @@ export const TopUpcomingAnilist = async () => {
             body: JSON.stringify({
                 query: topUpcoming,
                 variables: {
-                    page: 1,
-                    perPage: 15,
+                    page,
+                    perPage,
                     today: todayFuzzy,
                 },
             }),
@@ -175,6 +175,33 @@ export const TopUpcomingAnilist = async () => {
         return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching top upcoming from AniList:', error);
+        return [];
+    }
+}
+
+export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
+    if (!ids || !Array.isArray(ids) || ids.length === 0) return [];
+
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: recentEpisodeExtrasByIds,
+                variables: {
+                    ids,
+                },
+            }),
+            next: { revalidate: 60 * 60 * 4 },
+        });
+
+        const data = await response.json();
+        return data?.data?.Page?.media || [];
+    } catch (error) {
+        console.error('Error fetching recent episode extras from AniList:', error);
         return [];
     }
 }

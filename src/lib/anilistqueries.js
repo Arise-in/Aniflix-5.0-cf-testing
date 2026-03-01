@@ -1036,3 +1036,36 @@ query($perPage: Int, $page: Int, $today: FuzzyDateInt) {
   }
 }
 `
+
+export const recentEpisodeExtrasByIds = `
+query($ids: [Int]) {
+  Page(page: 1, perPage: 50) {
+    media(id_in: $ids, type: ANIME) {
+      id
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      coverImage {
+        large
+        extraLarge
+        color
+      }
+      bannerImage
+      trailer {
+        id
+        site
+        thumbnail
+      }
+      characters(page: 1, perPage: 1, sort: [ROLE, RELEVANCE]) {
+        nodes {
+          image {
+            large
+          }
+        }
+      }
+    }
+  }
+}
+`

@@ -1,136 +1,734 @@
 "use client";
-import React, { useEffect, useRef, useState } from 'react';
-import styles from '../../styles/Animecard.module.css';
-import { useDraggable } from 'react-use-draggable-scroll';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import ItemContent from '../CardComponent/ItemContent';
-import { getRecentEpisodes } from '@/lib/getData';
+import Image from 'next/image';
+import { useStore } from 'zustand';
+import { useTitle } from '@/lib/store';
 import SectionHeading from './SectionHeading';
+import styles from '../../styles/RecentEpisodes.module.css';
+
+let youtubeApiPromise;
+const RECENT_PAGE_SIZE = 40;
+const LOAD_RETRY_ATTEMPTS = 3;
+const RETRY_BACKOFF_MS = 450;
+const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
+const YT_MAIN_HOST = 'https://www.youtube.com';
+const trailerResumeTimes = new Map();
+
+function loadYouTubeApi() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+
+  if (!youtubeApiPromise) {
+    youtubeApiPromise = new Promise((resolve) => {
+      const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+
+      if (!existing) {
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+
+      const previousReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof previousReady === 'function') previousReady();
+        resolve(window.YT);
+      };
+
+      const checkReady = () => {
+        if (window.YT && window.YT.Player) {
+          resolve(window.YT);
+          return true;
+        }
+        return false;
+      };
+
+      if (!checkReady()) {
+        const timer = setInterval(() => {
+          if (checkReady()) clearInterval(timer);
+        }, 120);
+      }
+    });
+  }
+
+  return youtubeApiPromise;
+}
+
+function getRelativeTimeFromItem(item) {
+  const candidates = [
+    item?.updatedAt,
+    item?.airedAt,
+    item?.releaseDate,
+    item?.time,
+    item?.date,
+    item?.lastAired,
+    item?.createdAt,
+  ];
+
+  let target = null;
+  for (const value of candidates) {
+    if (value === null || value === undefined) continue;
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      target = value < 1e12 ? value * 1000 : value;
+      break;
+    }
+
+    if (typeof value === 'string') {
+      const parsed = Date.parse(value);
+      if (!Number.isNaN(parsed)) {
+        target = parsed;
+        break;
+      }
+      if (/^\d+$/.test(value)) {
+        const numeric = Number(value);
+        target = numeric < 1e12 ? numeric * 1000 : numeric;
+        break;
+      }
+    }
+  }
+
+  if (!target) return 'Updated recently';
+
+  const diffMs = Math.max(0, Date.now() - target);
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+
+  const years = Math.floor(months / 12);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
+}
+
+function parseEpisode(item) {
+  const ep = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub;
+  if (ep === null || ep === undefined || ep === '') return '?';
+  return ep;
+}
+
+function TrailerPreview({ trailerId, poster, title, isActive }) {
+  const mountRef = useRef(null);
+  const playerRef = useRef(null);
+  const progressTimerRef = useRef(null);
+  const progressTrackRef = useRef(null);
+
+  const [isReady, setIsReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [playerHost, setPlayerHost] = useState(YT_NOCOOKIE_HOST);
+  const [showVideo, setShowVideo] = useState(false);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+
+  const stopProgressTimer = useCallback(() => {
+    if (progressTimerRef.current) {
+      clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    setPlayerHost(YT_NOCOOKIE_HOST);
+    setShowVideo(false);
+    setIsScrubbing(false);
+  }, [trailerId]);
+
+  useEffect(() => {
+    return () => {
+      stopProgressTimer();
+      if (playerRef.current && typeof playerRef.current.destroy === 'function') {
+        playerRef.current.destroy();
+      }
+      playerRef.current = null;
+    };
+  }, [stopProgressTimer]);
+
+  useEffect(() => {
+    if (!isActive || !trailerId || !mountRef.current) return;
+
+    let mounted = true;
+
+    const init = async () => {
+      const YT = await loadYouTubeApi();
+      if (!mounted || !YT || !mountRef.current) return;
+      const origin = window.location.origin;
+      const widgetReferrer = window.location.href;
+
+      if (!playerRef.current) {
+        playerRef.current = new YT.Player(mountRef.current, {
+          host: playerHost,
+          videoId: trailerId,
+          playerVars: {
+            autoplay: 1,
+            controls: 0,
+            fs: 0,
+            disablekb: 1,
+            vq: 'hd720',
+            rel: 0,
+            modestbranding: 1,
+            iv_load_policy: 3,
+            cc_load_policy: 0,
+            playsinline: 1,
+            mute: 1,
+            origin,
+            widget_referrer: widgetReferrer,
+          },
+          events: {
+            onReady: (event) => {
+              setIsReady(true);
+              try {
+                event.target.setPlaybackQuality?.('hd720');
+                event.target.mute();
+                const resumeAt = Number(trailerResumeTimes.get(trailerId) || 0);
+                if (resumeAt > 0.75) {
+                  event.target.seekTo(resumeAt, true);
+                }
+                event.target.playVideo();
+                setShowVideo(true);
+              } catch {}
+            },
+            onStateChange: (event) => {
+              if (!window.YT) return;
+              if (event.data === window.YT.PlayerState.PLAYING) {
+                setIsPlaying(true);
+                setShowVideo(true);
+              }
+              if (event.data === window.YT.PlayerState.BUFFERING) {
+                setShowVideo(true);
+              }
+              if (event.data === window.YT.PlayerState.PAUSED) {
+                setIsPlaying(false);
+                setShowVideo(true);
+              }
+              if (event.data === window.YT.PlayerState.ENDED) {
+                setIsPlaying(false);
+                setShowVideo(false);
+                setProgress(0);
+                trailerResumeTimes.delete(trailerId);
+              }
+            },
+            onError: (event) => {
+              if (event?.data === 153 && playerHost === YT_NOCOOKIE_HOST) {
+                try {
+                  playerRef.current?.destroy?.();
+                } catch {}
+                playerRef.current = null;
+                setIsReady(false);
+                setIsPlaying(false);
+                setShowVideo(false);
+                setPlayerHost(YT_MAIN_HOST);
+              }
+            },
+          },
+        });
+      } else {
+        try {
+          playerRef.current.loadVideoById(trailerId);
+          const resumeAt = Number(trailerResumeTimes.get(trailerId) || 0);
+          if (resumeAt > 0.75) {
+            playerRef.current.seekTo(resumeAt, true);
+          }
+          playerRef.current.playVideo();
+          setShowVideo(true);
+        } catch {}
+      }
+    };
+
+    init();
+
+    return () => {
+      mounted = false;
+    };
+  }, [isActive, trailerId, playerHost]);
+
+  useEffect(() => {
+    if (!playerRef.current || !isReady) return;
+    try {
+      if (isMuted) playerRef.current.mute();
+      else playerRef.current.unMute();
+    } catch {}
+  }, [isMuted, isReady]);
+
+  useEffect(() => {
+    if (!isActive && playerRef.current) {
+      let currentTime = 0;
+      try {
+        currentTime = playerRef.current.getCurrentTime?.() || 0;
+      } catch {}
+      if (trailerId && currentTime > 0.75) {
+        trailerResumeTimes.set(trailerId, currentTime);
+      }
+      try {
+        playerRef.current.stopVideo?.();
+        playerRef.current.destroy?.();
+      } catch {}
+      playerRef.current = null;
+      setIsReady(false);
+      setIsPlaying(false);
+      setShowVideo(false);
+      setProgress(0);
+      stopProgressTimer();
+    }
+  }, [isActive, stopProgressTimer, trailerId]);
+
+  useEffect(() => {
+    if (!isActive || !isPlaying || !playerRef.current || isScrubbing) {
+      stopProgressTimer();
+      return;
+    }
+
+    progressTimerRef.current = setInterval(() => {
+      try {
+        const duration = playerRef.current.getDuration?.() || 0;
+        const current = playerRef.current.getCurrentTime?.() || 0;
+        if (duration > 0) {
+          setProgress(Math.min(100, Math.max(0, (current / duration) * 100)));
+        }
+      } catch {}
+    }, 180);
+
+    return () => stopProgressTimer();
+  }, [isActive, isPlaying, stopProgressTimer, isScrubbing]);
+
+  const seekToProgressRatio = useCallback((ratio) => {
+    if (!playerRef.current) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+
+    try {
+      const duration = playerRef.current.getDuration?.() || 0;
+      if (!duration) return;
+      const target = duration * clamped;
+      playerRef.current.seekTo(target, true);
+      setProgress(clamped * 100);
+      if (trailerId) {
+        trailerResumeTimes.set(trailerId, target);
+      }
+    } catch {}
+  }, [trailerId]);
+
+  const seekFromClientX = useCallback((clientX) => {
+    if (!progressTrackRef.current) return;
+    const rect = progressTrackRef.current.getBoundingClientRect();
+    const ratio = (clientX - rect.left) / rect.width;
+    seekToProgressRatio(ratio);
+  }, [seekToProgressRatio]);
+
+  const onTrackPointerDown = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsScrubbing(true);
+    seekFromClientX(e.clientX);
+  };
+
+  useEffect(() => {
+    if (!isScrubbing) return;
+
+    const onMove = (e) => {
+      seekFromClientX(e.clientX);
+    };
+
+    const onUp = (e) => {
+      seekFromClientX(e.clientX);
+      setIsScrubbing(false);
+      try {
+        if (playerRef.current && isActive && isPlaying) {
+          playerRef.current.playVideo();
+        }
+      } catch {}
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [isActive, isPlaying, isScrubbing, seekFromClientX]);
+
+  const togglePlay = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!playerRef.current) return;
+
+    try {
+      if (isPlaying) {
+        playerRef.current.pauseVideo();
+        setIsPlaying(false);
+        setShowVideo(true);
+      } else {
+        playerRef.current.playVideo();
+        setIsPlaying(true);
+        setShowVideo(true);
+      }
+    } catch {}
+  };
+
+  const toggleMute = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsMuted((v) => !v);
+  };
+
+  return (
+    <div className={styles.mediaWrap}>
+      <Image
+        src={poster || '/default-banner.svg'}
+        alt={title}
+        width={420}
+        height={236}
+        className={styles.poster}
+      />
+
+      {trailerId && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && (showVideo || isReady) ? styles.trailerVisible : ''}`} />}
+
+      {trailerId && isActive && showVideo && (
+        <>
+          <span className={styles.brandingMaskTop} />
+          <span className={styles.brandingMaskBottom} />
+        </>
+      )}
+
+      {trailerId && isActive && (
+        <>
+          <button className={styles.controlLeft} onClick={togglePlay} aria-label={isPlaying ? 'Pause preview' : 'Play preview'}>
+            {isPlaying ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 5v14M14 5v14" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            )}
+          </button>
+
+          <button className={styles.controlRight} onClick={toggleMute} aria-label={isMuted ? 'Unmute preview' : 'Mute preview'}>
+            {isMuted ? (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="m23 9-6 6" /><path d="m17 9 6 6" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+            )}
+          </button>
+
+          <div
+            ref={progressTrackRef}
+            className={styles.progressTrack}
+            role="slider"
+            tabIndex={0}
+            aria-label="Seek trailer"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress)}
+            onPointerDown={onTrackPointerDown}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                seekToProgressRatio((progress + 2) / 100);
+              }
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                seekToProgressRatio((progress - 2) / 100);
+              }
+            }}
+          >
+            <span className={styles.progressFill} style={{ width: `${progress}%` }} />
+            <span className={styles.progressThumb} style={{ left: `${progress}%` }} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 function RecentEpisodes({ cardid, data: propData }) {
-    const containerRef = useRef();
-    const { events } = useDraggable(containerRef);
-    const [isLeftArrowActive, setIsLeftArrowActive] = useState(false);
-    const [isRightArrowActive, setIsRightArrowActive] = useState(false);
-    const [data, setData] = useState([]);
+  const animetitle = useStore(useTitle, (state) => state.animetitle);
+  const [items, setItems] = useState([]);
+  const [activePreviewId, setActivePreviewId] = useState(null);
+  const [nextPage, setNextPage] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
-    useEffect(() => {
-        if (propData) {
-            setData(propData);
-        } else {
-            const getRecent = async () => {
-                const response = await getRecentEpisodes();
-                setData(response);
-            };
-            getRecent();
-        }
-    }, [propData]);
+  const holdTimerRef = useRef(null);
+  const hoverTimerRef = useRef(null);
+  const longPressedIdRef = useRef(null);
+  const loadMoreRef = useRef(null);
 
-    function handleScroll() {
-        const container = containerRef.current;
-        const scrollPosition = container.scrollLeft;
-        const maxScroll = container.scrollWidth - container.clientWidth;
+  const dedupeEpisodes = useCallback((list = []) => {
+    const seen = new Set();
+    const result = [];
+    for (const entry of list) {
+      const key = `${entry?.id}-${entry?.currentEpisode || entry?.episodes?.sub || entry?.episodes?.dub || ''}`;
+      if (!entry?.id || seen.has(key)) continue;
+      seen.add(key);
+      result.push(entry);
+    }
+    return result;
+  }, []);
 
-        setIsLeftArrowActive(scrollPosition > 30);
-        setIsRightArrowActive(scrollPosition < maxScroll - 30);
+  useEffect(() => {
+    const seeded = dedupeEpisodes(Array.isArray(propData) ? propData : []);
+    setItems(seeded);
+    setLoadError('');
+
+    if (seeded.length === 0) {
+      setNextPage(1);
+      setHasMore(true);
+      return;
     }
 
-    const smoothScroll = (amount) => {
-        const container = containerRef.current;
-        const cont = document.getElementById(cardid);
+    // Estimate next page from currently seeded content (page size is 40 on source API).
+    const estimatedLoadedPages = Math.max(1, Math.ceil(seeded.length / RECENT_PAGE_SIZE));
+    setNextPage(estimatedLoadedPages + 1);
+    setHasMore(true);
+  }, [propData, dedupeEpisodes]);
 
-        if (cont && container) {
-            cont.classList.add('scroll-smooth');
-            container.scrollLeft += amount;
-
-            setTimeout(() => {
-                cont.classList.remove('scroll-smooth');
-            }, 300);
-        }
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     };
+  }, []);
 
-    function scrollLeft() {
-        smoothScroll(-500);
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    setLoadError('');
+
+    try {
+      let incoming = null;
+
+      for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
+        try {
+          const resp = await fetch(`/api/recently-updated?page=${nextPage}`, { cache: 'no-store' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+          const json = await resp.json();
+          if (!json?.success) throw new Error('Request failed');
+          incoming = Array.isArray(json?.data) ? json.data : [];
+          break;
+        } catch {
+          if (attempt === LOAD_RETRY_ATTEMPTS) {
+            incoming = null;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS * attempt));
+        }
+      }
+
+      if (incoming === null) {
+        setLoadError('Failed to load recently updated anime.');
+        setHasMore(false);
+        return;
+      }
+
+      if (!incoming.length) {
+        setHasMore(false);
+        return;
+      }
+
+      setItems((prev) => dedupeEpisodes([...prev, ...incoming]));
+      setNextPage((p) => p + 1);
+      if (incoming.length < RECENT_PAGE_SIZE) {
+        setHasMore(false);
+      }
+    } catch {
+      setLoadError('Failed to load recently updated anime.');
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
     }
+  }, [dedupeEpisodes, hasMore, loadingMore, nextPage]);
 
-    function scrollRight() {
-        smoothScroll(500);
+  useEffect(() => {
+    if (items.length === 0 && !loadingMore && hasMore && !loadError) {
+      loadMore();
     }
+  }, [items.length, loadingMore, hasMore, loadMore, loadError]);
 
-    const getAnimeId = (item) => {
-        return item.anilistId || item.id;
-    };
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !hasMore) return;
 
-    return (
-        <div className={styles.animecard}>
-            <SectionHeading title={cardid} />
-            <div className={styles.animeitems}>
-                <span className={`${styles.leftarrow} ${isLeftArrowActive ? styles.active : styles.notactive}`}>
-                    <svg onClick={scrollLeft} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m15 18-6-6 6-6"></path></svg>
-                </span>
-                <span className={`${styles.rightarrow} ${isRightArrowActive ? styles.active : styles.notactive}`}>
-                    <svg onClick={scrollRight} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m9 18 6-6-6-6"></path></svg>
-                </span>
-                <div className={`${styles.cardcontainer} ${cardid === "Recently Updated" ? styles.recentlyUpdatedGrid : ""}`} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
-                    {data && data?.map((item) => {
-                        const animeId = getAnimeId(item);
-                        const anime = {
-                            id: animeId,
-                            coverImage: item?.poster || item?.coverImage || '',
-                            bannerImage: item?.banner || '',
-                            title: {
-                                romaji: item.name || item.title?.romaji || '',
-                                english: item.name || item.title?.english || ''
-                            },
-                            status: item.type || item.status || '',
-                            format: item.type || item.format || '',
-                            latestEpisode: item?.latestEpisode || '',
-                            totalEpisodes: (item?.episodes?.sub > 10000 ? 0 : item?.episodes?.sub || 0) + (item?.episodes?.dub > 10000 ? 0 : item?.episodes?.dub || 0) || item?.totalEpisodes || '',
-                            currentEpisode: item?.episodes?.sub || item?.episodes?.dub || item?.currentEpisode || '',
-                            genres: item.genres || []
-                        };
-                        
-                        // Robust latestEpisode detection
-                        let latestEpisode = item?.latestEpisode || '';
-                        if (!latestEpisode && item?.id && (item?.episodes?.sub || item?.episodes?.dub)) {
-                            const epId = item.episodes.sub || item.episodes.dub;
-                            // If it looks like an ID (large number), construct the epid
-                            if (typeof epId === 'number' && epId > 10000) {
-                                latestEpisode = `${item.id}?ep=${epId}`;
-                            } else if (typeof epId === 'string' && epId.includes('?ep=')) {
-                                latestEpisode = epId;
-                            }
-                        }
-
-                        const isLandscape = cardid === "Recently Updated";
-                        const watchUrl = `/anime/watch/${animeId}/${anime?.currentEpisode}?host=ZORO&type=sub`;
-
-                        return (
-                            latestEpisode !== '' ? (
-                                <Link href={watchUrl} key={item.id}>
-                                    <ItemContent anime={anime} cardid={cardid} landscape={isLandscape} />
-                                </Link>
-                            ) : (
-                                <Link href={`/anime/info/${animeId}`} key={item.id}>
-                                    <ItemContent anime={anime} cardid={cardid} landscape={isLandscape} />
-                                </Link>
-                            )
-                        );
-                    })}
-                    {!data?.length && (
-                        Array.from({ length: 15 }, (_, index) => (
-                            <div key={index} className={`${styles.carditem} ${styles.loading} ${cardid === "Recently Updated" ? "!w-[240px] !h-[135px]" : ""}`}>
-                                <div
-                                    className={`${styles.cardimgcontainer} ${styles.pulse} h-full`}
-                                    style={{ animationDelay: `${(index + 2) * 0.3}s` }}
-                                ></div>
-                            </div>
-                        ))
-                    )}
-                </div>
-            </div>
-        </div>
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMore();
+        }
+      },
+      { root: null, rootMargin: '420px 0px', threshold: 0.01 }
     );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore]);
+
+  const preparedItems = useMemo(() => {
+    return (items || []).map((item) => {
+      const animeId = item?.anilistId || item?.id;
+      const currentEpisode = parseEpisode(item);
+      const watchUrl = `/anime/watch/${animeId}/${currentEpisode}?host=ZORO&type=sub`;
+      const trailer = item?.trailer || item?.anilistExtra?.trailer || null;
+      const trailerId = trailer?.site?.toLowerCase() === 'youtube' ? trailer.id : null;
+
+      return {
+        ...item,
+        animeId,
+        watchUrl,
+        currentEpisode,
+        trailerId,
+        relativeTime: getRelativeTimeFromItem(item),
+        displayTitle:
+          item?.anilistExtra?.title?.[animetitle] ||
+          item?.title?.[animetitle] ||
+          item?.title?.english ||
+          item?.title?.romaji ||
+          item?.name ||
+          'Untitled',
+        avatar:
+          item?.characterAvatar ||
+          item?.anilistExtra?.characters?.nodes?.[0]?.image?.large ||
+          item?.coverImage ||
+          item?.poster ||
+          '/default-avatar.svg',
+        poster: item?.bannerImage || item?.poster || item?.coverImage || '/default-banner.svg',
+        tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
+      };
+    });
+  }, [items, animetitle]);
+
+  const startHoldPreview = (id) => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => {
+      longPressedIdRef.current = id;
+      setActivePreviewId(id);
+    }, 380);
+  };
+
+  const clearHold = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (longPressedIdRef.current) {
+      setActivePreviewId(null);
+    }
+    longPressedIdRef.current = null;
+  };
+
+  const startHoverPreview = (id) => {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = setTimeout(() => {
+      setActivePreviewId(id);
+    }, 240);
+  };
+
+  const clearHoverPreview = (id) => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setActivePreviewId((prev) => (prev === id ? null : prev));
+  };
+
+  const handleTileClick = (e, id) => {
+    if (longPressedIdRef.current === id) {
+      e.preventDefault();
+      e.stopPropagation();
+      longPressedIdRef.current = null;
+      return;
+    }
+  };
+
+  return (
+    <section className={styles.section}>
+      <SectionHeading title={cardid} />
+
+      <div className={styles.grid}>
+        {preparedItems.map((item) => (
+          <Link
+            href={item.watchUrl}
+            key={`${item.id}-${item.currentEpisode}`}
+            className={styles.tile}
+            onMouseEnter={() => startHoverPreview(item.id)}
+            onMouseLeave={() => clearHoverPreview(item.id)}
+            onTouchStart={() => startHoldPreview(item.id)}
+            onTouchEnd={clearHold}
+            onTouchCancel={clearHold}
+            onClick={(e) => handleTileClick(e, item.id)}
+            style={{ '--tile-tint': item.tint }}
+          >
+            <div className={styles.mediaBox}>
+              <TrailerPreview
+                trailerId={item.trailerId}
+                poster={item.poster}
+                title={item.displayTitle}
+                isActive={activePreviewId === item.id}
+              />
+
+              <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
+            </div>
+
+            <div className={styles.metaRow}>
+              <span className={styles.avatarRing}>
+                <Image src={item.avatar} alt="Character" width={40} height={40} className={styles.avatar} />
+              </span>
+
+              <div className={styles.infoCol}>
+                <p className={styles.episodeLine}>Episode {item.currentEpisode}</p>
+                <p className={styles.titleLine}>{item.displayTitle}</p>
+                <p className={styles.timeLine}>{item.relativeTime}</p>
+              </div>
+            </div>
+          </Link>
+        ))}
+
+        {!preparedItems.length && !loadError &&
+          Array.from({ length: 8 }).map((_, index) => (
+            <div key={index} className={`${styles.tile} ${styles.skeletonTile}`}>
+              <div className={styles.skeletonPoster} />
+              <div className={styles.skeletonMeta} />
+            </div>
+          ))}
+
+        {loadingMore && preparedItems.length > 0 &&
+          Array.from({ length: 4 }).map((_, index) => (
+            <div key={`loading-more-${index}`} className={`${styles.tile} ${styles.skeletonTile}`}>
+              <div className={styles.skeletonPoster} />
+              <div className={styles.skeletonMeta} />
+            </div>
+          ))}
+      </div>
+
+      {!preparedItems.length && loadError && (
+        <div className={styles.errorState}>
+          <p className={styles.errorText}>{loadError}</p>
+          <button
+            type="button"
+            className={styles.retryButton}
+            onClick={() => {
+              setLoadError('');
+              setHasMore(true);
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      <div ref={loadMoreRef} className={styles.loadSentinel} />
+    </section>
+  );
 }
 
 export default RecentEpisodes;
