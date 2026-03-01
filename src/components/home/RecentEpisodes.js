@@ -9,14 +9,12 @@ import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
 
 let youtubeApiPromise;
-let youtubeEmbedReachabilityPromise;
 const RECENT_PAGE_SIZE = 40;
 const LOAD_RETRY_ATTEMPTS = 3;
 const RETRY_BACKOFF_MS = 450;
 const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 const YT_MAIN_HOST = 'https://www.youtube.com';
 const YT_API_TIMEOUT_MS = 6000;
-const YT_EMBED_PROBE_TIMEOUT_MS = 2200;
 const trailerResumeTimes = new Map();
 
 function getPreferredYouTubeHost() {
@@ -83,45 +81,6 @@ function loadYouTubeApi() {
   }
 
   return youtubeApiPromise;
-}
-
-function probeYouTubeHost(host) {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined') {
-      resolve(false);
-      return;
-    }
-
-    const img = new Image();
-    let settled = false;
-
-    const done = (ok) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      img.onload = null;
-      img.onerror = null;
-      resolve(ok);
-    };
-
-    const timer = setTimeout(() => done(false), YT_EMBED_PROBE_TIMEOUT_MS);
-    img.onload = () => done(true);
-    img.onerror = () => done(false);
-    img.src = `${host}/generate_204?embed_probe=${Date.now()}`;
-  });
-}
-
-function canUseYouTubeEmbed() {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-
-  if (!youtubeEmbedReachabilityPromise) {
-    youtubeEmbedReachabilityPromise = Promise.all([
-      probeYouTubeHost(YT_NOCOOKIE_HOST),
-      probeYouTubeHost(YT_MAIN_HOST),
-    ]).then((result) => result.some(Boolean)).catch(() => false);
-  }
-
-  return youtubeEmbedReachabilityPromise;
 }
 
 function resolveCandidateTimestamp(value) {
@@ -256,7 +215,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const [playerHost, setPlayerHost] = useState(getPreferredYouTubeHost);
   const [showVideo, setShowVideo] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
-  const [playerUnavailable, setPlayerUnavailable] = useState(false);
+  const [fallbackMode, setFallbackMode] = useState(false);
 
   const stopProgressTimer = useCallback(() => {
     if (progressTimerRef.current) {
@@ -272,7 +231,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
     setProgress(0);
     setIsPlaying(false);
     setIsReady(false);
-    setPlayerUnavailable(false);
+    setFallbackMode(false);
   }, [trailerId]);
 
   useEffect(() => {
@@ -286,20 +245,19 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   }, [stopProgressTimer]);
 
   useEffect(() => {
-    if (!isActive || !trailerId || !mountRef.current || playerUnavailable) return;
+    if (!isActive || !trailerId || !mountRef.current || fallbackMode) return;
 
     let mounted = true;
+    let hasReady = false;
+    let readyTimeout = null;
 
     const init = async () => {
-      const canEmbed = await canUseYouTubeEmbed();
-      if (!mounted || !canEmbed) {
-        if (mounted) setPlayerUnavailable(true);
-        return;
-      }
-
       const YT = await loadYouTubeApi();
       if (!mounted || !YT || !mountRef.current) {
-        if (mounted) setPlayerUnavailable(true);
+        if (mounted) {
+          setFallbackMode(true);
+          setShowVideo(true);
+        }
         return;
       }
 
@@ -307,6 +265,18 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       const widgetReferrer = window.location.href;
 
       if (!playerRef.current) {
+        readyTimeout = setTimeout(() => {
+          if (!mounted || hasReady) return;
+          try {
+            playerRef.current?.destroy?.();
+          } catch {}
+          playerRef.current = null;
+          setIsReady(false);
+          setIsPlaying(false);
+          setFallbackMode(true);
+          setShowVideo(true);
+        }, 4500);
+
         playerRef.current = new YT.Player(mountRef.current, {
           host: playerHost,
           videoId: trailerId,
@@ -327,6 +297,11 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
           },
           events: {
             onReady: (event) => {
+              hasReady = true;
+              if (readyTimeout) {
+                clearTimeout(readyTimeout);
+                readyTimeout = null;
+              }
               setIsReady(true);
               try {
                 event.target.setPlaybackQuality?.('hd720');
@@ -382,8 +357,8 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
               playerRef.current = null;
               setIsReady(false);
               setIsPlaying(false);
-              setShowVideo(false);
-              setPlayerUnavailable(true);
+              setShowVideo(true);
+              setFallbackMode(true);
             },
           },
         });
@@ -395,7 +370,10 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
             playerRef.current.seekTo(resumeAt, true);
           }
           playerRef.current.playVideo();
-        } catch {}
+        } catch {
+          setFallbackMode(true);
+          setShowVideo(true);
+        }
       }
     };
 
@@ -403,8 +381,11 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
 
     return () => {
       mounted = false;
+      if (readyTimeout) {
+        clearTimeout(readyTimeout);
+      }
     };
-  }, [isActive, trailerId, playerHost, playerUnavailable]);
+  }, [isActive, trailerId, playerHost, fallbackMode]);
 
   useEffect(() => {
     if (!playerRef.current || !isReady) return;
@@ -534,6 +515,17 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
     setIsMuted((v) => !v);
   };
 
+  const openYoutubeTrailer = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!trailerId) return;
+    window.open(`https://www.youtube.com/watch?v=${trailerId}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const fallbackSrc = trailerId
+    ? `${YT_MAIN_HOST}/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&playsinline=1&controls=1&rel=0&modestbranding=1&iv_load_policy=3`
+    : '';
+
   return (
     <div className={styles.mediaWrap}>
       <Image
@@ -544,16 +536,28 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         className={`${styles.poster} ${isActive && showVideo ? styles.posterHidden : ''}`}
       />
 
-      {trailerId && !playerUnavailable && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && showVideo ? styles.trailerVisible : ''}`} />}
+      {trailerId && !fallbackMode && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && showVideo ? styles.trailerVisible : ''}`} />}
 
-      {trailerId && isActive && !playerUnavailable && showVideo && (
+      {trailerId && fallbackMode && isActive && (
+        <div className={`${styles.trailerLayer} ${styles.trailerVisible} ${styles.fallbackEmbedLayer}`}>
+          <iframe
+            src={fallbackSrc}
+            title={`${title} trailer`}
+            loading="lazy"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+          />
+        </div>
+      )}
+
+      {trailerId && isActive && !fallbackMode && showVideo && (
         <>
           <span className={styles.brandingMaskTop} />
           <span className={styles.brandingMaskBottom} />
         </>
       )}
 
-      {trailerId && isActive && !playerUnavailable && (
+      {trailerId && isActive && !fallbackMode && (
         <>
           <button className={styles.controlLeft} onClick={togglePlay} aria-label={isPlaying ? 'Pause preview' : 'Play preview'}>
             {isPlaying ? (
@@ -600,6 +604,17 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
             <span className={styles.progressThumb} style={{ left: `${progress}%` }} />
           </div>
         </>
+      )}
+
+      {trailerId && isActive && fallbackMode && (
+        <button
+          type="button"
+          className={styles.openYoutubeButton}
+          onClick={openYoutubeTrailer}
+          aria-label="Open trailer on YouTube"
+        >
+          Open on YouTube
+        </button>
       )}
     </div>
   );
