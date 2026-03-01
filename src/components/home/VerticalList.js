@@ -42,14 +42,17 @@ const VerticalList = ({ data, id, mobiledata }) => {
   };
 
   const currentData = isSeasonal ? data : mobiledata;
+  const mobileTitle = isSeasonal ? id : 'Seasonal Anime';
 
   return (
     <div className={styles.verticalcard} style={{ display: id === "Seasonal Anime" && maxWidth < 1024 ? 'none' : 'flex' }}>
-      <SectionHeading title={id} />
+      <div className={styles.desktopHeading}>
+        <SectionHeading title={id} />
+      </div>
       <div className={styles.mobiletop}>
-        <SectionHeading title="Top Anime" />
+        <SectionHeading title={mobileTitle} />
         <button onClick={handleButtonClick} className={styles.mobilebtn}>
-          {isSeasonal ? 'All Time' : 'Seasonal'}
+          {isSeasonal ? 'Seasonal' : 'All Time'}
         </button>
       </div>
       {currentData?.map((anime, index) => (

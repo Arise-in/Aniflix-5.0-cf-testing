@@ -980,3 +980,59 @@ query($perPage: Int, $page: Int) {
         }
     }
 }`
+
+export const topUpcoming = `
+query($perPage: Int, $page: Int, $today: FuzzyDateInt) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      total
+      perPage
+      currentPage
+      lastPage
+      hasNextPage
+    }
+    media(
+      type: ANIME
+      status_in: [NOT_YET_RELEASED, RELEASING]
+      sort: [POPULARITY_DESC]
+      startDate_greater: $today
+    ) {
+      id
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      coverImage {
+        large
+        extraLarge
+        color
+      }
+      bannerImage
+      description
+      episodes
+      status
+      format
+      genres
+      source
+      season
+      seasonYear
+      startDate {
+        year
+        month
+        day
+      }
+      nextAiringEpisode {
+        airingAt
+        timeUntilAiring
+        episode
+      }
+      studios(isMain: true) {
+        nodes {
+          name
+        }
+      }
+    }
+  }
+}
+`

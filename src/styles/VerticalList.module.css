@@ -6,6 +6,10 @@
   margin: 0;
 }
 
+.desktopHeading {
+  display: block;
+}
+
 .mobiletop {
   align-items: center;
   justify-content: space-between;
@@ -160,6 +164,10 @@
   .tophead {
     margin: 8px 12px 0 12px;
     font-size: 21px;
+    display: none;
+  }
+
+  .desktopHeading {
     display: none;
   }
 

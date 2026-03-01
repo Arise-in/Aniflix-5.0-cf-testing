@@ -5,6 +5,7 @@ import { useDraggable } from 'react-use-draggable-scroll';
 import Link from 'next/link';
 import ItemContent from './ItemContent';
 import SectionHeading from '../home/SectionHeading';
+import UpcomingCard from './UpcomingCard';
 
 function Animecards({ data, cardid, show=true }) {
   const containerRef = useRef();
@@ -57,7 +58,13 @@ function Animecards({ data, cardid, show=true }) {
           <svg onClick={scrollRight} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m9 18 6-6-6-6"></path></svg>
         </span>
           <div className={styles.cardcontainer} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
-            {cardid === 'Recent Episodes' ? (
+            {cardid === 'upcoming' ? (
+              data?.map((item) => (
+                <Link href={`/anime/info/${item.id}`} key={item.id}>
+                  <UpcomingCard anime={item} />
+                </Link>
+              ))
+            ) : cardid === 'Recent Episodes' ? (
               data?.map((item) => {
                 const anime = {
                   id: item.id || '',
@@ -67,7 +74,13 @@ function Animecards({ data, cardid, show=true }) {
                   format: item.format || '',
                   episodes: item?.episodes || '',
                   totalEpisodes: item?.totalEpisodes || '',
-                  currentEpisode: item?.currentEpisode || ''
+                  currentEpisode: item?.currentEpisode || '',
+                  bannerImage: item.bannerImage || '',
+                  description: item.description || '',
+                  genres: item.genres || [],
+                  seasonYear: item.seasonYear || '',
+                  averageScore: item.averageScore || '',
+                  trailer: item.trailer || null,
                 };
                   return (
                     <Link href={`/anime/watch/${anime.id}/${item?.currentEpisode}?host=zoro&type=sub`} key={anime.id}>
@@ -86,7 +99,13 @@ function Animecards({ data, cardid, show=true }) {
                   status: item?.mediaRecommendation?.status || '',
                   format: item?.mediaRecommendation?.format || '',
                   episodes: item?.mediaRecommendation?.episodes || '',
-                  nextAiringEpisode: item?.mediaRecommendation?.nextAiringEpisode || ''
+                  nextAiringEpisode: item?.mediaRecommendation?.nextAiringEpisode || '',
+                  bannerImage: item?.mediaRecommendation?.bannerImage || '',
+                  description: item?.mediaRecommendation?.description || '',
+                  genres: item?.mediaRecommendation?.genres || [],
+                  seasonYear: item?.mediaRecommendation?.seasonYear || '',
+                  averageScore: item?.mediaRecommendation?.averageScore || '',
+                  trailer: item?.mediaRecommendation?.trailer || null,
                 };
                 return (
                   <Link href={`/anime/info/${anime.id}`} key={anime.id}>
@@ -105,7 +124,13 @@ function Animecards({ data, cardid, show=true }) {
                   format: item?.node?.format || '',
                   episodes: item?.node?.episodes || '',
                   nextAiringEpisode: item?.node?.nextAiringEpisode || '',
-                  relationType : item?.relationType || ''
+                  relationType : item?.relationType || '',
+                  bannerImage: item?.node?.bannerImage || '',
+                  description: item?.node?.description || '',
+                  genres: item?.node?.genres || [],
+                  seasonYear: item?.node?.seasonYear || '',
+                  averageScore: item?.node?.averageScore || '',
+                  trailer: item?.node?.trailer || null,
                 };
                 return (
                   <Link href={`/anime/info/${anime.id}`} key={anime.id}>
@@ -114,39 +139,45 @@ function Animecards({ data, cardid, show=true }) {
                 );
               })
             ) : (
-              data?.map((item) => {
-                const anime = {
-                  id: item.id || '',
-                  coverImage: item?.coverImage?.extraLarge || item?.coverImage?.large || '',
-                  title: item.title || '',
-                  status: item.status || '',
-                  format: item.format || '',
-                  episodes: item?.episodes || '',
-                  nextAiringEpisode: item?.nextAiringEpisode || '',
-                };
-                return (
-                  <Link href={`/anime/info/${anime.id}`} key={anime.id}>
-                    <ItemContent anime={anime} cardid={cardid} />
-                  </Link>
-                );
-              })
+                data?.map((item) => {
+                  const anime = {
+                    id: item.id || '',
+                    coverImage: item?.coverImage?.extraLarge || item?.coverImage?.large || '',
+                    title: item.title || '',
+                    status: item.status || '',
+                    format: item.format || '',
+                    episodes: item?.episodes || '',
+                    nextAiringEpisode: item?.nextAiringEpisode || '',
+                    bannerImage: item.bannerImage || '',
+                    description: item.description || '',
+                    genres: item.genres || [],
+                    seasonYear: item.seasonYear || '',
+                    averageScore: item.averageScore || '',
+                    trailer: item.trailer || null,
+                  };
+                  return (
+                    <Link href={`/anime/info/${anime.id}`} key={anime.id}>
+                      <ItemContent anime={anime} cardid={cardid} />
+                    </Link>
+                  );
+                })
             )
             )
-          )}
-          {!data?.length && (
-            Array.from({ length: 15 }, (_, index) => (
-              <div key={index} className={`${styles.carditem} ${styles.loading}`}>
-                <div
-                  className={`${styles.cardimgcontainer} ${styles.pulse}`}
-                  style={{ animationDelay: `${(index + 2) * 0.3}s` }}
-                ></div>
-              </div>
-            ))
-          )}
+            )}
+            {!data?.length && (
+              Array.from({ length: 15 }, (_, index) => (
+                <div key={index} className={`${styles.carditem} ${styles.loading}`}>
+                  <div
+                    className={`${styles.cardimgcontainer} ${styles.pulse}`}
+                    style={{ animationDelay: `${(index + 2) * 0.3}s` }}
+                  ></div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
 }
 
 export default Animecards;

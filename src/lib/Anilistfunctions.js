@@ -1,5 +1,5 @@
 "use server"
-import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds } from "./anilistqueries";
+import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming } from "./anilistqueries";
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
     try {
@@ -144,6 +144,38 @@ export const MoviesAnilist = async () => {
         return data.data.Page.media;
     } catch (error) {
         console.error('Error fetching movies from AniList:', error);
+    }
+}
+
+export const TopUpcomingAnilist = async () => {
+    const now = new Date();
+    const todayFuzzy = Number(
+        `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
+    );
+
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: topUpcoming,
+                variables: {
+                    page: 1,
+                    perPage: 15,
+                    today: todayFuzzy,
+                },
+            }),
+            next: { revalidate: 60 * 60 * 2 },
+        });
+
+        const data = await response.json();
+        return data?.data?.Page?.media || [];
+    } catch (error) {
+        console.error('Error fetching top upcoming from AniList:', error);
+        return [];
     }
 }
 

@@ -3,6 +3,7 @@
     flex-direction: column;
     margin: 0px auto;
     scroll-behavior: smooth;
+    overflow: visible;
 }
 .cardhead{
     display: flex;
@@ -43,6 +44,7 @@
 
 .animeitems{
     position: relative;
+    overflow: visible;
 }
 
 .leftarrow{
@@ -77,10 +79,10 @@
     align-items: center;
     flex-wrap: nowrap;
     overflow-x: auto;
-    overflow-y: visible;
+    overflow-y: visible !important;
     gap: 10px;
     scroll-behavior: smooth;
-    padding: 12px 0;
+    padding: 100px 0 12px;
 }
 
 .recentlyUpdatedGrid {
@@ -91,7 +93,7 @@
     overflow-x: auto;
     overflow-y: visible;
     gap: 15px 10px;
-    padding: 12px 0;
+    padding: 100px 0 12px;
     scroll-behavior: smooth;
 }
 
@@ -113,6 +115,229 @@
 .carditem:hover {
     transform: scale(1.05);
     z-index: 10;
+}
+
+.hoverPanel {
+    position: absolute;
+    top: auto;
+    bottom: 0;
+    width: 285px;
+    z-index: 1000;
+    pointer-events: auto;
+    animation: fadeIn 0.2s ease-out;
+}
+
+.hoverPanel.right {
+    left: 100%;
+    margin-left: 12px;
+}
+
+.hoverPanel.left {
+    right: 100%;
+    margin-right: 12px;
+}
+
+.panelContent {
+    background: rgba(12, 12, 16, 0.78);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55),
+                0 0 0 1px rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+}
+
+.mediaContainer {
+    position: relative;
+    width: 100%;
+    height: 155px;
+    background: #000;
+}
+
+.videoWrapper {
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+.iframeVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+.muteButton {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 10;
+}
+
+.muteButton:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+}
+
+.panelBanner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.panelOverlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(15, 15, 18, 1) 0%, transparent 60%);
+}
+
+.panelDetails {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.panelTitle {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: white;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0;
+}
+
+.panelMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.panelScore {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    color: #4ade80;
+}
+
+.panelFormat {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: white;
+    font-size: 10px;
+}
+
+.panelSynopsis {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 1.45;
+    margin: 2px 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.panelGenres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.genreTag {
+    font-size: 9.5px;
+    color: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.05);
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.actionButtons {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.watchNowButton {
+    flex: 1;
+    background: white;
+    color: black;
+    border: none;
+    padding: 8.5px 10px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.watchNowButton:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 16px rgba(255, 255, 255, 0.12);
+    background: rgb(var(--primary-color));
+    color: white;
+}
+
+.saveButton {
+    width: 38px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.saveButton:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.saveButton.active {
+    background: rgb(var(--primary-color));
+    border-color: transparent;
+    color: white;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@media(max-width: 1024px) {
+    .hoverPanel {
+        display: none !important;
+    }
 }
 
 .cardimgcontainer {
@@ -352,6 +577,105 @@
     white-space: nowrap;
 }
 
+/* Upcoming Card Styles */
+.upcomingCardWrapper {
+    padding: 15px 5px;
+}
+
+.upcomingCard {
+    position: relative;
+    width: 220px;
+    height: 320px;
+    border-radius: 20px;
+    overflow: hidden;
+    background: #0f0f12;
+    transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    z-index: 1;
+}
+
+.upcomingCard:hover {
+    transform: translateY(-10px) scale(1.02);
+    border-color: var(--glow-color);
+    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+}
+
+.upcomingPoster {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.upcomingCard:hover .upcomingPoster {
+    transform: scale(1.1);
+}
+
+.upcomingOverlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 40%, transparent 80%);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px;
+    z-index: 2;
+}
+
+.upcomingGlow {
+    position: absolute;
+    bottom: -30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 85%;
+    height: 60px;
+    filter: blur(40px);
+    opacity: 0.4;
+    z-index: -1;
+    transition: opacity 0.5s ease, filter 0.5s ease;
+}
+
+.upcomingCard:hover .upcomingGlow {
+    opacity: 0.8;
+    filter: blur(50px);
+}
+
+.upcomingTag {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    color: white;
+    width: fit-content;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.upcomingTitle {
+    font-size: 17px;
+    font-weight: 800;
+    color: white;
+    line-height: 1.25;
+    margin-bottom: 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    letter-spacing: -0.01em;
+}
+
+.upcomingInfo {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.6);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
 @media(max-width:1280px){
     .cardcontainer{
         padding: 12px 0 12px 0.75rem;
@@ -378,6 +702,13 @@
     }
     .landscape .cardimgcontainer {
         height: 135px;
+    }
+    .upcomingCard {
+        width: 180px;
+        height: 260px;
+    }
+    .upcomingTitle {
+        font-size: 14px;
     }
 }
 @media(max-width:768px) {
@@ -426,6 +757,17 @@
     .cardtitle{
         padding: 0 3px;
     }
+    .upcomingCard {
+        width: 150px;
+        height: 220px;
+    }
+    .upcomingTitle {
+        font-size: 12px;
+    }
+    .upcomingTag {
+        padding: 3px 8px;
+        font-size: 9px;
+    }
 }
 
 @media(max-width:600px) {
@@ -463,5 +805,9 @@
     }
     .headtitle{
         font-size: 19px;
+    }
+    .upcomingCard {
+        width: 130px;
+        height: 190px;
     }
 }
