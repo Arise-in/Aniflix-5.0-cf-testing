@@ -136,7 +136,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const animetitle = useTitle((state) => state.animetitle) ?? 'english';
     const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
     const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
-    const dubLanguage = useServerConfig((s) => s.dubLanguage) ?? 'sub';
+    const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
     const settings = useSettings((state) => state.settings) ?? {};
     const myServerAlias = getMyServerAlias();
     const servers = getServers();
@@ -183,19 +183,23 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
     const randomTip = useMemo(() => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)], [epId]);
 
+    const serverName = useMemo(() => selectedServer?.name || null, [selectedServer]);
+    const isSelectedAniflixServer = useMemo(() => selectedServer?.type === 'aniflix', [selectedServer]);
+    const isAniflixServer = useMemo(
+        () => isSelectedAniflixServer && !!serverName && prefetchDone && serverAvailability[serverName] === true,
+        [isSelectedAniflixServer, serverName, prefetchDone, serverAvailability]
+    );
+    const isAnimePaheServer = useMemo(() => selectedServer?.type === 'animepahe', [selectedServer]);
+
     // Determine active server theme
     const activeServerTheme = useMemo(() => {
-        if (selectedServer?.type === 'aniflix') {
-            const srv = servers.find(s => s.name === selectedServer.name);
+        if (isAniflixServer) {
+            const srv = servers.find(s => s.name === serverName);
             return srv?.theme || '#ff9933';
         }
         const zoroSrv = servers.find(s => s.type === 'zoro');
         return zoroSrv?.theme || '#ff0000';
-    }, [selectedServer, servers]);
-
-    const isAniflixServer = useMemo(() => selectedServer?.type === 'aniflix', [selectedServer]);
-    const isAnimePaheServer = useMemo(() => selectedServer?.type === 'animepahe', [selectedServer]);
-    const serverName = useMemo(() => selectedServer?.name || null, [selectedServer]);
+    }, [isAniflixServer, serverName, servers]);
 
     const [currentSubdub, setCurrentSubdub] = useState(subdub || 'sub');
     const [resolvedEpId, setResolvedEpId] = useState(epId);
@@ -305,6 +309,22 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             }
         });
     }, [id, epNum, data]);
+
+    // If a stale Aniflix selection is carried over but this anime/episode has no
+    // Aniflix availability, normalize immediately to Zoro + Sub.
+    useEffect(() => {
+        if (!prefetchDone) return;
+        if (selectedServer?.type !== 'aniflix') return;
+        if (serverName && serverAvailability[serverName] === true) return;
+
+        console.log(`[PlayerComponent] Clearing unavailable Aniflix selection (${serverName || 'unknown'}) for ep${epNum}`);
+        setSelectedServer(null);
+        setDubLanguage('sub');
+        setCurrentSubdub('sub');
+        setPlayerMode('zoro');
+        setAniflixEmbedUrl(null);
+        setAniflixServerName(null);
+    }, [prefetchDone, selectedServer, serverName, serverAvailability, epNum, setSelectedServer, setDubLanguage]);
 
     // ── Main source resolution effect ────────────────────────────────────────
     useEffect(() => {
@@ -635,7 +655,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         };
 
         fetchSources();
-    }, [id, provider, resolvedEpId, epNum, selectedServer]);
+    }, [id, provider, resolvedEpId, epNum, selectedServer, isAniflixServer, isAnimePaheServer, serverName]);
 
     useEffect(() => {
         if (episodeData) {

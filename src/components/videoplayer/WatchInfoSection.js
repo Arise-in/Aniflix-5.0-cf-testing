@@ -532,7 +532,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   // Dub button state
   const [showDubDropdown, setShowDubDropdown] = useState(false);    // desktop dropdown
   const [showDubMobileToast, setShowDubMobileToast] = useState(false); // mobile sheet
-  const [activeDubLang, setActiveDubLang] = useState("hindi");       // tracks last chosen lang
+  const [activeDubLang, setActiveDubLang] = useState("sub");       // tracks last chosen lang
   const [dubExpanded, setDubExpanded] = useState(false);             // icon-only vs icon+label
   const dubBtnRef = useRef(null);
   const dubCollapseTimer = useRef(null);
@@ -577,12 +577,35 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           s.type === 'animepahe' ||
           serverAvailability[s.name] === true
         )
-      : servers;
+      : servers.filter(s => s.type !== 'aniflix');
 
   // Only show Hindi option when at least one aniflix server passed availability check
   const hindiAvailable = prefetchDone
     ? visibleServers.some(s => s.type === 'aniflix')
-    : true; // before prefetch completes, optimistically allow it
+    : false;
+
+  const isHindiSelected = selectedServer?.type === "aniflix" && hindiAvailable;
+  const activeLanguage = isHindiSelected
+    ? "hindi"
+    : activeDubLang === "english"
+      ? "english"
+      : "sub";
+
+  const activeServerName =
+    selectedServer?.type === "animepahe"
+      ? selectedServer.name
+      : isHindiSelected
+        ? (selectedServer?.name || "Zoro")
+        : "Zoro";
+
+  useEffect(() => {
+    if (!prefetchDone) return;
+    if (selectedServer?.type === "aniflix" && !hindiAvailable) {
+      setSelectedServer(null);
+      setActiveDubLang("sub");
+      setDubLanguage("sub");
+    }
+  }, [prefetchDone, selectedServer, hindiAvailable, setSelectedServer, setDubLanguage]);
 
   const handleQuickStatus = useCallback(async (statusValue) => {
     if (!user) { openAuthModal(); return; }
@@ -757,11 +780,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   // Skip Hindi entirely if no aniflix server is available
   const handleDubClick = useCallback(() => {
     const cycle = hindiAvailable ? ["hindi", "english", "sub"] : ["english", "sub"];
-    const current = selectedServer?.type === "aniflix" ? "hindi" : activeDubLang;
+    const current = isHindiSelected ? "hindi" : activeDubLang;
     const idx = cycle.indexOf(current);
     const nextLang = cycle[(idx === -1 ? 0 : idx + 1) % cycle.length];
     handleDubSelect(nextLang);
-  }, [hindiAvailable, selectedServer, activeDubLang, handleDubSelect]);
+  }, [hindiAvailable, isHindiSelected, activeDubLang, handleDubSelect]);
 
   // Right-click (desktop): open language picker dropdown
   const handleDubRightClick = useCallback((e) => {
@@ -809,8 +832,6 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const title = data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || data?.title?.native;
   const startDate = formatDate(data?.startDate);
   const endDate = formatDate(data?.endDate);
-  const activeServerName = selectedServer?.name || "Zoro";
-
   const dc = dominantColor;
 
   // Cinematic solid card background:
@@ -885,21 +906,21 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               onClick={() => { handleDubClick(); expandDub(); }}
               onMouseEnter={expandDub}
               onContextMenu={handleDubRightClick}
-              className={`flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 overflow-hidden ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white hover:bg-white/20"}`}
+              className={`flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 overflow-hidden ${isHindiSelected ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white hover:bg-white/20"}`}
               style={{ width: dubExpanded ? undefined : "36px", paddingLeft: dubExpanded ? "14px" : "10px", paddingRight: dubExpanded ? "14px" : "10px" }}
               title="Click to cycle: Hindi → English → Sub · Right-click for picker"
             >
-              <span className="flex-shrink-0">{(selectedServer?.type !== "aniflix" && activeDubLang === "sub") ? <SubCCIcon /> : <MicIcon />}</span>
+              <span className="flex-shrink-0">{activeLanguage === "sub" ? <SubCCIcon /> : <MicIcon />}</span>
               <span
                 className="overflow-hidden whitespace-nowrap transition-all duration-300"
                 style={{ maxWidth: dubExpanded ? "80px" : "0px", marginLeft: dubExpanded ? "6px" : "0px", opacity: dubExpanded ? 1 : 0 }}
               >
-                {selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}
+                {activeLanguage === "hindi" ? "Hindi" : activeLanguage === "english" ? "English" : "Sub"}
               </span>
             </button>
             {showDubDropdown && (
                 <DubDropdown
-                  activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+                  activeLanguage={activeLanguage}
                   onSelect={handleDubSelect}
                   onClose={() => setShowDubDropdown(false)}
                   hindiAvailable={hindiAvailable}
@@ -970,15 +991,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               onTouchStart={handleDubTouchStart}
               onTouchEnd={handleDubTouchEnd}
               onTouchCancel={handleDubTouchEnd}
-              className={`flex items-center h-8 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all duration-300 overflow-hidden ${selectedServer?.type === "aniflix" ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white"}`}
+              className={`flex items-center h-8 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all duration-300 overflow-hidden ${isHindiSelected ? "bg-purple-600/30 text-purple-300 border border-purple-500/40" : "bg-white/10 text-white"}`}
               style={{ width: dubExpanded ? undefined : "32px", paddingLeft: dubExpanded ? "12px" : "8px", paddingRight: dubExpanded ? "12px" : "8px" }}
             >
-              <span className="flex-shrink-0">{(selectedServer?.type !== "aniflix" && activeDubLang === "sub") ? <SubCCIcon /> : <MicIcon />}</span>
+              <span className="flex-shrink-0">{activeLanguage === "sub" ? <SubCCIcon /> : <MicIcon />}</span>
               <span
                 className="overflow-hidden whitespace-nowrap transition-all duration-300"
                 style={{ maxWidth: dubExpanded ? "72px" : "0px", marginLeft: dubExpanded ? "5px" : "0px", opacity: dubExpanded ? 1 : 0 }}
               >
-                {selectedServer?.type === "aniflix" ? "Hindi" : activeDubLang === "english" ? "English" : "Sub"}
+                {activeLanguage === "hindi" ? "Hindi" : activeLanguage === "english" ? "English" : "Sub"}
               </span>
             </button>
             {(() => {
@@ -1196,7 +1217,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       {/* ── Dub Language Mobile Toast (long-press) ── */}
       {showDubMobileToast && (
         <DubMobileToast
-          activeLanguage={selectedServer?.type === "aniflix" ? "hindi" : activeDubLang === "sub" ? "sub" : "english"}
+          activeLanguage={activeLanguage}
           onSelect={handleDubSelect}
           onClose={() => setShowDubMobileToast(false)}
           hindiAvailable={hindiAvailable}

@@ -1081,3 +1081,29 @@ query($ids: [Int]) {
   }
 }
 `
+
+export const topAnimeByGenre = `
+query($genre: String, $perPage: Int) {
+  Page(page: 1, perPage: $perPage) {
+    media(
+      type: ANIME
+      genre: $genre
+      isAdult: false
+      sort: [POPULARITY_DESC]
+    ) {
+      id
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      bannerImage
+      coverImage {
+        large
+        extraLarge
+        color
+      }
+    }
+  }
+}
+`

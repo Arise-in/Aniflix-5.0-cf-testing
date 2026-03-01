@@ -4,7 +4,7 @@ export const runtime = 'edge';
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import Herosection from '@/components/home/Herosection'
 import Navbarcomponent from '@/components/navbar/Navbar'
-import { TrendingAnilist, PopularAnilist, Top100Anilist, SeasonalAnilist, MoviesAnilist, TopUpcomingAnilist } from '@/lib/Anilistfunctions'
+import { TrendingAnilist, PopularAnilist, Top100Anilist, SeasonalAnilist, MoviesAnilist, TopUpcomingAnilist, TopGenrePostersAnilist } from '@/lib/Anilistfunctions'
 import React from 'react'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
@@ -16,6 +16,7 @@ import MovieCards from '@/components/home/MovieCards'
 import BentoGrid from '@/components/home/BentoGrid'
 import { LatestComments } from '@/components/home/LatestComments'
 import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
+import BrowseGenresStrip from '@/components/home/BrowseGenresStrip'
 
 async function getSeedRecentEpisodes() {
   const pages = [1, 2];
@@ -32,7 +33,7 @@ async function getSeedRecentEpisodes() {
 }
 
 async function getHomePage() {
-  const cacheKey = 'homepage_v8';
+  const cacheKey = 'homepage_v9';
 
   try {
     let cachedData;
@@ -49,14 +50,15 @@ async function getHomePage() {
     if (cachedData) {
       return JSON.parse(cachedData);
     } else {
-      const [herodata, populardata, top100data, seasonaldata, recentEpisodes, moviesdata, topUpcomingAnimes] = await Promise.all([
+      const [herodata, populardata, top100data, seasonaldata, recentEpisodes, moviesdata, topUpcomingAnimes, genreStripData] = await Promise.all([
         TrendingAnilist(),
         PopularAnilist(),
         Top100Anilist(),
         SeasonalAnilist(),
         getSeedRecentEpisodes(),
         MoviesAnilist(),
-        TopUpcomingAnilist({ page: 1, perPage: 50 })
+        TopUpcomingAnilist({ page: 1, perPage: 50 }),
+        TopGenrePostersAnilist(['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance'])
       ]);
 
       const enrichedRecentEpisodes = await enrichRecentEpisodes(recentEpisodes || [], {
@@ -72,6 +74,7 @@ async function getHomePage() {
         seasonaldata,
         moviesdata,
         topUpcomingAnimes: topUpcomingAnimes || [],
+        genreStripData: genreStripData || [],
         hianimeData: {
           latestEpisodeAnimes: enrichedRecentEpisodes || []
         }
@@ -91,7 +94,7 @@ async function getHomePage() {
 
 async function Home() {
   const pageData = await getHomePage();
-  const { herodata = [], populardata = [], top100data = [], seasonaldata = [], moviesdata = [], hianimeData = null, topUpcomingAnimes = [] } = pageData || {};
+  const { herodata = [], populardata = [], top100data = [], seasonaldata = [], moviesdata = [], hianimeData = null, topUpcomingAnimes = [], genreStripData = [] } = pageData || {};
 
   const topUpcomingMapped = (topUpcomingAnimes || []).map((item) => {
     return {
@@ -121,6 +124,9 @@ async function Home() {
             top100={top100data}
             seasonal={seasonaldata}
           />
+        </div>
+        <div>
+          <BrowseGenresStrip data={genreStripData} />
         </div>
         <div>
           <LatestComments />

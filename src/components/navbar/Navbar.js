@@ -4,7 +4,7 @@ import { DropdownItem, DropdownTrigger, Dropdown, DropdownMenu, DropdownSection,
 import Link from "next/link"
 import styles from '../../styles/Navbar.module.css'
 import { useAuth } from '@/components/providers/AuthContext';
-import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, ScheduleIcon } from '@/lib/SvgIcons';
+import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon } from '@/lib/SvgIcons';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import Feedbackform from './Feedbackform';
 import NotificationPanel from './NotificationPanel';
@@ -157,6 +157,7 @@ function Navbarcomponent({ home = false }) {
         { key: 'home', label: 'Home', href: '/', icon: <HomeIcon className={styles.menuItemIcon} /> },
         { key: 'browse', label: 'Browse Anime', href: '/anime/catalog', icon: <CatalogIcon className={styles.menuItemIcon} /> },
         { key: 'discover', label: 'Discover', href: '/anime/catalog?sortby=TRENDING_DESC', icon: <TrendingIcon className={styles.menuItemIcon} /> },
+        { key: 'movies', label: 'Movies', href: '/anime/catalog?format=MOVIE', icon: <MovieIcon className={styles.menuItemIcon} /> },
         { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
         { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
@@ -201,11 +202,6 @@ function Navbarcomponent({ home = false }) {
                         <Link href="/" className={styles.logoLink}>
                             <NeonLogo width={120} />
                         </Link>
-                    </div>
-                    <div className={styles.navItemsContainer}>
-                        <Link href="/anime/catalog" className={styles.navItem}>Catalog</Link>
-                        <Link href="/anime/catalog?sortby=TRENDING_DESC" className={styles.navItem}>Trending</Link>
-                        <Link href="/anime/catalog?format=MOVIE" className={styles.navItem}>Movies</Link>
                     </div>
                 </div>
                 <div className={styles.navright}>

@@ -1,5 +1,5 @@
 "use server"
-import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds } from "./anilistqueries";
+import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre } from "./anilistqueries";
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
     try {
@@ -203,6 +203,72 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
     } catch (error) {
         console.error('Error fetching recent episode extras from AniList:', error);
         return [];
+    }
+}
+
+export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance']) => {
+    if (!Array.isArray(genres) || genres.length === 0) return [];
+
+    const normalizedGenres = [...new Set(
+        genres
+            .map((genre) => (typeof genre === 'string' ? genre.trim() : ''))
+            .filter(Boolean)
+    )];
+
+    if (normalizedGenres.length === 0) return [];
+
+    try {
+        const candidatesByGenre = await Promise.all(
+            normalizedGenres.map(async (genre) => {
+                try {
+                    const response = await fetch('https://graphql.anilist.co', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({
+                            query: topAnimeByGenre,
+                            variables: {
+                                genre,
+                                perPage: 15,
+                            },
+                        }),
+                        next: { revalidate: 60 * 60 * 12 },
+                    });
+
+                    const data = await response.json();
+                    const list = data?.data?.Page?.media;
+                    return {
+                        genre,
+                        media: Array.isArray(list) ? list : [],
+                    };
+                } catch {
+                    return { genre, media: [] };
+                }
+            })
+        );
+
+        const usedAnimeIds = new Set();
+
+        return candidatesByGenre.map(({ genre, media }) => {
+            const picked = media.find((item) => item?.id && !usedAnimeIds.has(item.id)) || media[0] || null;
+
+            if (picked?.id) {
+                usedAnimeIds.add(picked.id);
+            }
+
+            return {
+                genre,
+                id: picked?.id || null,
+                title: picked?.title || {},
+                poster: picked?.bannerImage || picked?.coverImage?.extraLarge || picked?.coverImage?.large || null,
+                color: picked?.coverImage?.color || null,
+            };
+        });
+    } catch (error) {
+        console.error('Error fetching top genre posters from AniList:', error);
+        return normalizedGenres.map((genre) => ({ genre, id: null, title: {}, poster: null, color: null }));
     }
 }
 

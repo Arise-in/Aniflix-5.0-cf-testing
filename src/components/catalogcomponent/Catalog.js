@@ -19,11 +19,30 @@ function Catalog({ searchParams }) {
     const [searchvalue, setSearchvalue] = useState("");
     const [showTopBottom, setShowTopBottom] = useState(true);
 
+    const normalizeGenreParam = (value) => {
+        if (!value) return [];
+        if (Array.isArray(value)) return value;
+
+        if (typeof value === 'string') {
+            return value
+                .split(',')
+                .map((item) => item.trim())
+                .filter(Boolean)
+                .map((item) => ({
+                    name: item,
+                    value: item,
+                    type: 'genres',
+                }));
+        }
+
+        return [];
+    };
+
     useEffect(() => {
         setSelectedYear(year || null);
         setSeasonvalue(season || null);
         setFormatvalue(format || null);
-        setGenrevalue(genre || []);
+        setGenrevalue(normalizeGenreParam(genre));
         setSortbyvalue(sortby || null);
         setSearchvalue(search || "");
         setMoodvalue(mood || null);
