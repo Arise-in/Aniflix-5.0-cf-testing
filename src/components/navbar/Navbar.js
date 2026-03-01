@@ -4,7 +4,7 @@ import { DropdownItem, DropdownTrigger, Dropdown, DropdownMenu, DropdownSection,
 import Link from "next/link"
 import styles from '../../styles/Navbar.module.css'
 import { useAuth } from '@/components/providers/AuthContext';
-import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon } from '@/lib/SvgIcons';
+import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, ScheduleIcon } from '@/lib/SvgIcons';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import Feedbackform from './Feedbackform';
 import NotificationPanel from './NotificationPanel';
@@ -14,8 +14,10 @@ import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { usePathname } from 'next/navigation';
 
 function Navbarcomponent({ home = false }) {
+    const pathname = usePathname();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const Isopen = useStore(useSearchbar, (state) => state.Isopen);
     const { isOpen, onOpen, onOpenChange } = useDisclosure();
@@ -25,19 +27,38 @@ function Navbarcomponent({ home = false }) {
     const { user, userProfile, loading, signOut } = useAuth();
     const [hidden, setHidden] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
+    const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
     const { scrollY } = useScroll();
     const [unreadCount, setUnreadCount] = useState(0);
     const [notificationType, setNotificationType] = useState('none'); // 'none' | 'friend_request' | 'recommendation' | 'mixed'
     const notificationRef = useRef(null);
+    const desktopMenuRef = useRef(null);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (notificationRef.current && !notificationRef.current.contains(event.target)) {
                 setShowNotifications(false);
             }
+            if (desktopMenuRef.current && !desktopMenuRef.current.contains(event.target)) {
+                setDesktopMenuOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    useEffect(() => {
+        setDesktopMenuOpen(false);
+    }, [pathname]);
+
+    useEffect(() => {
+        const handleEsc = (event) => {
+            if (event.key === 'Escape') {
+                setDesktopMenuOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
     }, []);
 
     useEffect(() => {
@@ -132,130 +153,225 @@ function Navbarcomponent({ home = false }) {
 
     const navbarClass = `${home ? styles.homenavbar : styles.navbar} ${isScrolled ? styles.navbarscroll : ''}`;
 
+    const desktopMenuItems = [
+        { key: 'home', label: 'Home', href: '/', icon: <HomeIcon className={styles.menuItemIcon} /> },
+        { key: 'browse', label: 'Browse Anime', href: '/anime/catalog', icon: <CatalogIcon className={styles.menuItemIcon} /> },
+        { key: 'discover', label: 'Discover', href: '/anime/catalog?sortby=TRENDING_DESC', icon: <TrendingIcon className={styles.menuItemIcon} /> },
+        { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
+        { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
+                <path d="M16 3h5v5" />
+                <path d="M4 20 21 3" />
+                <path d="M21 16v5h-5" />
+                <path d="m15 15 6 6" />
+                <path d="M4 4h5" />
+            </svg>
+        )},
+        { key: 'history', label: 'History', href: '/profile', icon: (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 8v5l3 2" />
+            </svg>
+        )},
+        { key: 'settings', label: 'Settings', href: '/settings', icon: <SettingsIcon className={styles.menuItemIcon} /> },
+    ];
+
     return (
-        <motion.nav className={navbarClass}
-            variants={{
-                visible: { y: 0 },
-                hidden: { y: "-100%" },
-            }}
-            animate={hidden ? 'hidden' : 'visible'}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
-        >
-            <div className={styles.navleft}>
-                <div className={styles.logoContainer}>
-                    <Link href="/" className={styles.logoLink}>
-                        <NeonLogo width={120} />
-                    </Link>
-                </div>
-                <div className={styles.navItemsContainer}>
-                    <Link href="/anime/catalog" className={styles.navItem}>Catalog</Link>
-                    <Link href="/anime/catalog?sortby=TRENDING_DESC" className={styles.navItem}>Trending</Link>
-                    <Link href="/anime/catalog?format=MOVIE" className={styles.navItem}>Movies</Link>
-                </div>
-            </div>
-            <div className={styles.navright}>
-                <button
-                    type="button"
-                    title="Search"
-                    onClick={() => useSearchbar.setState({ Isopen: true }) } 
-                    className="w-[26px] h-[26px] outline-none"
-                >
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
+        <>
+            <motion.nav className={navbarClass}
+                variants={{
+                    visible: { y: 0 },
+                    hidden: { y: "-100%" },
+                }}
+                animate={hidden ? 'hidden' : 'visible'}
+                transition={{ duration: 0.3, ease: "easeInOut" }}
+            >
+                <div className={styles.navleft}>
+                    <button
+                        type="button"
+                        aria-label="Open desktop menu"
+                        className={styles.desktopMenuTrigger}
+                        onClick={() => setDesktopMenuOpen(true)}
                     >
-                        <path
-                            fill="none"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z"
-                        ></path>
-                    </svg>
-                </button>
+                        <span />
+                        <span />
+                    </button>
 
-                {user && (
-                    <div className="relative" ref={notificationRef}>
-                        <button 
-                            onClick={() => setShowNotifications(!showNotifications)}
-                            className={`relative p-1.5 rounded-full transition-all duration-200 ${
-                                showNotifications && unreadCount > 0 ? getNotificationButtonColor() : 'hover:bg-white/10'
-                            }`}
-                        >
-                            <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                            </svg>
-                            {unreadCount > 0 && (
-                                <span className={`absolute -top-0.5 -right-0.5 w-4 h-4 text-[9px] font-bold text-white rounded-full flex items-center justify-center ${
-                                    notificationType === 'friend_request' ? 'bg-green-500' :
-                                    notificationType === 'recommendation' ? 'bg-yellow-500' :
-                                    notificationType === 'mixed' ? 'bg-red-500' : 'bg-primary'
-                                }`}>
-                                    {unreadCount > 9 ? '9+' : unreadCount}
-                                </span>
-                            )}
-                        </button>
-                        
-                        <AnimatePresence>
-                            {showNotifications && (
-                                <NotificationPanel 
-                                    user={user} 
-                                    onClose={() => setShowNotifications(false)}
-                                    notificationType={notificationType}
-                                />
-                            )}
-                        </AnimatePresence>
+                    <div className={styles.logoContainer}>
+                        <Link href="/" className={styles.logoLink}>
+                            <NeonLogo width={120} />
+                        </Link>
                     </div>
-                )}
+                    <div className={styles.navItemsContainer}>
+                        <Link href="/anime/catalog" className={styles.navItem}>Catalog</Link>
+                        <Link href="/anime/catalog?sortby=TRENDING_DESC" className={styles.navItem}>Trending</Link>
+                        <Link href="/anime/catalog?format=MOVIE" className={styles.navItem}>Movies</Link>
+                    </div>
+                </div>
+                <div className={styles.navright}>
+                    <button
+                        type="button"
+                        title="Search"
+                        onClick={() => useSearchbar.setState({ Isopen: true }) } 
+                        className="w-[26px] h-[26px] outline-none"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                fill="none"
+                                stroke="currentColor"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z"
+                            ></path>
+                        </svg>
+                    </button>
 
-                <Dropdown placement="bottom-end" classNames={{
-                    base: "before:bg-default-200",
-                    content: "py-1 px-1 border border-default-200 bg-gradient-to-br from-white to-default-200 dark:from-default-50 dark:to-black",
-                }}>
-                    <DropdownTrigger>
-                        <Avatar
-                            isBordered
-                            as="button"
-                            className={`transition-transform w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
-                            color={unreadCount > 0 ? "default" : "primary"}
-                            name={userProfile?.username || user?.displayName || 'User'}
-                            size="sm"
-                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
-                        />
-                    </DropdownTrigger>
-                    {user ? (
-                        <DropdownMenu aria-label="Profile Actions" variant="flat">
-                            <DropdownItem key="info" className="h-14 gap-2">
-                                <p className="font-semibold">Signed in as</p>
-                                <p className="font-semibold">{userProfile?.username || user?.displayName || user?.email}</p>
-                            </DropdownItem>
-                            <DropdownItem key="profile" startContent={<ProfileIcon className={iconClasses} />}>
-                                <Link href={`/profile`} className='w-full h-full block'>My Profile</Link>
-                            </DropdownItem>
-                            <DropdownItem key="help_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
-                            <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
-                                <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
-                            </DropdownItem>
-                            <DropdownItem key="logout" color="danger" startContent={<LogoutIcon className={iconClasses} />}>
-                                <button className="font-semibold outline-none border-none w-full h-full block text-left" onClick={handleSignOut}>Log Out</button>
-                            </DropdownItem>
-                        </DropdownMenu>
-                    ) : (
-                        <DropdownMenu aria-label="Profile Actions" variant="flat">
-                            <DropdownItem key="notlogprofile" onPress={openAuthModal} startContent={<LoginIcon className={iconClasses} />}>
-                                <span className="font-semibold">Sign In</span>
-                            </DropdownItem>
-                            <DropdownItem key="notloghelp_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
-                            <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
-                                <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
-                            </DropdownItem>
-                        </DropdownMenu>
+                    {user && (
+                        <div className="relative" ref={notificationRef}>
+                            <button 
+                                onClick={() => setShowNotifications(!showNotifications)}
+                                className={`relative p-1.5 rounded-full transition-all duration-200 ${
+                                    showNotifications && unreadCount > 0 ? getNotificationButtonColor() : 'hover:bg-white/10'
+                                }`}
+                            >
+                                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                </svg>
+                                {unreadCount > 0 && (
+                                    <span className={`absolute -top-0.5 -right-0.5 w-4 h-4 text-[9px] font-bold text-white rounded-full flex items-center justify-center ${
+                                        notificationType === 'friend_request' ? 'bg-green-500' :
+                                        notificationType === 'recommendation' ? 'bg-yellow-500' :
+                                        notificationType === 'mixed' ? 'bg-red-500' : 'bg-primary'
+                                    }`}>
+                                        {unreadCount > 9 ? '9+' : unreadCount}
+                                    </span>
+                                )}
+                            </button>
+                            
+                            <AnimatePresence>
+                                {showNotifications && (
+                                    <NotificationPanel 
+                                        user={user} 
+                                        onClose={() => setShowNotifications(false)}
+                                        notificationType={notificationType}
+                                    />
+                                )}
+                            </AnimatePresence>
+                        </div>
                     )}
-                </Dropdown>
-                <Feedbackform isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} />
-            </div>
-        </motion.nav>
+
+                    <Dropdown placement="bottom-end" classNames={{
+                        base: "before:bg-default-200",
+                        content: "py-1 px-1 border border-default-200 bg-gradient-to-br from-white to-default-200 dark:from-default-50 dark:to-black",
+                    }}>
+                        <DropdownTrigger>
+                            <Avatar
+                                isBordered
+                                as="button"
+                                className={`transition-transform w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
+                                color={unreadCount > 0 ? "default" : "primary"}
+                                name={userProfile?.username || user?.displayName || 'User'}
+                                size="sm"
+                                src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                            />
+                        </DropdownTrigger>
+                        {user ? (
+                            <DropdownMenu aria-label="Profile Actions" variant="flat">
+                                <DropdownItem key="info" className="h-14 gap-2">
+                                    <p className="font-semibold">Signed in as</p>
+                                    <p className="font-semibold">{userProfile?.username || user?.displayName || user?.email}</p>
+                                </DropdownItem>
+                                <DropdownItem key="profile" startContent={<ProfileIcon className={iconClasses} />}>
+                                    <Link href={`/profile`} className='w-full h-full block'>My Profile</Link>
+                                </DropdownItem>
+                                <DropdownItem key="help_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
+                                <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
+                                    <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
+                                </DropdownItem>
+                                <DropdownItem key="logout" color="danger" startContent={<LogoutIcon className={iconClasses} />}>
+                                    <button className="font-semibold outline-none border-none w-full h-full block text-left" onClick={handleSignOut}>Log Out</button>
+                                </DropdownItem>
+                            </DropdownMenu>
+                        ) : (
+                            <DropdownMenu aria-label="Profile Actions" variant="flat">
+                                <DropdownItem key="notlogprofile" onPress={openAuthModal} startContent={<LoginIcon className={iconClasses} />}>
+                                    <span className="font-semibold">Sign In</span>
+                                </DropdownItem>
+                                <DropdownItem key="notloghelp_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
+                                <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
+                                    <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
+                                </DropdownItem>
+                            </DropdownMenu>
+                        )}
+                    </Dropdown>
+                    <Feedbackform isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} />
+                </div>
+            </motion.nav>
+
+            <AnimatePresence>
+                {desktopMenuOpen && (
+                    <>
+                        <motion.button
+                            aria-label="Close desktop menu overlay"
+                            className={styles.desktopMenuBackdrop}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setDesktopMenuOpen(false)}
+                        />
+
+                        <motion.aside
+                            ref={desktopMenuRef}
+                            className={styles.desktopMenuPanel}
+                            initial={{ x: -34, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            exit={{ x: -34, opacity: 0 }}
+                            transition={{ duration: 0.2, ease: "easeOut" }}
+                        >
+                            <div className={styles.desktopMenuTopCard}>
+                                <span className={styles.desktopMenuTopIcon}>A</span>
+                                <div>
+                                    <p className={styles.desktopMenuTopTitle}>Arise</p>
+                                    <p className={styles.desktopMenuTopSub}>Platform</p>
+                                </div>
+                            </div>
+
+                            <div className={styles.desktopMenuList}>
+                                {desktopMenuItems.map((item) => (
+                                    <Link
+                                        key={item.key}
+                                        href={item.href}
+                                        onClick={() => setDesktopMenuOpen(false)}
+                                        className={styles.desktopMenuItem}
+                                    >
+                                        {item.icon}
+                                        <span>{item.label}</span>
+                                    </Link>
+                                ))}
+                            </div>
+
+                            <div className={styles.desktopMenuBottomCard}>
+                                <Avatar
+                                    isBordered
+                                    className="w-[40px] h-[40px]"
+                                    color="primary"
+                                    name={userProfile?.username || user?.displayName || 'Guest'}
+                                    src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                                />
+                                <div className={styles.desktopMenuBottomText}>
+                                    <p>{user ? (userProfile?.username || user?.displayName || "User") : "Guest"}</p>
+                                    <span>{user ? (user?.email || "Signed in") : "Not signed in"}</span>
+                                </div>
+                            </div>
+                        </motion.aside>
+                    </>
+                )}
+            </AnimatePresence>
+        </>
     )
 }
 

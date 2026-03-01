@@ -9,12 +9,25 @@ import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
 
 let youtubeApiPromise;
+let youtubeEmbedReachabilityPromise;
 const RECENT_PAGE_SIZE = 40;
 const LOAD_RETRY_ATTEMPTS = 3;
 const RETRY_BACKOFF_MS = 450;
 const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 const YT_MAIN_HOST = 'https://www.youtube.com';
+const YT_API_TIMEOUT_MS = 6000;
+const YT_EMBED_PROBE_TIMEOUT_MS = 2200;
 const trailerResumeTimes = new Map();
+
+function getPreferredYouTubeHost() {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return YT_MAIN_HOST;
+    }
+  }
+  return YT_NOCOOKIE_HOST;
+}
 
 function loadYouTubeApi() {
   if (typeof window === 'undefined') return Promise.resolve(null);
@@ -22,10 +35,26 @@ function loadYouTubeApi() {
 
   if (!youtubeApiPromise) {
     youtubeApiPromise = new Promise((resolve) => {
-      const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+      let settled = false;
+      let pollTimer = null;
+      let timeoutTimer = null;
+      let script = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
 
-      if (!existing) {
-        const script = document.createElement('script');
+      const resolveOnce = (value) => {
+        if (settled) return;
+        settled = true;
+        if (pollTimer) clearInterval(pollTimer);
+        if (timeoutTimer) clearTimeout(timeoutTimer);
+        if (script) {
+          script.removeEventListener('error', onScriptError);
+        }
+        resolve(value);
+      };
+
+      const onScriptError = () => resolveOnce(null);
+
+      if (!script) {
+        script = document.createElement('script');
         script.src = 'https://www.youtube.com/iframe_api';
         script.async = true;
         document.head.appendChild(script);
@@ -34,21 +63,21 @@ function loadYouTubeApi() {
       const previousReady = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         if (typeof previousReady === 'function') previousReady();
-        resolve(window.YT);
+        resolveOnce(window.YT || null);
       };
 
       const checkReady = () => {
         if (window.YT && window.YT.Player) {
-          resolve(window.YT);
+          resolveOnce(window.YT);
           return true;
         }
         return false;
       };
 
       if (!checkReady()) {
-        const timer = setInterval(() => {
-          if (checkReady()) clearInterval(timer);
-        }, 120);
+        script.addEventListener('error', onScriptError, { once: true });
+        pollTimer = setInterval(checkReady, 120);
+        timeoutTimer = setTimeout(() => resolveOnce(null), YT_API_TIMEOUT_MS);
       }
     });
   }
@@ -56,41 +85,71 @@ function loadYouTubeApi() {
   return youtubeApiPromise;
 }
 
-function getRelativeTimeFromItem(item) {
-  const candidates = [
-    item?.updatedAt,
-    item?.airedAt,
-    item?.releaseDate,
-    item?.time,
-    item?.date,
-    item?.lastAired,
-    item?.createdAt,
-  ];
-
-  let target = null;
-  for (const value of candidates) {
-    if (value === null || value === undefined) continue;
-
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      target = value < 1e12 ? value * 1000 : value;
-      break;
+function probeYouTubeHost(host) {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve(false);
+      return;
     }
 
-    if (typeof value === 'string') {
-      const parsed = Date.parse(value);
-      if (!Number.isNaN(parsed)) {
-        target = parsed;
-        break;
-      }
-      if (/^\d+$/.test(value)) {
-        const numeric = Number(value);
-        target = numeric < 1e12 ? numeric * 1000 : numeric;
-        break;
-      }
+    const img = new Image();
+    let settled = false;
+
+    const done = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(ok);
+    };
+
+    const timer = setTimeout(() => done(false), YT_EMBED_PROBE_TIMEOUT_MS);
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = `${host}/generate_204?embed_probe=${Date.now()}`;
+  });
+}
+
+function canUseYouTubeEmbed() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+
+  if (!youtubeEmbedReachabilityPromise) {
+    youtubeEmbedReachabilityPromise = Promise.all([
+      probeYouTubeHost(YT_NOCOOKIE_HOST),
+      probeYouTubeHost(YT_MAIN_HOST),
+    ]).then((result) => result.some(Boolean)).catch(() => false);
+  }
+
+  return youtubeEmbedReachabilityPromise;
+}
+
+function resolveCandidateTimestamp(value) {
+  if (value === null || value === undefined) return null;
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (!Number.isNaN(parsed)) {
+      return parsed;
+    }
+
+    if (/^\d+$/.test(value)) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return null;
+      return numeric < 1e12 ? numeric * 1000 : numeric;
     }
   }
 
-  if (!target) return 'Updated recently';
+  return null;
+}
+
+function getRelativeTimeLabel(value) {
+  const target = resolveCandidateTimestamp(value);
+  if (!target) return null;
 
   const diffMs = Math.max(0, Date.now() - target);
   const minutes = Math.floor(diffMs / 60000);
@@ -110,6 +169,74 @@ function getRelativeTimeFromItem(item) {
   return `${years} year${years === 1 ? '' : 's'} ago`;
 }
 
+function formatFuzzyDate(value) {
+  const year = Number(value?.year);
+  const month = Number(value?.month);
+  const day = Number(value?.day);
+
+  if (!Number.isFinite(year) || year <= 0) return null;
+
+  if (Number.isFinite(month) && month > 0 && Number.isFinite(day) && day > 0) {
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  }
+
+  if (Number.isFinite(month) && month > 0) {
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(undefined, {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  }
+
+  return `${year}`;
+}
+
+function getTimeLabelFromItem(item) {
+  const directCandidates = [
+    item?.updatedAt,
+    item?.airedAt,
+    item?.releaseDate,
+    item?.time,
+    item?.date,
+    item?.lastAired,
+    item?.createdAt,
+  ];
+
+  for (const candidate of directCandidates) {
+    const label = getRelativeTimeLabel(candidate);
+    if (label) return label;
+  }
+
+  const nextAiringAt = Number(item?.anilistExtra?.nextAiringEpisode?.airingAt);
+  if (Number.isFinite(nextAiringAt) && nextAiringAt > 0) {
+    return `Next ${new Date(nextAiringAt * 1000).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    })}`;
+  }
+
+  const startDateLabel = formatFuzzyDate(item?.anilistExtra?.startDate || item?.startDate);
+  if (startDateLabel) {
+    return `Since ${startDateLabel}`;
+  }
+
+  if (item?.anilistExtra?.season && item?.anilistExtra?.seasonYear) {
+    return `${item.anilistExtra.season} ${item.anilistExtra.seasonYear}`;
+  }
+
+  const compactMeta = [item?.type, item?.duration].filter(Boolean).join(' | ');
+  if (compactMeta) return compactMeta;
+
+  return 'No date from source';
+}
+
 function parseEpisode(item) {
   const ep = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub;
   if (ep === null || ep === undefined || ep === '') return '?';
@@ -126,9 +253,10 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [playerHost, setPlayerHost] = useState(YT_NOCOOKIE_HOST);
+  const [playerHost, setPlayerHost] = useState(getPreferredYouTubeHost);
   const [showVideo, setShowVideo] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [playerUnavailable, setPlayerUnavailable] = useState(false);
 
   const stopProgressTimer = useCallback(() => {
     if (progressTimerRef.current) {
@@ -138,9 +266,13 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   }, []);
 
   useEffect(() => {
-    setPlayerHost(YT_NOCOOKIE_HOST);
+    setPlayerHost(getPreferredYouTubeHost());
     setShowVideo(false);
     setIsScrubbing(false);
+    setProgress(0);
+    setIsPlaying(false);
+    setIsReady(false);
+    setPlayerUnavailable(false);
   }, [trailerId]);
 
   useEffect(() => {
@@ -154,13 +286,23 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   }, [stopProgressTimer]);
 
   useEffect(() => {
-    if (!isActive || !trailerId || !mountRef.current) return;
+    if (!isActive || !trailerId || !mountRef.current || playerUnavailable) return;
 
     let mounted = true;
 
     const init = async () => {
+      const canEmbed = await canUseYouTubeEmbed();
+      if (!mounted || !canEmbed) {
+        if (mounted) setPlayerUnavailable(true);
+        return;
+      }
+
       const YT = await loadYouTubeApi();
-      if (!mounted || !YT || !mountRef.current) return;
+      if (!mounted || !YT || !mountRef.current) {
+        if (mounted) setPlayerUnavailable(true);
+        return;
+      }
+
       const origin = window.location.origin;
       const widgetReferrer = window.location.href;
 
@@ -194,7 +336,6 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
                   event.target.seekTo(resumeAt, true);
                 }
                 event.target.playVideo();
-                setShowVideo(true);
               } catch {}
             },
             onStateChange: (event) => {
@@ -209,6 +350,11 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
               if (event.data === window.YT.PlayerState.PAUSED) {
                 setIsPlaying(false);
                 setShowVideo(true);
+              }
+              if (event.data === window.YT.PlayerState.UNSTARTED || event.data === window.YT.PlayerState.CUED) {
+                try {
+                  event.target.playVideo?.();
+                } catch {}
               }
               if (event.data === window.YT.PlayerState.ENDED) {
                 setIsPlaying(false);
@@ -227,7 +373,17 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
                 setIsPlaying(false);
                 setShowVideo(false);
                 setPlayerHost(YT_MAIN_HOST);
+                return;
               }
+
+              try {
+                playerRef.current?.destroy?.();
+              } catch {}
+              playerRef.current = null;
+              setIsReady(false);
+              setIsPlaying(false);
+              setShowVideo(false);
+              setPlayerUnavailable(true);
             },
           },
         });
@@ -239,7 +395,6 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
             playerRef.current.seekTo(resumeAt, true);
           }
           playerRef.current.playVideo();
-          setShowVideo(true);
         } catch {}
       }
     };
@@ -249,7 +404,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
     return () => {
       mounted = false;
     };
-  }, [isActive, trailerId, playerHost]);
+  }, [isActive, trailerId, playerHost, playerUnavailable]);
 
   useEffect(() => {
     if (!playerRef.current || !isReady) return;
@@ -386,19 +541,19 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         alt={title}
         width={420}
         height={236}
-        className={styles.poster}
+        className={`${styles.poster} ${isActive && showVideo ? styles.posterHidden : ''}`}
       />
 
-      {trailerId && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && (showVideo || isReady) ? styles.trailerVisible : ''}`} />}
+      {trailerId && !playerUnavailable && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && showVideo ? styles.trailerVisible : ''}`} />}
 
-      {trailerId && isActive && showVideo && (
+      {trailerId && isActive && !playerUnavailable && showVideo && (
         <>
           <span className={styles.brandingMaskTop} />
           <span className={styles.brandingMaskBottom} />
         </>
       )}
 
-      {trailerId && isActive && (
+      {trailerId && isActive && !playerUnavailable && (
         <>
           <button className={styles.controlLeft} onClick={togglePlay} aria-label={isPlaying ? 'Pause preview' : 'Play preview'}>
             {isPlaying ? (
@@ -580,14 +735,24 @@ function RecentEpisodes({ cardid, data: propData }) {
       const watchUrl = `/anime/watch/${animeId}/${currentEpisode}?host=ZORO&type=sub`;
       const trailer = item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = trailer?.site?.toLowerCase() === 'youtube' ? trailer.id : null;
+      const youtubeThumb = trailerId ? `https://i.ytimg.com/vi/${trailerId}/hqdefault.jpg` : null;
+      const displayPoster =
+        item?.anizipEpisodeImage ||
+        item?.trailerThumbnail ||
+        youtubeThumb ||
+        item?.bannerImage ||
+        item?.poster ||
+        item?.coverImage ||
+        '/default-banner.svg';
 
       return {
         ...item,
         animeId,
+        previewId: `${item?.id || animeId}-${currentEpisode}`,
         watchUrl,
         currentEpisode,
         trailerId,
-        relativeTime: getRelativeTimeFromItem(item),
+        relativeTime: getTimeLabelFromItem(item),
         displayTitle:
           item?.anilistExtra?.title?.[animetitle] ||
           item?.title?.[animetitle] ||
@@ -601,17 +766,17 @@ function RecentEpisodes({ cardid, data: propData }) {
           item?.coverImage ||
           item?.poster ||
           '/default-avatar.svg',
-        poster: item?.bannerImage || item?.poster || item?.coverImage || '/default-banner.svg',
+        poster: displayPoster,
         tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
       };
     });
   }, [items, animetitle]);
 
-  const startHoldPreview = (id) => {
+  const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     holdTimerRef.current = setTimeout(() => {
-      longPressedIdRef.current = id;
-      setActivePreviewId(id);
+      longPressedIdRef.current = previewId;
+      setActivePreviewId(previewId);
     }, 380);
   };
 
@@ -626,23 +791,23 @@ function RecentEpisodes({ cardid, data: propData }) {
     longPressedIdRef.current = null;
   };
 
-  const startHoverPreview = (id) => {
+  const startHoverPreview = (previewId) => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = setTimeout(() => {
-      setActivePreviewId(id);
+      setActivePreviewId(previewId);
     }, 240);
   };
 
-  const clearHoverPreview = (id) => {
+  const clearHoverPreview = (previewId) => {
     if (hoverTimerRef.current) {
       clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
     }
-    setActivePreviewId((prev) => (prev === id ? null : prev));
+    setActivePreviewId((prev) => (prev === previewId ? null : prev));
   };
 
-  const handleTileClick = (e, id) => {
-    if (longPressedIdRef.current === id) {
+  const handleTileClick = (e, previewId) => {
+    if (longPressedIdRef.current === previewId) {
       e.preventDefault();
       e.stopPropagation();
       longPressedIdRef.current = null;
@@ -658,14 +823,14 @@ function RecentEpisodes({ cardid, data: propData }) {
         {preparedItems.map((item) => (
           <Link
             href={item.watchUrl}
-            key={`${item.id}-${item.currentEpisode}`}
+            key={item.previewId}
             className={styles.tile}
-            onMouseEnter={() => startHoverPreview(item.id)}
-            onMouseLeave={() => clearHoverPreview(item.id)}
-            onTouchStart={() => startHoldPreview(item.id)}
+            onMouseEnter={() => startHoverPreview(item.previewId)}
+            onMouseLeave={() => clearHoverPreview(item.previewId)}
+            onTouchStart={() => startHoldPreview(item.previewId)}
             onTouchEnd={clearHold}
             onTouchCancel={clearHold}
-            onClick={(e) => handleTileClick(e, item.id)}
+            onClick={(e) => handleTileClick(e, item.previewId)}
             style={{ '--tile-tint': item.tint }}
           >
             <div className={styles.mediaBox}>
@@ -673,7 +838,7 @@ function RecentEpisodes({ cardid, data: propData }) {
                 trailerId={item.trailerId}
                 poster={item.poster}
                 title={item.displayTitle}
-                isActive={activePreviewId === item.id}
+                isActive={activePreviewId === item.previewId}
               />
 
               <span className={styles.epBadge}>Ep {item.currentEpisode}</span>

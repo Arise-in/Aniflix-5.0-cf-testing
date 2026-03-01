@@ -1,147 +1,153 @@
 "use client"
-import React, { useState, useRef, useEffect } from 'react'
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { CatalogIcon, LoginIcon, SettingsIcon, LogoutIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon } from '@/lib/SvgIcons';
+import React, { useMemo } from 'react'
+import { usePathname, useRouter } from 'next/navigation';
+import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
 import { useAuth } from '@/components/providers/AuthContext';
-import { useSearchbar, useAccentColor } from '@/lib/store';
+import { useAccentColor } from '@/lib/store'
+import { toast } from 'sonner';
 
 function FloatingButton() {
-    const { user, signOut } = useAuth();
+    const { user } = useAuth();
+    const router = useRouter();
     const pathname = usePathname();
     const accentColor = useAccentColor((state) => state.accentColor);
-    const [open, setOpen] = useState(false);
-    const ref = useRef(null);
 
-    useEffect(() => {
-        const handler = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, []);
-
-    const handleSignOut = async () => {
-        setOpen(false);
-        await signOut();
-    };
-
-    const handleSearch = () => {
-        setOpen(false);
-        useSearchbar.setState({ Isopen: true });
-    };
-
-    const handleScroll = (id) => {
-        setOpen(false);
-        if (pathname === '/') {
-            if (id === 'top') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                return;
-            }
-            const element = document.getElementById(id);
-            if (element) element.scrollIntoView({ behavior: 'smooth' });
+    const floatingFeatures = useMemo(() => {
+        const base = [
+            { key: 'search', icon: <CatalogIcon className="w-4 h-4" />, label: 'Search' },
+            { key: 'home', icon: <HomeIcon className="w-4 h-4" />, label: 'Home' },
+            { key: 'trending', icon: <TrendingIcon className="w-4 h-4" />, label: 'Trending' },
+            { key: 'popular', icon: <HeartIcon className="w-4 h-4" />, label: 'Popular' },
+            { key: 'movies', icon: <MovieIcon className="w-4 h-4" />, label: 'Movies' },
+            { key: 'schedule', icon: <ScheduleIcon className="w-4 h-4" />, label: 'Schedule' },
+            { key: 'settings', icon: <SettingsIcon className="w-4 h-4" />, label: 'Settings' },
+        ];
+        if (user) {
+            return [...base, { key: 'profile', icon: <ProfileIcon className="w-4 h-4" />, label: 'My Profile' }, { key: 'logout', icon: <LogoutIcon className="w-4 h-4" />, label: 'Log Out' }];
         }
+        return [...base, { key: 'login', icon: <LoginIcon className="w-4 h-4" />, label: 'Sign In' }];
+    }, [user]);
+
+    const scrollToSection = (id) => {
+        if (pathname !== '/') return false;
+        if (id === 'top') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return true;
+        }
+        const element = document.getElementById(id);
+        if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return true;
+        }
+        return false;
     };
 
-    const iconCls = "w-5 h-5 text-default-500 pointer-events-none flex-shrink-0";
+    const goHome = () => {
+        if (!scrollToSection('top')) router.push('/');
+    };
 
-    const items = [
-        { key: 'search', icon: <CatalogIcon className={iconCls} />, label: 'Search', action: handleSearch },
-        {
-            key: 'home', icon: <HomeIcon className={iconCls} />, label: 'Home',
-            href: pathname === '/' ? null : '/',
-            action: pathname === '/' ? () => handleScroll('top') : null,
-        },
-        ...(!user ? [{ key: 'catalog', icon: <CatalogIcon className={iconCls} />, label: 'Catalog', href: '/anime/catalog' }] : []),
-        {
-            key: 'trending', icon: <TrendingIcon className={iconCls} />, label: 'Trending',
-            href: pathname === '/' ? null : '/anime/catalog?sortby=TRENDING_DESC',
-            action: pathname === '/' ? () => handleScroll('trending') : null,
-        },
-        {
-            key: 'popular', icon: <HeartIcon className={iconCls} />, label: 'Popular',
-            href: pathname === '/' ? null : '/anime/popular',
-            action: pathname === '/' ? () => handleScroll('popular') : null,
-        },
-        {
-            key: 'movies', icon: <MovieIcon className={iconCls} />, label: 'Movies',
-            href: pathname === '/' ? null : '/anime/catalog?format=MOVIE',
-            action: pathname === '/' ? () => handleScroll('movies') : null,
-        },
-        {
-            key: 'schedule', icon: <ScheduleIcon className={iconCls} />, label: 'Schedule',
-            href: pathname === '/' ? null : '/#schedule',
-            action: pathname === '/' ? () => handleScroll('schedule') : null,
-        },
-        ...(user ? [{ key: 'profile', icon: <ProfileIcon className={iconCls} />, label: 'My Profile', href: '/profile' }] : []),
-        { key: 'settings', icon: <SettingsIcon className={iconCls} />, label: 'Settings', href: '/settings' },
-        user
-            ? { key: 'logout', icon: <LogoutIcon className={iconCls} />, label: 'Log Out', action: handleSignOut, danger: true }
-            : { key: 'login', icon: <LoginIcon className={iconCls} />, label: 'Sign In', href: '/auth/login', danger: true },
-    ];
+    const goSchedule = () => {
+        if (!scrollToSection('schedule')) router.push('/#schedule');
+    };
+
+    const openQuickMenuToast = () => {
+        toast.custom(
+            () => (
+                <div className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl">
+                    <p className="text-[15px] font-semibold text-white">Quick Menu Features</p>
+                    <p className="text-[12px] text-white/65 mt-1">These are all actions from your old floating menu.</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {floatingFeatures.map((item) => (
+                            <span
+                                key={item.key}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/8 text-white/88 border border-white/10"
+                            >
+                                {item.icon}
+                                {item.label}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            ),
+            { duration: 5000 }
+        );
+    };
+
+    const goMyList = () => {
+        if (user) {
+            router.push('/profile');
+            return;
+        }
+        router.push('/auth/login');
+    };
+
+    const goYou = () => {
+        if (user) {
+            router.push('/profile');
+            return;
+        }
+        router.push('/auth/login');
+    };
 
     return (
-        <div ref={ref} className="md:hidden">
-            {/* Trigger */}
-            <button
-                onClick={() => setOpen(o => !o)}
-                className="fixed bottom-5 left-4 w-[45px] h-[45px] text-white rounded-full flex items-center justify-center shadow-2xl transition-colors duration-500 z-50"
-                style={{ backgroundColor: accentColor }}
-                aria-label="Open menu"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" strokeWidth="1.5" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-                    <path d="M4 4h6v6h-6z" />
-                    <path d="M14 4h6v6h-6z" />
-                    <path d="M4 14h6v6h-6z" />
-                    <path d="M17 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
-                </svg>
-            </button>
+        <div className="md:hidden fixed bottom-2 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
+            <div className="grid grid-cols-5 h-[52px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
+                <button
+                    type="button"
+                    onClick={goHome}
+                    className="flex flex-col items-center justify-center text-white/85"
+                >
+                    <HomeIcon className="w-[16px] h-[16px]" />
+                    <span className="text-[9px] mt-0.5">Home</span>
+                </button>
 
-            {/* Backdrop */}
-            {open && (
-                <div
-                    className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
-                    onClick={() => setOpen(false)}
-                />
-            )}
+                <button
+                    type="button"
+                    onClick={goSchedule}
+                    className="flex flex-col items-center justify-center text-white/75"
+                >
+                    <ScheduleIcon className="w-[16px] h-[16px]" />
+                    <span className="text-[9px] mt-0.5">Schedule</span>
+                </button>
 
-            {/* Menu */}
-            {open && (
-                <div className="fixed bottom-[62px] left-4 z-50 min-w-[180px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl py-1.5 overflow-hidden">
-                    {items.map(item => {
-                        const content = (
-                            <div className="flex items-center gap-3">
-                                {item.icon}
-                                <span className={`text-[13px] font-medium ${item.danger ? 'text-red-400' : 'text-white/80'}`}>{item.label}</span>
-                            </div>
-                        );
+                <button
+                    type="button"
+                    onClick={openQuickMenuToast}
+                    className="relative flex items-center justify-center"
+                    aria-label="Open quick features"
+                >
+                    <span
+                        className="inline-flex items-center justify-center w-[40px] h-[40px] rounded-full shadow-xl border border-white/10"
+                        style={{ backgroundColor: accentColor }}
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 4h6v6h-6z" />
+                            <path d="M14 4h6v6h-6z" />
+                            <path d="M4 14h6v6h-6z" />
+                            <path d="M14 14h6v6h-6z" />
+                        </svg>
+                    </span>
+                </button>
 
-                        if (item.action && !item.href) {
-                            return (
-                                <button
-                                    key={item.key}
-                                    onClick={item.action}
-                                    className="w-full flex items-center px-4 py-2.5 hover:bg-white/8 transition-colors text-left"
-                                >
-                                    {content}
-                                </button>
-                            );
-                        }
+                <button
+                    type="button"
+                    onClick={goMyList}
+                    className="flex flex-col items-center justify-center text-white/75"
+                >
+                    <HeartIcon className="w-[16px] h-[16px]" />
+                    <span className="text-[9px] mt-0.5">My List</span>
+                </button>
 
-                        return (
-                            <Link
-                                key={item.key}
-                                href={item.href || '#'}
-                                onClick={() => setOpen(false)}
-                                className="flex items-center px-4 py-2.5 hover:bg-white/8 transition-colors"
-                            >
-                                {content}
-                            </Link>
-                        );
-                    })}
-                </div>
-            )}
+                <button
+                    type="button"
+                    onClick={goYou}
+                    className="flex flex-col items-center justify-center text-white/85"
+                >
+                    <ProfileIcon className="w-[16px] h-[16px]" />
+                    <span className="text-[9px] mt-0.5">You</span>
+                </button>
+            </div>
+            <div className="h-[2px] w-[60%] mx-auto mt-1 rounded-full bg-white/8" />
         </div>
     );
 }

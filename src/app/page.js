@@ -4,7 +4,7 @@ export const runtime = 'edge';
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import Herosection from '@/components/home/Herosection'
 import Navbarcomponent from '@/components/navbar/Navbar'
-import { TrendingAnilist, PopularAnilist, Top100Anilist, SeasonalAnilist, MoviesAnilist, TopUpcomingAnilist, GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions'
+import { TrendingAnilist, PopularAnilist, Top100Anilist, SeasonalAnilist, MoviesAnilist, TopUpcomingAnilist } from '@/lib/Anilistfunctions'
 import React from 'react'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
@@ -15,55 +15,7 @@ import EstimatedSchedule from '@/components/home/EstimatedSchedule'
 import MovieCards from '@/components/home/MovieCards'
 import BentoGrid from '@/components/home/BentoGrid'
 import { LatestComments } from '@/components/home/LatestComments'
-import { getRandomServer } from '@/utils/serverConfig'
-
-async function resolveAnilistId(slug) {
-  if (!slug) return null;
-  const baseUrl = getRandomServer().url;
-  const url = `${baseUrl}/api/v2/hianime/anime/${slug}`;
-
-  try {
-    const resp = await fetch(url, { next: { revalidate: 60 * 60 * 12 } });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    return Number(json?.data?.anime?.info?.anilistId) || null;
-  } catch {
-    return null;
-  }
-}
-
-async function enrichRecentEpisodesWithAnilist(recentEpisodes = []) {
-  if (!Array.isArray(recentEpisodes) || recentEpisodes.length === 0) return [];
-
-  const candidateEpisodes = recentEpisodes.slice(0, 24);
-  const idBySlug = new Map();
-
-  await Promise.all(
-    candidateEpisodes.map(async (episode) => {
-      const aid = await resolveAnilistId(episode?.id);
-      if (aid) idBySlug.set(episode.id, aid);
-    })
-  );
-
-  const anilistIds = [...new Set(Array.from(idBySlug.values()))];
-  const extras = await GetRecentEpisodeExtrasByIdsAnilist(anilistIds);
-  const extrasMap = new Map(extras.map((entry) => [entry.id, entry]));
-
-  return recentEpisodes.map((episode) => {
-    const anilistId = idBySlug.get(episode.id) || null;
-    const extra = anilistId ? extrasMap.get(anilistId) : null;
-
-    return {
-      ...episode,
-      anilistId,
-      anilistExtra: extra || null,
-      characterAvatar: extra?.characters?.nodes?.[0]?.image?.large || null,
-      trailer: extra?.trailer || null,
-      coverImageColor: extra?.coverImage?.color || null,
-      title: episode?.title || extra?.title || { romaji: episode?.name || '', english: episode?.name || '' },
-    };
-  });
-}
+import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
 
 async function getSeedRecentEpisodes() {
   const pages = [1, 2];
@@ -80,7 +32,7 @@ async function getSeedRecentEpisodes() {
 }
 
 async function getHomePage() {
-  const cacheKey = 'homepage_v7';
+  const cacheKey = 'homepage_v8';
 
   try {
     let cachedData;
@@ -107,7 +59,11 @@ async function getHomePage() {
         TopUpcomingAnilist({ page: 1, perPage: 50 })
       ]);
 
-      const enrichedRecentEpisodes = await enrichRecentEpisodesWithAnilist(recentEpisodes || []);
+      const enrichedRecentEpisodes = await enrichRecentEpisodes(recentEpisodes || [], {
+        maxResolve: 24,
+        maxExtras: 24,
+        maxAnizip: 24,
+      });
 
       const data = {
         herodata,

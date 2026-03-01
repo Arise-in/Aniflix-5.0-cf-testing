@@ -13,11 +13,13 @@
   display: block;
   text-decoration: none;
   color: inherit;
-  transition: transform 220ms ease;
+  transition: transform 180ms ease, filter 180ms ease;
+  will-change: transform;
 }
 
 .tile:hover {
-  transform: translateY(-3px);
+  transform: translateY(-6px);
+  filter: brightness(1.04);
 }
 
 .mediaBox {
@@ -28,8 +30,8 @@
 }
 
 .tile:hover .mediaBox {
-  transform: scale(1.012);
-  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.36);
+  transform: scale(1.018);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.44);
 }
 
 .mediaWrap {
@@ -49,6 +51,12 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 1;
+  transition: none;
+}
+
+.posterHidden {
+  opacity: 0;
 }
 
 .trailerLayer {
@@ -57,7 +65,7 @@
   z-index: 2;
   overflow: hidden;
   opacity: 0;
-  transition: opacity 220ms ease;
+  transition: none;
   background: #000;
 }
 
@@ -69,8 +77,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 124%;
-  height: 124%;
+  width: 118%;
+  height: 118%;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

@@ -51,6 +51,7 @@ const nextConfig = {
       "i.pravatar.cc",
       "api.dicebear.com",
       "cdn.myanimelist.net",
+      "i.ytimg.com",
     ],
     unoptimized: true,
   },

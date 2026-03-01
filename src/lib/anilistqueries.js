@@ -1052,6 +1052,18 @@ query($ids: [Int]) {
         extraLarge
         color
       }
+      season
+      seasonYear
+      startDate {
+        year
+        month
+        day
+      }
+      nextAiringEpisode {
+        airingAt
+        timeUntilAiring
+        episode
+      }
       bannerImage
       trailer {
         id

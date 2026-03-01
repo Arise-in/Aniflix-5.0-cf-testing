@@ -1,3 +1,7 @@
+.moviesOverflowHidden {
+    overflow-x: hidden;
+}
+
 .movieCard {
     position: relative;
     display: flex;

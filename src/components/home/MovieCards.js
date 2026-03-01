@@ -55,7 +55,7 @@ function MovieCards({ cardid, data }) {
     return (
         <div className={styles.animecard}>
             <SectionHeading title={cardid} />
-            <div className={styles.animeitems}>
+            <div className={`${styles.animeitems} ${movieStyles.moviesOverflowHidden}`}>
                 <span className={`${styles.leftarrow} ${isLeftArrowActive ? styles.active : styles.notactive}`}>
                     <svg onClick={scrollLeft} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m15 18-6-6 6-6"></path></svg>
                 </span>

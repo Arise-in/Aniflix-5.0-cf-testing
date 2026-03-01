@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getRecentEpisodesByPage } from '@/lib/getData';
+import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,12 @@ export async function GET(request) {
 
   try {
     const data = await getRecentEpisodesByPage(page);
-    return NextResponse.json({ success: true, data, page }, { headers });
+    const enrichedData = await enrichRecentEpisodes(data, {
+      maxResolve: 24,
+      maxExtras: 24,
+      maxAnizip: 24,
+    });
+    return NextResponse.json({ success: true, data: enrichedData, page }, { headers });
   } catch {
     return NextResponse.json({ success: false, data: [], page }, { status: 500, headers });
   }
