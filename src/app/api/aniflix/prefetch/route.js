@@ -19,7 +19,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { findAniflixMatchByTitles } from '@/utils/aniflixFetcher';
+import { findAniflixMatchByTitles, getAniflixDataById } from '@/utils/aniflixFetcher';
 import { getAniflixEpisodeEmbed } from '@/utils/aniflixFetcher';
 import { ANIFLIX_SERVER_CONFIGS } from '@/utils/serverConfig';
 
@@ -30,18 +30,23 @@ const PRIORITY_ORDER = ['Cloudio', 'Filemoon', 'RpmShare'];
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
+  const aidParam = searchParams.get('aid');
   const epNum = parseInt(searchParams.get('ep') || '1', 10);
 
-  if (!titlesParam.length) {
-    return NextResponse.json({ error: 'Missing titles[]' }, { status: 400 });
+  if (!titlesParam.length && !aidParam) {
+    return NextResponse.json({ error: 'Missing titles[] or aid' }, { status: 400 });
   }
 
-  console.log(`[/api/aniflix/prefetch] titles=${titlesParam.join(',')} ep=${epNum}`);
+  console.log(`[/api/aniflix/prefetch] titles=${titlesParam.join(',')} aid=${aidParam} ep=${epNum}`);
 
-  // Step 1: Find the aniflix match
+  // Step 1: Find the aniflix match — by aid (direct) or by titles (fuzzy)
   let match = null;
   try {
-    match = await findAniflixMatchByTitles(titlesParam);
+    if (aidParam && !isNaN(aidParam)) {
+      match = await getAniflixDataById(parseInt(aidParam, 10));
+    } else {
+      match = await findAniflixMatchByTitles(titlesParam);
+    }
   } catch (e) {
     console.error('[prefetch] match failed:', e.message);
   }

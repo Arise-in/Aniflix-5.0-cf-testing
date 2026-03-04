@@ -62,36 +62,49 @@ function parseRecord(item) {
     servers[name] = cids[i] || '';
   });
 
-  return {
-    aid: item.aid,
-    name: item.name || '',
-    jname: item.jname || '',
-    poster: parseUrlList(item.poster),
-    banner: parseUrlList(item.banner),
-    // Preserve originals for server mapping
-    cname: cnames,
-    cid: cids,
-    servers, // { serverName: folderId }
-    let: item.let || '',
-    trailer: parseUrlList(item.trailer),
-    genre: parseCommaList(item.genre),
-    type: item.type || '',
-    status: item.status || '',
-    airing: item.airing === 'true' || item.airing === true,
-    studio: item.studio || '',
-    producers: parseCommaList(item.producers),
-    total_episodes: item.total_episodes || 0,
-    pg_rating: item.pg_rating || '',
-    sanime: item.sanime ? parseCommaList(item.sanime) : [],
-    imdb_rating: item.imdb_rating || null,
-    imdb_votes: item.imdb_votes || null,
-    synopsis: item.synopsis || '',
-    ranime: Array.isArray(item.ranime) ? item.ranime : parseCommaList(item.ranime || ''),
-    // Search-optimised lowercase copies
-    _nameLower: (item.name || '').toLowerCase().trim(),
-    _jnameLower: (item.jname || '').toLowerCase().trim(),
-  };
-}
+    // Parse anilist_id: store as string if valid number, otherwise null (covers "N/A", missing)
+    const rawAnilistId = item.anilist_id;
+    const anilistId =
+      rawAnilistId && rawAnilistId !== 'N/A' && !isNaN(rawAnilistId)
+        ? String(rawAnilistId)
+        : null;
+
+    return {
+      aid: item.aid,
+      name: item.name || '',
+      jname: item.jname || '',
+      poster: parseUrlList(item.poster),
+      banner: parseUrlList(item.banner),
+      // Preserve originals for server mapping
+      cname: cnames,
+      cid: cids,
+      servers, // { serverName: folderId }
+      let: item.let || '',
+      trailer: parseUrlList(item.trailer),
+      genre: parseCommaList(item.genre),
+      type: item.type || '',
+      status: item.status || '',
+      airing: item.airing === 'true' || item.airing === true,
+      studio: item.studio || '',
+      producers: parseCommaList(item.producers),
+      total_episodes: item.total_episodes || 0,
+      pg_rating: item.pg_rating || '',
+      sanime: item.sanime ? parseCommaList(item.sanime) : [],
+      imdb_rating: item.imdb_rating || null,
+      imdb_votes: item.imdb_votes || null,
+      synopsis: item.synopsis || '',
+      ranime: Array.isArray(item.ranime) ? item.ranime : parseCommaList(item.ranime || ''),
+      // rname = related anime names (array). ranime and rname both point to same field.
+      rname: Array.isArray(item.ranime) ? item.ranime : parseCommaList(item.ranime || ''),
+      // sname = similar anime names (comma-separated string → array)
+      sname: parseCommaList(item.sanime || ''),
+      // AniList ID from ADATA (null when "N/A" or absent)
+      anilist_id: anilistId,
+      // Search-optimised lowercase copies
+      _nameLower: (item.name || '').toLowerCase().trim(),
+      _jnameLower: (item.jname || '').toLowerCase().trim(),
+    };
+  }
 
 // ---------------------------------------------------------------------------
 // Fetch & cache
@@ -346,16 +359,46 @@ export async function findAniflixMatchByName(animeName) {
 
 /**
  * Find an Aniflix record by AniList ID.
- * NOTE: ADATA `aid` is NOT the AniList ID — it is an internal sequential key.
- * This function is kept for API compatibility but always returns null.
- * Use findAniflixMatchByName() or findAniflixMatch() instead.
+ * ADATA now includes an `anilist_id` field — use it for exact matching.
+ * Falls back to null if not found (caller should then use name matching).
  *
- * @param {number|string} _anilistId  (ignored)
+ * When called from the browser, routes through /api/aniflix/match?anilistId=...
+ *
+ * @param {number|string} anilistId
  */
-export async function findAniflixMatchByAnilistId(_anilistId) {
-  // aid !== AniList ID — matching by numeric ID is unreliable.
-  // Return null so callers fall through to name-based matching.
-  return null;
+export async function findAniflixMatchByAnilistId(anilistId) {
+  if (!anilistId) return null;
+  const str = String(anilistId);
+
+  // Client-side: use API proxy route
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/aniflix/match?anilistId=${encodeURIComponent(str)}`);
+      if (res.ok) {
+        const json = await res.json();
+        return json?.match || null;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  // Server-side: direct lookup in parsed data
+  const data = await getAniflixData();
+  return data.find((item) => item.anilist_id === str) || null;
+}
+
+/**
+ * Get a single Aniflix record by its internal `aid` (sequential integer key).
+ *
+ * @param {number|string} aid
+ */
+export async function getAniflixDataById(aid) {
+  const numericAid = parseInt(aid, 10);
+  if (isNaN(numericAid)) return null;
+  const data = await getAniflixData();
+  return data.find((item) => item.aid === numericAid) || null;
 }
 
 /**

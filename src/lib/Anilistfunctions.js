@@ -1,5 +1,216 @@
 "use server"
-import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre } from "./anilistqueries";
+import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre, homePageCombinedQuery, topAnimeByGenreCombined, schedule, megaHomePageQuery } from "./anilistqueries";
+
+export const GetMegaHomePageDataAnilist = async (date) => {
+    const now = new Date();
+    const todayFuzzy = Number(
+        `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
+    );
+
+    let season = "SPRING";
+    const month = now.getMonth();
+    if (month >= 2 && month <= 4) season = "SPRING";
+    else if (month >= 5 && month <= 7) season = "SUMMER";
+    else if (month >= 8 && month <= 10) season = "FALL";
+    else season = "WINTER";
+
+    const seasonYear = now.getFullYear();
+
+    // Schedule variables
+    const targetDate = new Date(date || now.toISOString().split('T')[0]);
+    targetDate.setHours(0, 0, 0, 0);
+    const scheduleFrom = Math.floor(targetDate.getTime() / 1000);
+    const scheduleTo = scheduleFrom + 86400;
+
+    // Genre variables
+    const genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance'];
+    const genreVariables = {};
+    genres.forEach((genre, index) => {
+        genreVariables[`genre${index + 1}`] = genre;
+    });
+
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: megaHomePageQuery,
+                variables: {
+                    todayFuzzy,
+                    season,
+                    seasonYear,
+                    scheduleFrom,
+                    scheduleTo,
+                    ...genreVariables
+                },
+            }),
+            next: { revalidate: 3600 }
+        });
+
+        const data = await response.json();
+        const res = data?.data || {};
+
+        // Map schedule
+        const schedules = res.schedule?.airingSchedules || [];
+        const mappedSchedule = schedules.map((s) => {
+            const airDate = new Date(s.airingAt * 1000);
+            const time = airDate.toLocaleTimeString('en-US', {
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+            });
+            return {
+                id: String(s.media?.id),
+                anilistId: s.media?.id,
+                name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
+                poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge,
+                time,
+                episode: s.episode,
+                airingAt: s.airingAt,
+            };
+        });
+
+        // Map genres
+        const mappedGenres = genres.map((genre, index) => {
+            const list = res[`g${index + 1}`]?.media || [];
+            const picked = list[0] || null;
+            return {
+                genre,
+                id: picked?.id || null,
+                title: picked?.title || {},
+                poster: picked?.bannerImage || picked?.coverImage?.extraLarge || picked?.coverImage?.large || null,
+                color: picked?.coverImage?.color || null,
+            };
+        });
+
+        return {
+            trending: res.trending?.media || [],
+            popular: res.popular?.media || [],
+            top100: res.top100?.media || [],
+            seasonal: res.seasonal?.media || [],
+            movies: res.movies?.media || [],
+            upcoming: res.upcoming?.media || [],
+            schedule: mappedSchedule,
+            genres: mappedGenres
+        };
+    } catch (error) {
+        console.error('Error fetching Mega Home Page data from AniList:', error);
+        return { 
+            trending: [], popular: [], top100: [], seasonal: [], movies: [], upcoming: [], 
+            schedule: [], genres: [] 
+        };
+    }
+}
+
+export const GetScheduleAnilist = async (date) => {
+    // date: "YYYY-MM-DD"
+    const targetDate = new Date(date);
+    targetDate.setHours(0, 0, 0, 0);
+    const from = Math.floor(targetDate.getTime() / 1000);
+    const to = from + 86400;
+
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: schedule,
+                variables: {
+                    from,
+                    to,
+                    perPage: 50,
+                },
+            }),
+            next: { revalidate: 3600 }
+        });
+
+        const data = await response.json();
+        const schedules = data?.data?.Page?.airingSchedules || [];
+
+        // Map AniList structure to the expected shape in EstimatedSchedule.js
+        return {
+            scheduledAnimes: schedules.map((s) => {
+                const airDate = new Date(s.airingAt * 1000);
+                const time = airDate.toLocaleTimeString('en-US', {
+                    hour12: false,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                });
+
+                return {
+                    id: String(s.media?.id),
+                    anilistId: s.media?.id,
+                    name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
+                    poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge,
+                    time,
+                    episode: s.episode,
+                    airingAt: s.airingAt,
+                };
+            })
+        };
+    } catch (error) {
+        console.error('Error fetching schedule from AniList:', error);
+        return { scheduledAnimes: [] };
+    }
+}
+
+
+export const GetHomePageDataAnilist = async () => {
+    const now = new Date();
+    const todayFuzzy = Number(
+        `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
+    );
+
+    let season = "SPRING";
+    const month = now.getMonth();
+    if (month >= 2 && month <= 4) season = "SPRING";
+    else if (month >= 5 && month <= 7) season = "SUMMER";
+    else if (month >= 8 && month <= 10) season = "FALL";
+    else season = "WINTER";
+
+    const seasonYear = now.getFullYear();
+
+    try {
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: homePageCombinedQuery,
+                variables: {
+                    todayFuzzy,
+                    season,
+                    seasonYear
+                },
+            }),
+            next: { revalidate: 3600 }
+        });
+
+        const data = await response.json();
+        const res = data?.data || {};
+
+        return {
+            trending: res.trending?.media || [],
+            popular: res.popular?.media || [],
+            top100: res.top100?.media || [],
+            seasonal: res.seasonal?.media || [],
+            movies: res.movies?.media || [],
+            upcoming: res.upcoming?.media || []
+        };
+    } catch (error) {
+        console.error('Error fetching combined home page data from AniList:', error);
+        return { trending: [], popular: [], top100: [], seasonal: [], movies: [], upcoming: [] };
+    }
+}
+
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
     try {
@@ -15,7 +226,8 @@ export const GetMultipleAnimeInfoAnilist = async (ids) => {
                     ids: ids,
                 },
             }),
-        }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -40,8 +252,8 @@ export const TrendingAnilist = async () => {
                     perPage: 15,
                 },
             }),
-        // }, { cache: "no-store" });
-    }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -65,8 +277,8 @@ export const PopularAnilist = async () => {
                     perPage: 15,
                 },
             }),
-        // }, { cache: "no-store" });
-    }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -90,7 +302,8 @@ export const Top100Anilist = async () => {
                     perPage: 10,
                 },
             }),
-        }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -114,7 +327,8 @@ export const SeasonalAnilist = async () => {
                     perPage: 10,
                 },
             }),
-        }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -138,7 +352,8 @@ export const MoviesAnilist = async () => {
                     perPage: 15,
                 },
             }),
-        }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Page.media;
@@ -213,41 +428,39 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
         genres
             .map((genre) => (typeof genre === 'string' ? genre.trim() : ''))
             .filter(Boolean)
-    )];
+    )].slice(0, 7); // Limiting to 7 genres as per our combined query
 
     if (normalizedGenres.length === 0) return [];
 
     try {
-        const candidatesByGenre = await Promise.all(
-            normalizedGenres.map(async (genre) => {
-                try {
-                    const response = await fetch('https://graphql.anilist.co', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Accept: 'application/json',
-                        },
-                        body: JSON.stringify({
-                            query: topAnimeByGenre,
-                            variables: {
-                                genre,
-                                perPage: 15,
-                            },
-                        }),
-                        next: { revalidate: 60 * 60 * 12 },
-                    });
+        const variables = { perPage: 15 };
+        normalizedGenres.forEach((genre, index) => {
+            variables[`genre${index + 1}`] = genre;
+        });
 
-                    const data = await response.json();
-                    const list = data?.data?.Page?.media;
-                    return {
-                        genre,
-                        media: Array.isArray(list) ? list : [],
-                    };
-                } catch {
-                    return { genre, media: [] };
-                }
-            })
-        );
+        const response = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({
+                query: topAnimeByGenreCombined,
+                variables,
+            }),
+            next: { revalidate: 60 * 60 * 12 },
+        });
+
+        const data = await response.json();
+        const resList = data?.data || {};
+
+        const candidatesByGenre = normalizedGenres.map((genre, index) => {
+            const list = resList[`g${index + 1}`]?.media;
+            return {
+                genre,
+                media: Array.isArray(list) ? list : [],
+            };
+        });
 
         const usedAnimeIds = new Set();
 
@@ -286,8 +499,8 @@ export const AnimeInfoAnilist = async (animeid) => {
                     id: animeid,
                 },
             }),
-        // }, { cache: "no-store" });
-    }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Media;
@@ -296,7 +509,7 @@ export const AnimeInfoAnilist = async (animeid) => {
     }
 }
 
-export const AdvancedSearch = async (searchvalue, selectedYear=null, seasonvalue=null, formatvalue=null, genrevalue=[], sortbyvalue=null, currentPage=1) => {
+export const AdvancedSearch = async (searchvalue, selectedYear = null, seasonvalue = null, formatvalue = null, genrevalue = [], sortbyvalue = null, currentPage = 1) => {
     const types = {};
 
     for (const item of genrevalue) {
@@ -332,6 +545,7 @@ export const AdvancedSearch = async (searchvalue, selectedYear=null, seasonvalue
                     ...(currentPage && { page: currentPage }),
                 },
             }),
+            next: { revalidate: 3600 }
         });
 
         const data = await response.json();

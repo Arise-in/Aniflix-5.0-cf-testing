@@ -8,7 +8,9 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import { toast } from 'sonner';
 
-function ItemContent({ anime, cardid, landscape }) {
+import { motion } from 'framer-motion';
+
+function ItemContent({ anime, cardid, landscape, isHindi }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const { user } = useAuth();
     const [imageLoaded, setImageLoaded] = useState(false);
@@ -121,16 +123,18 @@ function ItemContent({ anime, cardid, landscape }) {
     const trailerId = anime?.trailer?.site === 'youtube' ? anime.trailer.id : null;
 
     return (
-        <div 
+        <motion.div 
             ref={cardRef}
-            className={`${styles.carditem} ${landscape ? styles.landscape : ''} group`}
+            className={`${styles.carditem} ${landscape ? styles.landscape : ''} group relative`}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            whileHover={{ y: -5, transition: { duration: 0.2 } }}
+            whileTap={{ scale: 0.97 }}
         >
             <div className={`${styles.cardimgcontainer}`}>
-                {anime.isHindi && (
-                    <div className={styles.hindiBadge}>
-                        Hindi Dub
+                {isHindi && (
+                    <div className={`${styles.hindiBadge} ${(!landscape && (cardid === 'Recent Episodes' || cardid === 'Related Anime')) ? '!top-[30px]' : ''}`}>
+                        Hindi
                     </div>
                 )}
                 {daysLeft && (
@@ -306,7 +310,7 @@ function ItemContent({ anime, cardid, landscape }) {
                     </div>
                 </div>
             )}
-        </div>
+        </motion.div>
     )
 }
 

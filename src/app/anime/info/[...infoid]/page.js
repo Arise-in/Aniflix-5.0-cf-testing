@@ -13,6 +13,7 @@ import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
 import { getRandomServer } from '@/utils/serverConfig'
+import { getAniflixDataById } from '@/utils/aniflixFetcher'
 
 async function resolveAnilistId(slug) {
   const baseUrl = getRandomServer().url;
@@ -63,9 +64,29 @@ async function getInfo(id) {
 }
 
 export async function generateMetadata({ params }) {
-  const id = params.infoid[0];
-  const data = await getInfo(id);
+  const rawId = params.infoid[0];
+  const isAniflixOnly = rawId.startsWith('a') && !isNaN(rawId.slice(1));
 
+  if (isAniflixOnly) {
+    const aid = parseInt(rawId.slice(1), 10);
+    const aniflixData = await getAniflixDataById(aid);
+    return {
+      title: aniflixData?.name || 'Anime Info',
+      description: aniflixData?.synopsis?.slice(0, 180) || '',
+      openGraph: {
+        title: aniflixData?.name,
+        images: [aniflixData?.poster?.[0]],
+        description: aniflixData?.synopsis,
+      },
+      twitter: {
+        card: "summary",
+        title: aniflixData?.name,
+        description: aniflixData?.synopsis?.slice(0, 180),
+      },
+    };
+  }
+
+  const data = await getInfo(rawId);
   return {
     title: data?.title?.english || data?.title?.romaji || 'Loading...',
     description: data?.description?.slice(0, 180),
@@ -85,13 +106,27 @@ export async function generateMetadata({ params }) {
 async function AnimeDetails({ params }) {
   const reqHeaders = headers();
   const session = await getAuthSessionEdge({ headers: reqHeaders });
-  const id = params.infoid[0];
-  const data = await getInfo(id);
+  const rawId = params.infoid[0];
 
+  // Detect aniflix-only route: starts with 'a' followed by a number (e.g. "a16")
+  const isAniflixOnly = rawId.startsWith('a') && !isNaN(rawId.slice(1));
+
+  if (isAniflixOnly) {
+    const aid = parseInt(rawId.slice(1), 10);
+    const aniflixData = await getAniflixDataById(aid);
+    return (
+      <div className="">
+        <Navbarcomponent />
+        <DetailsContainer data={null} aniflixData={aniflixData} id={rawId} session={session} />
+      </div>
+    );
+  }
+
+  const data = await getInfo(rawId);
   return (
     <div className="">
       <Navbarcomponent />
-     <DetailsContainer data={data} id={data?.id || id} session={session}/>
+      <DetailsContainer data={data} aniflixData={null} id={data?.id || rawId} session={session} />
     </div>
   )
 }

@@ -14,6 +14,7 @@ import { getRandomServer } from '@/utils/serverConfig'
 import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
 import SeasonsSection from "@/components/videoplayer/SeasonsSection"
 import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
+import AniflixRelatedCards from "@/components/AniflixRelatedCards"
 
 
 const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), { ssr: false });
@@ -88,12 +89,88 @@ async function getInfo(id) {
       return null;
     }
   }
-  
+
+/**
+ * Build a synthetic AniList-shaped data object from raw ADATA.
+ * Mirrors buildSyntheticData in DetailsContainer.js.
+ */
+function buildSyntheticData(af) {
+  if (!af) return null;
+  return {
+    id: `a${af.aid}`,
+    title: {
+      romaji: af.name || '',
+      english: af.name || '',
+      native: af.jname || '',
+    },
+    description: af.synopsis || '',
+    coverImage: {
+      extraLarge: af.poster?.[0] || null,
+      large: af.poster?.[0] || null,
+    },
+    bannerImage: af.banner?.[0] || null,
+    genres: Array.isArray(af.genre) ? af.genre : [],
+    episodes: af.total_episodes || null,
+    status: af.status ? af.status.toUpperCase() : null,
+    format: af.type || null,
+    studios: { nodes: af.studio ? [{ name: af.studio }] : [] },
+    trailer: null,
+    averageScore: af.imdb_rating ? Math.round(parseFloat(af.imdb_rating) * 10) : null,
+    source: null,
+    season: null,
+    seasonYear: null,
+    duration: null,
+    popularity: null,
+    countryOfOrigin: null,
+    startDate: { year: null, month: null, day: null },
+    endDate: { year: null, month: null, day: null },
+    nextAiringEpisode: null,
+    airing: af.airing || false,
+    characters: { edges: [] },
+    relations: { edges: [] },
+    recommendations: { nodes: [] },
+    _isAniflixOnly: true,
+    _aniflixData: af,
+  };
+}
+
+/**
+ * Fetch Aniflix record by aid from the /api/aniflix/info route.
+ * Edge-compatible (no direct Node imports).
+ */
+async function getAniflixInfo(aid) {
+  try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+    const resp = await fetch(`${siteUrl}/api/aniflix/info?aid=${aid}`, {
+      next: { revalidate: 21600 },
+    });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    return json?.anime || null;
+  } catch (e) {
+    console.error('[watch page] getAniflixInfo error:', e.message);
+    return null;
+  }
+}
+
   export async function generateMetadata({ params, searchParams }) {
-    const id = params.watchid?.[0] || searchParams?.id;
+    const rawId = params.watchid?.[0] || searchParams?.id;
     const epnum = params.watchid?.[1] || searchParams?.ep;
-    const data = await getInfo(id);
-  
+
+    const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
+    if (isAniflixOnly) {
+      const aid = parseInt(rawId.slice(1), 10);
+      const af = await getAniflixInfo(aid);
+      const title = `Episode ${epnum} - ${af?.name || 'Anime'}`;
+      return {
+        title,
+        description: af?.synopsis?.slice(0, 180) || '',
+        openGraph: { title, images: [af?.poster?.[0]], description: af?.synopsis },
+        twitter: { card: "summary", title, description: af?.synopsis?.slice(0, 180) },
+      };
+    }
+
+    const data = await getInfo(rawId);
     const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
   
     return {
@@ -124,19 +201,78 @@ async function getInfo(id) {
 async function AnimeWatch({ params, searchParams }) {
   const reqHeaders = headers();
   const session = await getAuthSessionEdge({ headers: reqHeaders });
-  const id = params.watchid?.[0] || searchParams.id;
+  const rawId = params.watchid?.[0] || searchParams.id;
   const epNum = params.watchid?.[1] || searchParams.ep;
   const provider = searchParams.host;
   const epId = searchParams.epid;
   const subdub = searchParams.type;
-  
-  // Fetch AniList info and AniZip episodes in parallel
+
+  // Detect aniflix-only route: e.g. "a16"
+  const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
+
+    if (isAniflixOnly) {
+      const aid = parseInt(rawId.slice(1), 10);
+      const af = await getAniflixInfo(aid);
+      const data = buildSyntheticData(af);
+
+      return (
+        <>
+          <Navbarcomponent />
+          <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+            {/* ── Left: Player + info ── */}
+            <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+              <PlayerComponent
+                id={rawId}
+                epId={epId}
+                provider={provider}
+                epNum={epNum}
+                data={data}
+                subdub={subdub}
+                session={session}
+                savedep={null}
+              />
+              <div className="lg:px-0 mt-0">
+                <WatchInfoSection
+                  data={data}
+                  epNum={epNum}
+                  epId={epId}
+                  session={session}
+                  animeId={rawId}
+                  provider={provider}
+                  initialEpTitle={null}
+                  initialEpDesc={null}
+                />
+              </div>
+            </div>
+
+            {/* ── Right: Episode list + Related/Similar ── */}
+            <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0">
+              {/* Desktop sidebar */}
+              <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full xl:overflow-y-scroll xl:overflow-x-hidden scrollbar-hide gap-4">
+                <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+                <div className="px-1">
+                  <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+                  <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+                </div>
+              </div>
+              {/* Mobile: show below player */}
+              <div className="lg:hidden px-2 mt-2 space-y-4">
+                <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+                <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+  // Standard AniList flow
+  const id = rawId;
   const [data, anizipEpisodes] = await Promise.all([
     getInfo(id),
     getAnizipEpisodes(id),
   ]);
 
-  // Find current episode from AniZip immediately (server-side)
   const currentAnizipEp = anizipEpisodes.find(
     (e) => String(e.episode || e.number) === String(epNum)
   );

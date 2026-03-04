@@ -58,10 +58,12 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
     <div className={styles.detailsbanner}>
       <div
         className={styles.detailsbgimage}
-        style={{ backgroundImage: `url(${data?.bannerImage || data?.coverImage.extraLarge || null})`, backgroundPosition: "center", backgroundSize: "cover", height: "100%" }}
+        style={{ backgroundImage: `url(${data?.bannerImage || data?.coverImage?.extraLarge || null})`, backgroundPosition: "center", backgroundSize: "cover", height: "100%" }}
       ></div>
       <div className={styles.gradientOverlay}></div>
       <>
+        {data?.trailer?.id && (
+          <>
         <Button className={styles.detailstrailer} onPress={onOpen}>Watch Trailer</Button>
           <Modal backdrop='blur' isOpen={isOpen} onOpenChange={onOpenChange} size={"3xl"} placement="center">
             <ModalContent>
@@ -101,10 +103,14 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
               )}
             </ModalContent>
           </Modal>
+          </>
+        )}
       </>
       <div className={styles.detailsinfo}>
         <div className={styles.detailsimgcon}>
-          <Image src={data?.coverImage?.extraLarge} alt='Image' width={200} height={200} className={styles.detailsimage} />
+          {data?.coverImage?.extraLarge && (
+            <Image src={data.coverImage.extraLarge} alt='Image' width={200} height={200} className={styles.detailsimage} />
+          )}
         </div>
         <div className={styles.detailstitle}>
           <h1 className={`${styles.title} text-[1.7rem] font-[500]`}>
@@ -117,7 +123,7 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-[17px] h-[17px] mr-[2px]">
               <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
             </svg>
-            {data?.averageScore / 10} | <span className={`${data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}`}> {data?.status}</span>
+            {data?.averageScore ? data.averageScore / 10 : 'N/A'} | <span className={`${data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}`}> {data?.status}</span>
           </p>
             <div className='flex flex-wrap gap-2 items-center'>
               {isAnime ? (

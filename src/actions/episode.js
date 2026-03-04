@@ -2,6 +2,7 @@
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
 import { getLoadBalancedServer, recordServerRequest, getServers } from "@/utils/serverConfig";
+import { findAniflixMatchByAnilistId } from "@/utils/aniflixFetcher";
 
 async function fetchWithTracking(url, serverName) {
   const startTime = Date.now();
@@ -288,11 +289,25 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     
     if (!baseUrl) throw new Error("No API server URL available");
 
-    let finalId = id;
-    if (!isNaN(id) && title) {
-      const slug = await searchZoroSlug(title, extraParams, baseUrl);
-      if (slug) finalId = slug;
-    }
+      let finalId = id;
+      // Try to find a verified Aniflix match for this AniList ID.
+      // If found, prefer ADATA's canonical name for Zoro search (more reliable than AniList title).
+      let searchTitle = title;
+      if (!isNaN(id) && id) {
+        try {
+          const aniflixMatch = await findAniflixMatchByAnilistId(id);
+          if (aniflixMatch?.name) {
+            searchTitle = aniflixMatch.name;
+            console.log(`[getEpisodes] Using ADATA canonical name for Zoro search: "${searchTitle}" (was: "${title}")`);
+          }
+        } catch (e) {
+          // Non-critical — fall back to AniList title
+        }
+      }
+      if (!isNaN(id) && searchTitle) {
+        const slug = await searchZoroSlug(searchTitle, extraParams, baseUrl);
+        if (slug) finalId = slug;
+      }
 
     const [zoroEpisodes, anizipData] = await Promise.all([
       fetchEpisodes(finalId, "", extraParams, baseUrl),

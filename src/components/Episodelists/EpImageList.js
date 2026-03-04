@@ -56,7 +56,7 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress }) {
         const isWatched = parseInt(progress) >= episode.number;
         return (
           <EpisodeCard
-            key={episode?.id || episode?.episodeId}
+            key={episode?.id || episode?.episodeId || episode?.number}
             episode={episode}
             data={data}
             defaultProvider={defaultProvider}

@@ -123,6 +123,30 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           const fetchepisodes = async () => {
             setloading(true);
             fetchedRangesRef.current = new Set();
+
+            // Aniflix-only anime: build synthetic episode list from total_episodes
+            const isAniflixOnly = String(id).startsWith('a');
+            if (isAniflixOnly) {
+              const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
+              const count = parseInt(totalEps, 10) || 0;
+              if (count > 0) {
+                const poster = data?._aniflixData?.poster?.[0] || data?.coverImage?.extraLarge || null;
+                const syntheticEps = Array.from({ length: count }, (_, i) => ({
+                  number: i + 1,
+                  title: `Episode ${i + 1}`,
+                  id: null,
+                  img: poster,
+                  description: '',
+                }));
+                const syntheticProvider = [{ providerId: 'aniflix', episodes: syntheticEps }];
+                setEpisodeData(syntheticProvider);
+                setdefaultProvider('aniflix');
+                setCurrentEpisodes(syntheticEps);
+              }
+              setloading(false);
+              return;
+            }
+
           try {
             const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
               
@@ -159,7 +183,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           setloading(false)
         }
       }
-        if (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED') {
+        if (String(id).startsWith('a') || (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED')) {
           fetchepisodes();
         }
         }, [
@@ -296,7 +320,14 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
     }
   };
 
-    useEffect(() => {
+      useEffect(() => {
+        const isAniflixOnly = String(id).startsWith('a');
+        if (isAniflixOnly) {
+          // For aniflix-only: link to episode 1 (or resume from progress)
+          const epNum = progress > 0 ? progress + 1 : 1;
+          setUrl(`/anime/watch/${id}/${epNum}`);
+          return;
+        }
       if (currentEpisodes) {
         const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
         if (episode) {
@@ -306,7 +337,7 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
           setUrl(null);
         }
       }
-      }, [currentEpisodes, progress, defaultProvider, data?.id, data?.nextAiringEpisode, subtype, setUrl]);
+      }, [currentEpisodes, progress, defaultProvider, data?.id, data?.nextAiringEpisode, subtype, setUrl, id]);
 
 
   return (
@@ -456,12 +487,14 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
         </>
       )}
 
-      {!loading && !filteredEpisodes && (
-        <div className="text-[17px] font-semibold">
-          <p className="text-center mt-4">Oh no! </p>
-          <p className="text-center mb-4">This anime is currently unavailable. Check back later for updates!</p>
-        </div>
-      )}
+      {!loading && !filteredEpisodes && !String(id).startsWith('a') && (
+          <div className="text-[17px] font-semibold">
+            <>
+              <p className="text-center mt-4">Oh no! </p>
+              <p className="text-center mb-4">This anime is currently unavailable. Check back later for updates!</p>
+            </>
+          </div>
+        )}
       {!loading && (
         <>
           {eplisttype === 3 && (

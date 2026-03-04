@@ -7,7 +7,8 @@ import ItemContent from './ItemContent';
 import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
 
-function Animecards({ data, cardid, show=true }) {
+function Animecards({ data, cardid, show=true, hindiIds = [] }) {
+  const hindiSet = new Set(hindiIds);
   const containerRef = useRef();
   const { events } = useDraggable(containerRef);
   const [isLeftArrowActive, setIsLeftArrowActive] = useState(false);
@@ -83,9 +84,9 @@ function Animecards({ data, cardid, show=true }) {
                   trailer: item.trailer || null,
                 };
                   return (
-                    <Link href={`/anime/watch/${anime.id}/${item?.currentEpisode}?host=zoro&type=sub`} key={anime.id}>
-                      <ItemContent anime={anime} cardid={cardid} />
-                    </Link>
+                      <Link href={`/anime/watch/${anime.id}/${item?.currentEpisode}?host=zoro&type=sub`} key={anime.id}>
+                        <ItemContent anime={anime} cardid={cardid} isHindi={hindiSet.has(String(anime.id))} />
+                      </Link>
                   );
 
               })
@@ -157,7 +158,7 @@ function Animecards({ data, cardid, show=true }) {
                   };
                   return (
                     <Link href={`/anime/info/${anime.id}`} key={anime.id}>
-                      <ItemContent anime={anime} cardid={cardid} />
+                      <ItemContent anime={anime} cardid={cardid} isHindi={hindiSet.has(String(anime.id))} />
                     </Link>
                   );
                 })

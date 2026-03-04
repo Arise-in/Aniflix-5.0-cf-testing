@@ -64,7 +64,8 @@ export const WatchPageInfo = async (token, animeid) => {
                     id: animeid,
                 },
             }),
-        }, { next: { revalidate: 3600 } });
+            next: { revalidate: 3600 }
+        });
 
         const data = await response.json();
         return data.data.Media;

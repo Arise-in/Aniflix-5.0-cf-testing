@@ -620,7 +620,10 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   );
 }
 
-function RecentEpisodes({ cardid, data: propData }) {
+import { motion } from 'framer-motion';
+
+function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
+  const hindiSet = new Set(hindiIds);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const [items, setItems] = useState([]);
   const [activePreviewId, setActivePreviewId] = useState(null);
@@ -836,41 +839,53 @@ function RecentEpisodes({ cardid, data: propData }) {
 
       <div className={styles.grid}>
         {preparedItems.map((item) => (
-          <Link
-            href={item.watchUrl}
+          <motion.div
             key={item.previewId}
-            className={styles.tile}
-            onMouseEnter={() => startHoverPreview(item.previewId)}
-            onMouseLeave={() => clearHoverPreview(item.previewId)}
-            onTouchStart={() => startHoldPreview(item.previewId)}
-            onTouchEnd={clearHold}
-            onTouchCancel={clearHold}
-            onClick={(e) => handleTileClick(e, item.previewId)}
-            style={{ '--tile-tint': item.tint }}
+            whileHover={{ y: -8, transition: { duration: 0.2 } }}
+            whileTap={{ scale: 0.96 }}
+            className={styles.tileWrapper}
           >
-            <div className={styles.mediaBox}>
-              <TrailerPreview
-                trailerId={item.trailerId}
-                poster={item.poster}
-                title={item.displayTitle}
-                isActive={activePreviewId === item.previewId}
-              />
+            <Link
+              href={item.watchUrl}
+              className={styles.tile}
+              onMouseEnter={() => startHoverPreview(item.previewId)}
+              onMouseLeave={() => clearHoverPreview(item.previewId)}
+              onTouchStart={() => startHoldPreview(item.previewId)}
+              onTouchEnd={clearHold}
+              onTouchCancel={clearHold}
+              onClick={(e) => handleTileClick(e, item.previewId)}
+              style={{ '--tile-tint': item.tint }}
+            >
+              <div className={styles.mediaBox}>
+                  {hindiSet.has(String(item.animeId)) && (
+                    <div className="absolute bottom-2 left-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
+                      <span className="w-1 h-1 bg-white rounded-full animate-pulse shadow-[0_0_4px_white]" />
+                      Hindi
+                    </div>
+                  )}
+                <TrailerPreview
+                  trailerId={item.trailerId}
+                  poster={item.poster}
+                  title={item.displayTitle}
+                  isActive={activePreviewId === item.previewId}
+                />
 
-              <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
-            </div>
-
-            <div className={styles.metaRow}>
-              <span className={styles.avatarRing}>
-                <Image src={item.avatar} alt="Character" width={40} height={40} className={styles.avatar} />
-              </span>
-
-              <div className={styles.infoCol}>
-                <p className={styles.episodeLine}>Episode {item.currentEpisode}</p>
-                <p className={styles.titleLine}>{item.displayTitle}</p>
-                <p className={styles.timeLine}>{item.relativeTime}</p>
+                <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
               </div>
-            </div>
-          </Link>
+
+              <div className={styles.metaRow}>
+                <span className={styles.avatarRing}>
+                  <Image src={item.avatar} alt="Character" width={40} height={40} className={styles.avatar} />
+                </span>
+
+                <div className={styles.infoCol}>
+                  <p className={styles.episodeLine}>Episode {item.currentEpisode}</p>
+                  <p className={styles.titleLine}>{item.displayTitle}</p>
+                  <p className={styles.timeLine}>{item.relativeTime}</p>
+                </div>
+              </div>
+            </Link>
+          </motion.div>
         ))}
 
         {!preparedItems.length && !loadError &&

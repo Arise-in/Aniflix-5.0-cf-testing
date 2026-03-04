@@ -55,7 +55,7 @@ function extractDominantColor(imgEl) {
   }
 }
 
-function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl, isHindi }) {
+function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl }) {
   const thumbnailUrl = episode?.img || episode?.image;
   const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
   const [imgSrc, setImgSrc] = useState(thumbnailUrl || fallbackSrc);
@@ -122,14 +122,8 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             </svg>
           </div>
         )}
-          <span className={styles.epimgnumber}>{"EP " + episode?.number}</span>
-          {isHindi && (
-            <span className="absolute top-1 left-1 bg-orange-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-lg z-10">
-              HINDI
-            </span>
-          )}
-          {isWatched && (
-
+        <span className={styles.epimgnumber}>{"EP " + episode?.number}</span>
+        {isWatched && (
           <span
             className="absolute bottom-0 left-0 right-0 h-0.5 rounded-xl z-10"
             style={{
@@ -156,7 +150,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
   );
 }
 
-function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress, hindiEpisodes = [] }) {
+function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress }) {
   const getProxiedUrl = (url) => url;
   const activeRef = useRef(null);
 
@@ -171,9 +165,8 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
       {epdata?.map((episode) => {
         const isWatched = parseInt(progress) >= episode.number;
         const isActive = episode.number === parseInt(epnum);
-        const isHindi = hindiEpisodes.includes(episode.number);
         return (
-          <div key={episode?.id || episode?.episodeId} ref={isActive ? activeRef : null}>
+      <div key={episode?.id || episode?.episodeId || episode?.number} ref={isActive ? activeRef : null}>
             <EpisodeContentCard
               episode={episode}
               data={data}
@@ -182,7 +175,6 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
               epnum={epnum}
               isWatched={isWatched}
               getProxiedUrl={getProxiedUrl}
-              isHindi={isHindi}
             />
           </div>
         );

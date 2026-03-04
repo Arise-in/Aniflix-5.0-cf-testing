@@ -1,7 +1,6 @@
 import { redis } from '@/lib/rediscache';
 import { getRandomServer } from '@/utils/serverConfig';
 import { GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions';
-import { findAniflixMatchByName } from '@/utils/aniflixFetcher';
 
 function normalizeEpisodeNumber(item) {
   const raw = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub || 0;
@@ -134,64 +133,36 @@ export async function enrichRecentEpisodes(
   const anizipIds = allAnilistIds.slice(0, Math.max(1, maxAnizip));
   const anizipIndexMap = new Map();
 
-    await Promise.all(
-      anizipIds.map(async (anilistId) => {
-        const episodes = await getAnizipEpisodes(anilistId);
-        if (episodes.length) {
-          anizipIndexMap.set(anilistId, buildAnizipImageIndex(episodes));
-        }
-      })
-    );
-
-    const hindiMatchesMap = new Map();
-    await Promise.all(
-      recentEpisodes.map(async (episode) => {
-        const anilistId = Number(episode?.anilistId) || idBySlug.get(episode?.id) || null;
-        const extra = anilistId ? extrasMap.get(anilistId) || episode?.anilistExtra || null : episode?.anilistExtra || null;
-        
-        const titles = [
-          episode?.title?.english,
-          episode?.title?.romaji,
-          episode?.name,
-          extra?.title?.english,
-          extra?.title?.romaji,
-          extra?.title?.native
-        ].filter(Boolean);
-
-        for (const t of titles) {
-          const match = await findAniflixMatchByName(t);
-          if (match) {
-            hindiMatchesMap.set(episode.id, true);
-            break;
-          }
-        }
-      })
-    );
-
-    return recentEpisodes.map((episode) => {
-      const anilistId = Number(episode?.anilistId) || idBySlug.get(episode?.id) || null;
-      const extra = anilistId ? extrasMap.get(anilistId) || episode?.anilistExtra || null : episode?.anilistExtra || null;
-      const trailer = episode?.trailer || extra?.trailer || null;
-      const epNumber = normalizeEpisodeNumber(episode);
-      const isHindi = hindiMatchesMap.has(episode.id);
-
-      let anizipEpisodeImage = episode?.anizipEpisodeImage || null;
-      if (!anizipEpisodeImage && anilistId && epNumber && anizipIndexMap.has(anilistId)) {
-        anizipEpisodeImage = anizipIndexMap.get(anilistId)?.get(epNumber) || null;
+  await Promise.all(
+    anizipIds.map(async (anilistId) => {
+      const episodes = await getAnizipEpisodes(anilistId);
+      if (episodes.length) {
+        anizipIndexMap.set(anilistId, buildAnizipImageIndex(episodes));
       }
+    })
+  );
 
-      return {
-        ...episode,
-        anilistId,
-        anilistExtra: extra || null,
-        characterAvatar: episode?.characterAvatar || extra?.characters?.nodes?.[0]?.image?.large || null,
-        trailer,
-        trailerThumbnail: episode?.trailerThumbnail || getYoutubeThumbnailFromTrailer(trailer),
-        anizipEpisodeImage,
-        coverImageColor: episode?.coverImageColor || extra?.coverImage?.color || null,
-        title: episode?.title || extra?.title || { romaji: episode?.name || '', english: episode?.name || '' },
-        isHindi,
-      };
-    });
+  return recentEpisodes.map((episode) => {
+    const anilistId = Number(episode?.anilistId) || idBySlug.get(episode?.id) || null;
+    const extra = anilistId ? extrasMap.get(anilistId) || episode?.anilistExtra || null : episode?.anilistExtra || null;
+    const trailer = episode?.trailer || extra?.trailer || null;
+    const epNumber = normalizeEpisodeNumber(episode);
 
+    let anizipEpisodeImage = episode?.anizipEpisodeImage || null;
+    if (!anizipEpisodeImage && anilistId && epNumber && anizipIndexMap.has(anilistId)) {
+      anizipEpisodeImage = anizipIndexMap.get(anilistId)?.get(epNumber) || null;
+    }
+
+    return {
+      ...episode,
+      anilistId,
+      anilistExtra: extra || null,
+      characterAvatar: episode?.characterAvatar || extra?.characters?.nodes?.[0]?.image?.large || null,
+      trailer,
+      trailerThumbnail: episode?.trailerThumbnail || getYoutubeThumbnailFromTrailer(trailer),
+      anizipEpisodeImage,
+      coverImageColor: episode?.coverImageColor || extra?.coverImage?.color || null,
+      title: episode?.title || extra?.title || { romaji: episode?.name || '', english: episode?.name || '' },
+    };
+  });
 }

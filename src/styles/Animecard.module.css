@@ -83,11 +83,19 @@
     max-width: 98%;
     align-items: center;
     flex-wrap: nowrap;
+    overflow-x: auto;
     overflow-y: visible !important;
     gap: 10px;
     scroll-behavior: smooth;
     padding: 100px 0 12px;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
 }
+
+.cardcontainer::-webkit-scrollbar {
+    display: none;
+}
+
 
 .recentlyUpdatedGrid {
     display: grid !important;
@@ -572,22 +580,6 @@
     border-left: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.hindiBadge {
-    position: absolute;
-    top: 0;
-    left: 0;
-    background: #ea580c;
-    color: white;
-    font-size: 9px;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 0 0 12px 0;
-    z-index: 20;
-    box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.3);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
 .badgeDot {
     width: 7px;
     height: 7px;
@@ -616,6 +608,36 @@
 }
 
 /* Upcoming Card Styles */
+.hindiBadge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #e11d48;
+    color: white;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 3px 8px;
+    border-radius: 6px;
+    z-index: 20;
+    text-transform: uppercase;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    letter-spacing: 0.05em;
+}
+
+.hindiBadge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: white;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 6px white;
+}
+
 .upcomingCardWrapper {
     padding: 15px 5px;
 }

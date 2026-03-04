@@ -79,41 +79,49 @@ function mapRecentAnimeItem(i) {
 
 export async function getRecentEpisodesByPage(page = 1) {
     const safePage = Math.max(1, Number(page) || 1);
+    
+    // Use a prioritized list of bases for Cloudflare stability
     const zoroBases = Array.from(new Set([
-        ...getZoroKeys().map(normalizeBase),
         normalizeBase(process.env.API_ZORO),
         normalizeBase(process.env.ZORO_URI),
         normalizeBase(getRandomServer()?.url),
-    ].filter(Boolean)));
+    ].filter(Boolean))).slice(0, 3); // Limit to top 3 for speed
 
     const recentPath = `/api/v2/hianime/category/recently-updated?page=${safePage}`;
 
-    for (const base of zoroBases) {
+    // Try in parallel with a shorter timeout for better UX
+    const fetchPromises = zoroBases.map(async (base) => {
         try {
             const res = await fetchWithTimeout(
                 `${base}${recentPath}`,
-                { cache: "no-store", next: { revalidate: 0 } },
-                6000
+                { next: { revalidate: 300 } },
+                4500 // Faster timeout for parallel attempts
             );
-            if (!res.ok) continue;
+            if (!res.ok) return null;
             const jsonResponse = await res.json();
             const animes = jsonResponse?.data?.animes;
-            if (Array.isArray(animes) && animes.length > 0) {
-                return animes.map(mapRecentAnimeItem);
-            }
+            if (Array.isArray(animes) && animes.length > 0) return animes;
+            return null;
         } catch (error) {
-            console.error(`Error fetching Recent Episodes page ${safePage} from ${base}:`, error);
-            continue;
+            return null;
         }
+    });
+
+    try {
+        const results = await Promise.all(fetchPromises);
+        const firstSuccess = results.find(res => res !== null);
+        if (firstSuccess) return firstSuccess.map(mapRecentAnimeItem);
+    } catch (err) {
+        console.error("Parallel fetch failed for recent episodes", err);
     }
 
-    // Fallback: derive from home endpoint when recently-updated page is unavailable
+    // Fallback: derive from home endpoint
     for (const base of zoroBases) {
         try {
             const res = await fetchWithTimeout(
                 `${base}/api/v2/hianime/home`,
-                { cache: "no-store", next: { revalidate: 0 } },
-                6000
+                { next: { revalidate: 300 } },
+                4500
             );
             if (!res.ok) continue;
             const jsonResponse = await res.json();
@@ -122,7 +130,6 @@ export async function getRecentEpisodesByPage(page = 1) {
                 return fallbackAnimes.map(mapRecentAnimeItem);
             }
         } catch (error) {
-            console.error(`Error fetching home fallback for recent episodes from ${base}:`, error);
             continue;
         }
     }
@@ -132,22 +139,22 @@ export async function getRecentEpisodesByPage(page = 1) {
 
 export async function getSchedule(date) {
     const servers = getServers();
-    const shuffledServers = [...servers].sort(() => Math.random() - 0.5);
+    // Prioritize only the top 2 servers for schedule to reduce subrequests on Cloudflare
+    const prioritizedServers = servers.slice(0, 2);
     
-    for (const server of shuffledServers) {
-        if (!server.url) continue; // skip servers without a base URL
+    for (const server of prioritizedServers) {
+        if (!server.url) continue;
         const url = `${server.url}/api/v2/hianime/schedule?date=${date}`;
         
         try {
-            const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } }, 7000);
-            if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+            const res = await fetchWithTimeout(url, { next: { revalidate: 3600 } }, 5000);
+            if (!res.ok) continue;
             
             const jsonResponse = await res.json();
             if (jsonResponse.success) {
                 return jsonResponse.data;
             }
         } catch (error) {
-            console.error(`Error fetching schedule from ${server.name}:`, error);
             continue;
         }
     }

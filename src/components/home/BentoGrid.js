@@ -9,7 +9,8 @@ import SectionHeading from './SectionHeading';
 
 import ImageWithFallback from '@/components/ImageWithFallback';
 
-const BentoGrid = ({ trending, popular, seasonal, movies }) => {
+const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
+    const hindiSet = new Set(hindiIds);
     const animetitle = useStore(useTitle, (state) => state.animetitle);
 
     if (!trending || trending.length === 0) return null;
@@ -92,10 +93,18 @@ const BentoGrid = ({ trending, popular, seasonal, movies }) => {
                                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                             />
                             
-                            {/* Overlay */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent opacity-80 transition-opacity group-hover:opacity-100" />
+                                    {/* Overlay */}
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent opacity-80 transition-opacity group-hover:opacity-100" />
+                                    
+                                    {/* Hindi Badge */}
+                                    {hindiSet.has(String(item.id)) && (
+                                        <div className="absolute top-4 left-4 z-10 px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-tighter shadow-lg border border-white/20 flex items-center gap-1.5">
+                                            <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse shadow-[0_0_5px_white]" />
+                                            Hindi
+                                        </div>
+                                    )}
 
-                            {/* Content */}
+                                    {/* Content */}
                             <div className="absolute inset-0 p-6 flex flex-col justify-end">
                                 <div className="space-y-3 translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                                     <div className="flex items-center gap-2">

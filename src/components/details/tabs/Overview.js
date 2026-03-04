@@ -61,35 +61,51 @@ function Overview({data}) {
                     <div className={styles.singlecontent}>
                         <span className={styles.sideheading}>Episodes</span> <span className={styles.con}>{data?.episodes || data?.nextAiringEpisode?.episode - 1 || "?"}</span>
                     </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Genres</span> <span className={styles.con}>{data?.genres.join(", ")}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Aired</span> <span className={styles.con}>{aired(data?.startDate?.month-1)}, {data?.startDate?.day} {data?.startDate?.year} {data?.endDate?.day && "to"} 
-                       {data?.endDate?.day &&  <div>{aired(data?.endDate?.month-1)} {data?.endDate?.day}, {data?.endDate?.year}</div>}
-                       </span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Status</span> <span className={styles.con}>{data?.status}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Season</span> <span className={styles.con}>{`${data?.season} ${data?.seasonYear}`}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Country</span> <span className={styles.con}>{data?.countryOfOrigin}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Studios</span> <span className={styles.con}>{data?.studios?.nodes[0]?.name}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Source</span> <span className={styles.con}>{data?.source}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Duration</span> <span className={styles.con}>{`${data?.duration} min` || `Na`}</span>
-                    </div>
-                    <div className={styles.singlecontent}>
-                        <span className={styles.sideheading}>Popularity</span> <span className={styles.con}>{`${data?.popularity} users`}</span>
-                    </div>
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Genres</span> <span className={styles.con}>{data?.genres?.join(", ") || "N/A"}</span>
+                     </div>
+                     {(data?.startDate?.year || data?.startDate?.day) && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Aired</span> <span className={styles.con}>
+                           {data?.startDate?.month ? `${aired(data.startDate.month - 1)}, ` : ''}{data?.startDate?.day} {data?.startDate?.year}
+                           {data?.endDate?.day && " to"}
+                           {data?.endDate?.day && <div>{aired(data.endDate.month - 1)} {data.endDate.day}, {data.endDate.year}</div>}
+                         </span>
+                     </div>
+                     )}
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Status</span> <span className={styles.con}>{data?.status || "N/A"}</span>
+                     </div>
+                     {(data?.season || data?.seasonYear) && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Season</span> <span className={styles.con}>{`${data?.season || ''} ${data?.seasonYear || ''}`.trim()}</span>
+                     </div>
+                     )}
+                     {data?.countryOfOrigin && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Country</span> <span className={styles.con}>{data.countryOfOrigin}</span>
+                     </div>
+                     )}
+                     {data?.studios?.nodes?.[0]?.name && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Studios</span> <span className={styles.con}>{data.studios.nodes[0].name}</span>
+                     </div>
+                     )}
+                     {data?.source && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Source</span> <span className={styles.con}>{data.source}</span>
+                     </div>
+                     )}
+                     {data?.duration && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Duration</span> <span className={styles.con}>{`${data.duration} min`}</span>
+                     </div>
+                     )}
+                     {data?.popularity && (
+                     <div className={styles.singlecontent}>
+                         <span className={styles.sideheading}>Popularity</span> <span className={styles.con}>{`${data.popularity} users`}</span>
+                     </div>
+                     )}
                 </div>
             </div>
             <div className={styles.card2}>

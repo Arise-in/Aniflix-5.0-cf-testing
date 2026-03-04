@@ -1,5 +1,24 @@
 .moviesOverflowHidden {
-    overflow-x: hidden;
+    overflow: visible;
+}
+
+.movieCardContainer {
+    position: relative;
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible !important;
+    gap: 15px;
+    scroll-behavior: smooth;
+    padding: 15px 15px 25px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.movieCardContainer::-webkit-scrollbar {
+    display: none;
 }
 
 .movieCard {

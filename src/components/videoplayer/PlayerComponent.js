@@ -42,7 +42,13 @@ function prefetchAllServers(titles, epNum, animeId) {
     if (_prefetchPromises[key]) return _prefetchPromises[key];
 
     const params = new URLSearchParams();
-    titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+    // For aniflix-only anime (id starts with 'a'), use aid for a direct lookup — faster & exact
+    const isAniflixOnly = typeof animeId === 'string' && animeId.startsWith('a') && !isNaN(animeId.slice(1));
+    if (isAniflixOnly) {
+        params.set('aid', animeId.slice(1));
+    } else {
+        titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+    }
     params.set('ep', String(epNum));
 
     const promise = fetch(`/api/aniflix/prefetch?${params.toString()}`)
@@ -141,6 +147,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const myServerAlias = getMyServerAlias();
     const servers = getServers();
 
+    const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+
     const [episodeData, setepisodeData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [groupedEp, setGroupedEp] = useState(null);
@@ -165,7 +173,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
     const [showQualityMenu, setShowQualityMenu] = useState(false);
 
     // Shared state
-    const [playerMode, setPlayerMode] = useState('zoro'); // 'zoro' | 'aniflix' | 'animepahe'
+    // For aniflix-only anime, start in aniflix mode immediately
+    const [playerMode, setPlayerMode] = useState(isAniflixOnlyId ? 'aniflix' : 'zoro');
     const [error, setError] = useState(false);
     const [isPlayerReady, setIsPlayerReady] = useState(false);
 
@@ -246,8 +255,11 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
         console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
 
+        // For aniflix-only anime, skip AnimePahe prefetch (no AniList ID / Zoro slug)
+        const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+
         // Fire prefetches in parallel
-        const p1 = prefetchAnimePahe(titles, parseInt(epNum), id, id);
+        const p1 = isAniflixOnlyId ? Promise.resolve(null) : prefetchAnimePahe(titles, parseInt(epNum), id, id);
         const p2 = prefetchAllServers(titles, parseInt(epNum), id);
 
         Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
@@ -312,8 +324,11 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
     // If a stale Aniflix selection is carried over but this anime/episode has no
     // Aniflix availability, normalize immediately to Zoro + Sub.
+    // Skip this entirely for aniflix-only anime (they never use Zoro).
     useEffect(() => {
         if (!prefetchDone) return;
+        const isAniflixOnlyAnime = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+        if (isAniflixOnlyAnime) return; // never normalize away for aniflix-only
         if (selectedServer?.type !== 'aniflix') return;
         if (serverName && serverAvailability[serverName] === true) return;
 
@@ -324,13 +339,29 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         setPlayerMode('zoro');
         setAniflixEmbedUrl(null);
         setAniflixServerName(null);
-    }, [prefetchDone, selectedServer, serverName, serverAvailability, epNum, setSelectedServer, setDubLanguage]);
+    }, [prefetchDone, id, selectedServer, serverName, serverAvailability, epNum, setSelectedServer, setDubLanguage]);
 
     // ── Main source resolution effect ────────────────────────────────────────
     useEffect(() => {
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
+            // ── Aniflix-only anime: NEVER go to Zoro/AnimePahe ──────────────
+            const isAniflixOnlyAnime = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+            if (isAniflixOnlyAnime) {
+                // Just wait for the prefetch to finish — the prefetch effect handles auto-switch
+                if (!prefetchDone) {
+                    setLoading(true);
+                    return;
+                }
+                // Prefetch done but no server was auto-switched (all servers unavailable)
+                if (!aniflixEmbedUrl) {
+                    setError(true);
+                    setLoading(false);
+                }
+                return;
+            }
+
             if (!id || (!resolvedEpId && !isAniflixServer && !isAnimePaheServer)) {
                 setLoading(true);
                 return;
@@ -655,7 +686,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         };
 
         fetchSources();
-    }, [id, provider, resolvedEpId, epNum, selectedServer, isAniflixServer, isAnimePaheServer, serverName]);
+    }, [id, provider, resolvedEpId, epNum, selectedServer, isAniflixServer, isAnimePaheServer, serverName, prefetchDone, aniflixEmbedUrl]);
 
     useEffect(() => {
         if (episodeData) {

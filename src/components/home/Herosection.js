@@ -8,7 +8,8 @@ import { useStore } from 'zustand';
 
 const SLIDE_INTERVAL = 45000;
 
-function Herosection({ data }) {
+function Herosection({ data, hindiIds = [] }) {
+    const hindiSet = new Set(hindiIds);
     const settings = useStore(useSettings, (state) => state.settings);
     const setAccentColor = useAccentColor((state) => state.setAccentColor);
     const [isMuted, setIsMuted] = useState(true);
@@ -277,6 +278,11 @@ function Herosection({ data }) {
             </span>
             {populardata && (
                 <div className={styles.heroinfo}>
+                    {hindiSet.has(String(populardata.id)) && (
+                        <div className={styles.hindiSpotlightBadge}>
+                            Hindi Dubbed
+                        </div>
+                    )}
                     {logoUrl ? (
                         <div className={styles.logoWrapper}>
                             <Image src={logoUrl} alt="Anime Logo" width={400} height={200} className={styles.heroLogo} priority />
@@ -285,7 +291,8 @@ function Herosection({ data }) {
                         <h1 className={styles.herotitle}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>
                     )}
                     
-                    {logoUrl && <h1 className={styles.herotitleSecondary}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>}
+                    {/* Secondary title removed when logo exists as per request */}
+                    {!logoUrl && <h1 className={styles.herotitleSecondary}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>}
 
                     <div className={styles.herocontent}>
                         <span className='flex items-center'>

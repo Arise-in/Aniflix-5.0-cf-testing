@@ -3,7 +3,7 @@ import React, { useRef, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-function EpGridView({ data, epdata, defaultProvider, subtype, epnum, hindiEpisodes = [] }) {
+function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
   const activeRef = useRef(null)
 
   useEffect(() => {
@@ -20,12 +20,11 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, hindiEpisod
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
       {epdata.map((episode) => {
         const isActive = episode.number === parseInt(epnum)
-        const isHindi = hindiEpisodes.includes(episode.number);
         const thumb = episode?.img || episode?.image || fallback
         return (
           <Link
-            key={episode?.id || episode?.episodeId}
-            href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${subtype}&epid=${episode?.id || episode?.episodeId}`}
+            key={episode?.id || episode?.episodeId || episode?.number}
+            href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${subtype}&epid=${episode?.id || episode?.episodeId || ''}`}
             ref={isActive ? activeRef : null}
           >
             <div
@@ -38,12 +37,6 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, hindiEpisod
                 <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
                   EP {episode.number}
                 </span>
-                {/* Hindi badge */}
-                {isHindi && (
-                  <span className="absolute top-1 left-1 text-[9px] font-bold bg-orange-600 text-white px-1.5 py-0.5 rounded shadow-lg z-10">
-                    HINDI
-                  </span>
-                )}
                 {/* Playing indicator */}
                 {isActive && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/30">

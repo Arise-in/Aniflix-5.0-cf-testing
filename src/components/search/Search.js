@@ -1,7 +1,6 @@
 "use client"
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Combobox, Dialog, Transition } from "@headlessui/react";
-import axios from "axios";
 import Image from "next/image";
 import Link from 'next/link'
 import UseDebounce from "@/utils/UseDebounce";
@@ -24,15 +23,22 @@ function Search() {
 
     async function searchdata() {
         setLoading(true);
-        // const res = await axios.get(
-        //     // `https://api.anify.tv/search/anime/${query} `
-        //     `https://consumet-anime-api.vercel.app/meta/anilist/advanced-search`,{ params: { query:query,sort:["POPULARITY_DESC","SCORE_DESC","FAVOURITES","TRENDING"] } }
+        // Run AniList search and Aniflix-only search in parallel
+        const [anilistRes, aniflixRes] = await Promise.all([
+            AdvancedSearch(debouncedSearch).catch(() => null),
+            fetch(`/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        ]);
 
-        // );
-        const res = await AdvancedSearch(debouncedSearch);
-        setData(res?.media)
-        setNextPage(res?.pageInfo?.hasNextPage);
-        console.log(res);
+        const anilistItems = anilistRes?.media || [];
+        const aniflixItems = (aniflixRes?.results || []).map(item => ({
+            ...item,
+            _aniflixOnly: true,
+        }));
+
+        // Merge: AniList first, then aniflix-only (no duplicates — aniflix-only have anilist_id=null)
+        const combined = [...anilistItems, ...aniflixItems];
+        setData(combined.length > 0 ? combined : null);
+        setNextPage(anilistRes?.pageInfo?.hasNextPage || false);
         setLoading(false);
     }
 
@@ -120,47 +126,76 @@ function Search() {
                                         {!loading ? (
                                             <Fragment>
                                                 {data?.length > 0
-                                                    ? data?.map((item) => (
-                                                        <Combobox.Option
-                                                            key={item.id}
-                                                            value={item.id}
-                                                            className={({ active }) =>
-                                                                `flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
-                                                                }`
-                                                            }>
-                                                            <Link href={`/anime/info/${item.id}`} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
-                                                            <div className="shrink-0">
-                                                                <Image
-                                                                    src={item.image || item.coverImage.large}
-                                                                    alt={item.title?.[animetitle] || item.title?.romaji || 'Anime cover'}
-                                                                    width={52}
-                                                                    height={70}
-                                                                    className="rounded"
-                                                                />
-                                                            </div>
-                                                            </Link>
-                                                            <Link href={`/anime/info/${item.id}`} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
-                                                                <div className="flex flex-col overflow-hidden">
-                                                                    <p className="line-clamp-2 text-base">
-                                                                        {item.title[animetitle] || item.title.romaji}
-                                                                    </p>
-                                                                    <span className="my-1 text-xs text-gray-400">Episodes - {item?.episodes || item?.nextAiringEpisode?.episode - 1 || "?"}</span>
-                                                                    <div className="flex items-center text-gray-400 text-xs">
-                                                                        <span className="flex gap-1">
-                                                                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 mt-[1pxd]" viewBox="0 0 1664 1600"><path fill="currentColor" d="M1664 615q0 22-26 48l-363 354l86 500q1 7 1 20q0 21-10.5 35.5T1321 1587q-19 0-40-12l-449-236l-449 236q-22 12-40 12q-21 0-31.5-14.5T301 1537q0-6 2-20l86-500L25 663Q0 636 0 615q0-37 56-46l502-73L783 41q19-41 49-41t49 41l225 455l502 73q56 9 56 46" /></svg>
-                                                                            {item.averageScore / 10 || "0"}
-                                                                        </span>
-                                                                        <span className='mx-1 mb-[5px]'>.</span>
-                                                                        <span>{item.format || item.type || "Na"}</span>
-                                                                        <span className='mx-1 mb-[5px]'>.</span>
-                                                                        <span> {item?.startDate?.year || "Na"}</span>
-                                                                        <span className='mx-1 mb-[5px]'>.</span>
-                                                                        <span>{item.status}</span>
-                                                                    </div>
+                                                    ? data?.map((item) => {
+                                                        const isAniflixOnly = item._aniflixOnly === true;
+                                                        const href = isAniflixOnly
+                                                            ? `/anime/info/a${item.aid}`
+                                                            : `/anime/info/${item.id}`;
+                                                        const poster = isAniflixOnly
+                                                            ? (item.poster || null)
+                                                            : (item.image || item.coverImage?.large);
+                                                        const title = isAniflixOnly
+                                                            ? item.name
+                                                            : (item.title?.[animetitle] || item.title?.romaji);
+                                                        const episodes = isAniflixOnly
+                                                            ? item.total_episodes
+                                                            : (item?.episodes || item?.nextAiringEpisode?.episode - 1 || "?");
+                                                        const score = isAniflixOnly
+                                                            ? (item.imdb_rating ? (item.imdb_rating / 1).toFixed(1) : "0")
+                                                            : (item.averageScore / 10 || "0");
+                                                        const format = isAniflixOnly ? item.type : (item.format || item.type || "Na");
+                                                        const year = isAniflixOnly ? null : item?.startDate?.year;
+                                                        const status = isAniflixOnly ? item.status : item.status;
+                                                        const itemKey = isAniflixOnly ? `aniflix-${item.aid}` : item.id;
+
+                                                        return (
+                                                            <Combobox.Option
+                                                                key={itemKey}
+                                                                value={itemKey}
+                                                                className={({ active }) =>
+                                                                    `flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
+                                                                    }`
+                                                                }>
+                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
+                                                                <div className="shrink-0">
+                                                                    {poster ? (
+                                                                        <Image
+                                                                            src={poster}
+                                                                            alt={title || 'Anime cover'}
+                                                                            width={52}
+                                                                            height={70}
+                                                                            className="rounded"
+                                                                        />
+                                                                    ) : (
+                                                                        <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>
+                                                                    )}
                                                                 </div>
-                                                            </Link>
-                                                        </Combobox.Option>
-                                                    ))
+                                                                </Link>
+                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
+                                                                    <div className="flex flex-col overflow-hidden">
+                                                                        <p className="line-clamp-2 text-base flex items-center gap-2">
+                                                                            {title}
+                                                                            {isAniflixOnly && (
+                                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">Hindi</span>
+                                                                            )}
+                                                                        </p>
+                                                                        <span className="my-1 text-xs text-gray-400">Episodes - {episodes || "?"}</span>
+                                                                        <div className="flex items-center text-gray-400 text-xs">
+                                                                            <span className="flex gap-1">
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 mt-[1px]" viewBox="0 0 1664 1600"><path fill="currentColor" d="M1664 615q0 22-26 48l-363 354l86 500q1 7 1 20q0 21-10.5 35.5T1321 1587q-19 0-40-12l-449-236l-449 236q-22 12-40 12q-21 0-31.5-14.5T301 1537q0-6 2-20l86-500L25 663Q0 636 0 615q0-37 56-46l502-73L783 41q19-41 49-41t49 41l225 455l502 73q56 9 56 46" /></svg>
+                                                                                {score}
+                                                                            </span>
+                                                                            <span className='mx-1 mb-[5px]'>.</span>
+                                                                            <span>{format || "Na"}</span>
+                                                                            {year && <><span className='mx-1 mb-[5px]'>.</span><span>{year}</span></>}
+                                                                            <span className='mx-1 mb-[5px]'>.</span>
+                                                                            <span>{status}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </Link>
+                                                            </Combobox.Option>
+                                                        );
+                                                    })
                                                     :
                                                     (query !== '' &&
                                                         <p className="flex items-center justify-center py-4 gap-1">

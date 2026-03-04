@@ -1,0 +1,57 @@
+/**
+ * GET /api/aniflix/search?q=<query>
+ *
+ * Returns Aniflix-only anime entries (anilist_id=null) that match the query.
+ * Used by Search.js to blend aniflix-only results with AniList results.
+ *
+ * Results are filtered to anilist_id=null items only, so there are no duplicates
+ * with AniList results in the search UI.
+ */
+export const runtime = 'edge';
+import { NextResponse } from 'next/server';
+import { getAniflixData } from '@/utils/aniflixFetcher';
+
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+  const q = (searchParams.get('q') || '').trim().toLowerCase();
+
+  if (!q || q.length < 2) {
+    return NextResponse.json({ results: [] }, { status: 200 });
+  }
+
+  try {
+    const data = await getAniflixData();
+
+    // Only return items where anilist_id is null (not on AniList — aniflix-only)
+    const aniflixOnly = data.filter(item => item.anilist_id === null);
+
+    const results = aniflixOnly
+      .filter(item =>
+        item._nameLower.includes(q) ||
+        item._jnameLower.includes(q)
+      )
+      .slice(0, 10)
+      .map(item => ({
+        aid: item.aid,
+        name: item.name,
+        jname: item.jname,
+        poster: item.poster?.[0] || null,
+        type: item.type,
+        status: item.status,
+        total_episodes: item.total_episodes,
+        imdb_rating: item.imdb_rating,
+        anilist_id: item.anilist_id,
+      }));
+
+    return NextResponse.json(
+      { results },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+      }
+    );
+  } catch (err) {
+    console.error('[/api/aniflix/search]', err);
+    return NextResponse.json({ results: [] }, { status: 500 });
+  }
+}

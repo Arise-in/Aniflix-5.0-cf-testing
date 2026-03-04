@@ -1,13 +1,12 @@
 "use client"
 import React, { useEffect, useState, useRef } from 'react'
 import Image from 'next/image';
-import Link from 'next/link';
 import { useDraggable } from 'react-use-draggable-scroll';
 import { Popover, PopoverTrigger, PopoverContent } from "@nextui-org/react";
 import { useRouter } from 'next-nprogress-bar';
-import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner'
 import Skeleton from "react-loading-skeleton";
+import { motion, AnimatePresence } from 'framer-motion';
 import { deleteEpisodes, getWatchHistory } from '@/lib/EpHistoryfunctions';
 import SectionHeading from './SectionHeading';
 
@@ -18,6 +17,7 @@ function ContinueWatching() {
     const { events } = useDraggable(containerRef);
     const [storedData, setStoredData] = useState([]);
     const [loading, setloading] = useState(true);
+    const [isNavigating, setIsNavigating] = useState(null);
     const { user, userProfile } = useAuth();
     const router = useRouter();
 
@@ -46,7 +46,6 @@ function ContinueWatching() {
             if (typeof window !== 'undefined') {
                 const identifier = userProfile?.username || user?.displayName;
                 if (identifier) {
-                    // Note: getWatchHistory needs to be updated to take identifier or use Firebase UID
                     const history = await getWatchHistory(identifier);
 
                     if (history?.length > 0) {
@@ -108,6 +107,17 @@ function ContinueWatching() {
         }
     };
 
+    const handlePlay = (anime) => {
+        const id = anime.aniId || anime.id;
+        setIsNavigating(id);
+        const url = `/anime/watch/${id}/${anime?.epNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`;
+        
+        // Short timeout for animation
+        setTimeout(() => {
+            router.push(url);
+        }, 400);
+    };
+
 
     function formatTime(totalSeconds) {
         const minutes = Math.floor(totalSeconds / 60);
@@ -125,13 +135,18 @@ function ContinueWatching() {
     }
 
     return (
-        <div className='flex flex-col mb-6 md:mb-5'>
+        <div className='flex flex-col mb-6 md:mb-5 overflow-hidden'>
             <div className="flex items-center justify-between mb-2">
                 <SectionHeading title="Continue Watching" />
             </div>
             <div className="flex items-center flex-nowrap scrollbar-hide overflow-x-auto gap-5 pl-3 xl:pl-0 pb-4" {...events} ref={containerRef}>
                 {!loading && storedData?.map((anime) => (
-                    <div key={anime?.aniId || anime?.id} className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item">
+                    <motion.div 
+                        key={anime?.aniId || anime?.id} 
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item"
+                    >
                         <Popover placement="bottom-end" offset={10} radius={"sm"}>
                             <PopoverTrigger>
                                 <button className="absolute bg-white py-1 rounded-md flex flex-col gap-1 z-20 top-3 right-3 transition-all duration-200 ease-out md:opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible visible opacity-100 md:invisible shadow-xl shadow-black outline-none border-none">
@@ -157,8 +172,16 @@ function ContinueWatching() {
                                 )}
                             </PopoverContent>
                         </Popover>
-                        <Link className="relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video group overflow-hidden rounded-2xl border border-white/5 hover:border-primary/40 transition-all duration-400 shadow-2xl"
-                            href={`/anime/watch/${anime?.aniId || anime?.id}/${anime?.epNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`}>
+                        
+                        <motion.div 
+                            layoutId={anime?.aniId || anime?.id}
+                            animate={isNavigating === (anime?.aniId || anime?.id) ? { scale: 1.1, opacity: 0 } : {}}
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            transition={{ type: "spring", damping: 20, stiffness: 300 }}
+                            onClick={() => handlePlay(anime)}
+                            className="relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video group overflow-hidden rounded-2xl border border-white/5 hover:border-primary/40 transition-all duration-400 shadow-2xl"
+                        >
                             <div className="overflow-hidden w-full h-full">
                                 <Image src={anime?.image || ''} alt={anime?.aniTitle} width={400} height={225} className="w-full h-full object-cover group-hover/item:scale-[1.1] duration-700 ease-out transition-transform" />
                             </div>
@@ -193,8 +216,8 @@ function ContinueWatching() {
                                     style={{ width: `${(anime.timeWatched / anime.duration) * 100}%` }}
                                 />
                             </div>
-                        </Link>
-                    </div>
+                        </motion.div>
+                    </motion.div>
                 ))}
                 {loading && (
                     [1, 2].map((item) => (

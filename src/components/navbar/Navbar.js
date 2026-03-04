@@ -16,8 +16,9 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { usePathname } from 'next/navigation';
 
-function Navbarcomponent({ home = false }) {
+function Navbarcomponent() {
     const pathname = usePathname();
+    const isHomePage = pathname === '/';
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const Isopen = useStore(useSearchbar, (state) => state.Isopen);
     const { isOpen, onOpen, onOpenChange } = useDisclosure();
@@ -151,7 +152,7 @@ function Navbarcomponent({ home = false }) {
         await signOut();
     };
 
-    const navbarClass = `${home ? styles.homenavbar : styles.navbar} ${isScrolled ? styles.navbarscroll : ''}`;
+    const navbarClass = `${isHomePage ? styles.homenavbar : styles.navbar} ${isScrolled ? styles.navbarscroll : ''}`;
 
     const desktopMenuItems = [
         { key: 'home', label: 'Home', href: '/', icon: <HomeIcon className={styles.menuItemIcon} /> },
@@ -267,8 +268,7 @@ function Navbarcomponent({ home = false }) {
                         <DropdownTrigger>
                             <Avatar
                                 isBordered
-                                as="button"
-                                className={`transition-transform w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
+                                className={`transition-transform cursor-pointer w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
                                 color={unreadCount > 0 ? "default" : "primary"}
                                 name={userProfile?.username || user?.displayName || 'User'}
                                 size="sm"

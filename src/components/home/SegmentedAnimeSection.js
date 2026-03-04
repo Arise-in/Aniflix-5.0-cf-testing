@@ -7,7 +7,7 @@ import VerticalList from './VerticalList'
 import { motion, AnimatePresence } from 'framer-motion'
 import TopUpcomingSection from './TopUpcomingSection'
 
-const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal }) => {
+const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, hindiIds }) => {
     const [activeSegment, setActiveSegment] = useState('trending')
 
     const segments = [
@@ -58,6 +58,7 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal }
                                 data={activeSegmentData.data} 
                                 cardid={activeSegmentData.id} 
                                 show={false} 
+                                hindiIds={hindiIds}
                             />
                         )}
                     </motion.div>

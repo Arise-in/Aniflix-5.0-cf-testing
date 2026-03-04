@@ -11,7 +11,7 @@ import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import Skeleton from "react-loading-skeleton";
 import { useSubtype, useServerConfig } from '@/lib/store';
 import { useStore } from 'zustand';
-import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName, fetchAniflixEpisodes } from '@/utils/aniflixFetcher';
+import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
 import { toast } from 'sonner';
 
 /**
@@ -75,13 +75,14 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   // Aniflix match
   const [aniflixMatch, setAniflixMatch] = useState(null);
   const [aniflixLoading, setAniflixLoading] = useState(true);
-  const [hindiEpisodes, setHindiEpisodes] = useState([]);
 
   // Language/server UI state
+  // For aniflix-only, always start in Hindi dub mode
+  const isAniflixOnlyInit = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
   // langMode: 'sub' | 'dub-english' | 'dub-hindi'
-  const [langMode, setLangMode] = useState(LANG_SUB);
+  const [langMode, setLangMode] = useState(isAniflixOnlyInit ? LANG_DUB_HI : LANG_SUB);
   // activeServer: one of UI_SERVERS.name, or null (auto)
-  const [activeUIServer, setActiveUIServer] = useState('Zoro');
+  const [activeUIServer, setActiveUIServer] = useState(isAniflixOnlyInit ? 'Filemoon' : 'Zoro');
   // Whether the Dub dropdown is expanded to show English/Hindi choice
   const [dubExpanded, setDubExpanded] = useState(false);
 
@@ -96,6 +97,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const fetchMatch = async () => {
       setAniflixLoading(true);
       try {
+        // For aniflix-only anime, the data IS the aniflix match — use _aniflixData
+        const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+        if (isAniflixOnly && data?._aniflixData) {
+          if (!cancelled) setAniflixMatch(data._aniflixData);
+          if (!cancelled) setAniflixLoading(false);
+          return;
+        }
         // Try by AniList ID first (id might be numeric)
         let match = null;
         if (id && !isNaN(id)) {
@@ -122,30 +130,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     fetchMatch();
     return () => { cancelled = true; };
   }, [id, data]);
-
-  // ── Fetch Hindi episodes ──────────────────────────────────────────────────
-  useEffect(() => {
-    const fetchHindi = async () => {
-      if (!aniflixMatch) {
-        setHindiEpisodes([]);
-        return;
-      }
-      try {
-        const allEps = [];
-        for (const server of aniflixMatch.cname || []) {
-          const folderId = aniflixMatch.servers?.[server];
-          if (!folderId) continue;
-          const eps = await fetchAniflixEpisodes(server, folderId);
-          allEps.push(...eps);
-        }
-        const uniqueEps = Array.from(new Set(allEps.map(e => e.episodeNumber)));
-        setHindiEpisodes(uniqueEps);
-      } catch (e) {
-        console.error('Error fetching Hindi episodes:', e);
-      }
-    };
-    fetchHindi();
-  }, [aniflixMatch]);
 
   // ── Initialise language mode based on subtype store ───────────────────────
   useEffect(() => {
@@ -182,8 +166,34 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     }
   }, []);
 
-  // ── Fetch Zoro episodes ───────────────────────────────────────────────────
+  // ── Fetch Zoro episodes (or build synthetic list for aniflix-only) ─────────
   useEffect(() => {
+    const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+    if (isAniflixOnly) {
+      // Build a synthetic numbered episode list from total_episodes in ADATA
+      const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
+      const count = parseInt(totalEps, 10) || 0;
+      if (count > 0) {
+        const syntheticEps = Array.from({ length: count }, (_, i) => ({
+          number: i + 1,
+          title: `Episode ${i + 1}`,
+          id: null,
+          img: data?._aniflixData?.poster?.[0] || data?.coverImage?.extraLarge || null,
+          description: '',
+        }));
+        // Wrap in provider shape expected by the derive-episodes effect
+        const syntheticProvider = [{
+          providerId: 'aniflix',
+          episodes: syntheticEps,
+        }];
+        setEpisodeData(syntheticProvider);
+        setdefaultProvider('aniflix');
+        setSuboptions(['sub']);
+        setCurrentEpisodes(syntheticEps);
+      }
+      setloading(false);
+      return;
+    }
     const fetchepisodes = async () => {
       try {
         const title = data?.title?.english || data?.title?.romaji || "";
@@ -238,6 +248,10 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
   // ── Sync route on episode/server change ──────────────────────────────────
   useEffect(() => {
+    // For aniflix-only anime, episode links are handled directly by the list items
+    const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+    if (isAniflixOnly) return;
+
     const currentEp = currentEpisodes?.find((e) => e.number === parseInt(epnum));
     if (!providerChanged && currentEp) {
       const epId = currentEp.id || currentEp.episodeId;
@@ -467,22 +481,21 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                       : filteredEp;
                     return (
                       <>
-                          {eplisttype === 1 && (
-                            <div className="mt-3">
-                              <EpGridView data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
-                            </div>
-                          )}
-                          {eplisttype === 2 && (
-                            <div className="mt-3">
-                              <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
-                            </div>
-                          )}
-                          {eplisttype === 3 && (
-                            <div className={styles.epnumlist}>
-                              <EpNumList data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} hindiEpisodes={hindiEpisodes} />
-                            </div>
-                          )}
-
+                        {eplisttype === 1 && (
+                          <div className="mt-3">
+                            <EpGridView data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
+                          </div>
+                        )}
+                        {eplisttype === 2 && (
+                          <div className="mt-3">
+                            <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
+                          </div>
+                        )}
+                        {eplisttype === 3 && (
+                          <div className={styles.epnumlist}>
+                            <EpNumList data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
+                          </div>
+                        )}
                       </>
                     );
                   })()}

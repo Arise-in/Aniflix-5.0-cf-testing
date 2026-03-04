@@ -12,6 +12,7 @@ import FloatingButton from '@/components/FloatingButton';
 import { FirebaseAuthProvider } from './SessionProvider';
 import AuthModalWrapper from '@/components/AuthModalWrapper';
 import { ReactNode } from 'react';
+import Navbarcomponent from '@/components/navbar/Navbar';
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({ 
@@ -128,12 +129,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             gtag('config', 'G-W661D2QCV3');
           `}
         </Script>
-        <FirebaseAuthProvider>
-          <NextUiProvider>
-            {children}
-            <AuthModalWrapper />
-          </NextUiProvider>
-        </FirebaseAuthProvider>
+          <FirebaseAuthProvider>
+            <NextUiProvider>
+              <Navbarcomponent />
+              {children}
+              <AuthModalWrapper />
+            </NextUiProvider>
+          </FirebaseAuthProvider>
         <Toaster richColors={true} closeButton={true} theme="dark" />
         <Search />
         <FloatingButton />
