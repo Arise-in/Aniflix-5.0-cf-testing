@@ -121,6 +121,8 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
     }, []);
 
     const trailerId = anime?.trailer?.site === 'youtube' ? anime.trailer.id : null;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
 
     return (
         <motion.div 
@@ -227,13 +229,18 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                             {showVideo && trailerId ? (
                                 <div className={styles.videoWrapper}>
                                         <iframe
-                                            src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&playsinline=1&fs=0&iv_load_policy=3&cc_load_policy=0&disablekb=1&modestbranding=1&rel=0&loop=1&playlist=${trailerId}`}
+                                            src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&playsinline=1&fs=0&iv_load_policy=3&cc_load_policy=0&disablekb=1&modestbranding=1&rel=0&loop=1&playlist=${trailerId}&origin=${origin}&widget_referrer=${widgetReferrer}`}
                                             title="Trailer"
                                             frameBorder="0"
                                             allow="autoplay; encrypted-media; picture-in-picture"
                                             allowFullScreen={false}
                                             className={styles.iframeVideo}
+                                            style={{ transform: 'scale(1.25)', width: '100%', height: '100%' }}
                                         />
+                                    
+                                    {/* Branding Masks to hide remaining YT elements */}
+                                    <div className="absolute top-0 left-0 w-full h-[20%] bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-10" />
+                                    <div className="absolute bottom-0 left-0 w-full h-[20%] bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-10" />
 
                                     <button 
                                         className={styles.muteButton}

@@ -9,18 +9,9 @@
     opacity: 0 !important;
 }
 
-.videoHidden {
-    opacity: 0;
-    transform: scale(1.05);
-}
-
-.videoVisible {
-    opacity: 1;
-    transform: scale(1);
-}
-
 .unmutebutton {
     transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 5;
 }
 
 .herosection {
@@ -60,12 +51,12 @@
 
 .videoVisible {
     opacity: 1;
-    transform: scale(1.4);
+    transform: scale(1.25); /* Scale to hide top/bottom branding */
 }
 
 @media (max-width: 768px) {
     .videoVisible {
-        transform: scale(3.5);
+        transform: scale(2.5); /* Higher scale for mobile to hide controls */
     }
 }
 

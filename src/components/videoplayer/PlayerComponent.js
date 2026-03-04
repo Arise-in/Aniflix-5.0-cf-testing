@@ -7,7 +7,10 @@ import Player from './VidstackPlayer/player';
 import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
 import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability } from '../../lib/store';
+import { useAuth } from '@/components/providers/AuthContext';
+import useVideoProgressSave from '@/utils/VideoProgressSave';
 import { getServers, getMyServerAlias } from '@/utils/serverConfig';
+import { updateEp } from '@/lib/EpHistoryfunctions';
 
 const PLAYER_TIPS = [
     "Press F for fullscreen",
@@ -135,8 +138,9 @@ function getBufferedAnimePahe(animeId, epNum) {
     return _animePaheBuffer[key] || null;
 }
 
-function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, savedep }) {
-
+function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData: initialEpisodeData, session, savedep }) {
+    const { userProfile } = useAuth();
+    const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
     const router = useRouter();
     const searchParams = useSearchParams();
     const animetitle = useTitle((state) => state.animetitle) ?? 'english';
@@ -149,9 +153,32 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
 
-    const [episodeData, setepisodeData] = useState(null);
+    const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
     const [loading, setLoading] = useState(true);
     const [groupedEp, setGroupedEp] = useState(null);
+
+    // Update state if prop changes
+    useEffect(() => {
+        if (initialEpisodeData) {
+            setepisodeData(initialEpisodeData);
+        }
+    }, [initialEpisodeData]);
+
+    // If episodeData is still null and it's not aniflix-only, we should fetch episodes
+    useEffect(() => {
+        if (!episodeData && !isAniflixOnlyId && id) {
+            console.log(`[PlayerComponent] episodeData missing, fetching from AniZip for id=${id}`);
+            fetch(`https://api.ani.zip/mappings?anilist_id=${id}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    const episodes = json?.episodes ? Object.values(json.episodes) : [];
+                    if (episodes.length > 0) {
+                        setepisodeData(episodes);
+                    }
+                })
+                .catch(e => console.error('[PlayerComponent] Error fetching episodes:', e));
+        }
+    }, [episodeData, isAniflixOnlyId, id]);
 
     // Zoro mode
     const [src, setSrc] = useState(null);
@@ -223,6 +250,35 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             setResolvedEpId(epId);
         }
     }, [epId, episodeData, epNum]);
+
+    const thumbnail = useMemo(() => {
+        return groupedEp?.currentep?.img || groupedEp?.currentep?.image || data?.bannerImage || data?.coverImage?.extraLarge;
+    }, [groupedEp?.currentep?.img, groupedEp?.currentep?.image, data?.bannerImage, data?.coverImage?.extraLarge]);
+
+    const saveIframeHistory = useCallback((srvAlias) => {
+        const username = userProfile?.username || session?.user?.name || session?.user?.email || 'Guest';
+        if (id && epNum) {
+            const historyData = {
+                aniId: String(id),
+                aniTitle: data?.title?.[animetitle] || data?.title?.romaji,
+                epTitle: `EP ${epNum}`,
+                image: thumbnail || data?.bannerImage || '',
+                epId: resolvedEpId,
+                epNum: Number(epNum),
+                timeWatched: 0,
+                duration: 0,
+                provider: srvAlias,
+                subtype: currentSubdub || 'sub',
+                createdAt: new Date().toISOString()
+            };
+            
+            // 1. Update Arise-specific history (always)
+            updateEp(historyData, username);
+            
+            // 2. Update Vidstack-compatible progress for local guest toast
+            UpdateVideoProgress(String(id), historyData);
+        }
+    }, [userProfile, session, id, epNum, data, animetitle, resolvedEpId, thumbnail, currentSubdub, UpdateVideoProgress]);
 
     // ── Parallel prefetch: fire immediately on mount / ep change ─────────────
     useEffect(() => {
@@ -305,22 +361,26 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                     setCurrentSubdub('dub');
                     setIsPlayerReady(true);
                     setLoading(false);
+                    
+                    const srvAlias = autoServer.alias || autoServer.name;
                     useNowPlaying.setState({
                         nowPlaying: {
                             epId: epId || null,
-                            provider: provider || null,
+                            provider: srvAlias,
                             epNum: epNum || null,
                             subtype: 'hindi',
                             src: null,
                             isAniflix: true,
                         },
                     });
+                    saveIframeHistory(srvAlias);
                 } else {
                     console.log(`[PlayerComponent][Prefetch] firstAvailable=${aniflixJson.firstAvailable} but embedUrl missing from buffer — skipping auto-switch`);
                 }
             }
         });
-    }, [id, epNum, data]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, epNum]);
 
     // If a stale Aniflix selection is carried over but this anime/episode has no
     // Aniflix availability, normalize immediately to Zoro + Sub.
@@ -339,7 +399,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         setPlayerMode('zoro');
         setAniflixEmbedUrl(null);
         setAniflixServerName(null);
-    }, [prefetchDone, id, selectedServer, serverName, serverAvailability, epNum, setSelectedServer, setDubLanguage]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [prefetchDone, id, epNum]);
 
     // ── Main source resolution effect ────────────────────────────────────────
     useEffect(() => {
@@ -399,6 +460,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
 
             console.log(`[PlayerComponent] Resolving source — server=${serverName} isAniflix=${isAniflixServer} lang=${language} ep=${epNum}`);
 
+            const allServers = getServers();
+            const activeSrv = allServers.find(s => s.name === serverName);
+            const srvAlias = activeSrv?.alias || serverName || 'Bellion';
+
             // ── AnimePahe (Beru) path — iframe embed mode ──────────────────
             if (isAnimePaheServer) {
                 setPlayerMode('animepahe');
@@ -423,7 +488,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                             allSources: sources,
                             skiptimes: [],
                             epId: epId || null,
-                            provider: provider || null,
+                            provider: 'Beru',
                             epNum: epNum || null,
                             subtype: best?.isDub ? 'dub' : 'sub',
                             src: embedUrl,
@@ -431,6 +496,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                             isAnimePahe: true,
                         },
                     });
+                    saveIframeHistory('Beru');
                     setLoading(false);
                 };
 
@@ -472,13 +538,14 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                     useNowPlaying.setState({
                         nowPlaying: {
                             epId: epId || null,
-                            provider: provider || null,
+                            provider: srvAlias,
                             epNum: epNum || null,
                             subtype: 'hindi',
                             src: null,
                             isAniflix: true,
                         },
                     });
+                    saveIframeHistory(srvAlias);
                     setLoading(false);
                     return;
                 }
@@ -506,19 +573,20 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
-                                provider: provider || null,
+                                provider: srvAlias,
                                 epNum: epNum || null,
                                 subtype: 'hindi',
                                 src: null,
                                 isAniflix: true,
                             },
                         });
+                        saveIframeHistory(srvAlias);
                         setLoading(false);
                         return;
                     }
 
                     console.warn(`[PlayerComponent] Prefetch completed but ${serverName} is unavailable. Falling through to Zoro.`);
-                    toast.error(`${serverName} unavailable, trying Zoro...`, { duration: 3000 });
+                    toast.error(`${srvAlias} unavailable, trying Bellion...`, { duration: 3000 });
                     // fall through — do NOT return; Zoro path continues below
                 } catch (e) {
                     console.error(`[PlayerComponent] Failed to await prefetch:`, e);
@@ -551,7 +619,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
-                                provider: provider || null,
+                                provider: srvAlias,
                                 epNum: epNum || null,
                                 subtype: 'hindi',
                                 src: result.src,
@@ -560,6 +628,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                                 skiptimes: [],
                             },
                         });
+                        saveIframeHistory(srvAlias);
                         setLoading(false);
                         return;
                     }
@@ -573,22 +642,23 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         useNowPlaying.setState({
                             nowPlaying: {
                                 epId: epId || null,
-                                provider: provider || null,
+                                provider: srvAlias,
                                 epNum: epNum || null,
                                 subtype: 'hindi',
                                 src: null,
                                 isAniflix: true,
                             },
                         });
+                        saveIframeHistory(srvAlias);
                         setLoading(false);
                         return;
                     }
 
                     console.warn(`[PlayerComponent] ${serverName} returned no valid result. Falling back to Zoro.`);
-                    toast.error(`${serverName} unavailable, trying Zoro...`, { duration: 3000 });
+                    toast.error(`${srvAlias} unavailable, trying Bellion...`, { duration: 3000 });
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
-                    toast.error(`${serverName} failed, trying Zoro...`, { duration: 3000 });
+                    toast.error(`${srvAlias} failed, trying Bellion...`, { duration: 3000 });
                 }
             }
 
@@ -658,13 +728,14 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                         download: download || null,
                         skiptimes: skiptime,
                         epId: epId || null,
-                        provider: provider || null,
+                        provider: 'Bellion',
                         epNum: epNum || null,
                         subtype: usedCategory,
                         src: sources,
                         isAniflix: false,
                     },
                 });
+                saveIframeHistory(usedCategory === 'dub' ? 'Bellion' : 'Bellion'); // just call it
                 setLoading(false);
                 return;
             }
@@ -678,7 +749,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
                     download: null,
                     skiptimes: [],
                     epId: epId || null,
-                    provider: provider || null,
+                    provider: 'Bellion',
                     epNum: epNum || null,
                     subtype: subdub || null,
                 },
@@ -686,7 +757,8 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
         };
 
         fetchSources();
-    }, [id, provider, resolvedEpId, epNum, selectedServer, isAniflixServer, isAnimePaheServer, serverName, prefetchDone, aniflixEmbedUrl]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, epNum, selectedServer, resolvedEpId]);
 
     useEffect(() => {
         if (episodeData) {
@@ -696,10 +768,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, session, sav
             setGroupedEp({ previousep, currentep, nextep });
         }
     }, [episodeData, epId, provider, epNum, subdub]);
-
-    const thumbnail = useMemo(() => {
-        return groupedEp?.currentep?.img || groupedEp?.currentep?.image || data?.bannerImage || data?.coverImage?.extraLarge;
-    }, [groupedEp?.currentep?.img, groupedEp?.currentep?.image, data?.bannerImage, data?.coverImage?.extraLarge]);
 
     return (
         <div className='xl:w-[99%]' id="player-container">

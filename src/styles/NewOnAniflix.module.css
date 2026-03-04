@@ -99,8 +99,8 @@
   height: 100%;
   border: none;
   display: block;
-  /* Scale up slightly to hide YouTube letterbox */
-  transform: scale(1.05);
+  /* Scale up to hide YouTube branding/controls */
+  transform: scale(1.3);
 }
 
 /* Info overlay at bottom */

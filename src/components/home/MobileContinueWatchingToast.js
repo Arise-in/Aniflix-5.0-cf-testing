@@ -121,12 +121,12 @@ const MobileContinueWatchingToast = () => {
             {isVisible && (
                     <motion.div
                         initial={{ y: 200, opacity: 0 }}
-                        animate={isExpanding ? { 
-                            scale: 1.1, 
-                            y: -20, 
+                          animate={isExpanding ? { 
+                            scale: 1.3, 
+                            y: -100, 
                             opacity: 0,
-                            filter: 'blur(10px)',
-                            transition: { duration: 0.5 }
+                            filter: 'blur(20px)',
+                            transition: { duration: 0.6, ease: "circIn" }
                         } : { y: 0, opacity: 1 }}
                         exit={{ y: 200, opacity: 0 }}
                         transition={{ type: "spring", damping: 25, stiffness: 200 }}
@@ -135,7 +135,8 @@ const MobileContinueWatchingToast = () => {
                         dragConstraints={{ left: 0, right: 0, top: -200, bottom: 200 }}
                         onDragEnd={onDragEnd}
                         onClick={() => handleNavigate(history[currentIndex])}
-                        className="fixed bottom-6 left-4 right-4 z-[9999] md:hidden cursor-pointer"
+                        className="fixed bottom-16 left-4 right-4 z-[9999] md:hidden cursor-pointer"
+
                     >
                     <div className="relative overflow-hidden bg-black/60 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-1 flex items-center">
                         <AnimatePresence initial={false} custom={direction} mode="popLayout">

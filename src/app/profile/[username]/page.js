@@ -12,7 +12,7 @@ import Navbarcomponent from '@/components/navbar/Navbar';
 import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 
 const AVATAR_CATEGORIES = {
@@ -29,6 +29,7 @@ const AVATAR_CATEGORIES = {
 export default function UserProfilePage() {
   const router = useRouter();
   const { username } = useParams();
+  const searchParams = useSearchParams();
   const { user: authUser, userProfile: currentUser, updateUserProfile } = useAuth();
   const fileInputRef = useRef(null);
   
@@ -118,6 +119,20 @@ export default function UserProfilePage() {
     return () => clearTimeout(timer);
   }, [friendSearchQuery]);
 
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab) {
+      setActiveTab(tab);
+      // Wait a moment for the profile and content to load before scrolling
+      setTimeout(() => {
+        const tabList = document.querySelector('.flex.gap-1.mb-4.border-b');
+        if (tabList) {
+          tabList.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 1000);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!username) return;

@@ -123,9 +123,16 @@ body {
       filter 1.4s ease-out,
       opacity 1.4s ease-out,
       transform 1.4s ease-out;
-    will-change: filter, opacity, transform;
+  will-change: filter, opacity, transform;
   }
 }
 
+@keyframes progress-loading {
+  0% { width: 0%; left: 0%; }
+  50% { width: 70%; left: 15%; }
+  100% { width: 0%; left: 100%; }
+}
 
-
+.animate-progress-loading {
+  animation: progress-loading 1.5s infinite ease-in-out;
+}

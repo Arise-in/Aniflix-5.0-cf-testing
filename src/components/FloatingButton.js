@@ -1,5 +1,6 @@
 "use client"
 import React, { useMemo } from 'react'
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -7,7 +8,7 @@ import { useAccentColor } from '@/lib/store'
 import { toast } from 'sonner';
 
 function FloatingButton() {
-    const { user } = useAuth();
+    const { user, userProfile } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const accentColor = useAccentColor((state) => state.accentColor);
@@ -75,7 +76,7 @@ function FloatingButton() {
 
     const goMyList = () => {
         if (user) {
-            router.push('/profile');
+            router.push('/profile?tab=watchlist');
             return;
         }
         router.push('/auth/login');
@@ -83,15 +84,16 @@ function FloatingButton() {
 
     const goYou = () => {
         if (user) {
-            router.push('/profile');
+            const profileId = userProfile?.username || user.uid;
+            router.push(`/profile/${profileId}`);
             return;
         }
         router.push('/auth/login');
     };
 
     return (
-        <div className="md:hidden fixed bottom-2 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
-            <div className="grid grid-cols-5 h-[52px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
+        <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
+            <div className="grid grid-cols-5 h-[50px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
                 <button
                     type="button"
                     onClick={goHome}
@@ -117,10 +119,10 @@ function FloatingButton() {
                     aria-label="Open quick features"
                 >
                     <span
-                        className="inline-flex items-center justify-center w-[40px] h-[40px] rounded-full shadow-xl border border-white/10"
+                        className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10"
                         style={{ backgroundColor: accentColor }}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M4 4h6v6h-6z" />
                             <path d="M14 4h6v6h-6z" />
                             <path d="M4 14h6v6h-6z" />
@@ -143,11 +145,20 @@ function FloatingButton() {
                     onClick={goYou}
                     className="flex flex-col items-center justify-center text-white/85"
                 >
-                    <ProfileIcon className="w-[16px] h-[16px]" />
+                    <div className="w-[18px] h-[18px] rounded-full overflow-hidden border border-white/20 bg-white/5">
+                        <Image 
+                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"} 
+                            alt="User" 
+                            width={18} 
+                            height={18} 
+                            className="w-full h-full object-cover"
+                            unoptimized
+                        />
+                    </div>
                     <span className="text-[9px] mt-0.5">You</span>
                 </button>
             </div>
-            <div className="h-[2px] w-[60%] mx-auto mt-1 rounded-full bg-white/8" />
+            <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10" />
         </div>
     );
 }

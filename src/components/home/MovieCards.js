@@ -15,7 +15,11 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
     const { events } = useDraggable(containerRef);
     const [isLeftArrowActive, setIsLeftArrowActive] = useState(false);
     const [isRightArrowActive, setIsRightArrowActive] = useState(false);
+    const [activeTrailerId, setActiveTrailerId] = useState(null);
+    const [isMuted, setIsMuted] = useState(true);
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
 
     function handleScroll() {
         const container = containerRef.current;
@@ -49,6 +53,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
     }
 
     function containsEngChar(text) {
+        if (!text) return false;
         const englishRegex = /[a-zA-Z!@#$%^&*()_+{}\[\]:;<>,.?~\\/-] /;
         return englishRegex.test(text);
     }
@@ -66,9 +71,15 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                 <div className={movieStyles.movieCardContainer} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
                     {data && data?.map((item) => {
                         const title = containsEngChar(item.title?.[animetitle]) ? item.title?.[animetitle] : item.title?.romaji;
+                        const trailerId = item.trailer?.site === 'youtube' ? item.trailer.id : null;
+                        
                         return (
                             <Link href={`/anime/info/${item.id}`} key={item.id}>
-                                <div className={movieStyles.movieCard}>
+                                <div 
+                                    className={movieStyles.movieCard}
+                                    onMouseEnter={() => trailerId && setActiveTrailerId(item.id)}
+                                    onMouseLeave={() => setActiveTrailerId(null)}
+                                >
                                         <div className={movieStyles.movieImgContainer}>
                                             {hindiSet.has(String(item.id)) && (
                                                 <div className={styles.hindiBadge} style={{ top: '8px', right: '8px', fontSize: '9px', padding: '2px 6px' }}>
@@ -89,17 +100,46 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                                 <span className={movieStyles.score}>{item.averageScore ? `${item.averageScore}%` : 'N/A'}</span>
                                             </div>
                                         </div>
-                                        <Image
-                                            src={item?.bannerImage || item?.coverImage?.extraLarge || item?.coverImage?.large}
-                                            alt={title || 'Movie'}
-                                            width={350}
-                                            height={149}
-                                            placeholder="blur"
-                                            loading="eager"
-                                            blurDataURL={item?.coverImage?.extraLarge || 'https://wallpapercave.com/wp/wp11913677.jpg'}
-                                            className={`${movieStyles.movieImage} opacity-0 transition-all duration-500`}
-                                            onLoad={(e) => e.target.classList.remove('opacity-0')}
-                                        />
+
+                                        {activeTrailerId === item.id && trailerId ? (
+                                            <div className="absolute inset-0 z-10 overflow-hidden">
+                                                <iframe
+                                                    src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&playsinline=1&fs=0&iv_load_policy=3&cc_load_policy=0&disablekb=1&modestbranding=1&rel=0&loop=1&playlist=${trailerId}&origin=${origin}&widget_referrer=${widgetReferrer}`}
+                                                    title="Trailer"
+                                                    frameBorder="0"
+                                                    allow="autoplay; encrypted-media; picture-in-picture"
+                                                    className="w-full h-full object-cover scale-[1.3]"
+                                                />
+                                                <div className="absolute top-0 left-0 w-full h-[25%] bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-20" />
+                                                <div className="absolute bottom-0 left-0 w-full h-[25%] bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-20" />
+                                                <button 
+                                                    className="absolute bottom-2 right-2 z-30 p-1.5 bg-black/50 backdrop-blur-md rounded-full border border-white/20 text-white"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        setIsMuted(!isMuted);
+                                                    }}
+                                                >
+                                                    {isMuted ? (
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+                                                    ) : (
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                                                    )}
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <Image
+                                                src={item?.bannerImage || item?.coverImage?.extraLarge || item?.coverImage?.large}
+                                                alt={title || 'Movie'}
+                                                width={350}
+                                                height={149}
+                                                placeholder="blur"
+                                                loading="eager"
+                                                blurDataURL={item?.coverImage?.extraLarge || 'https://wallpapercave.com/wp/wp11913677.jpg'}
+                                                className={`${movieStyles.movieImage} opacity-0 transition-all duration-500`}
+                                                onLoad={(e) => e.target.classList.remove('opacity-0')}
+                                            />
+                                        )}
                                     </div>
                                 </div>
                             </Link>

@@ -147,6 +147,8 @@ function Herosection({ data, hindiIds = [] }) {
                     mute: 1,
                     playsinline: 1,
                     enablejsapi: 1,
+                    origin: typeof window !== 'undefined' ? window.location.origin : '',
+                    widget_referrer: typeof window !== 'undefined' ? window.location.href : '',
                 },
                 events: {
                     onReady: (event) => {
@@ -162,6 +164,14 @@ function Herosection({ data, hindiIds = [] }) {
                         if (event.data === window.YT.PlayerState.PLAYING) {
                             setIsVideoReady(true);
                         }
+                        // If video ends, loop it
+                        if (event.data === window.YT.PlayerState.ENDED) {
+                            event.target.playVideo();
+                        }
+                    },
+                    onError: (event) => {
+                        console.error("YouTube Player Error:", event.data);
+                        setIsVideoReady(false);
                     }
                 }
             });

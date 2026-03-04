@@ -221,16 +221,17 @@ async function AnimeWatch({ params, searchParams }) {
           <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
             {/* ── Left: Player + info ── */}
             <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
-              <PlayerComponent
-                id={rawId}
-                epId={epId}
-                provider={provider}
-                epNum={epNum}
-                data={data}
-                subdub={subdub}
-                session={session}
-                savedep={null}
-              />
+                <PlayerComponent
+                  id={rawId}
+                  epId={epId}
+                  provider={provider}
+                  epNum={epNum}
+                  data={data}
+                  episodeData={null} // aniflix-only doesn't use anizip
+                  subdub={subdub}
+                  session={session}
+                  savedep={null}
+                />
               <div className="lg:px-0 mt-0">
                 <WatchInfoSection
                   data={data}
@@ -286,9 +287,9 @@ async function AnimeWatch({ params, searchParams }) {
           <Navbarcomponent />
           <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
               {/* ── Left: Player + info + comments ── */}
-              <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
-                  <PlayerComponent id={id} epId={epId} provider={provider} epNum={epNum} data={data} subdub={subdub} session={session} savedep={savedep}/>
-                {data?.status === 'RELEASING' &&
+                <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+                    <PlayerComponent id={id} epId={epId} provider={provider} epNum={epNum} data={data} episodeData={anizipEpisodes} subdub={subdub} session={session} savedep={savedep}/>
+                  {data?.status === 'RELEASING' &&
                     <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />
                 }
 

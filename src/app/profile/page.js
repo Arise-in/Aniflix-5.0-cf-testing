@@ -14,7 +14,9 @@ export default function ProfileRedirect() {
     if (!loading) {
         if (user) {
           const profileId = userProfile?.username || user.uid;
-          router.push(`/profile/${profileId}`);
+          const searchParams = new URLSearchParams(window.location.search);
+          const tab = searchParams.get('tab');
+          router.push(`/profile/${profileId}${tab ? `?tab=${tab}` : ''}`);
         } else {
         router.push('/auth/login');
       }
