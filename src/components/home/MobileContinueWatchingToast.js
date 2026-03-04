@@ -185,16 +185,31 @@ const MobileContinueWatchingToast = () => {
                                     
                                     {/* Progress */}
                                     <div className="mt-3 flex items-center gap-3">
-                                        <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
-                                            <motion.div 
-                                                className="h-full bg-primary shadow-[0_0_10px_rgba(var(--primary-color),0.5)]"
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${(history[currentIndex].timeWatched / history[currentIndex].duration) * 100}%` }}
-                                            />
-                                        </div>
-                                        <span className="text-[10px] font-bold text-primary tabular-nums">
-                                            {Math.round((history[currentIndex].timeWatched / history[currentIndex].duration) * 100)}%
-                                        </span>
+                                        {history[currentIndex].duration > 0 ? (
+                                            <>
+                                                <div className="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
+                                                    <motion.div 
+                                                        className="h-full bg-primary shadow-[0_0_10px_rgba(var(--primary-color),0.5)]"
+                                                        initial={{ width: 0 }}
+                                                        animate={{ width: `${(history[currentIndex].timeWatched / history[currentIndex].duration) * 100}%` }}
+                                                    />
+                                                </div>
+                                                <span className="text-[10px] font-bold text-primary tabular-nums">
+                                                    {Math.round((history[currentIndex].timeWatched / history[currentIndex].duration) * 100)}%
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-[3px] h-3">
+                                                    <motion.div animate={{ height: [4, 10, 4] }} transition={{ repeat: Infinity, duration: 0.6, ease: "easeInOut" }} className="w-[3px] bg-primary rounded-full" />
+                                                    <motion.div animate={{ height: [6, 12, 6] }} transition={{ repeat: Infinity, duration: 0.5, delay: 0.1, ease: "easeInOut" }} className="w-[3px] bg-primary rounded-full" />
+                                                    <motion.div animate={{ height: [4, 10, 4] }} transition={{ repeat: Infinity, duration: 0.7, delay: 0.2, ease: "easeInOut" }} className="w-[3px] bg-primary rounded-full" />
+                                                </div>
+                                                <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">
+                                                    Active Session
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </motion.div>

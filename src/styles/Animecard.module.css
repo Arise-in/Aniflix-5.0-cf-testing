@@ -626,6 +626,17 @@
     gap: 4px;
     border: 1px solid rgba(255, 255, 255, 0.2);
     letter-spacing: 0.05em;
+    transition: all 0.3s ease;
+}
+
+@media(max-width: 768px) {
+    .hindiBadge {
+        top: auto !important;
+        bottom: 8px !important;
+        right: 8px !important;
+        font-size: 8px;
+        padding: 2px 6px;
+    }
 }
 
 .hindiBadge::before {

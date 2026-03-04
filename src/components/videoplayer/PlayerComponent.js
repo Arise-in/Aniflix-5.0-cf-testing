@@ -240,16 +240,26 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
     const [currentSubdub, setCurrentSubdub] = useState(subdub || 'sub');
     const [resolvedEpId, setResolvedEpId] = useState(epId);
 
+    const titles = useMemo(() => {
+        if (!data) return [];
+        return [
+            data?.title?.english,
+            data?.title?.romaji,
+            data?.title?.native,
+        ].filter(Boolean);
+    }, [data]);
+
     useEffect(() => {
         if (!epId && episodeData && epNum) {
             const currentEp = episodeData.find(e => e.number === parseInt(epNum));
-            if (currentEp) {
-                setResolvedEpId(currentEp.id || currentEp.episodeId);
+            const newId = currentEp?.id || currentEp?.episodeId;
+            if (newId && newId !== resolvedEpId) {
+                setResolvedEpId(newId);
             }
-        } else {
+        } else if (epId && epId !== resolvedEpId) {
             setResolvedEpId(epId);
         }
-    }, [epId, episodeData, epNum]);
+    }, [epId, episodeData, epNum, resolvedEpId]);
 
     const thumbnail = useMemo(() => {
         return groupedEp?.currentep?.img || groupedEp?.currentep?.image || data?.bannerImage || data?.coverImage?.extraLarge;
@@ -282,44 +292,31 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
 
     // ── Parallel prefetch: fire immediately on mount / ep change ─────────────
     useEffect(() => {
-        if (!id || !epNum || !data) return;
-
-        const titles = [
-            data?.title?.english,
-            data?.title?.romaji,
-            data?.title?.native,
-        ].filter(Boolean);
+        if (!id || !epNum || !data || titles.length === 0) return;
 
         const key = getPrefetchKey(id, epNum);
+        if (prefetchKeyRef.current === key) return;
 
-        // Evict stale cache for the previous key so navigating back doesn't
-        // replay a resolved promise that may have had wrong/empty data
+        // Evict stale cache for the previous key
         const prevKey = prefetchKeyRef.current;
         if (prevKey && prevKey !== key) {
             delete _prefetchPromises[prevKey];
             delete _serverBuffer[prevKey];
             delete _animePahePrefetchPromises[prevKey];
             delete _animePaheBuffer[prevKey];
-            console.log(`[PlayerComponent][Prefetch] Evicted stale cache for key=${prevKey}`);
         }
 
         prefetchKeyRef.current = key;
-        autoSwitchedRef.current = null; // reset on ep change
+        autoSwitchedRef.current = null;
         setPrefetchDone(false);
         setServerAvailability({});
         resetGlobalAvailability();
 
-        console.log(`[PlayerComponent][Prefetch] Firing parallel prefetch for ep${epNum} (anime: ${data?.title?.english || data?.title?.romaji})`);
-
-        // For aniflix-only anime, skip AnimePahe prefetch (no AniList ID / Zoro slug)
         const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
-
-        // Fire prefetches in parallel
         const p1 = isAniflixOnlyId ? Promise.resolve(null) : prefetchAnimePahe(titles, parseInt(epNum), id, id);
         const p2 = prefetchAllServers(titles, parseInt(epNum), id);
 
         Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
-            // Guard stale responses (user navigated away)
             if (prefetchKeyRef.current !== key) return;
 
             if (aniflixJson?.match) {
@@ -328,44 +325,34 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
             }
 
             const availability = {};
-            // Aniflix results
             for (const [sName, entry] of Object.entries(aniflixJson?.results || {})) {
                 availability[sName] = entry.available === true;
             }
-            // AnimePahe result
-            if (animePaheJson?.available) {
-                availability['AnimePahe'] = true;
-            }
+            if (animePaheJson?.available) availability['AnimePahe'] = true;
 
             setServerAvailability(availability);
             setGlobalAvailability(availability);
             setPrefetchDone(true);
 
-            console.log(`[PlayerComponent][Prefetch] serverAvailability updated:`, availability);
-
-            // ── Auto-switch: if user hasn't picked a server yet and Aniflix has
-            //    a result ready in the buffer, switch immediately — no wait.
-            // Read fresh from store (closure value may be stale after prefetch delay)
+            // Auto-switch logic
             const currentServer = useServerConfig.getState().selectedServer;
             if (!currentServer && aniflixJson?.firstAvailable) {
                 const autoServer = getServers().find(s => s.name === aniflixJson.firstAvailable && s.type === 'aniflix');
-                // Double-check: the embedUrl must actually be present in the buffer
                 const embedUrl = _serverBuffer[key]?.[aniflixJson.firstAvailable]?.embedUrl;
                 if (autoServer && embedUrl) {
-                    console.log(`[PlayerComponent][Prefetch] ⚡ Auto-switching to ${autoServer.name} from buffer → ${embedUrl}`);
                     autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
                     setSelectedServer(autoServer);
                     setAniflixEmbedUrl(embedUrl);
                     setAniflixServerName(autoServer.name);
                     setPlayerMode('aniflix');
-                    setCurrentSubdub('dub');
+                    setCurrentSubdub('hindi');
                     setIsPlayerReady(true);
                     setLoading(false);
                     
                     const srvAlias = autoServer.alias || autoServer.name;
                     useNowPlaying.setState({
                         nowPlaying: {
-                            epId: epId || null,
+                            epId: resolvedEpId || null,
                             provider: srvAlias,
                             epNum: epNum || null,
                             subtype: 'hindi',
@@ -374,13 +361,12 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
                         },
                     });
                     saveIframeHistory(srvAlias);
-                } else {
-                    console.log(`[PlayerComponent][Prefetch] firstAvailable=${aniflixJson.firstAvailable} but embedUrl missing from buffer — skipping auto-switch`);
                 }
             }
         });
+        // We omit saveIframeHistory and other stable store setters to avoid loops
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum]);
+    }, [id, epNum, data, titles, resolvedEpId]);
 
     // If a stale Aniflix selection is carried over but this anime/episode has no
     // Aniflix availability, normalize immediately to Zoro + Sub.
