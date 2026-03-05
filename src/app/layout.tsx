@@ -13,6 +13,9 @@ import { FirebaseAuthProvider } from './SessionProvider';
 import AuthModalWrapper from '@/components/AuthModalWrapper';
 import { ReactNode } from 'react';
 import Navbarcomponent from '@/components/navbar/Navbar';
+import { TransitionProvider } from '@/components/providers/TransitionContext';
+import HeroPlayerTransitionOverlay from '@/components/providers/HeroPlayerTransitionOverlay';
+import RouteSettleListener from '@/components/providers/RouteSettleListener';
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({ 
@@ -129,18 +132,24 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             gtag('config', 'G-W661D2QCV3');
           `}
         </Script>
-          <FirebaseAuthProvider>
-            <NextUiProvider>
-              <Navbarcomponent />
-              {children}
-              <AuthModalWrapper />
-            </NextUiProvider>
-          </FirebaseAuthProvider>
-        <Toaster richColors={true} closeButton={true} theme="dark" />
-        <Search />
-        <FloatingButton />
-        <GoToTop />
-        <Footer />
+          <TransitionProvider>
+            <HeroPlayerTransitionOverlay />
+            <RouteSettleListener />
+            <FirebaseAuthProvider>
+                <NextUiProvider>
+                  <Navbarcomponent />
+                  <main style={{ minHeight: 'calc(100vh - 70px)' }}>
+                    {children}
+                  </main>
+                  <AuthModalWrapper />
+                </NextUiProvider>
+            </FirebaseAuthProvider>
+            <Toaster richColors={true} closeButton={true} theme="dark" />
+            <Search />
+            <FloatingButton />
+            <GoToTop />
+            <Footer />
+          </TransitionProvider>
       </body>
     </html>
   )

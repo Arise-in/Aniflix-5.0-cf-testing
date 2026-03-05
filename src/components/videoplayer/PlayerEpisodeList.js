@@ -488,7 +488,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                         )}
                         {eplisttype === 2 && (
                           <div className="mt-3">
-                            <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} />
+                            <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={langMode === LANG_DUB_EN ? 'dub' : 'sub'} epnum={epnum} compact={true} />
                           </div>
                         )}
                         {eplisttype === 3 && (

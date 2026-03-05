@@ -13,7 +13,105 @@ import { useSubtype } from '@/lib/store';
 import { useStore } from 'zustand';
 import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfig";
 
-  function Episodesection({ data, id, progress, setUrl }) {
+// Skeleton widths for title and description lines to make them look organic
+const SKELETON_ROWS = [
+  { titleW: '72%', desc1W: '90%', desc2W: '55%' },
+  { titleW: '60%', desc1W: '85%', desc2W: '40%' },
+  { titleW: '80%', desc1W: '78%', desc2W: '62%' },
+  { titleW: '55%', desc1W: '92%', desc2W: '48%' },
+  { titleW: '68%', desc1W: '70%', desc2W: '35%' },
+  { titleW: '75%', desc1W: '88%', desc2W: '58%' },
+];
+
+function EpisodeSkeleton() {
+  return (
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      {SKELETON_ROWS.map((row, i) => (
+        <div
+          key={i}
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderRadius: '10px',
+            backgroundColor: '#18181b',
+            padding: '8px 10px 8px 0',
+            overflow: 'hidden',
+          }}
+        >
+          {/* Thumbnail skeleton */}
+          <div
+            style={{
+              width: '188px',
+              height: '104px',
+              borderRadius: '8px',
+              flexShrink: 0,
+              margin: '0 16px 0 0',
+              background: 'linear-gradient(90deg, #1e1e24 25%, #2a2a32 50%, #1e1e24 75%)',
+              backgroundSize: '200% 100%',
+              animation: `epSkeletonShimmer 1.6s ease-in-out ${i * 0.12}s infinite`,
+            }}
+          />
+          {/* Text skeleton */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '12px' }}>
+            {/* Episode number chip */}
+            <div
+              style={{
+                width: '44px',
+                height: '14px',
+                borderRadius: '4px',
+                background: 'linear-gradient(90deg, #27272c 25%, #33333c 50%, #27272c 75%)',
+                backgroundSize: '200% 100%',
+                animation: `epSkeletonShimmer 1.6s ease-in-out ${i * 0.12 + 0.08}s infinite`,
+              }}
+            />
+            {/* Title line */}
+            <div
+              style={{
+                width: row.titleW,
+                height: '15px',
+                borderRadius: '5px',
+                background: 'linear-gradient(90deg, #27272c 25%, #33333c 50%, #27272c 75%)',
+                backgroundSize: '200% 100%',
+                animation: `epSkeletonShimmer 1.6s ease-in-out ${i * 0.12 + 0.16}s infinite`,
+              }}
+            />
+            {/* Desc line 1 */}
+            <div
+              style={{
+                width: row.desc1W,
+                height: '12px',
+                borderRadius: '4px',
+                background: 'linear-gradient(90deg, #222226 25%, #2e2e36 50%, #222226 75%)',
+                backgroundSize: '200% 100%',
+                animation: `epSkeletonShimmer 1.6s ease-in-out ${i * 0.12 + 0.24}s infinite`,
+              }}
+            />
+            {/* Desc line 2 */}
+            <div
+              style={{
+                width: row.desc2W,
+                height: '12px',
+                borderRadius: '4px',
+                background: 'linear-gradient(90deg, #222226 25%, #2e2e36 50%, #222226 75%)',
+                backgroundSize: '200% 100%',
+                animation: `epSkeletonShimmer 1.6s ease-in-out ${i * 0.12 + 0.32}s infinite`,
+              }}
+            />
+          </div>
+        </div>
+      ))}
+      <style>{`
+        @keyframes epSkeletonShimmer {
+          0%   { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+function Episodesection({ data, id, progress, setUrl }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const subtype = useStore(useSubtype, (state) => state.subtype);
@@ -477,12 +575,8 @@ import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfi
               <p className="text-center mt-4">Coming Soon! </p>
               <p className="text-center mb-4">Sorry, this anime isn't out yet. Keep an eye out for updates!</p>
             </div>
-
           ) : (
-            <div className="text-[17px] font-semibold">
-              <p className="text-center mt-4 mb-1">Please Wait... </p>
-              <p className="text-center mb-4">Loading Episode Data</p>
-            </div>
+            <EpisodeSkeleton />
           )}
         </>
       )}

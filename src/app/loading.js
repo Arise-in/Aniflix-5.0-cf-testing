@@ -3,7 +3,7 @@ import React from 'react'
 
 export default function Loading() {
   return (
-    <div className="min-h-screen w-full flex flex-col">
+    <div className="w-full flex flex-col" style={{ minHeight: 'calc(100vh - 70px)' }}>
       {/* Top progress bar */}
       <div className="fixed top-0 left-0 w-full h-[3px] z-[9999] pointer-events-none overflow-hidden bg-white/10">
         <div

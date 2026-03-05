@@ -15,6 +15,7 @@ import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
 import SeasonsSection from "@/components/videoplayer/SeasonsSection"
 import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
 import AniflixRelatedCards from "@/components/AniflixRelatedCards"
+import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 
 
 const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), { ssr: false });
@@ -217,6 +218,7 @@ async function AnimeWatch({ params, searchParams }) {
 
       return (
         <>
+          <TransitionClearSignal />
           <Navbarcomponent />
           <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
             {/* ── Left: Player + info ── */}
@@ -284,6 +286,7 @@ async function AnimeWatch({ params, searchParams }) {
 
     return (
       <>
+          <TransitionClearSignal />
           <Navbarcomponent />
           <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
               {/* ── Left: Player + info + comments ── */}

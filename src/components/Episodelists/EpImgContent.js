@@ -1,6 +1,5 @@
 "use client"
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Image from 'next/image'
 import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
 
@@ -55,10 +54,11 @@ function extractDominantColor(imgEl) {
   }
 }
 
-function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl }) {
-  const thumbnailUrl = episode?.img || episode?.image;
-  const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
+function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl, compact }) {
+  const thumbnailUrl = episode?.img || episode?.image || null;
+  const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge || null;
   const [imgSrc, setImgSrc] = useState(thumbnailUrl || fallbackSrc);
+  const [imgFailed, setImgFailed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [thumbColor, setThumbColor] = useState(null);
 
@@ -77,6 +77,13 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
     };
   }, [thumbnailUrl, fallbackSrc]);
 
+  // Sync imgSrc when episode changes
+  useEffect(() => {
+    const src = thumbnailUrl || fallbackSrc;
+    setImgSrc(src || null);
+    setImgFailed(false);
+  }, [thumbnailUrl, fallbackSrc]);
+
   const hoverBg = thumbColor
     ? `hsl(${thumbColor.h}, ${Math.min(thumbColor.s, 55)}%, 17%)`
     : '#27272c';
@@ -91,7 +98,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
       key={episode?.id || episode?.episodeId}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`relative flex flex-row items-center transition-all duration-300 ease-out hover:scale-[0.985] rounded-lg my-[5px] ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
+      className={`relative flex flex-row items-center transition-all duration-300 ease-out hover:scale-[0.985] rounded-lg ${compact ? 'my-[3px]' : 'my-[5px]'} ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
       style={{
         backgroundColor: isActive
           ? activeBg
@@ -102,19 +109,28 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
           : '#18181b',
       }}
     >
-      <div className={styles.epcondiv}>
-        <Image
-          src={imgSrc}
-          alt={episode?.title || "Episode " + episode?.number}
-          width={200}
-          height={200}
-          className={styles.epimgcon}
-          quality={100}
-          onError={() => {
-            const fallback = fallbackSrc;
-            if (imgSrc !== fallback) setImgSrc(fallback);
-          }}
-        />
+        <div className={styles.epcondiv} style={compact ? { width: 132, height: 75, marginRight: 10 } : undefined}>
+          {imgSrc && !imgFailed ? (
+            <img
+              src={imgSrc}
+              alt={episode?.title || "Episode " + episode?.number}
+              className={styles.epimgcon}
+              onError={() => {
+                if (imgSrc !== fallbackSrc && fallbackSrc) {
+                  setImgSrc(fallbackSrc);
+                } else {
+                  setImgFailed(true);
+                }
+              }}
+            />
+          ) : (
+            <div className={styles.epimgcon} style={{ background: '#1a1a2e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#555" strokeWidth="1.5">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="M10 9l5 3-5 3V9z" fill="#555" stroke="none" />
+              </svg>
+            </div>
+          )}
         {parseInt(epnum) === episode.number && (
           <div className={styles.epimgplayico}>
             <svg xmlns="http://www.w3.org/2000/svg" className={`play-buttonicon w-7 h-7 ${styles.play}`} viewBox="0 0 24 24">
@@ -134,7 +150,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
           />
         )}
       </div>
-      <div className={styles.epimgright}>
+      <div className={styles.epimgright} style={compact ? { paddingRight: 8 } : undefined}>
         {episode?.isFiller === true && (
           <span className='absolute top-0 right-0 p-1 px-2 text-xs bg-amber-500 text-white font-bold z-10 flex items-center gap-1 rounded-tr-xl rounded-bl-xl'>
             <svg className="w-5 h-5 opacity-70" viewBox="0 0 24 24" fill="currentColor">
@@ -143,14 +159,14 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             FILLER
           </span>
         )}
-        <div className={styles.epimgtitle}>{episode?.number}. {episode?.title || "Episode " + episode?.number}</div>
-        <div className={styles.epimgdescription}>{episode?.description}</div>
+        <div className={styles.epimgtitle} style={compact ? { fontSize: 13, padding: 0, marginBottom: 2, WebkitLineClamp: 2 } : undefined}>{episode?.number}. {episode?.title || "Episode " + episode?.number}</div>
+        <div className={styles.epimgdescription} style={compact ? { fontSize: 12, WebkitLineClamp: 2 } : undefined}>{episode?.description}</div>
       </div>
     </Link>
   );
 }
 
-function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress }) {
+function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress, compact }) {
   const getProxiedUrl = (url) => url;
   const activeRef = useRef(null);
 
@@ -175,6 +191,7 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress 
               epnum={epnum}
               isWatched={isWatched}
               getProxiedUrl={getProxiedUrl}
+              compact={compact}
             />
           </div>
         );

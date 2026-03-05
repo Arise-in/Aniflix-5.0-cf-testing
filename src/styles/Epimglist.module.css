@@ -154,11 +154,11 @@
     opacity: 0.5;
 } */
 .epcondiv {
-    width: 160px;
+    width: 188px;
     border-radius: 8px;
     position: relative;
-    height: 88px;
-    margin: 0 14px 0 0;
+    height: 104px;
+    margin: 0 16px 0 0;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -251,8 +251,8 @@
         max-width: 60%;
     }
     .epcondiv{
-        width: 130px;
-        height: 73px;
+        width: 150px;
+        height: 84px;
     }
     .epimgtitle{
         font-size: 13px;
