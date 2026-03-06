@@ -1,15 +1,16 @@
 import React, { useRef, useEffect } from 'react'
 import Link from 'next/link'
 import styles from '../../styles/Epimglist.module.css'
+import { buildWatchUrl } from '@/utils/watchUrl'
 
-function EpNumList({ data, epdata, defaultProvider, subtype, epnum }) {
+function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSelect = null, autoScroll = true }) {
     const activeRef = useRef(null);
 
     useEffect(() => {
-        if (activeRef.current) {
+        if (autoScroll && activeRef.current) {
             activeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-    }, [epnum, epdata]);
+    }, [autoScroll, epnum, epdata]);
 
     if (!epdata) return null;
 
@@ -19,10 +20,21 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum }) {
                 .slice()
                 .map((episode) => {
                       const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+                      const watchHref = buildWatchUrl({
+                          animeId: data?.id,
+                          episodeNumber: episode?.number,
+                          type: effectiveSubtype,
+                          server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+                          episodeId: episode?.id || episode?.episodeId || null,
+                      });
                       return (
                       <Link
-                          href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${effectiveSubtype}&epid=${episode?.id || episode?.episodeId || ''}`}
+                          href={watchHref}
                           key={episode?.id || episode?.episodeId || episode?.number}
+                          onClick={onEpisodeSelect ? (event) => {
+                            event.preventDefault();
+                            onEpisodeSelect(episode, watchHref);
+                          } : undefined}
                       >
                         <div
                             ref={parseInt(epnum) === episode.number ? activeRef : null}

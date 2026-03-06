@@ -11,7 +11,6 @@ import {
   Track,
   TextTrack,
 } from "@vidstack/react";
-import { useRouter } from "next/navigation";
 import useVideoProgressSave from '../../../utils/VideoProgressSave';
 import { VideoLayout } from "./components/layouts/video-layout";
 import { DefaultKeyboardDisplay } from '@vidstack/react/player/layouts/default';
@@ -19,20 +18,21 @@ import '@vidstack/react/player/styles/default/keyboard.css';
 import { updateEp, createWatchEp, getEpisode } from "@/lib/EpHistoryfunctions";
 import { saveProgress } from "@/lib/AnilistUser";
 import { FastForwardIcon, FastBackwardIcon } from '@vidstack/react/icons';
-import { useSettings, useTitle, useNowPlaying, useServerConfig } from '@/lib/store';
+import { useSettings, useTitle, useNowPlaying, useServerConfig, useWatchRoute } from '@/lib/store';
 import { useStore } from "zustand";
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
+import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 
 function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thumbnails, skiptimes, poster, onReady }) {
   const settings = useStore(useSettings, (state) => state.settings);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const { selectedServer } = useServerConfig();
+  const setWatchRoute = useWatchRoute((state) => state.setRoute);
   const { epId, provider, epNum, subtype } = nowPlaying;
   const { previousep, currentep, nextep } = groupedEp || {};
   const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
-  const router = useRouter();
 
   const playerRef = useRef(null);
   const { duration, fullscreen } = useMediaStore(playerRef);
@@ -133,9 +133,24 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   function onEnded() {
     if (!nextep?.id && !nextep?.episodeId) return;
     if (settings?.autonext) {
-      router.push(
-        `/anime/watch/${dataInfo?.id || id}/${nextep?.number}?host=${provider}&type=${subtype}`
-      );
+      const watchType = normalizeWatchType(subtype || 'sub');
+      const nextUrl = buildWatchUrl({
+        animeId: dataInfo?.id || id,
+        episodeNumber: nextep?.number,
+        type: watchType,
+        server: watchType === 'hindi' ? provider : null,
+        episodeId: nextep?.id || nextep?.episodeId || null,
+      });
+      setWatchRoute({
+        animeId: dataInfo?.id || id,
+        epNum: String(nextep?.number || 1),
+        epId: watchType === 'hindi' ? null : (nextep?.id || nextep?.episodeId || null),
+        type: watchType,
+        server: watchType === 'hindi' ? provider : null,
+      });
+      if (typeof window !== 'undefined') {
+        window.history.pushState({ watch: true }, '', nextUrl);
+      }
     }
   }
 

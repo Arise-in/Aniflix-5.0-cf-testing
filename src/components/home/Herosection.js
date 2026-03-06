@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSettings, useTitle, useAccentColor } from '@/lib/store';
 import { useStore } from 'zustand';
+import { buildWatchUrl } from '@/utils/watchUrl';
 
 const SLIDE_INTERVAL = 45000;
 
@@ -325,7 +326,7 @@ function Herosection({ data, hindiIds = [] }) {
                                 <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5' viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                             </button>
                         </Link>
-                            <Link href={`/anime/watch/${populardata.id}/1?host=ZORO&type=dub`}>
+                            <Link href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}>
                                 <button 
                                     className={styles.watchnowbutton}
                                     style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}

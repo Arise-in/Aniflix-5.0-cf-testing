@@ -7,6 +7,7 @@ import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
 import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
+import { buildWatchUrl } from '@/utils/watchUrl';
 
 let youtubeApiPromise;
 const RECENT_PAGE_SIZE = 40;
@@ -623,7 +624,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
 import { motion } from 'framer-motion';
 
 function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
-  const hindiSet = new Set(hindiIds);
+  const hindiSet = useMemo(() => new Set((hindiIds || []).map((id) => String(id))), [hindiIds]);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const [items, setItems] = useState([]);
   const [activePreviewId, setActivePreviewId] = useState(null);
@@ -750,7 +751,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     return (items || []).map((item) => {
       const animeId = item?.anilistId || item?.id;
       const currentEpisode = parseEpisode(item);
-      const watchUrl = `/anime/watch/${animeId}/${currentEpisode}?host=ZORO&type=sub`;
+      const watchType = hindiSet.has(String(animeId)) ? 'hindi' : 'sub';
+      const watchUrl = buildWatchUrl({
+        animeId,
+        episodeNumber: currentEpisode,
+        type: watchType,
+        server: watchType === 'hindi' ? 'filemoon' : null,
+      });
       const trailer = item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = trailer?.site?.toLowerCase() === 'youtube' ? trailer.id : null;
       const youtubeThumb = trailerId ? `https://i.ytimg.com/vi/${trailerId}/hqdefault.jpg` : null;
@@ -788,7 +795,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
       };
     });
-  }, [items, animetitle]);
+  }, [items, animetitle, hindiSet]);
 
   const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);

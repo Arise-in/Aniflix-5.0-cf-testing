@@ -16,6 +16,7 @@ import SeasonsSection from "@/components/videoplayer/SeasonsSection"
 import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
 import AniflixRelatedCards from "@/components/AniflixRelatedCards"
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
+import { parseWatchRoute } from "@/utils/watchUrl";
 
 
 const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), {
@@ -164,8 +165,12 @@ async function getAniflixInfo(aid) {
 }
 
   export async function generateMetadata({ params, searchParams }) {
-    const rawId = params.watchid?.[0] || searchParams?.id;
-    const epnum = params.watchid?.[1] || searchParams?.ep;
+    const route = parseWatchRoute({
+      watchSegments: params?.watchid,
+      searchParams,
+    });
+    const rawId = route?.animeId;
+    const epnum = route?.episodeNumber || 1;
 
     const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
     if (isAniflixOnly) {
@@ -211,11 +216,15 @@ async function getAniflixInfo(aid) {
 async function AnimeWatch({ params, searchParams }) {
   const reqHeaders = headers();
   const session = await getAuthSessionEdge({ headers: reqHeaders });
-  const rawId = params.watchid?.[0] || searchParams.id;
-  const epNum = params.watchid?.[1] || searchParams.ep;
-  const provider = searchParams.host;
-  const epId = searchParams.epid;
-  const subdub = searchParams.type;
+  const route = parseWatchRoute({
+    watchSegments: params?.watchid,
+    searchParams,
+  });
+  const rawId = route?.animeId;
+  const epNum = route?.episodeNumber || 1;
+  const provider = route?.provider;
+  const epId = route?.episodeId;
+  const subdub = route?.type;
 
   // Detect aniflix-only route: e.g. "a16"
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));

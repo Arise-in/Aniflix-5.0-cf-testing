@@ -6,6 +6,7 @@ import Link from 'next/link';
 import ItemContent from './ItemContent';
 import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
+import { buildWatchUrl } from '@/utils/watchUrl';
 
 function Animecards({ data, cardid, show=true, hindiIds = [] }) {
   const hindiSet = new Set(hindiIds);
@@ -84,7 +85,15 @@ function Animecards({ data, cardid, show=true, hindiIds = [] }) {
                   trailer: item.trailer || null,
                 };
                   return (
-                      <Link href={`/anime/watch/${anime.id}/${item?.currentEpisode}?host=zoro&type=sub`} key={anime.id}>
+                      <Link
+                        href={buildWatchUrl({
+                          animeId: anime.id,
+                          episodeNumber: item?.currentEpisode,
+                          type: hindiSet.has(String(anime.id)) ? 'hindi' : 'sub',
+                          server: hindiSet.has(String(anime.id)) ? 'filemoon' : null,
+                        })}
+                        key={anime.id}
+                      >
                         <ItemContent anime={anime} cardid={cardid} isHindi={hindiSet.has(String(anime.id))} />
                       </Link>
                   );

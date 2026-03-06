@@ -95,3 +95,26 @@ export const useServerAvailability = create(
         resetAvailability: () => set({ availability: {}, prefetchDone: false }),
     }),
 );
+
+// Watch route state for in-page episode switching (no full route transition).
+// Values mirror the watch URL but live client-side so only player/info/list update.
+export const useWatchRoute = create(
+    (set) => ({
+        animeId: null,
+        epNum: null,
+        epId: null,
+        type: 'sub',
+        server: null,
+        setRoute: (route) => set((state) => ({
+            ...state,
+            ...route,
+        })),
+        resetRoute: () => set({
+            animeId: null,
+            epNum: null,
+            epId: null,
+            type: 'sub',
+            server: null,
+        }),
+    }),
+);

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, ThumbsUp, ChevronDown, ChevronUp } from 'lucide-react';
 import SectionHeading from './SectionHeading';
+import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 
 const DEFAULT_VISIBLE = 5;
 const MAX_VISIBLE = 15;
@@ -95,6 +96,7 @@ export function LatestComments() {
         <AnimatePresence initial={false}>
           {shown.map((comment, index) => {
             const profile = userProfiles[comment.uid] || {};
+            const watchType = normalizeWatchType(comment.subtype || 'sub');
             return (
               <motion.div
                 key={comment.id}
@@ -108,7 +110,13 @@ export function LatestComments() {
                 }}
               >
                 <Link
-                  href={`/anime/watch/${comment.animeId}/1`}
+                  href={buildWatchUrl({
+                    animeId: comment.animeId,
+                    episodeNumber: comment.epNum || 1,
+                    type: watchType,
+                    server: watchType === 'hindi' ? comment.provider : null,
+                    episodeId: comment.epId || null,
+                  })}
                   className="group block relative rounded-2xl px-5 py-4 overflow-hidden transition-all duration-300"
                   style={{
                     background: 'rgba(255,255,255,0.028)',

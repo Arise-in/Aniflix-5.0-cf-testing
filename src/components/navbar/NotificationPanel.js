@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns/formatDistanceToNow';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 
 export default function NotificationPanel({ user, onClose, notificationType }) {
   const [notifications, setNotifications] = useState([]);
@@ -98,10 +99,15 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
     if (data?.animeId) {
       handleMarkAsRead(notification.id);
       onClose();
-      if (data.episodeNumber && data.episodeId) {
-        const host = data.host || 'zoro';
-        const type = data.subdub || 'sub';
-        router.push(`/anime/watch/${data.animeId}/${data.episodeNumber}?host=${host}&type=${type}`);
+      if (data.episodeNumber) {
+        const type = normalizeWatchType(data.subdub || data.type || 'sub');
+        router.push(buildWatchUrl({
+          animeId: data.animeId,
+          episodeNumber: data.episodeNumber,
+          type,
+          server: type === 'hindi' ? (data.server || data.host) : null,
+          episodeId: data.episodeId,
+        }));
       } else {
         router.push(`/anime/info/${data.animeId}`);
       }

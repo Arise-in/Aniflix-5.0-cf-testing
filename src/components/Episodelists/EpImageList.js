@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import Image from 'next/image'
-import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
+import { buildWatchUrl } from '@/utils/watchUrl'
 
 function formatEpisodeRating(rating) {
   const parsed = Number.parseFloat(rating);
@@ -9,27 +9,39 @@ function formatEpisodeRating(rating) {
   return parsed.toFixed(2);
 }
 
-function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched }) {
+const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
+
+function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpisodeSelect }) {
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage.extraLarge);
   const fallbackSrc = data?.bannerImage || data?.coverImage.extraLarge;
   const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
   const ratingLabel = formatEpisodeRating(episode?.rating);
+  const watchHref = buildWatchUrl({
+    animeId: data?.id,
+    episodeNumber: episode?.number,
+    type: effectiveSubtype,
+    server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+    episodeId: episode?.id || episode?.episodeId || null,
+  });
 
-    return (
-      <Link
-        href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${effectiveSubtype}&epid=${episode?.id || episode?.episodeId || ''}`}
-        key={episode?.id || episode?.episodeId}
-        className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''}`}
-      >
-
+  return (
+    <Link
+      href={watchHref}
+      key={episode?.id || episode?.episodeId}
+      className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''}`}
+      onClick={onEpisodeSelect ? (event) => {
+        event.preventDefault();
+        onEpisodeSelect(episode, watchHref);
+      } : undefined}
+    >
       <div className={`relative w-full flex-1 rounded-lg overflow-hidden aspect-video ${isWatched ? 'opacity-60' : ''} ${episode?.isFiller === true ? 'bg-yellow-900/30' : 'bg-[#18181b]'}`}>
-        <Image 
-          src={imgSrc} 
-          width={200} 
-          height={200} 
-          alt={episode?.title} 
-          className="bg-[#18181b] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60" 
-          quality={100} 
+        <Image
+          src={imgSrc}
+          width={200}
+          height={200}
+          alt={episode?.title}
+          className="bg-[#18181b] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
+          quality={100}
           onError={() => {
             if (imgSrc !== fallbackSrc) {
               setImgSrc(fallbackSrc);
@@ -42,27 +54,28 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched }) {
           </div>
         </div>
       </div>
-      <span className="absolute bottom-2 left-2 bg-black bg-opacity-60 px-[6px] py-[3px] text-xs rounded-md">{"EP " + episode?.number}</span>
-      {(ratingLabel || episode?.isHindi) && (
-        <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-          {ratingLabel && (
-            <span className="inline-flex items-center gap-1 bg-[#7f5b80]/90 text-white text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
-              <svg className="w-3 h-3 opacity-90" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.176 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.719c-.783-.57-.38-1.81.588-1.81h3.462a1 1 0 00.951-.69l1.07-3.292z" />
-              </svg>
-              {ratingLabel}
-            </span>
-          )}
-          {episode?.isHindi && (
-            <span className="inline-flex items-center bg-[#5d2c67]/90 text-white text-[11px] font-semibold px-2 py-0.5 rounded-md shadow-sm">
-              हिंदी
-            </span>
-          )}
-        </div>
+
+      <span className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}>{"EP " + episode?.number}</span>
+
+      {ratingLabel && (
+        <span className={`absolute top-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}>
+          <svg className="w-3 h-3 opacity-90" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.176 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.719c-.783-.57-.38-1.81.588-1.81h3.462a1 1 0 00.951-.69l1.07-3.292z" />
+          </svg>
+          {ratingLabel}
+        </span>
       )}
+
+      {episode?.isHindi && (
+        <span className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}>
+          हिंदी
+        </span>
+      )}
+
       {episode?.isFiller === true &&
-        <span className="absolute bottom-2 right-2 bg-yellow-600 text-yellow-100 px-[6px] py-[3px] text-xs rounded-md font-semibold">F</span>
+        <span className="absolute top-2 left-2 bg-yellow-600 text-yellow-100 px-[6px] py-[3px] text-xs rounded-md font-semibold">F</span>
       }
+
       <span
         className={`absolute bottom-0 left-3 right-3 h-0.5 rounded-xl bg-red-600 z-10 `}
         style={{
@@ -73,8 +86,7 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched }) {
   )
 }
 
-function EpImageList({ data, epdata, defaultProvider, subtype, progress }) {
-
+function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpisodeSelect = null }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto ">
       {epdata?.map((episode) => {
@@ -87,6 +99,7 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress }) {
             defaultProvider={defaultProvider}
             subtype={subtype}
             isWatched={isWatched}
+            onEpisodeSelect={onEpisodeSelect}
           />
         );
       })}
@@ -95,3 +108,4 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress }) {
 }
 
 export default EpImageList
+

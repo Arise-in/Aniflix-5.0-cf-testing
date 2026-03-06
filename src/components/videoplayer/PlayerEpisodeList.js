@@ -9,10 +9,11 @@ import EpNumList from "../Episodelists/EpNumList";
 import EpGridView from "../Episodelists/EpGridView";
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import Skeleton from "react-loading-skeleton";
-import { useSubtype, useServerConfig } from '@/lib/store';
+import { useSubtype, useServerConfig, useWatchRoute } from '@/lib/store';
 import { useStore } from 'zustand';
 import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
 import { toast } from 'sonner';
+import { buildWatchUrl } from '@/utils/watchUrl';
 
 /**
  * Server + Language UI rules (from PRD):
@@ -53,7 +54,16 @@ const LANG_DUB_HI = 'dub-hindi';
 function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const subtype = useStore(useSubtype, (state) => state.subtype);
   const { selectedServer, setSelectedServer } = useServerConfig();
+  const watchAnimeId = useWatchRoute((state) => state.animeId);
+  const watchEpNum = useWatchRoute((state) => state.epNum);
+  const setWatchRoute = useWatchRoute((state) => state.setRoute);
   const router = useRouter();
+
+  const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(id);
+  const activeEpisodeNumber = Number.parseInt(
+    isRouteForCurrentAnime && watchEpNum ? watchEpNum : epnum,
+    10,
+  ) || 1;
 
   // Core state
   const [loading, setloading] = useState(true);
@@ -152,11 +162,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   }, [currentEpisodes, currentPage]);
 
   useEffect(() => {
-    if (epnum) {
-      const calculatedPage = Math.ceil(epnum / itemsPerPage);
+    if (activeEpisodeNumber) {
+      const calculatedPage = Math.ceil(activeEpisodeNumber / itemsPerPage);
       setCurrentPage(calculatedPage <= 0 ? 1 : calculatedPage);
     }
-  }, [epnum]);
+  }, [activeEpisodeNumber]);
 
   useEffect(() => {
     const listtype = localStorage.getItem('eplisttype');
@@ -250,33 +260,72 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const episode = (currentEpisodes || []).find((entry) => entry.number === parseInt(episodeNumber, 10));
     const isHindiEpisode = episode?.isHindi === true;
     const preferredHindiServer = activeUIServer && activeUIServer !== 'Zoro' ? activeUIServer : 'Filemoon';
-    const typeParam = isHindiEpisode
-      ? '?type=hindi'
+    const routeType = isHindiEpisode
+      ? 'hindi'
       : langMode === LANG_DUB_EN || langMode === LANG_DUB_HI
-      ? '?type=dub'
-      : '?type=sub';
+        ? 'dub'
+        : 'sub';
 
-    const serverParam = isHindiEpisode ? `&server=${preferredHindiServer}` : '';
-    const epidParam = episodeId && !isHindiEpisode ? `&epid=${episodeId}` : '';
-
-    return `/anime/watch/${id}/${episodeNumber}${typeParam}${serverParam}${epidParam}`;
+    return buildWatchUrl({
+      animeId: id,
+      episodeNumber,
+      type: routeType,
+      server: routeType === 'hindi' ? preferredHindiServer : null,
+      episodeId: episodeId && routeType !== 'hindi' ? episodeId : null,
+    });
   }, [activeUIServer, currentEpisodes, id, langMode]);
 
   useEffect(() => {
     if (typeof router.prefetch !== 'function') return;
     if (!Array.isArray(currentEpisodes) || currentEpisodes.length === 0) return;
 
-    const currentEpisodeNumber = parseInt(epnum);
-    if (!Number.isFinite(currentEpisodeNumber)) return;
+    if (!Number.isFinite(activeEpisodeNumber)) return;
 
-    const prefetchTargets = [currentEpisodeNumber + 1, currentEpisodeNumber + 2, currentEpisodeNumber - 1];
+    const prefetchTargets = [activeEpisodeNumber + 1, activeEpisodeNumber + 2, activeEpisodeNumber - 1];
     for (const episodeNumber of prefetchTargets) {
       const episode = currentEpisodes.find((entry) => entry.number === episodeNumber);
       if (!episode) continue;
       const episodeId = episode.id || episode.episodeId || null;
       router.prefetch(buildEpisodeUrl(episodeNumber, episodeId));
     }
-  }, [buildEpisodeUrl, currentEpisodes, epnum, router]);
+  }, [activeEpisodeNumber, buildEpisodeUrl, currentEpisodes, router]);
+
+  const handleEpisodeSelect = useCallback((episode, href) => {
+    if (!episode?.number) return;
+    const episodeNumber = Number.parseInt(episode.number, 10);
+    if (!Number.isFinite(episodeNumber)) return;
+
+    const episodeId = episode.id || episode.episodeId || null;
+    const isHindiEpisode = episode?.isHindi === true;
+    const preferredHindiServer = activeUIServer && activeUIServer !== 'Zoro' ? activeUIServer : 'Filemoon';
+    const routeType = isHindiEpisode
+      ? 'hindi'
+      : langMode === LANG_DUB_EN || langMode === LANG_DUB_HI
+        ? 'dub'
+        : 'sub';
+    const targetUrl = href || buildWatchUrl({
+      animeId: id,
+      episodeNumber,
+      type: routeType,
+      server: routeType === 'hindi' ? preferredHindiServer : null,
+      episodeId: routeType === 'hindi' ? null : episodeId,
+    });
+
+    setWatchRoute({
+      animeId: id,
+      epNum: String(episodeNumber),
+      epId: routeType === 'hindi' ? null : episodeId,
+      type: routeType,
+      server: routeType === 'hindi' ? preferredHindiServer : null,
+    });
+
+    if (typeof window !== 'undefined') {
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== targetUrl) {
+        window.history.pushState({ watch: true }, '', targetUrl);
+      }
+    }
+  }, [activeUIServer, id, langMode, setWatchRoute]);
 
   // ── Sync route on episode/server change ──────────────────────────────────
   useEffect(() => {
@@ -284,19 +333,30 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
     if (isAniflixOnly) return;
 
-    const currentEp = currentEpisodes?.find((e) => e.number === parseInt(epnum));
+    const currentEp = currentEpisodes?.find((e) => e.number === activeEpisodeNumber);
     if (!providerChanged && currentEp) {
       const epId = currentEp.id || currentEp.episodeId;
-      const targetUrl = buildEpisodeUrl(epnum, epId);
+      const targetUrl = buildEpisodeUrl(activeEpisodeNumber, epId);
       const currentUrl =
         typeof window !== 'undefined'
           ? `${window.location.pathname}${window.location.search}`
           : '';
 
       if (currentUrl === targetUrl) return;
-      router.replace(targetUrl, { scroll: false }, { showProgressBar: false });
+      if (typeof window !== 'undefined') {
+        window.history.replaceState({ watch: true }, '', targetUrl);
+      }
+      setWatchRoute({
+        animeId: id,
+        epNum: String(activeEpisodeNumber),
+        epId: langMode === LANG_DUB_HI ? null : (epId || null),
+        type: langMode === LANG_DUB_HI ? 'hindi' : (langMode === LANG_SUB ? 'sub' : 'dub'),
+        server: langMode === LANG_DUB_HI
+          ? (activeUIServer && activeUIServer !== 'Zoro' ? activeUIServer : 'Filemoon')
+          : null,
+      });
     }
-  }, [providerChanged, epnum, currentEpisodes, buildEpisodeUrl, router]);
+  }, [providerChanged, currentEpisodes, buildEpisodeUrl, activeEpisodeNumber, setWatchRoute, id, langMode, activeUIServer]);
 
   // ── Server / language selection handlers ─────────────────────────────────
   const handleLangSelect = useCallback((mode) => {
@@ -507,17 +567,42 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                       <>
                         {eplisttype === 1 && (
                           <div className="mt-3">
-                            <EpGridView data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={listSubtype} epnum={epnum} />
+                            <EpGridView
+                              data={data}
+                              epdata={displayEp}
+                              defaultProvider={defaultProvider}
+                              subtype={listSubtype}
+                              epnum={activeEpisodeNumber}
+                              onEpisodeSelect={handleEpisodeSelect}
+                              autoScroll={false}
+                            />
                           </div>
                         )}
                         {eplisttype === 2 && (
                           <div className="mt-3">
-                            <EpImgContent data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={listSubtype} epnum={epnum} compact={true} />
+                            <EpImgContent
+                              data={data}
+                              epdata={displayEp}
+                              defaultProvider={defaultProvider}
+                              subtype={listSubtype}
+                              epnum={activeEpisodeNumber}
+                              compact={true}
+                              onEpisodeSelect={handleEpisodeSelect}
+                              autoScroll={false}
+                            />
                           </div>
                         )}
                         {eplisttype === 3 && (
                           <div className={styles.epnumlist}>
-                            <EpNumList data={data} epdata={displayEp} defaultProvider={defaultProvider} subtype={listSubtype} epnum={epnum} />
+                            <EpNumList
+                              data={data}
+                              epdata={displayEp}
+                              defaultProvider={defaultProvider}
+                              subtype={listSubtype}
+                              epnum={activeEpisodeNumber}
+                              onEpisodeSelect={handleEpisodeSelect}
+                              autoScroll={false}
+                            />
                           </div>
                         )}
                       </>

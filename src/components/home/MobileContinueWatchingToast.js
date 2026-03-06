@@ -7,6 +7,7 @@ import { getWatchHistory } from '@/lib/EpHistoryfunctions'
 import { useAuth } from '@/components/providers/AuthContext'
 import { useTransition } from '@/components/providers/TransitionContext'
 import { Play, ChevronRight, X } from 'lucide-react'
+import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl'
 
 const MobileContinueWatchingToast = () => {
     const [history, setHistory] = useState([])
@@ -65,7 +66,14 @@ const MobileContinueWatchingToast = () => {
         setIsExpanding(true)
 
         const id = anime.aniId || anime.id
-        const url = `/anime/watch/${id}/${anime?.epNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`
+        const watchType = normalizeWatchType(anime?.subtype)
+        const url = buildWatchUrl({
+          animeId: id,
+          episodeNumber: anime?.epNum || anime?.epnum,
+          type: watchType,
+          server: watchType === 'hindi' ? anime?.provider : null,
+          episodeId: anime?.epId || null,
+        })
         const image = anime?.image || ''
         const title = `${anime?.aniTitle} • EP ${anime?.epNum || anime?.epnum}`
 

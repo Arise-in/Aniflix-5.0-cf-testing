@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { deleteEpisodes, getWatchHistory } from '@/lib/EpHistoryfunctions';
 import SectionHeading from './SectionHeading';
 import { useTransition } from '@/components/providers/TransitionContext';
+import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 
 import { useAuth } from '@/components/providers/AuthContext';
 
@@ -113,7 +114,14 @@ function ContinueWatching() {
     const handlePlay = (anime) => {
         const id = anime.aniId || anime.id;
         setIsNavigating(id);
-        const url = `/anime/watch/${id}/${anime?.epNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`;
+        const watchType = normalizeWatchType(anime?.subtype);
+        const url = buildWatchUrl({
+          animeId: id,
+          episodeNumber: anime?.epNum || anime?.epnum,
+          type: watchType,
+          server: watchType === 'hindi' ? anime?.provider : null,
+          episodeId: anime?.epId || null,
+        });
 
         // Capture the card's bounding rect for the shared-element transition
         const cardEl = cardRefs.current[id];
@@ -172,7 +180,16 @@ function ContinueWatching() {
                                         {anime?.nextepId &&
                                             <span className='hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
                                                 <button className='px-3 py-2.5 w-full text-left border-none outline-none text-white'
-                                                      onClick={() => router.push(`/anime/watch/${anime?.aniId || anime?.id}/${anime?.nextepNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`, { scroll: true })}
+                                                      onClick={() => {
+                                                        const nextType = normalizeWatchType(anime?.subtype);
+                                                        router.push(buildWatchUrl({
+                                                          animeId: anime?.aniId || anime?.id,
+                                                          episodeNumber: anime?.nextepNum || anime?.epnum,
+                                                          type: nextType,
+                                                          server: nextType === 'hindi' ? anime?.provider : null,
+                                                          episodeId: anime?.nextepId || null,
+                                                        }), { scroll: true });
+                                                      }}
                                                 >Play Next Episode</button>
                                             </span>
                                         }

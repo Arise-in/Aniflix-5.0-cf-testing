@@ -1,7 +1,8 @@
-"use client"
+﻿"use client"
 import React, { useRef, useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { buildWatchUrl } from '@/utils/watchUrl'
 
 function formatEpisodeRating(rating) {
   const parsed = Number.parseFloat(rating);
@@ -9,14 +10,16 @@ function formatEpisodeRating(rating) {
   return parsed.toFixed(2);
 }
 
-function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
+const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
+
+function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSelect = null, autoScroll = true }) {
   const activeRef = useRef(null)
 
   useEffect(() => {
-    if (activeRef.current) {
+    if (autoScroll && activeRef.current) {
       activeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [epnum, epdata])
+  }, [autoScroll, epnum, epdata])
 
   if (!epdata) return null
 
@@ -29,40 +32,48 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
         const thumb = episode?.img || episode?.image || fallback
         const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype
         const ratingLabel = formatEpisodeRating(episode?.rating)
+        const watchHref = buildWatchUrl({
+          animeId: data?.id,
+          episodeNumber: episode?.number,
+          type: effectiveSubtype,
+          server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+          episodeId: episode?.id || episode?.episodeId || null,
+        })
         return (
           <Link
             key={episode?.id || episode?.episodeId || episode?.number}
-            href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${effectiveSubtype}&epid=${episode?.id || episode?.episodeId || ''}`}
+            href={watchHref}
             ref={isActive ? activeRef : null}
+            onClick={onEpisodeSelect ? (event) => {
+              event.preventDefault()
+              onEpisodeSelect(episode, watchHref)
+            } : undefined}
           >
             <div
               className={`relative rounded-lg overflow-hidden group transition-all duration-200 ${isActive ? 'ring-2 ring-white/60 opacity-60 pointer-events-none scale-[0.97]' : 'hover:scale-[0.97] hover:ring-1 hover:ring-white/20'} ${episode?.isFiller ? 'ring-1 ring-yellow-500/50' : ''}`}
             >
-              {/* Thumbnail */}
               <div className="relative w-full aspect-video bg-[#18181b]">
                 <EpGridThumb src={thumb} alt={episode?.title || 'Episode ' + episode?.number} />
-                {/* EP number badge */}
-                <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
+
+                <span className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}>
                   EP {episode.number}
                 </span>
-                {(ratingLabel || episode?.isHindi) && (
-                  <div className="absolute top-1 right-1 z-20 flex items-center gap-1">
-                    {ratingLabel && (
-                      <span className="inline-flex items-center gap-1 bg-[#7f5b80]/90 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-md shadow-sm">
-                        <svg className="w-2.5 h-2.5 opacity-90" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.176 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.719c-.783-.57-.38-1.81.588-1.81h3.462a1 1 0 00.951-.69l1.07-3.292z" />
-                        </svg>
-                        {ratingLabel}
-                      </span>
-                    )}
-                    {episode?.isHindi && (
-                      <span className="inline-flex items-center bg-[#5d2c67]/90 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-md shadow-sm">
-                        हिंदी
-                      </span>
-                    )}
-                  </div>
+
+                {ratingLabel && (
+                  <span className={`absolute top-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}>
+                    <svg className="w-3 h-3 opacity-90" viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.176 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.719c-.783-.57-.38-1.81.588-1.81h3.462a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                    {ratingLabel}
+                  </span>
                 )}
-                {/* Playing indicator */}
+
+                {episode?.isHindi && (
+                  <span className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}>
+                    हिंदी
+                  </span>
+                )}
+
                 {isActive && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-white drop-shadow-lg" viewBox="0 0 24 24">
@@ -70,14 +81,14 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum }) {
                     </svg>
                   </div>
                 )}
-                {/* Filler badge */}
+
                 {episode?.isFiller && (
                   <span className="absolute top-1 left-1 text-[9px] font-bold bg-yellow-500 text-black px-1 py-0.5 rounded">
                     FILLER
                   </span>
                 )}
               </div>
-              {/* Title */}
+
               <div className="px-1.5 py-1.5 bg-[#18181b]">
                 <p className="text-[11px] text-white/80 leading-tight line-clamp-1">
                   {episode?.title || `Episode ${episode.number}`}

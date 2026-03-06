@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useSubtype } from '@/lib/store';
 import { useStore } from 'zustand';
 import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfig";
+import { buildWatchUrl } from "@/utils/watchUrl";
 
 // Skeleton widths for title and description lines to make them look organic
 const SKELETON_ROWS = [
@@ -431,14 +432,20 @@ function Episodesection({ data, id, progress, setUrl }) {
         if (isAniflixOnly) {
           // For aniflix-only: link to episode 1 (or resume from progress)
           const epNum = progress > 0 ? progress + 1 : 1;
-          setUrl(`/anime/watch/${id}/${epNum}`);
+          setUrl(buildWatchUrl({ animeId: id, episodeNumber: epNum, type: 'hindi', server: 'filemoon' }));
           return;
         }
       if (currentEpisodes) {
         const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
         if (episode) {
           const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
-          const watchurl = `/anime/watch/${data?.id}/${episode?.number}?host=${defaultProvider.toUpperCase()}&type=${effectiveSubtype}`;
+          const watchurl = buildWatchUrl({
+            animeId: data?.id,
+            episodeNumber: episode?.number,
+            type: effectiveSubtype,
+            server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+            episodeId: episode?.id || episode?.episodeId || null,
+          });
           setUrl(watchurl);
         } else {
           setUrl(null);

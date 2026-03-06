@@ -2,7 +2,7 @@
 
 import buttonStyles from "../styles/button.module.css";
 import tooltipStyles from "../styles/tooltip.module.css";
-import { useNowPlaying, useDataInfo } from "@/lib/store";
+import { useNowPlaying, useDataInfo, useWatchRoute } from "@/lib/store";
 import { useStore } from "zustand";
 import {
   CaptionButton,
@@ -42,7 +42,7 @@ import {
   DownloadIcon,
 } from "@vidstack/react/icons";
 import { toast } from 'sonner';
-import { useRouter } from "next-nprogress-bar";
+import { buildWatchUrl, normalizeWatchType } from "@/utils/watchUrl";
 
 export interface MediaButtonProps {
   tooltipPlacement: TooltipPlacement;
@@ -128,13 +128,28 @@ export function NextEpisode({
   offset,
   groupedEp,
 }: MediaButtonProps) {
-  const router = useRouter();
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
+  const setWatchRoute = useWatchRoute((state) => state.setRoute);
   function handleNext() {
-    router.push(
-      `/anime/watch/${dataInfo?.id}/${groupedEp?.nextep?.number}?host=${nowPlaying?.provider}&type=${nowPlaying?.subtype}`
-    );
+    const watchType = normalizeWatchType(nowPlaying?.subtype || "sub");
+    const targetUrl = buildWatchUrl({
+      animeId: dataInfo?.id,
+      episodeNumber: groupedEp?.nextep?.number,
+      type: watchType,
+      server: watchType === "hindi" ? nowPlaying?.provider : null,
+      episodeId: groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null,
+    });
+    setWatchRoute({
+      animeId: dataInfo?.id,
+      epNum: String(groupedEp?.nextep?.number || 1),
+      epId: watchType === "hindi" ? null : (groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null),
+      type: watchType,
+      server: watchType === "hindi" ? nowPlaying?.provider : null,
+    });
+    if (typeof window !== "undefined") {
+      window.history.pushState({ watch: true }, "", targetUrl);
+    }
   }
 
   return (
@@ -166,13 +181,28 @@ export function PreviousEpisode({
   offset,
   groupedEp,
 }: MediaButtonProps) {
-  const router = useRouter();
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
+  const setWatchRoute = useWatchRoute((state) => state.setRoute);
   function handlePrev() {
-    router.push(
-      `/anime/watch/${dataInfo?.id}/${groupedEp?.previousep?.number}?host=${nowPlaying?.provider}&type=${nowPlaying?.subtype}`
-    );
+    const watchType = normalizeWatchType(nowPlaying?.subtype || "sub");
+    const targetUrl = buildWatchUrl({
+      animeId: dataInfo?.id,
+      episodeNumber: groupedEp?.previousep?.number,
+      type: watchType,
+      server: watchType === "hindi" ? nowPlaying?.provider : null,
+      episodeId: groupedEp?.previousep?.id || groupedEp?.previousep?.episodeId || null,
+    });
+    setWatchRoute({
+      animeId: dataInfo?.id,
+      epNum: String(groupedEp?.previousep?.number || 1),
+      epId: watchType === "hindi" ? null : (groupedEp?.previousep?.id || groupedEp?.previousep?.episodeId || null),
+      type: watchType,
+      server: watchType === "hindi" ? nowPlaying?.provider : null,
+    });
+    if (typeof window !== "undefined") {
+      window.history.pushState({ watch: true }, "", targetUrl);
+    }
   }
 
   return (
@@ -305,18 +335,33 @@ export function PlayNextButton({
   groupedEp,
 }: MediaButtonProps) {
   // const remote = useMediaRemote();
-  const router = useRouter();
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
+  const setWatchRoute = useWatchRoute((state) => state.setRoute);
   return (
     <button
       // title="Next Ep"
       type="button"
       onClick={() => {
         if (groupedEp?.nextep) {
-          router.push(
-            `/anime/watch/${dataInfo?.id}/${groupedEp?.nextep?.number}?host=${nowPlaying?.provider}&type=${nowPlaying?.subtype}`
-          );
+          const watchType = normalizeWatchType(nowPlaying?.subtype || "sub");
+          const targetUrl = buildWatchUrl({
+            animeId: dataInfo?.id,
+            episodeNumber: groupedEp?.nextep?.number,
+            type: watchType,
+            server: watchType === "hindi" ? nowPlaying?.provider : null,
+            episodeId: groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null,
+          });
+          setWatchRoute({
+            animeId: dataInfo?.id,
+            epNum: String(groupedEp?.nextep?.number || 1),
+            epId: watchType === "hindi" ? null : (groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null),
+            type: watchType,
+            server: watchType === "hindi" ? nowPlaying?.provider : null,
+          });
+          if (typeof window !== "undefined") {
+            window.history.pushState({ watch: true }, "", targetUrl);
+          }
         }
       }}
       className="nextbtn hidden absolute bottom-[70px] sm:bottom-[83px] text-[15px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[4px] font-medium"

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import PlayerEpisodeList from "./PlayerEpisodeList";
 import { CommentsSection } from "@/components/comments/CommentsSection";
-import { useServerConfig, useTitle, useServerAvailability, useNowPlaying } from "@/lib/store";
+import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWatchRoute } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
@@ -570,6 +570,12 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const prefetchDone = useServerAvailability((s) => s.prefetchDone);
   const nowPlaying = useNowPlaying((s) => s.nowPlaying) ?? {};
   const nowPlayingDownload = nowPlaying?.download ?? null;
+  const watchAnimeId = useWatchRoute((s) => s.animeId);
+  const watchEpNum = useWatchRoute((s) => s.epNum);
+  const watchEpId = useWatchRoute((s) => s.epId);
+  const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(animeId);
+  const currentEpNum = isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
+  const currentEpId = isRouteForCurrentAnime && watchEpId ? watchEpId : epId;
 
     const visibleServers = prefetchDone
       ? servers.filter(s =>
@@ -638,7 +644,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   // Track view: only after user clicks the player AND stays 60 seconds
   useEffect(() => {
-    if (!data?.id || !epNum) return;
+    if (!data?.id || !currentEpNum) return;
 
     // Reset state when episode changes
     viewTrackedRef.current = false;
@@ -650,7 +656,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       viewTimerRef.current = setTimeout(() => {
         if (!viewTrackedRef.current) {
           viewTrackedRef.current = true;
-          firestoreService.trackEpisodeView(data.id, epNum, user?.uid || null);
+          firestoreService.trackEpisodeView(data.id, currentEpNum, user?.uid || null);
         }
       }, 60 * 1000); // 1 minute
     };
@@ -675,7 +681,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       playerContainer?.removeEventListener('click', handlePlayerClick);
       playerContainer?.removeEventListener('touchstart', handlePlayerClick);
     };
-  }, [data?.id, epNum, user?.uid]);
+  }, [data?.id, currentEpNum, user?.uid]);
 
   // Load user's like state
   useEffect(() => {
@@ -824,7 +830,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   if (!data) return null;
 
   // Use fetched Zoro episode list (from PlayerEpisodeList) for real episode title/description
-  const currentEpisode = episodeList?.find(e => String(e.number) === String(epNum));
+  const currentEpisode = episodeList?.find(e => String(e.number) === String(currentEpNum));
   // Prefer server-fetched AniZip data (available immediately), fall back to client-fetched
   const epTitle = currentEpisode?.title || initialEpTitle || null;
   const epDescription = currentEpisode?.description || initialEpDesc || null;
@@ -848,9 +854,9 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const genres = data?.genres || [];
   const totalEpisodes = data?.episodes || data?.nextAiringEpisode?.episode - 1 || null;
 
-  const episodeData = epNum ? {
-    epNum, epId,
-    title: epTitle || `Episode ${epNum}`,
+  const episodeData = currentEpNum ? {
+    epNum: currentEpNum, epId: currentEpId,
+    title: epTitle || `Episode ${currentEpNum}`,
     image: currentEpisode?.img || currentEpisode?.image || null,
     description: epDescription,
   } : null;
@@ -864,7 +870,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
         {/* ── Episode title ── */}
         <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3">
-          {epTitle || `Episode ${epNum}`}
+          {epTitle || `Episode ${currentEpNum}`}
         </h2>
 
         {/* ── DESKTOP action row ── */}
@@ -932,7 +938,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3.5 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white/90 hover:text-white" />
           </div>
           <a
-            href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+            href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${currentEpNum}\nIssue: `)}`}
             target="_blank"
             rel="noopener noreferrer"
             title="Report an issue"
@@ -1026,7 +1032,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               <ShareButton animeData={data} episodeData={episodeData} showLabel className="flex items-center gap-1.5 h-full px-3 text-[12px] font-semibold text-white/90" />
             </div>
             <a
-              href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${epNum}\nIssue: `)}`}
+              href={`https://t.me/Aniflix_Anime_Requests?text=${encodeURIComponent(`[REPORT] ${title} — Episode ${currentEpNum}\nIssue: `)}`}
               target="_blank"
               rel="noopener noreferrer"
               title="Report an issue"
@@ -1192,7 +1198,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             animeId={animeId}
             animeTitle={data?.title?.english || data?.title?.romaji}
             animePoster={data?.coverImage?.large || data?.coverImage?.medium}
-            epNum={epNum}
+            epNum={currentEpNum}
             enabled={isDesktop || commentsExpanded}
             onCountChange={setCommentsCount}
           />
@@ -1200,9 +1206,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       </div>
 
       {/* ── Episode list — mobile only (desktop version is in the right pane) ── */}
-      <div className="mt-4 w-[98%] mx-auto lg:hidden">
-        <PlayerEpisodeList id={animeId} data={data} setwatchepdata={setEpisodeList} onprovider={provider} epnum={epNum} />
-      </div>
+      {!isDesktop && (
+        <div className="mt-4 w-[98%] mx-auto lg:hidden">
+          <PlayerEpisodeList id={animeId} data={data} setwatchepdata={setEpisodeList} onprovider={provider} epnum={currentEpNum} />
+        </div>
+      )}
 
       {/* ── Mobile Server Toast ── */}
       {showMobileServers && (
@@ -1230,7 +1238,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
         onClose={() => setShowDownloadModal(false)}
         nowPlaying={nowPlaying}
         animeTitle={title}
-        epNum={epNum}
+        epNum={currentEpNum}
       />
 
       {/* ── Add to List Modal ── */}

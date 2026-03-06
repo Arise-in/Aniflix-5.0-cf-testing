@@ -6,11 +6,12 @@ import { resolveSource } from '@/actions/source';
 import Player from './VidstackPlayer/player';
 import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
-import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability } from '../../lib/store';
+import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability, useWatchRoute } from '../../lib/store';
 import { useAuth } from '@/components/providers/AuthContext';
 import useVideoProgressSave from '@/utils/VideoProgressSave';
 import { getServers, getMyServerAlias } from '@/utils/serverConfig';
 import { updateEp } from '@/lib/EpHistoryfunctions';
+import { normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 
 const PLAYER_TIPS = [
     "Press F for fullscreen",
@@ -138,7 +139,7 @@ function getBufferedAnimePahe(animeId, epNum) {
     return _animePaheBuffer[key] || null;
 }
 
-function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData: initialEpisodeData, session, savedep }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep }) {
     const { userProfile } = useAuth();
     const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
     const router = useRouter();
@@ -147,11 +148,57 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
     const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
     const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
     const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
+    const routeAnimeId = useWatchRoute((s) => s.animeId);
+    const routeEpNum = useWatchRoute((s) => s.epNum);
+    const routeEpId = useWatchRoute((s) => s.epId);
+    const routeType = useWatchRoute((s) => s.type);
+    const routeServer = useWatchRoute((s) => s.server);
+    const setWatchRoute = useWatchRoute((s) => s.setRoute);
     const settings = useSettings((state) => state.settings) ?? {};
     const myServerAlias = getMyServerAlias();
     const servers = getServers();
+    const isRouteForCurrentAnime = routeAnimeId && String(routeAnimeId) === String(id);
+    const epNum = isRouteForCurrentAnime && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
+    const epId = isRouteForCurrentAnime && routeEpId ? routeEpId : propEpId;
+    const provider = isRouteForCurrentAnime && routeServer ? routeServer : propProvider;
+    const subdub = isRouteForCurrentAnime && routeType ? routeType : propSubdub;
 
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+
+    // Initialize watch-route store from server-provided route when entering the page.
+    useEffect(() => {
+        setWatchRoute({
+            animeId: id,
+            epNum: String(propEpNum || 1),
+            epId: propEpId || null,
+            type: normalizeWatchType(propSubdub || 'sub'),
+            server: normalizeServerName(propProvider || null),
+        });
+    }, [id, propEpNum, propEpId, propSubdub, propProvider, setWatchRoute]);
+
+    // Keep client state in sync with browser back/forward without remounting the page.
+    useEffect(() => {
+        const handlePopState = () => {
+            if (typeof window === 'undefined') return;
+            const pathnameParts = window.location.pathname.split('/').filter(Boolean);
+            const watchSegments = pathnameParts.slice(2); // ['anime','watch',...]
+            const parsed = parseWatchRoute({
+                watchSegments,
+                searchParams: new URLSearchParams(window.location.search),
+            });
+            if (!parsed?.animeId || String(parsed.animeId) !== String(id)) return;
+            setWatchRoute({
+                animeId: parsed.animeId,
+                epNum: String(parsed.episodeNumber || 1),
+                epId: parsed.episodeId || null,
+                type: normalizeWatchType(parsed.type || 'sub'),
+                server: normalizeServerName(parsed.provider || null),
+            });
+        };
+
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, [id, setWatchRoute]);
 
     const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
     const [loading, setLoading] = useState(true);
@@ -237,9 +284,10 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
         return zoroSrv?.theme || '#ff0000';
     }, [isAniflixServer, serverName, servers]);
 
-    const [currentSubdub, setCurrentSubdub] = useState(subdub || 'sub');
+    const [currentSubdub, setCurrentSubdub] = useState(normalizeWatchType(subdub || 'sub'));
     const [resolvedEpId, setResolvedEpId] = useState(epId);
-    const routeTypeParam = searchParams?.get('type') || subdub || 'sub';
+    const routeTypeParam = normalizeWatchType(routeType || searchParams?.get('type') || subdub || 'sub');
+    const routeServerHint = normalizeServerName(routeServer || searchParams?.get('server') || provider || null);
 
     const titles = useMemo(() => {
         if (!data) return [];
@@ -261,6 +309,18 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
             setResolvedEpId(epId);
         }
     }, [epId, episodeData, epNum, resolvedEpId]);
+
+    // Honor explicit Hindi server target from URL early (e.g. /.../hindi/filemoon).
+    useEffect(() => {
+        if (routeTypeParam !== 'hindi' || !routeServerHint) return;
+        const targetServer = getServers().find(
+            (srv) => srv.type === 'aniflix' && srv.name?.toLowerCase() === routeServerHint.toLowerCase(),
+        );
+        if (!targetServer) return;
+        if (prefetchDone && serverAvailability[routeServerHint] !== true) return;
+        if (selectedServer?.type === targetServer.type && selectedServer?.name === targetServer.name) return;
+        setSelectedServer(targetServer);
+    }, [prefetchDone, routeServerHint, routeTypeParam, selectedServer, serverAvailability, setSelectedServer]);
 
     const thumbnail = useMemo(() => {
         return groupedEp?.currentep?.img || groupedEp?.currentep?.image || data?.bannerImage || data?.coverImage?.extraLarge;
@@ -338,9 +398,14 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
             // Auto-switch logic
             const shouldPreferHindi = isAniflixOnlyId || routeTypeParam === 'hindi';
             const currentServer = useServerConfig.getState().selectedServer;
-            if (!currentServer && shouldPreferHindi && aniflixJson?.firstAvailable) {
-                const autoServer = getServers().find(s => s.name === aniflixJson.firstAvailable && s.type === 'aniflix');
-                const embedUrl = _serverBuffer[key]?.[aniflixJson.firstAvailable]?.embedUrl;
+            const preferredHindiServer =
+                routeServerHint && aniflixJson?.results?.[routeServerHint]?.available
+                    ? routeServerHint
+                    : aniflixJson?.firstAvailable;
+
+            if (!currentServer && shouldPreferHindi && preferredHindiServer) {
+                const autoServer = getServers().find(s => s.name === preferredHindiServer && s.type === 'aniflix');
+                const embedUrl = _serverBuffer[key]?.[preferredHindiServer]?.embedUrl;
                 if (autoServer && embedUrl) {
                     autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
                     setSelectedServer(autoServer);
@@ -368,7 +433,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
         });
         // We omit saveIframeHistory and other stable store setters to avoid loops
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum, data, titles, resolvedEpId, routeTypeParam]);
+    }, [id, epNum, data, titles, resolvedEpId, routeTypeParam, routeServerHint]);
 
     // If a stale Aniflix selection is carried over but this anime/episode has no
     // Aniflix availability, normalize immediately to Zoro + Sub.

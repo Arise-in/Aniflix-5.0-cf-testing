@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useStore } from "zustand";
 import { useTitle } from "@/lib/store";
+import { buildWatchUrl } from "@/utils/watchUrl";
 
 // Relation types we treat as "seasons"
 const SEASON_TYPES = ["PREQUEL", "SEQUEL", "ALTERNATIVE", "SIDE_STORY", "SPIN_OFF", "PARENT", "SUMMARY"];
@@ -45,7 +46,7 @@ export default function SeasonsSection({ data, currentId }) {
             "Unknown";
 
           return (
-            <Link key={id} href={`/anime/watch/${id}/1`} className="block group">
+            <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1, type: 'sub' })} className="block group">
               <div
           className={`relative rounded-xl overflow-hidden aspect-[16/9] ${
                     isCurrent ? "ring-2 ring-white/60" : ""
