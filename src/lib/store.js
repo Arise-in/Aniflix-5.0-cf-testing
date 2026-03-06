@@ -1,6 +1,22 @@
 import { create } from "zustand";
 import { persist } from 'zustand/middleware'
 
+const normalizeServerIdentity = (server) => {
+    if (!server) return null;
+    return {
+        name: String(server?.name || '').trim().toLowerCase(),
+        type: String(server?.type || '').trim().toLowerCase(),
+    };
+};
+
+const isSameServerSelection = (a, b) => {
+    const left = normalizeServerIdentity(a);
+    const right = normalizeServerIdentity(b);
+    if (!left && !right) return true;
+    if (!left || !right) return false;
+    return left.name === right.name && left.type === right.type;
+};
+
 export const useSettings = create(
     persist(
         (set) => ({
@@ -63,10 +79,16 @@ export const useNowPlaying = create(
 export const useServerConfig = create(
     (set) => ({
         selectedServer: null,
-        setSelectedServer: (selectedServer) => set({ selectedServer }),
+        setSelectedServer: (selectedServer) => set((state) => (
+            isSameServerSelection(state.selectedServer, selectedServer)
+                ? state
+                : { selectedServer }
+        )),
         // 'sub' | 'dub' | 'hindi' — desired audio track for the Zoro path
         dubLanguage: 'sub',
-        setDubLanguage: (dubLanguage) => set({ dubLanguage }),
+        setDubLanguage: (dubLanguage) => set((state) => (
+            state.dubLanguage === dubLanguage ? state : { dubLanguage }
+        )),
     })
 );
 
@@ -105,10 +127,16 @@ export const useWatchRoute = create(
         epId: null,
         type: 'sub',
         server: null,
-        setRoute: (route) => set((state) => ({
-            ...state,
-            ...route,
-        })),
+        setRoute: (route) => set((state) => {
+            const next = { ...state, ...route };
+            const unchanged =
+                state.animeId === next.animeId &&
+                state.epNum === next.epNum &&
+                state.epId === next.epId &&
+                state.type === next.type &&
+                state.server === next.server;
+            return unchanged ? state : next;
+        }),
         resetRoute: () => set({
             animeId: null,
             epNum: null,
