@@ -1,11 +1,34 @@
 const SERVER_SLUG_TO_NAME = {
-  zoro: "Zoro",
-  bellion: "Bellion",
-  beru: "Beru",
-  animepahe: "Beru",
+  // Hindi provider aliases (preferred in URLs)
+  igris: "Filemoon",
+  tusk: "RpmShare",
+  tank: "Cloudio",
+
+  // Backward compatibility: provider-name slugs
   filemoon: "Filemoon",
-  cloudio: "Cloudio",
   rpmshare: "RpmShare",
+  cloudio: "Cloudio",
+
+  // English providers / aliases
+  zoro: "Zoro",
+  belion: "Zoro",
+  bellion: "Zoro",
+  beru: "AnimePahe",
+  animepahe: "AnimePahe",
+};
+
+const SERVER_NAME_TO_ALIAS_SEGMENT = {
+  filemoon: "igris",
+  igris: "igris",
+  rpmshare: "tusk",
+  tusk: "tusk",
+  cloudio: "tank",
+  tank: "tank",
+  zoro: "belion",
+  belion: "belion",
+  bellion: "belion",
+  animepahe: "beru",
+  beru: "beru",
 };
 
 const WATCH_TYPE_ALIASES = {
@@ -88,8 +111,18 @@ export function serverNameToSegment(server) {
   if (!server) return null;
   const slug = toSlug(server);
   if (!slug) return null;
-  // Keep known casing stable for parse round-trip, otherwise keep slug
-  if (SERVER_SLUG_TO_NAME[slug]) return slug;
+  // Always emit short alias segments for known servers.
+  if (SERVER_NAME_TO_ALIAS_SEGMENT[slug]) return SERVER_NAME_TO_ALIAS_SEGMENT[slug];
+
+  // If this slug resolves to a canonical name, emit canonical alias when possible.
+  const canonicalName = SERVER_SLUG_TO_NAME[slug];
+  if (canonicalName) {
+    const canonicalSlug = toSlug(canonicalName);
+    if (SERVER_NAME_TO_ALIAS_SEGMENT[canonicalSlug]) {
+      return SERVER_NAME_TO_ALIAS_SEGMENT[canonicalSlug];
+    }
+  }
+
   return slug;
 }
 
