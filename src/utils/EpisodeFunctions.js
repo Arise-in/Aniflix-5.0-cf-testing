@@ -36,6 +36,15 @@ export function isDefaultImage(url) {
   return placeholders.some(p => lowerUrl.includes(p));
 }
 
+function normalizeRating(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = parseFloat(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
 export async function CombineEpisodeMeta(episodeData, imageData, animeName = "", debugLogs = {}, targetRange = null, optionalTmdbId = null) {
   const episodeImages = {};
   debugLogs.misses = [];
@@ -65,6 +74,7 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
       let img = episode.img || null;
       let title = episode.title || `EPISODE ${episodeNum}`;
       let description = episode.description || "";
+      let rating = normalizeRating(episode.rating);
 
       if (episodeImages[episodeNum]) {
         img = img || episodeImages[episodeNum].img || episodeImages[episodeNum].image;
@@ -78,6 +88,7 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
         }
 
         description = description || episodeImages[episodeNum].description || episodeImages[episodeNum].overview || episodeImages[episodeNum].summary || "";
+        rating = rating ?? normalizeRating(episodeImages[episodeNum].rating);
       }
 
         // Check for discontinuity (missing image or default placeholder) - Only if in range
@@ -96,6 +107,7 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
         img, 
         title, 
         description, 
+        rating,
         source: img && !isDefaultImage(img) ? (episode.source || 'anizip') : 'none' 
       });
     });
@@ -120,6 +132,9 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
             }
             if (!episode.title || episode.title === "" || episode.title.toUpperCase().startsWith('EPISODE')) {
               episode.title = tmdbData.title;
+            }
+            if (episode.rating == null && normalizeRating(tmdbData.rating) != null) {
+              episode.rating = normalizeRating(tmdbData.rating);
             }
             episode.source = 'tmdb-fallback';
           }

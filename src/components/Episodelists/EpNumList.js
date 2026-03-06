@@ -17,9 +17,11 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum }) {
         <div className={styles.epnumlistcontainer}>
             {epdata
                 .slice()
-                .map((episode) => (
+                .map((episode) => {
+                      const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+                      return (
                       <Link
-                          href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${subtype}&epid=${episode?.id || episode?.episodeId || ''}`}
+                          href={`/anime/watch/${data?.id}/${episode?.number}?host=${(defaultProvider || '').toUpperCase()}&type=${effectiveSubtype}&epid=${episode?.id || episode?.episodeId || ''}`}
                           key={episode?.id || episode?.episodeId || episode?.number}
                       >
                         <div
@@ -29,7 +31,8 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum }) {
                             {episode.number}
                         </div>
                     </Link>
-                ))}
+                      );
+                })}
         </div>
     )
 }

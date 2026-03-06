@@ -18,7 +18,16 @@ import AniflixRelatedCards from "@/components/AniflixRelatedCards"
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 
 
-const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), { ssr: false });
+const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), {
+  ssr: false,
+  loading: () => (
+    <div className="xl:w-[99%]" id="player-container">
+      <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#121212] via-[#0b0b0f] to-[#151520] animate-pulse" />
+      </div>
+    </div>
+  ),
+});
 
 // Fetch AniZip episode metadata with Redis cache (24h TTL)
 async function getAnizipEpisodes(anilistId) {

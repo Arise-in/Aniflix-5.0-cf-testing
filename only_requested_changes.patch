@@ -1,0 +1,184 @@
+diff --git a/src/app/anime/watch/[[...watchid]]/page.js b/src/app/anime/watch/[[...watchid]]/page.js
+index 9aca707..361a305 100644
+--- a/src/app/anime/watch/[[...watchid]]/page.js
++++ b/src/app/anime/watch/[[...watchid]]/page.js
+@@ -18,7 +18,16 @@ import AniflixRelatedCards from "@/components/AniflixRelatedCards"
+ import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
+ 
+ 
+-const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), { ssr: false });
++const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), {
++  ssr: false,
++  loading: () => (
++    <div className="xl:w-[99%]" id="player-container">
++      <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
++        <div className="absolute inset-0 bg-gradient-to-br from-[#121212] via-[#0b0b0f] to-[#151520] animate-pulse" />
++      </div>
++    </div>
++  ),
++});
+ 
+ // Fetch AniZip episode metadata with Redis cache (24h TTL)
+ async function getAnizipEpisodes(anilistId) {
+diff --git a/src/components/home/ContinueWatching.js b/src/components/home/ContinueWatching.js
+index ed84986..859145e 100644
+--- a/src/components/home/ContinueWatching.js
++++ b/src/components/home/ContinueWatching.js
+@@ -123,7 +123,7 @@ function ContinueWatching() {
+ 
+         // Fire the overlay and navigate simultaneously
+         triggerTransition({ rect, image, title, url });
+-        router.push(url);
++          router.push(url, { scroll: true });
+     };
+ 
+ 
+@@ -172,7 +172,7 @@ function ContinueWatching() {
+                                         {anime?.nextepId &&
+                                             <span className='hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
+                                                 <button className='px-3 py-2.5 w-full text-left border-none outline-none text-white'
+-                                                    onClick={() => router.push(`/anime/watch/${anime?.aniId || anime?.id}/${anime?.nextepNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`)}
++                                                      onClick={() => router.push(`/anime/watch/${anime?.aniId || anime?.id}/${anime?.nextepNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`, { scroll: true })}
+                                                 >Play Next Episode</button>
+                                             </span>
+                                         }
+diff --git a/src/components/videoplayer/PlayerComponent.js b/src/components/videoplayer/PlayerComponent.js
+index 472d337..e138d28 100644
+--- a/src/components/videoplayer/PlayerComponent.js
++++ b/src/components/videoplayer/PlayerComponent.js
+@@ -239,6 +239,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+ 
+     const [currentSubdub, setCurrentSubdub] = useState(subdub || 'sub');
+     const [resolvedEpId, setResolvedEpId] = useState(epId);
++    const routeTypeParam = searchParams?.get('type') || subdub || 'sub';
+ 
+     const titles = useMemo(() => {
+         if (!data) return [];
+@@ -335,8 +336,9 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+             setPrefetchDone(true);
+ 
+             // Auto-switch logic
++            const shouldPreferHindi = isAniflixOnlyId || routeTypeParam === 'hindi';
+             const currentServer = useServerConfig.getState().selectedServer;
+-            if (!currentServer && aniflixJson?.firstAvailable) {
++            if (!currentServer && shouldPreferHindi && aniflixJson?.firstAvailable) {
+                 const autoServer = getServers().find(s => s.name === aniflixJson.firstAvailable && s.type === 'aniflix');
+                 const embedUrl = _serverBuffer[key]?.[aniflixJson.firstAvailable]?.embedUrl;
+                 if (autoServer && embedUrl) {
+@@ -366,7 +368,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+         });
+         // We omit saveIframeHistory and other stable store setters to avoid loops
+         // eslint-disable-next-line react-hooks/exhaustive-deps
+-    }, [id, epNum, data, titles, resolvedEpId]);
++    }, [id, epNum, data, titles, resolvedEpId, routeTypeParam]);
+ 
+     // If a stale Aniflix selection is carried over but this anime/episode has no
+     // Aniflix availability, normalize immediately to Zoro + Sub.
+@@ -414,6 +416,24 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+                 return;
+             }
+ 
++            const typeParam = routeTypeParam;
++            const prefersHindiRoute = typeParam === 'hindi';
++
++            if (!prefersHindiRoute && selectedServer?.type === 'aniflix') {
++                setSelectedServer(null);
++                setPlayerMode('zoro');
++                setAniflixEmbedUrl(null);
++                setAniflixServerName(null);
++                return;
++            }
++
++            if (prefersHindiRoute && selectedServer?.type === 'animepahe') {
++                setSelectedServer(null);
++                setPlayerMode('zoro');
++                setAnimePaheEmbedUrl(null);
++                return;
++            }
++
+             // -- Early-exit: buffer already loaded this server+ep, nothing to do --
+             if (isAniflixServer && serverName) {
+                 const autoKey = `${id}:${epNum}:${serverName}`;
+@@ -435,7 +455,6 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+             setShowQualityMenu(false);
+             setCloudioMode(false);
+ 
+-            const typeParam = searchParams?.get('type') || subdub || 'sub';
+             const language = isAniflixServer
+                 ? 'hindi'
+                 : typeParam === 'dub'
+@@ -450,6 +469,65 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+             const activeSrv = allServers.find(s => s.name === serverName);
+             const srvAlias = activeSrv?.alias || serverName || 'Bellion';
+ 
++            if (prefersHindiRoute && !isAniflixServer && !isAnimePaheServer) {
++                if (!prefetchDone) {
++                    console.log(`[PlayerComponent] Hindi requested for ep${epNum}; waiting for Aniflix prefetch...`);
++                    setLoading(true);
++                    return;
++                }
++
++                const key = getPrefetchKey(id, epNum);
++                const json = await (_prefetchPromises[key] || Promise.resolve(null));
++                if (json?.match) {
++                    aniflixMatchRef.current = json.match;
++                    setAniflixMatch(json.match);
++                }
++
++                const firstAvailableHindi =
++                    json?.firstAvailable ||
++                    Object.entries(serverAvailability).find(([name, isAvailable]) => {
++                        if (!isAvailable) return false;
++                        return allServers.some((srv) => srv.name === name && srv.type === 'aniflix');
++                    })?.[0] ||
++                    null;
++
++                if (firstAvailableHindi) {
++                    const hindiServer = allServers.find((srv) => srv.name === firstAvailableHindi && srv.type === 'aniflix');
++                    if (hindiServer) {
++                        const buffered = getBufferedEmbed(id, epNum, firstAvailableHindi);
++                        autoSwitchedRef.current = `${id}:${epNum}:${hindiServer.name}`;
++                        setSelectedServer(hindiServer);
++
++                        if (buffered) {
++                            const hindiAlias = hindiServer.alias || hindiServer.name;
++                            setAniflixEmbedUrl(buffered);
++                            setAniflixServerName(hindiServer.name);
++                            setPlayerMode('aniflix');
++                            setCurrentSubdub('hindi');
++                            setIsPlayerReady(true);
++                            useNowPlaying.setState({
++                                nowPlaying: {
++                                    epId: epId || null,
++                                    provider: hindiAlias,
++                                    epNum: epNum || null,
++                                    subtype: 'hindi',
++                                    src: null,
++                                    isAniflix: true,
++                                },
++                            });
++                            saveIframeHistory(hindiAlias);
++                            setLoading(false);
++                            return;
++                        }
++
++                        // Server selected; next effect run resolves via Aniflix block.
++                        return;
++                    }
++                }
++
++                console.log(`[PlayerComponent] Hindi server unavailable for ep${epNum}; falling back to Bellion.`);
++            }
++
+             // -- AnimePahe (Beru) path — iframe embed mode ------------------
+             if (isAnimePaheServer) {
+                 setPlayerMode('animepahe');
+@@ -744,7 +822,7 @@ function PlayerComponent({ id, epId, provider, epNum, subdub, data, episodeData:
+ 
+         fetchSources();
+         // eslint-disable-next-line react-hooks/exhaustive-deps
+-    }, [id, epNum, selectedServer, resolvedEpId]);
++    }, [id, epNum, selectedServer, resolvedEpId, prefetchDone, routeTypeParam, serverAvailability, isAniflixServer, isAnimePaheServer, serverName, epId]);
+ 
+     useEffect(() => {
+         if (episodeData) {

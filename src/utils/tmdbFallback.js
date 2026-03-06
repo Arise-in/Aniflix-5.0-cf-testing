@@ -196,6 +196,7 @@ export async function getTMDBSeasonData(tmdbId, season, debugLogs = null) {
           thumbnail: ep.still_path ? `https://image.tmdb.org/t/p/w533_and_h300_bestv2${ep.still_path}` : null,
           synopsis: ep.overview || "",
           title: ep.name || "",
+          rating: typeof ep.vote_average === 'number' ? ep.vote_average : null,
           airDate: ep.air_date || "",
           source: "tmdb-batch"
         };

@@ -76,7 +76,7 @@ const MobileContinueWatchingToast = () => {
 
         triggerTransition({ rect, image, title, url })
         setIsVisible(false)
-        router.push(url)
+          router.push(url, { scroll: true })
         setTimeout(() => setIsExpanding(false), 600)
     }
 

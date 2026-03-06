@@ -123,7 +123,7 @@ function ContinueWatching() {
 
         // Fire the overlay and navigate simultaneously
         triggerTransition({ rect, image, title, url });
-        router.push(url);
+          router.push(url, { scroll: true });
     };
 
 
@@ -172,7 +172,7 @@ function ContinueWatching() {
                                         {anime?.nextepId &&
                                             <span className='hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
                                                 <button className='px-3 py-2.5 w-full text-left border-none outline-none text-white'
-                                                    onClick={() => router.push(`/anime/watch/${anime?.aniId || anime?.id}/${anime?.nextepNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`)}
+                                                      onClick={() => router.push(`/anime/watch/${anime?.aniId || anime?.id}/${anime?.nextepNum || anime?.epnum}?host=${anime?.provider}&type=${anime.subtype}`, { scroll: true })}
                                                 >Play Next Episode</button>
                                             </span>
                                         }

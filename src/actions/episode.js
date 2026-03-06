@@ -2,7 +2,7 @@
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
 import { getLoadBalancedServer, recordServerRequest, getServers } from "@/utils/serverConfig";
-import { findAniflixMatchByAnilistId } from "@/utils/aniflixFetcher";
+import { findAniflixMatchByAnilistId, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
 
 async function fetchWithTracking(url, serverName) {
   const startTime = Date.now();
@@ -258,7 +258,7 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
   };
 
   // Redis cache key — stable across servers since it's content-based
-  const cacheKey = `episodes:${id}`;
+  const cacheKey = `episodes:v2:${id}`;
   const cacheTTL = status ? 60 * 15 : 60 * 60 * 6; // 15min if airing, 6h if finished
 
   try {
@@ -290,12 +290,14 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     if (!baseUrl) throw new Error("No API server URL available");
 
       let finalId = id;
+      let aniflixMatch = null;
+      let hindiEpisodeNumbers = new Set();
       // Try to find a verified Aniflix match for this AniList ID.
       // If found, prefer ADATA's canonical name for Zoro search (more reliable than AniList title).
       let searchTitle = title;
       if (!isNaN(id) && id) {
         try {
-          const aniflixMatch = await findAniflixMatchByAnilistId(id);
+          aniflixMatch = await findAniflixMatchByAnilistId(id);
           if (aniflixMatch?.name) {
             searchTitle = aniflixMatch.name;
             console.log(`[getEpisodes] Using ADATA canonical name for Zoro search: "${searchTitle}" (was: "${title}")`);
@@ -309,6 +311,53 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
         if (slug) finalId = slug;
       }
 
+      if (aniflixMatch?.servers) {
+        try {
+          const serverEntries = Object.entries(aniflixMatch.servers).filter(([, folderId]) => !!folderId);
+          if (serverEntries.length > 0) {
+            const priority = ['Cloudio', 'Aniflix', 'Filemoon', 'RpmShare'];
+            const orderedEntries = serverEntries.sort(([a], [b]) => {
+              const ai = priority.indexOf(a);
+              const bi = priority.indexOf(b);
+              const aRank = ai === -1 ? 999 : ai;
+              const bRank = bi === -1 ? 999 : bi;
+              return aRank - bRank;
+            });
+
+            for (const [cname, folderId] of orderedEntries) {
+              let list = [];
+              try {
+                list = await fetchAniflixEpisodes(cname, folderId);
+              } catch {
+                list = [];
+              }
+
+              for (const ep of list) {
+                const episodeNumber = parseInt(ep?.episodeNumber, 10);
+                if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
+                  hindiEpisodeNumbers.add(episodeNumber);
+                }
+              }
+
+              if (hindiEpisodeNumbers.size > 0) {
+                break;
+              }
+            }
+          }
+        } catch {
+          // Non-critical: if this fails, we fall back to total_episodes (if present)
+        }
+      }
+
+      if (hindiEpisodeNumbers.size === 0) {
+        const totalHindiEpisodes = parseInt(aniflixMatch?.total_episodes, 10);
+        if (Number.isFinite(totalHindiEpisodes) && totalHindiEpisodes > 0) {
+          for (let i = 1; i <= totalHindiEpisodes; i += 1) {
+            hindiEpisodeNumbers.add(i);
+          }
+        }
+      }
+
     const [zoroEpisodes, anizipData] = await Promise.all([
       fetchEpisodes(finalId, "", extraParams, baseUrl),
       fetchAnizipData(id)
@@ -316,8 +365,15 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
 
     let episodes = [];
     if (zoroEpisodes && zoroEpisodes.length > 0) {
+      const zoroEpisodesWithHindi = zoroEpisodes.map((ep) => {
+        const episodeNumber = parseInt(ep?.number, 10);
+        return {
+          ...ep,
+          isHindi: Number.isFinite(episodeNumber) && hindiEpisodeNumbers.has(episodeNumber),
+        };
+      });
       episodes.push({
-        episodes: zoroEpisodes,
+        episodes: zoroEpisodesWithHindi,
         providerId: "ZORO",
       });
     }

@@ -11,6 +11,9 @@ export default function TransitionClearSignal() {
   const { clearTransition, isTransitioning } = useTransition();
 
   useEffect(() => {
+    // Ensure watch page always starts from top on entry.
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+
     if (!isTransitioning) return;
     // Wait one animation frame so the page has actually painted before dissolving
     const raf = requestAnimationFrame(() => {

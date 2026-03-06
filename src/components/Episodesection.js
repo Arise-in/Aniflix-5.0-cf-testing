@@ -183,11 +183,13 @@ function Episodesection({ data, id, progress, setUrl }) {
               ? provider.episodes.map(ep => {
                   const meta = response.metadata[ep.number.toString()];
                   if (meta) {
+                    const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
                     return {
                       ...ep,
                       img: meta.thumbnail || ep.img,
                       description: meta.synopsis || ep.description,
                       title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title,
+                      rating: ep.rating ?? metaRating,
                       source: 'tmdb-stitch'
                     };
                   }
@@ -196,12 +198,18 @@ function Episodesection({ data, id, progress, setUrl }) {
               : {
                   sub: provider.episodes.sub?.map(ep => {
                     const meta = response.metadata[ep.number.toString()];
-                    if (meta) return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, source: 'tmdb-stitch' };
+                    if (meta) {
+                      const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
+                      return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, rating: ep.rating ?? metaRating, source: 'tmdb-stitch' };
+                    }
                     return ep;
                   }),
                   dub: provider.episodes.dub?.map(ep => {
                     const meta = response.metadata[ep.number.toString()];
-                    if (meta) return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, source: 'tmdb-stitch' };
+                    if (meta) {
+                      const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
+                      return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, rating: ep.rating ?? metaRating, source: 'tmdb-stitch' };
+                    }
                     return ep;
                   })
                 }
@@ -429,7 +437,8 @@ function Episodesection({ data, id, progress, setUrl }) {
       if (currentEpisodes) {
         const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
         if (episode) {
-          const watchurl = `/anime/watch/${data?.id}/${episode?.number}?host=${defaultProvider.toUpperCase()}&type=${subtype}`;
+          const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+          const watchurl = `/anime/watch/${data?.id}/${episode?.number}?host=${defaultProvider.toUpperCase()}&type=${effectiveSubtype}`;
           setUrl(watchurl);
         } else {
           setUrl(null);
