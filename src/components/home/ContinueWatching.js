@@ -11,6 +11,7 @@ import { deleteEpisodes, getWatchHistory } from '@/lib/EpHistoryfunctions';
 import SectionHeading from './SectionHeading';
 import { useTransition } from '@/components/providers/TransitionContext';
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
+import { useClientRouter } from '@/lib/clientRouter';
 
 import { useAuth } from '@/components/providers/AuthContext';
 
@@ -21,7 +22,7 @@ function ContinueWatching() {
     const [loading, setloading] = useState(true);
     const [isNavigating, setIsNavigating] = useState(null);
     const { user, userProfile } = useAuth();
-    const router = useRouter();
+    const { navigate } = useClientRouter();
     const { triggerTransition } = useTransition();
     const cardRefs = useRef({});
 
@@ -116,11 +117,11 @@ function ContinueWatching() {
         setIsNavigating(id);
         const watchType = normalizeWatchType(anime?.subtype);
         const url = buildWatchUrl({
-          animeId: id,
-          episodeNumber: anime?.epNum || anime?.epnum,
-          type: watchType,
-          server: watchType === 'hindi' ? anime?.provider : null,
-          episodeId: anime?.epId || null,
+            animeId: id,
+            episodeNumber: anime?.epNum || anime?.epnum,
+            type: watchType,
+            server: watchType === 'hindi' ? anime?.provider : null,
+            episodeId: anime?.epId || null,
         });
 
         // Capture the card's bounding rect for the shared-element transition
@@ -131,7 +132,7 @@ function ContinueWatching() {
 
         // Fire the overlay and navigate simultaneously
         triggerTransition({ rect, image, title, url });
-          router.push(url, { scroll: true });
+        navigate(url);
     };
 
 
@@ -156,13 +157,13 @@ function ContinueWatching() {
                 <SectionHeading title="Continue Watching" />
             </div>
             <div className="flex items-center flex-nowrap scrollbar-hide overflow-x-auto gap-5 pl-3 xl:pl-0 pb-4" {...events} ref={containerRef}>
-                  {!loading && storedData?.map((anime) => (
-                      <motion.div 
-                          key={anime?.aniId || anime?.id} 
-                          initial={{ opacity: 0, scale: 0.95 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item"
-                      >
+                {!loading && storedData?.map((anime) => (
+                    <motion.div
+                        key={anime?.aniId || anime?.id}
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="flex flex-col gap-2 shrink-0 cursor-pointer relative group/item"
+                    >
                         <Popover placement="bottom-end" offset={10} radius={"sm"}>
                             <PopoverTrigger>
                                 <button className="absolute bg-white py-1 rounded-md flex flex-col gap-1 z-20 top-3 right-3 transition-all duration-200 ease-out md:opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible visible opacity-100 md:invisible shadow-xl shadow-black outline-none border-none">
@@ -180,16 +181,16 @@ function ContinueWatching() {
                                         {anime?.nextepId &&
                                             <span className='hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
                                                 <button className='px-3 py-2.5 w-full text-left border-none outline-none text-white'
-                                                      onClick={() => {
+                                                    onClick={() => {
                                                         const nextType = normalizeWatchType(anime?.subtype);
-                                                        router.push(buildWatchUrl({
-                                                          animeId: anime?.aniId || anime?.id,
-                                                          episodeNumber: anime?.nextepNum || anime?.epnum,
-                                                          type: nextType,
-                                                          server: nextType === 'hindi' ? anime?.provider : null,
-                                                          episodeId: anime?.nextepId || null,
-                                                        }), { scroll: true });
-                                                      }}
+                                                        navigate(buildWatchUrl({
+                                                            animeId: anime?.aniId || anime?.id,
+                                                            episodeNumber: anime?.nextepNum || anime?.epnum,
+                                                            type: nextType,
+                                                            server: nextType === 'hindi' ? anime?.provider : null,
+                                                            episodeId: anime?.nextepId || null,
+                                                        }));
+                                                    }}
                                                 >Play Next Episode</button>
                                             </span>
                                         }
@@ -197,22 +198,22 @@ function ContinueWatching() {
                                 )}
                             </PopoverContent>
                         </Popover>
-                        
-                          <motion.div 
-                              layoutId={anime?.aniId || anime?.id}
-                              ref={(el) => { if (el) cardRefs.current[anime?.aniId || anime?.id] = el; }}
-                              animate={isNavigating === (anime?.aniId || anime?.id) ? { scale: 0.97, opacity: 0.6 } : {}}
-                              whileHover={{ scale: 1.02 }}
-                              whileTap={{ scale: 0.98 }}
-                              transition={{ type: "spring", damping: 20, stiffness: 300 }}
-                              onClick={() => handlePlay(anime)}
+
+                        <motion.div
+                            layoutId={anime?.aniId || anime?.id}
+                            ref={(el) => { if (el) cardRefs.current[anime?.aniId || anime?.id] = el; }}
+                            animate={isNavigating === (anime?.aniId || anime?.id) ? { scale: 0.97, opacity: 0.6 } : {}}
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            transition={{ type: "spring", damping: 20, stiffness: 300 }}
+                            onClick={() => handlePlay(anime)}
                             className="relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video group overflow-hidden rounded-2xl border border-white/5 hover:border-primary/40 transition-all duration-400 shadow-2xl"
                         >
                             <div className="overflow-hidden w-full h-full">
                                 <Image src={anime?.image || ''} alt={anime?.aniTitle} width={400} height={225} className="w-full h-full object-cover group-hover/item:scale-[1.1] duration-700 ease-out transition-transform" />
                             </div>
                             <div className="top-0 w-full h-full bg-gradient-to-t from-black/95 via-black/40 to-transparent transition-opacity duration-300 absolute z-5" />
-                            
+
                             <div className="absolute inset-0 flex items-center justify-center z-10 opacity-0 group-hover:opacity-100 transition-all duration-500 scale-90 group-hover:scale-100">
                                 <div className="bg-primary shadow-[0_0_30px_rgba(var(--primary-color),0.4)] rounded-full p-4 border border-white/20 transform hover:scale-110 transition-transform">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="white" viewBox="0 0 24 24" className="w-8 h-8">
@@ -220,13 +221,13 @@ function ContinueWatching() {
                                     </svg>
                                 </div>
                             </div>
-  
+
                             <div className="absolute bottom-5 left-0 px-5 py-2 text-white flex gap-2 items-center z-10 w-full">
                                 <div className="flex flex-col w-full">
                                     <span className="text-[15px] font-extrabold line-clamp-1 tracking-tight">{anime?.aniTitle}</span>
                                     <div className="flex items-center gap-2 mt-0.5">
                                         <span className="text-[11px] text-white/50 font-bold uppercase tracking-widest">
-                                           EP {anime?.epNum || anime?.epnum}
+                                            EP {anime?.epNum || anime?.epnum}
                                         </span>
                                         <span className="w-1 h-1 rounded-full bg-white/20"></span>
                                         <span className="text-[11px] text-primary font-extrabold uppercase tracking-widest">
@@ -235,9 +236,9 @@ function ContinueWatching() {
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-white/10 z-10 overflow-hidden">
-                                <div 
+                                <div
                                     className="h-full bg-primary shadow-[0_0_10px_rgba(var(--primary-color),0.5)] transition-all duration-500"
                                     style={{ width: `${(anime.timeWatched / anime.duration) * 100}%` }}
                                 />

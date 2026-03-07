@@ -43,7 +43,6 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
           <Link
             key={episode?.id || episode?.episodeId || episode?.number}
             href={watchHref}
-            data-shallow="true"
             ref={isActive ? activeRef : null}
             onClick={onEpisodeSelect ? (event) => {
               event.preventDefault()

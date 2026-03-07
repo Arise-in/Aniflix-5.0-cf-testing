@@ -97,22 +97,40 @@ export class ClientRouter {
 
     // Shallow navigation is only for the SAME anime on the watch page
     let isShallowTarget = false;
-    if (this.matchPath('/anime/watch/[...params]', href)) {
-      const currentParams = this.getParams('/anime/watch/[...params]');
-      const nextParams = this.getParams('/anime/watch/[...params]', this.parseURL(href).pathname);
-      if (currentParams.params && nextParams.params && currentParams.params[0] === nextParams.params[0]) {
-        isShallowTarget = true;
+    const watchPattern = '/anime/watch/[...params]';
+    const targetUrl = this.parseURL(href);
+    const targetPath = targetUrl.pathname;
+
+    // Check if the target is a watch page
+    if (this.matchPath(watchPattern, targetPath)) {
+      const currentPath = window.location.pathname;
+      // Must ALREADY be on a watch page for the same anime to do shallow navigation
+      if (this.matchPath(watchPattern, currentPath)) {
+        const currentParams = this.getParams(watchPattern, currentPath);
+        const nextParams = this.getParams(watchPattern, targetPath);
+
+        // Match anime ID (first param)
+        if (currentParams.params?.[0] && nextParams.params?.[0] && currentParams.params[0] === nextParams.params[0]) {
+          isShallowTarget = true;
+        }
       }
     }
 
     // Determine navigation mode
     const isShallow = link.dataset.shallow === 'true' || (isShallowTarget && link.dataset.clientNavigation !== 'false');
 
-    // Prevent default navigation if we are handling it
-    event.preventDefault();
-
-    // Navigate with the determined shallow mode
-    this.navigate(href, { shallow: isShallow });
+    // Only prevent default if we can handle the navigation
+    if (isShallow || this.nextRouter) {
+      event.preventDefault();
+      this.navigate(href, { shallow: isShallow });
+    } else {
+      // If we can't handle it via nextRouter, don't preventDefault (let browser handle)
+      // BUT if it was explicitly marked as shallow or client-nav, we should handle it
+      if (link.dataset.shallow === 'true' || link.dataset.clientNavigation === 'true') {
+        event.preventDefault();
+        this.navigate(href, { shallow: isShallow });
+      }
+    }
   }
 
   /**
@@ -124,13 +142,20 @@ export class ClientRouter {
       return;
     }
 
-    const shallow = options.shallow ?? false; // Default to false for better safety
+    const shallow = options.shallow ?? false;
 
     // If not shallow and we have a Next.js router, use it!
-    if (!shallow && this.nextRouter) {
-      console.log('[Router] Deep navigation via Next.js:', url);
-      this.nextRouter.push(url, { scroll: options.scroll ?? true });
-      return;
+    if (!shallow) {
+      if (this.nextRouter) {
+        console.log('[Router] Deep navigation via Next.js:', url);
+        this.nextRouter.push(url, { scroll: options.scroll ?? true });
+        return;
+      } else {
+        // Fallback for deep navigation if Next.js router isn't injected yet
+        console.log('[Router] Deep navigation via window.location:', url);
+        window.location.href = url;
+        return;
+      }
     }
 
     this.isNavigating = true;

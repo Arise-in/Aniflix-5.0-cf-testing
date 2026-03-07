@@ -118,6 +118,16 @@ export const useServerAvailability = create(
     }),
 );
 
+// Global episode store to share data between Info and Watch pages
+export const useEpisodeStore = create(
+    (set) => ({
+        animeId: null,
+        episodes: null,
+        setEpisodes: (id, episodes) => set({ animeId: String(id), episodes }),
+        clearEpisodes: () => set({ animeId: null, episodes: null }),
+    })
+);
+
 // Watch route state for in-page episode switching (no full route transition).
 // Values mirror the watch URL but live client-side so only player/info/list update.
 export const useWatchRoute = create(

@@ -9,7 +9,8 @@ import EpNumList from "../Episodelists/EpNumList";
 import EpGridView from "../Episodelists/EpGridView";
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import Skeleton from "react-loading-skeleton";
-import { useSubtype, useServerConfig, useWatchRoute } from '@/lib/store';
+import { EpisodeSkeleton } from "../Episodesection";
+import { useSubtype, useServerConfig, useWatchRoute, useEpisodeStore } from '@/lib/store';
 import { useClientRouter } from '@/lib/clientRouter';
 import { useStore } from 'zustand';
 import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
@@ -67,8 +68,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     10,
   ) || 1;
 
+  const { animeId: storedAnimeId, episodes: storedEpisodes, setEpisodes: setStoredEpisodes } = useEpisodeStore();
   // Core state
-  const [loading, setloading] = useState(true);
+  const [loading, setloading] = useState(!(storedAnimeId === String(id) && storedEpisodes));
   const [providerChanged, setProviderChanged] = useState(false);
   const [refreshloading, setRefreshLoading] = useState(false);
   const [eplisttype, setEplistType] = useState(2); // 1=grid, 2=card, 3=number
@@ -181,6 +183,21 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   // ── Fetch Zoro episodes (or build synthetic list for aniflix-only) ─────────
   useEffect(() => {
     const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+
+    // 1. Check store first
+    if (storedAnimeId === String(id) && storedEpisodes) {
+      console.log('[PlayerEpisodeList] Using stored episodes for', id);
+      setEpisodeData(storedEpisodes);
+      if (storedEpisodes) {
+        const { suboptions, dubLength } = ProvidersMap(storedEpisodes);
+        setSuboptions(suboptions);
+        setDubcount(dubLength);
+      }
+      setloading(false);
+      // Background refresh only if RELEASING
+      if (data?.status !== 'RELEASING' && !isAniflixOnly) return;
+    }
+
     if (isAniflixOnly) {
       // Build a synthetic numbered episode list from total_episodes in ADATA
       const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
@@ -199,6 +216,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
           episodes: syntheticEps,
         }];
         setEpisodeData(syntheticProvider);
+        setStoredEpisodes(id, syntheticProvider);
         setdefaultProvider('aniflix');
         setSuboptions(['sub']);
         setCurrentEpisodes(syntheticEps);
@@ -217,6 +235,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         const response = await getEpisodes(id, data?.status === "RELEASING", false, title, null, extraParams);
         const epList = response?.episodes || [];
         setEpisodeData(epList);
+        setStoredEpisodes(id, epList);
         if (epList) {
           const { suboptions, dubLength } = ProvidersMap(epList);
           setSuboptions(suboptions);
@@ -232,7 +251,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       }
     };
     fetchepisodes();
-  }, [id]);
+  }, [id, data, storedAnimeId, storedEpisodes, setStoredEpisodes]);
 
   // ── Derive episodes shown based on langMode ───────────────────────────────
   useEffect(() => {
@@ -452,12 +471,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
   return (
     <div className={styles.episodelist}>
-      {loading ? (
-        <Skeleton className="bg-[#18181b] flex w-full h-[100px] rounded-lg" />
-      ) : (
-        <></>
-      )}
-
       {/* ── Episode list ──────────────────────────────────────────────────── */}
       <div className={styles.episodebottom}>
         {currentEpisodes?.length === 0 && !loading ? (
@@ -465,7 +478,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         ) : (
           <>
             {loading ? (
-              <Skeleton className="bg-[#18181b] flex w-full h-[50px] rounded-lg" />
+              <div className="mt-4">
+                <EpisodeSkeleton count={8} />
+              </div>
             ) : (
               <>
                 <div className={styles.episodetitle}>

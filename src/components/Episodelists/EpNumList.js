@@ -30,7 +30,6 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
                     return (
                         <Link
                             href={watchHref}
-                            data-shallow="true"
                             key={episode?.id || episode?.episodeId || episode?.number}
                             onClick={onEpisodeSelect ? (event) => {
                                 event.preventDefault();

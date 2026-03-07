@@ -137,27 +137,23 @@ function sortByHindi(list, hindiIds) {
   return [...hindi, ...rest];
 }
 
+import HomeClient from './HomeClient'
+
 async function Home() {
   const today = new Date();
   const pageData = await getHomePage();
 
-  const { 
-    herodata = [], 
-    populardata = [], 
-    top100data = [], 
-    seasonaldata = [], 
-    moviesdata = [], 
-    hianimeData = null, 
-    topUpcomingAnimes = [], 
+  const {
+    herodata = [],
+    populardata = [],
+    top100data = [],
+    seasonaldata = [],
+    moviesdata = [],
+    hianimeData = null,
+    topUpcomingAnimes = [],
     genreStripData = [],
     scheduleData = []
   } = pageData || {};
-
-  const initialSchedule = {
-    data: {
-      scheduledAnimes: scheduleData || []
-    }
-  };
 
   const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
   const adjustedToday = today.getDay() === 0 ? 6 : today.getDay() - 1;
@@ -183,45 +179,27 @@ async function Home() {
   }));
   const upcomingSorted = sortByHindi(topUpcomingMapped, hindiIdsSet);
 
+  // Pack all data for client persistence
+  const initialData = {
+    heroSorted,
+    popularSorted,
+    upcomingSorted,
+    top100Sorted,
+    seasonalSorted,
+    moviesdata,
+    genreStripData,
+    scheduleData,
+    latestEpisodes: hianimeData?.latestEpisodeAnimes || []
+  };
+
   return (
     <div>
       <Navbarcomponent home={true} />
-      <SocialPrompt />
-      <Herosection data={heroSorted} hindiIds={hindiIds} />
-      <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-11 sm:gap-7 gap-5 mt-8'>
-        <div>
-          <ContinueWatching />
-        </div>
-        <div>
-          <SegmentedAnimeSection
-            trending={heroSorted}
-            popular={popularSorted}
-            upcoming={upcomingSorted}
-            top100={top100Sorted}
-            seasonal={seasonalSorted}
-            hindiIds={hindiIds}
-          />
-        </div>
-        <div>
-          <BrowseGenresStrip data={genreStripData} />
-        </div>
-        <div>
-          <LatestComments />
-        </div>
-        <div id="movies">
-          <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
-        </div>
-        <div id="schedule">
-          <EstimatedSchedule initialData={initialSchedule.data.scheduledAnimes} initialActiveTab={todayName} />
-        </div>
-        <div>
-          <RecentEpisodes cardid="Recently Updated" data={hianimeData?.latestEpisodeAnimes} hindiIds={hindiIds} />
-        </div>
-        <div>
-          <BentoGrid trending={heroSorted} popular={popularSorted} seasonal={seasonalSorted} movies={moviesdata} hindiIds={hindiIds} />
-        </div>
-      </div>
-      <MobileContinueWatchingToast />
+      <HomeClient
+        initialData={initialData}
+        hindiIds={hindiIds}
+        todayName={todayName}
+      />
     </div>
   )
 }

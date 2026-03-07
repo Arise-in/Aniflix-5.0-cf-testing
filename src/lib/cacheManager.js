@@ -22,6 +22,7 @@ const CACHE_KEYS = {
   EMBED_URL: 'embed_',
   SEARCH: 'search_',
   PLAYER_STATE: 'player_',
+  HOME_PAGE: 'home_page',
 };
 
 const CACHE_TTL = {
@@ -30,6 +31,7 @@ const CACHE_TTL = {
   EMBED_URL: 6 * 60 * 60 * 1000,          // 6h (volatile)
   SEARCH: 12 * 60 * 60 * 1000,            // 12h
   PLAYER_STATE: 30 * 24 * 60 * 60 * 1000, // 30 days
+  HOME_PAGE: 12 * 60 * 60 * 1000,         // 12h
 };
 
 let dbInstance = null;
@@ -39,7 +41,7 @@ let dbInstance = null;
  */
 async function initDB() {
   if (dbInstance) return dbInstance;
-  
+
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       console.warn('[Cache] IndexedDB not available, falling back to localStorage');
@@ -49,16 +51,16 @@ async function initDB() {
     }
 
     const request = indexedDB.open('AriseCache', 1);
-    
+
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       dbInstance = request.result;
       resolve(dbInstance);
     };
-    
+
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
-      
+
       if (!db.objectStoreNames.contains('cache')) {
         const store = db.createObjectStore('cache', { keyPath: 'cacheKey' });
         store.createIndex('expiresAt', 'expiresAt', { unique: false });
@@ -92,13 +94,13 @@ async function setCacheItem(key, value, ttl = CACHE_TTL.EPISODE_DATA, category =
         const tx = db.transaction(['cache'], 'readwrite');
         const store = tx.objectStore('cache');
         const req = store.put(cacheEntry);
-        
+
         req.onerror = () => {
           // Fall back to localStorage if IndexedDB fails
           setLocalStorageCache(key, cacheEntry);
           reject(req.error);
         };
-        
+
         req.onsuccess = () => resolve(cacheEntry);
       });
     } catch (err) {
@@ -133,7 +135,7 @@ async function getCacheItem(key) {
         const tx = db.transaction(['cache'], 'readonly');
         const store = tx.objectStore('cache');
         const req = store.get(key);
-        
+
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const entry = req.result;
@@ -163,7 +165,7 @@ async function getCacheItem(key) {
  */
 async function deleteCacheItem(key) {
   MEMORY_CACHE.delete(key);
-  
+
   const db = await initDB();
   if (db) {
     try {
@@ -171,7 +173,7 @@ async function deleteCacheItem(key) {
         const tx = db.transaction(['cache'], 'readwrite');
         const store = tx.objectStore('cache');
         const req = store.delete(key);
-        
+
         req.onerror = () => reject(req.error);
         req.onsuccess = () => resolve();
       });
@@ -179,7 +181,7 @@ async function deleteCacheItem(key) {
       console.warn('[Cache] IndexedDB delete failed:', err);
     }
   }
-  
+
   deleteLocalStorageCache(key);
 }
 
@@ -196,7 +198,7 @@ async function clearCategoryCache(category) {
         const index = store.index('category');
         const range = IDBKeyRange.only(category);
         const req = index.getAll(range);
-        
+
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const entries = req.result;
@@ -219,7 +221,7 @@ async function clearCategoryCache(category) {
 async function getCacheStats() {
   let totalSize = 0;
   let totalEntries = 0;
-  
+
   const db = await initDB();
   if (db) {
     try {
@@ -227,7 +229,7 @@ async function getCacheStats() {
         const tx = db.transaction(['cache'], 'readonly');
         const store = tx.objectStore('cache');
         const req = store.getAll();
-        
+
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const entries = req.result.filter(e => e.expiresAt > Date.now());
@@ -241,7 +243,7 @@ async function getCacheStats() {
       return { totalSize: 0, totalEntries: 0, unit: 'bytes' };
     }
   }
-  
+
   return { totalSize, totalEntries, unit: 'bytes' };
 }
 
@@ -258,18 +260,18 @@ async function cleanupExpiredCache() {
         const index = store.index('expiresAt');
         const range = IDBKeyRange.upperBound(Date.now());
         const req = index.getAll(range);
-        
+
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const expired = req.result;
           let deleted = 0;
-          
+
           expired.forEach(entry => {
             MEMORY_CACHE.delete(entry.cacheKey);
             store.delete(entry.cacheKey);
             deleted++;
           });
-          
+
           resolve(deleted);
         };
       });
@@ -306,7 +308,7 @@ function getLocalStorageCache(key) {
     const lsKey = `arise_${key}`;
     const json = localStorage.getItem(lsKey);
     if (!json) return null;
-    
+
     const entry = JSON.parse(json);
     if (entry.expiresAt > Date.now()) {
       MEMORY_CACHE.set(key, entry);
@@ -397,10 +399,21 @@ async function getPlayerStateCache(animeId, epNum) {
   return getCacheItem(key);
 }
 
+/**
+ * High-level API for home page data
+ */
+async function cacheHomePageData(data) {
+  return setCacheItem(CACHE_KEYS.HOME_PAGE, data, CACHE_TTL.HOME_PAGE, 'home');
+}
+
+async function getHomePageDataCache() {
+  return getCacheItem(CACHE_KEYS.HOME_PAGE);
+}
+
 // Initialize DB on module load
 if (typeof window !== 'undefined') {
   initDB().catch(err => console.warn('[Cache] DB init failed:', err));
-  
+
   // Cleanup expired cache every hour
   setInterval(() => {
     cleanupExpiredCache().catch(err => console.warn('[Cache] Cleanup failed:', err));
@@ -424,6 +437,8 @@ export {
   getEmbedUrlCache,
   cachePlayerState,
   getPlayerStateCache,
+  cacheHomePageData,
+  getHomePageDataCache,
   // Constants
   CACHE_KEYS,
   CACHE_TTL,
