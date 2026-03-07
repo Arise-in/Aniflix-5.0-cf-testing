@@ -19,31 +19,32 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
             {epdata
                 .slice()
                 .map((episode) => {
-                      const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
-                      const watchHref = buildWatchUrl({
-                          animeId: data?.id,
-                          episodeNumber: episode?.number,
-                          type: effectiveSubtype,
-                          server: effectiveSubtype === 'hindi' ? defaultProvider : null,
-                          episodeId: episode?.id || episode?.episodeId || null,
-                      });
-                      return (
-                      <Link
-                          href={watchHref}
-                          key={episode?.id || episode?.episodeId || episode?.number}
-                          onClick={onEpisodeSelect ? (event) => {
-                            event.preventDefault();
-                            onEpisodeSelect(episode, watchHref);
-                          } : undefined}
-                      >
-                        <div
-                            ref={parseInt(epnum) === episode.number ? activeRef : null}
-                            className={`${episode.isFiller === true ? 'bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40' : 'bg-[#67686f]/40'} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ''}`}
+                    const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+                    const watchHref = buildWatchUrl({
+                        animeId: data?.id,
+                        episodeNumber: episode?.number,
+                        type: effectiveSubtype,
+                        server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+                        episodeId: episode?.id || episode?.episodeId || null,
+                    });
+                    return (
+                        <Link
+                            href={watchHref}
+                            data-shallow="true"
+                            key={episode?.id || episode?.episodeId || episode?.number}
+                            onClick={onEpisodeSelect ? (event) => {
+                                event.preventDefault();
+                                onEpisodeSelect(episode, watchHref);
+                            } : undefined}
                         >
-                            {episode.number}
-                        </div>
-                    </Link>
-                      );
+                            <div
+                                ref={parseInt(epnum) === episode.number ? activeRef : null}
+                                className={`${episode.isFiller === true ? 'bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40' : 'bg-[#67686f]/40'} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ''}`}
+                            >
+                                {episode.number}
+                            </div>
+                        </Link>
+                    );
                 })}
         </div>
     )

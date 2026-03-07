@@ -1,5 +1,5 @@
-"use client"
-import React, { useState, useEffect, useRef } from 'react';
+"use client";
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image'
 import styles from '../../styles/Animecard.module.css'
 import { useTitle } from '@/lib/store';
@@ -7,8 +7,48 @@ import { useStore } from 'zustand';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import { toast } from 'sonner';
+import { motion, AnimatePresence } from 'framer-motion';
 
-import { motion } from 'framer-motion';
+let youtubeApiPromise;
+const YT_MAIN_HOST = 'https://www.youtube.com';
+const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
+
+function loadYouTubeApi() {
+    if (typeof window === 'undefined') return Promise.resolve(null);
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (youtubeApiPromise) return youtubeApiPromise;
+
+    youtubeApiPromise = new Promise((resolve) => {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        if (firstScriptTag) {
+            firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+        } else {
+            document.head.appendChild(tag);
+        }
+
+        const previousReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            if (typeof previousReady === 'function') previousReady();
+            resolve(window.YT);
+        };
+    });
+    return youtubeApiPromise;
+}
+
+function getPreferredYouTubeHost() {
+    if (typeof window === 'undefined') return YT_NOCOOKIE_HOST;
+    try {
+        return localStorage.getItem('yt_use_main_host') === 'true'
+            ? YT_MAIN_HOST
+            : YT_NOCOOKIE_HOST;
+    } catch {
+        return YT_NOCOOKIE_HOST;
+    }
+}
+
+const trailerResumeTimes = new Map();
 
 function ItemContent({ anime, cardid, landscape, isHindi }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -20,18 +60,21 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
     const [panelPosition, setPanelPosition] = useState('right');
     const [inWatchlist, setInWatchlist] = useState(false);
     const [loadingWatchlist, setLoadingWatchlist] = useState(false);
+
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [isReady, setIsReady] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [shouldShowTrailer, setShouldShowTrailer] = useState(false);
+    const [playerHost, setPlayerHost] = useState(getPreferredYouTubeHost);
+    const [isScrubbing, setIsScrubbing] = useState(false);
+    const [fallbackMode, setFallbackMode] = useState(false);
+
+    const playerRef = useRef(null);
+    const mountRef = useRef(null);
+    const progressTimerRef = useRef(null);
+    const progressTrackRef = useRef(null);
     const timerRef = useRef(null);
     const cardRef = useRef(null);
-
-    useEffect(() => {
-        const checkStatus = async () => {
-            if (user && anime?.id && isHovered) {
-                const status = await firestoreService.isInWatchlist(user.uid, anime.id);
-                setInWatchlist(status);
-            }
-        };
-        checkStatus();
-    }, [user, anime?.id, isHovered]);
 
     const handleWatchlistToggle = async (e) => {
         e.preventDefault();
@@ -77,23 +120,39 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
         if (diff <= 0) return null;
         const days = Math.floor(diff / (24 * 3600));
         const hours = Math.floor((diff % (24 * 3600)) / 3600);
-        
+
         if (days > 0) return `${days}d left`;
         return `${hours}h left`;
     };
 
     const daysLeft = anime?.nextAiringEpisode ? getDaysLeft(anime.nextAiringEpisode.airingAt) : null;
 
+    const stopProgressTimer = useCallback(() => {
+        if (progressTimerRef.current) {
+            clearInterval(progressTimerRef.current);
+            progressTimerRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        const checkStatus = async () => {
+            if (user && anime?.id && isHovered) {
+                const status = await firestoreService.isInWatchlist(user.uid, anime.id);
+                setInWatchlist(status);
+            }
+        };
+        checkStatus();
+    }, [user, anime?.id, isHovered]);
+
     const handleMouseEnter = () => {
         if (landscape) return;
         setIsHovered(true);
-        
-        // Calculate position
+
         if (cardRef.current) {
             const rect = cardRef.current.getBoundingClientRect();
             const spaceRight = window.innerWidth - rect.right;
             const spaceLeft = rect.left;
-            
+
             if (spaceRight < 320 && spaceLeft > 320) {
                 setPanelPosition('left');
             } else {
@@ -102,12 +161,13 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
         }
 
         timerRef.current = setTimeout(() => {
-            setShowVideo(true);
-        }, 2000);
+            setShouldShowTrailer(true);
+        }, 400);
     };
 
     const handleMouseLeave = () => {
         setIsHovered(false);
+        setShouldShowTrailer(false);
         setShowVideo(false);
         if (timerRef.current) {
             clearTimeout(timerRef.current);
@@ -117,15 +177,188 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
     useEffect(() => {
         return () => {
             if (timerRef.current) clearTimeout(timerRef.current);
+            stopProgressTimer();
+            if (playerRef.current && typeof playerRef.current.destroy === 'function') {
+                playerRef.current.destroy();
+            }
+            playerRef.current = null;
         };
-    }, []);
+    }, [stopProgressTimer]);
 
-    const trailerId = anime?.trailer?.site === 'youtube' ? anime.trailer.id : null;
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
+    const site = anime?.trailer?.site?.toLowerCase();
+    const trailerId = site === 'youtube' ? anime.trailer.id : null;
+
+    useEffect(() => {
+        if (!shouldShowTrailer || !trailerId || fallbackMode || !isHovered) return;
+
+        let mounted = true;
+        let hasReady = false;
+        let readyTimeout = null;
+
+        const init = async () => {
+            const YT = await loadYouTubeApi();
+            if (!mounted || !YT) return;
+
+            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+            const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
+
+            if (!playerRef.current && mountRef.current) {
+                readyTimeout = setTimeout(() => {
+                    if (!mounted || hasReady) return;
+                    setFallbackMode(true);
+                    setShowVideo(true);
+                }, 4500);
+
+                playerRef.current = new YT.Player(mountRef.current, {
+                    host: playerHost,
+                    videoId: trailerId,
+                    playerVars: {
+                        autoplay: 1,
+                        controls: 0,
+                        fs: 0,
+                        disablekb: 1,
+                        playsinline: 1,
+                        mute: 1,
+                    },
+                    events: {
+                        onReady: (event) => {
+                            hasReady = true;
+                            if (readyTimeout) clearTimeout(readyTimeout);
+                            setIsReady(true);
+                            try {
+                                event.target.mute();
+                                const resumeAt = Number(trailerResumeTimes.get(trailerId) || 0);
+                                if (resumeAt > 0.75) event.target.seekTo(resumeAt, true);
+                                event.target.playVideo();
+                            } catch { }
+                            // Safety fallback to show video after a delay even if PLAYING event is missed
+                            setTimeout(() => { if (mounted) setShowVideo(true); }, 1500);
+                        },
+                        onStateChange: (event) => {
+                            if (!window.YT) return;
+                            if (event.data === window.YT.PlayerState.PLAYING) {
+                                setIsPlaying(true);
+                                setTimeout(() => { if (mounted) setShowVideo(true); }, 150);
+                            }
+                            if (event.data === window.YT.PlayerState.PAUSED) {
+                                setIsPlaying(false);
+                                setShowVideo(true);
+                            }
+                            if (event.data === window.YT.PlayerState.ENDED) {
+                                setIsPlaying(false);
+                                setShowVideo(false);
+                                setProgress(0);
+                                trailerResumeTimes.delete(trailerId);
+                            }
+                        },
+                        onError: () => {
+                            setFallbackMode(true);
+                            setShowVideo(true);
+                        }
+                    }
+                });
+            }
+        };
+
+        init();
+        return () => {
+            mounted = false;
+            if (readyTimeout) clearTimeout(readyTimeout);
+        };
+    }, [shouldShowTrailer, trailerId, playerHost, fallbackMode, isHovered]);
+
+    useEffect(() => {
+        if (!shouldShowTrailer && playerRef.current) {
+            let currentTime = 0;
+            try { currentTime = playerRef.current.getCurrentTime?.() || 0; } catch { }
+            if (trailerId && currentTime > 0.75) trailerResumeTimes.set(trailerId, currentTime);
+            try {
+                playerRef.current.stopVideo?.();
+                playerRef.current.destroy?.();
+            } catch { }
+            playerRef.current = null;
+            setIsReady(false);
+            setIsPlaying(false);
+            setShowVideo(false);
+            setProgress(0);
+            stopProgressTimer();
+        }
+    }, [shouldShowTrailer, stopProgressTimer, trailerId]);
+
+    useEffect(() => {
+        if (!shouldShowTrailer || !isPlaying || !playerRef.current || isScrubbing) {
+            stopProgressTimer();
+            return;
+        }
+        progressTimerRef.current = setInterval(() => {
+            try {
+                const duration = playerRef.current.getDuration?.() || 0;
+                const current = playerRef.current.getCurrentTime?.() || 0;
+                if (duration > 0) setProgress(Math.min(100, (current / duration) * 100));
+            } catch { }
+        }, 200);
+        return () => stopProgressTimer();
+    }, [shouldShowTrailer, isPlaying, stopProgressTimer, isScrubbing]);
+
+    const togglePlay = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (!playerRef.current) return;
+        if (isPlaying) playerRef.current.pauseVideo();
+        else playerRef.current.playVideo();
+    };
+
+    const toggleMute = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (!playerRef.current) { setIsMuted(!isMuted); return; }
+        if (isMuted) playerRef.current.unMute();
+        else playerRef.current.mute();
+        setIsMuted(!isMuted);
+    };
+
+    const seekToProgressRatio = useCallback((ratio) => {
+        if (!playerRef.current) return;
+        const clamped = Math.max(0, Math.min(1, ratio));
+        try {
+            const duration = playerRef.current.getDuration?.() || 0;
+            if (!duration) return;
+            const target = duration * clamped;
+            playerRef.current.seekTo(target, true);
+            setProgress(clamped * 100);
+            if (trailerId) trailerResumeTimes.set(trailerId, target);
+        } catch { }
+    }, [trailerId]);
+
+    const seekFromClientX = useCallback((clientX) => {
+        if (!progressTrackRef.current) return;
+        const rect = progressTrackRef.current.getBoundingClientRect();
+        const ratio = (clientX - rect.left) / rect.width;
+        seekToProgressRatio(ratio);
+    }, [seekToProgressRatio]);
+
+    const onTrackPointerDown = (e) => {
+        e.preventDefault(); e.stopPropagation();
+        setIsScrubbing(true);
+        seekFromClientX(e.clientX);
+    };
+
+    useEffect(() => {
+        if (!isScrubbing) return;
+        const onMove = (e) => seekFromClientX(e.clientX);
+        const onUp = (e) => {
+            seekFromClientX(e.clientX);
+            setIsScrubbing(false);
+            if (playerRef.current && isPlaying) playerRef.current.playVideo();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+    }, [isScrubbing, isPlaying, seekFromClientX]);
 
     return (
-        <motion.div 
+        <motion.div
             ref={cardRef}
             className={`${styles.carditem} ${landscape ? styles.landscape : ''} group relative`}
             onMouseEnter={handleMouseEnter}
@@ -172,7 +405,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                 )}
                 {!landscape && cardid === 'Related Anime' && (
                     <div className={`${styles.episodeBadge} !top-0 !right-0 !rounded-none !rounded-bl-xl !bg-black/70 !border-none`}>
-                         <span className='font-bold text-[10px] uppercase'>{anime?.relationType}</span>
+                        <span className='font-bold text-[10px] uppercase'>{anime?.relationType}</span>
                     </div>
                 )}
                 <Image
@@ -186,31 +419,31 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                     className={`${styles.cardimage} opacity-0 transition-all duration-500`}
                     onLoad={(e) => e.target.classList.remove('opacity-0')}
                 />
-                
+
                 {/* Futuristic Hover Overlay */}
                 {!landscape && (
-                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-3 pointer-events-none">
-                       <div className="flex items-center gap-2 mb-1">
-                           <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
-                               <svg className="w-3 h-3 text-white fill-current" viewBox="0 0 24 24">
-                                   <path d="M8 5v14l11-7z" />
-                               </svg>
-                           </div>
-                           <span className="text-[10px] font-bold text-white uppercase tracking-wider">{anime.format || "ANIME"}</span>
-                       </div>
-                       <div className="flex items-center gap-2">
-                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${anime.status === 'RELEASING' ? 'text-green-400 border-green-500/30' : 'text-white/60 border-white/10'}`}>
-                               {anime.status}
-                           </span>
-                           <span className="text-[9px] font-bold text-white/50 uppercase">
-                               {cardid === 'Recent Episodes' ? (
-                                   `Total: ${anime?.totalEpisodes || '?'}`
-                               ) : (
-                                   `EPISODES: ${anime?.episodes || '?'}`
-                               )}
-                           </span>
-                       </div>
-                   </div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-3 pointer-events-none">
+                        <div className="flex items-center gap-2 mb-1">
+                            <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
+                                <svg className="w-3 h-3 text-white fill-current" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z" />
+                                </svg>
+                            </div>
+                            <span className="text-[10px] font-bold text-white uppercase tracking-wider">{anime.format || "ANIME"}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${anime.status === 'RELEASING' ? 'text-green-400 border-green-500/30' : 'text-white/60 border-white/10'}`}>
+                                {anime.status}
+                            </span>
+                            <span className="text-[9px] font-bold text-white/50 uppercase">
+                                {cardid === 'Recent Episodes' ? (
+                                    `Total: ${anime?.totalEpisodes || '?'}`
+                                ) : (
+                                    `EPISODES: ${anime?.episodes || '?'}`
+                                )}
+                            </span>
+                        </div>
+                    </div>
                 )}
             </div>
             {!landscape && (
@@ -226,54 +459,97 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                 <div className={`${styles.hoverPanel} ${styles[panelPosition]}`} onClick={(e) => e.stopPropagation()}>
                     <div className={styles.panelContent}>
                         <div className={styles.mediaContainer}>
-                            {showVideo && trailerId ? (
-                                <div className={styles.videoWrapper}>
-                                        <iframe
-                                            src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&playsinline=1&fs=0&iv_load_policy=3&cc_load_policy=0&disablekb=1&modestbranding=1&rel=0&loop=1&playlist=${trailerId}&origin=${origin}&widget_referrer=${widgetReferrer}`}
-                                            title="Trailer"
-                                            frameBorder="0"
-                                            allow="autoplay; encrypted-media; picture-in-picture"
-                                            allowFullScreen={false}
-                                            className={styles.iframeVideo}
-                                            style={{ transform: 'scale(1.25)', width: '100%', height: '100%' }}
-                                        />
-                                    
-                                    {/* Branding Masks to hide remaining YT elements */}
-                                    <div className="absolute top-0 left-0 w-full h-[20%] bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-10" />
-                                    <div className="absolute bottom-0 left-0 w-full h-[20%] bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-10" />
-
-                                    <button 
-                                        className={styles.muteButton}
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            setIsMuted(!isMuted);
-                                        }}
+                            <AnimatePresence>
+                                {(!showVideo || !shouldShowTrailer) && (
+                                    <motion.div
+                                        key="banner"
+                                        initial={{ opacity: 1 }}
+                                        exit={{ opacity: 0 }}
+                                        transition={{ duration: 0.4 }}
+                                        className="absolute inset-0 z-[1]"
                                     >
-                                        {isMuted ? (
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
-                                        ) : (
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-                                        )}
-                                    </button>
+                                        <Image
+                                            src={anime.bannerImage || anime.coverImage}
+                                            alt="Banner"
+                                            width={350}
+                                            height={200}
+                                            className={styles.panelBanner}
+                                        />
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+
+                            {trailerId && (
+                                <AnimatePresence>
+                                    {shouldShowTrailer && !fallbackMode && (
+                                        <motion.div
+                                            key="trailer"
+                                            initial={{ opacity: 0 }}
+                                            animate={{ opacity: showVideo ? 1 : 0 }}
+                                            transition={{ duration: 0.6 }}
+                                            className={`${styles.videoWrapper} ${showVideo ? styles.videoVisible : ''}`}
+                                        >
+                                            <div ref={mountRef} className={styles.iframeVideo} />
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            )}
+
+                            {trailerId && fallbackMode && shouldShowTrailer && (
+                                <div className={`${styles.videoWrapper} ${styles.videoVisible} ${styles.fallbackMode}`}>
+                                    <iframe
+                                        src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=1&playsinline=1&modestbranding=1&rel=0`}
+                                        title="Trailer Fallback"
+                                        className={styles.iframeVideo}
+                                    />
                                 </div>
-                            ) : (
-                                <Image
-                                    src={anime.bannerImage || anime.coverImage}
-                                    alt="Banner"
-                                    width={350}
-                                    height={200}
-                                    className={styles.panelBanner}
-                                />
+                            )}
+
+                            {trailerId && shouldShowTrailer && !fallbackMode && showVideo && (
+                                <>
+                                    <div className={styles.brandingMaskTop} />
+                                    <div className={styles.brandingMaskBottom} />
+
+                                    <motion.div
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        className={styles.controlsOverlay}
+                                    >
+                                        <button className={styles.controlLeft} onClick={togglePlay}>
+                                            {isPlaying ? (
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M10 5v14M14 5v14" /></svg>
+                                            ) : (
+                                                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                                            )}
+                                        </button>
+
+                                        <button className={styles.controlRight} onClick={toggleMute}>
+                                            {isMuted ? (
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="m23 9-6 6" /><path d="m17 9 6 6" /></svg>
+                                            ) : (
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+                                            )}
+                                        </button>
+
+                                        <div
+                                            ref={progressTrackRef}
+                                            className={styles.progressTrack}
+                                            onPointerDown={onTrackPointerDown}
+                                        >
+                                            <span className={styles.progressFill} style={{ width: `${progress}%` }} />
+                                            <span className={styles.progressThumb} style={{ left: `${progress}%` }} />
+                                        </div>
+                                    </motion.div>
+                                </>
                             )}
                             <div className={styles.panelOverlay} />
                         </div>
-                        
+
                         <div className={styles.panelDetails}>
                             <h3 className={styles.panelTitle}>
                                 {containsEngChar(anime.title[animetitle]) ? anime.title[animetitle] : anime.title.romaji}
                             </h3>
-                            
+
                             <div className={styles.panelMeta}>
                                 <span className={styles.panelScore}>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-yellow-400"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>
@@ -299,7 +575,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
                                     Watch Now
                                 </button>
-                                <button 
+                                <button
                                     className={`${styles.saveButton} ${inWatchlist ? styles.active : ''}`}
                                     onClick={handleWatchlistToggle}
                                     disabled={loadingWatchlist}

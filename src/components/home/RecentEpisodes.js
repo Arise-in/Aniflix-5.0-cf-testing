@@ -8,6 +8,7 @@ import { useTitle } from '@/lib/store';
 import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
 import { buildWatchUrl } from '@/utils/watchUrl';
+import { motion, AnimatePresence } from 'framer-motion';
 
 let youtubeApiPromise;
 const RECENT_PAGE_SIZE = 40;
@@ -217,6 +218,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const [showVideo, setShowVideo] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [fallbackMode, setFallbackMode] = useState(false);
+  const [shouldShowTrailer, setShouldShowTrailer] = useState(false);
 
   const stopProgressTimer = useCallback(() => {
     if (progressTimerRef.current) {
@@ -224,6 +226,19 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       progressTimerRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    let delayTimer;
+    if (isActive) {
+      delayTimer = setTimeout(() => {
+        setShouldShowTrailer(true);
+      }, 400);
+    } else {
+      setShouldShowTrailer(false);
+      setShowVideo(false);
+    }
+    return () => clearTimeout(delayTimer);
+  }, [isActive]);
 
   useEffect(() => {
     setPlayerHost(getPreferredYouTubeHost());
@@ -246,7 +261,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   }, [stopProgressTimer]);
 
   useEffect(() => {
-    if (!isActive || !trailerId || !mountRef.current || fallbackMode) return;
+    if (!shouldShowTrailer || !trailerId || !mountRef.current || fallbackMode) return;
 
     let mounted = true;
     let hasReady = false;
@@ -262,15 +277,15 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         return;
       }
 
-      const origin = window.location.origin;
-      const widgetReferrer = window.location.href;
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
 
       if (!playerRef.current) {
         readyTimeout = setTimeout(() => {
           if (!mounted || hasReady) return;
           try {
             playerRef.current?.destroy?.();
-          } catch {}
+          } catch { }
           playerRef.current = null;
           setIsReady(false);
           setIsPlaying(false);
@@ -286,15 +301,8 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
             controls: 0,
             fs: 0,
             disablekb: 1,
-            vq: 'hd720',
-            rel: 0,
-            modestbranding: 1,
-            iv_load_policy: 3,
-            cc_load_policy: 0,
             playsinline: 1,
             mute: 1,
-            origin,
-            widget_referrer: widgetReferrer,
           },
           events: {
             onReady: (event) => {
@@ -312,25 +320,21 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
                   event.target.seekTo(resumeAt, true);
                 }
                 event.target.playVideo();
-              } catch {}
+              } catch { }
+              // Safety fallback to show video after a delay even if PLAYING event is missed
+              setTimeout(() => { if (mounted) setShowVideo(true); }, 1500);
             },
             onStateChange: (event) => {
               if (!window.YT) return;
               if (event.data === window.YT.PlayerState.PLAYING) {
                 setIsPlaying(true);
-                setShowVideo(true);
-              }
-              if (event.data === window.YT.PlayerState.BUFFERING) {
-                setShowVideo(true);
+                setTimeout(() => {
+                  if (mounted) setShowVideo(true);
+                }, 300);
               }
               if (event.data === window.YT.PlayerState.PAUSED) {
                 setIsPlaying(false);
                 setShowVideo(true);
-              }
-              if (event.data === window.YT.PlayerState.UNSTARTED || event.data === window.YT.PlayerState.CUED) {
-                try {
-                  event.target.playVideo?.();
-                } catch {}
               }
               if (event.data === window.YT.PlayerState.ENDED) {
                 setIsPlaying(false);
@@ -343,7 +347,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
               if (event?.data === 153 && playerHost === YT_NOCOOKIE_HOST) {
                 try {
                   playerRef.current?.destroy?.();
-                } catch {}
+                } catch { }
                 playerRef.current = null;
                 setIsReady(false);
                 setIsPlaying(false);
@@ -351,15 +355,8 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
                 setPlayerHost(YT_MAIN_HOST);
                 return;
               }
-
-              try {
-                playerRef.current?.destroy?.();
-              } catch {}
-              playerRef.current = null;
-              setIsReady(false);
-              setIsPlaying(false);
-              setShowVideo(true);
               setFallbackMode(true);
+              setShowVideo(true);
             },
           },
         });
@@ -386,14 +383,14 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         clearTimeout(readyTimeout);
       }
     };
-  }, [isActive, trailerId, playerHost, fallbackMode]);
+  }, [shouldShowTrailer, trailerId, playerHost, fallbackMode]);
 
   useEffect(() => {
     if (!playerRef.current || !isReady) return;
     try {
       if (isMuted) playerRef.current.mute();
       else playerRef.current.unMute();
-    } catch {}
+    } catch { }
   }, [isMuted, isReady]);
 
   useEffect(() => {
@@ -401,14 +398,14 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       let currentTime = 0;
       try {
         currentTime = playerRef.current.getCurrentTime?.() || 0;
-      } catch {}
+      } catch { }
       if (trailerId && currentTime > 0.75) {
         trailerResumeTimes.set(trailerId, currentTime);
       }
       try {
         playerRef.current.stopVideo?.();
         playerRef.current.destroy?.();
-      } catch {}
+      } catch { }
       playerRef.current = null;
       setIsReady(false);
       setIsPlaying(false);
@@ -419,7 +416,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   }, [isActive, stopProgressTimer, trailerId]);
 
   useEffect(() => {
-    if (!isActive || !isPlaying || !playerRef.current || isScrubbing) {
+    if (!shouldShowTrailer || !isPlaying || !playerRef.current || isScrubbing) {
       stopProgressTimer();
       return;
     }
@@ -431,11 +428,11 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         if (duration > 0) {
           setProgress(Math.min(100, Math.max(0, (current / duration) * 100)));
         }
-      } catch {}
+      } catch { }
     }, 180);
 
     return () => stopProgressTimer();
-  }, [isActive, isPlaying, stopProgressTimer, isScrubbing]);
+  }, [shouldShowTrailer, isPlaying, stopProgressTimer, isScrubbing]);
 
   const seekToProgressRatio = useCallback((ratio) => {
     if (!playerRef.current) return;
@@ -450,7 +447,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       if (trailerId) {
         trailerResumeTimes.set(trailerId, target);
       }
-    } catch {}
+    } catch { }
   }, [trailerId]);
 
   const seekFromClientX = useCallback((clientX) => {
@@ -481,7 +478,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         if (playerRef.current && isActive && isPlaying) {
           playerRef.current.playVideo();
         }
-      } catch {}
+      } catch { }
     };
 
     window.addEventListener('pointermove', onMove);
@@ -507,7 +504,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
         setIsPlaying(true);
         setShowVideo(true);
       }
-    } catch {}
+    } catch { }
   };
 
   const toggleMute = (e) => {
@@ -529,15 +526,39 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
 
   return (
     <div className={styles.mediaWrap}>
-      <Image
-        src={poster || '/default-banner.svg'}
-        alt={title}
-        width={420}
-        height={236}
-        className={`${styles.poster} ${isActive && showVideo ? styles.posterHidden : ''}`}
-      />
+      <AnimatePresence>
+        {(!isActive || !showVideo) && (
+          <motion.div
+            key="poster"
+            initial={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+            className={styles.posterWrapper}
+          >
+            <Image
+              src={poster || '/default-banner.svg'}
+              alt={title}
+              width={420}
+              height={236}
+              className={styles.poster}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {trailerId && !fallbackMode && <div ref={mountRef} className={`${styles.trailerLayer} ${isActive && showVideo ? styles.trailerVisible : ''}`} />}
+      <AnimatePresence>
+        {trailerId && !fallbackMode && shouldShowTrailer && (
+          <motion.div
+            key="trailer"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: showVideo ? 1 : 0 }}
+            transition={{ duration: 0.8 }}
+            className={`${styles.trailerLayer} ${showVideo ? styles.trailerVisible : ''}`}
+          >
+            <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {trailerId && fallbackMode && isActive && (
         <div className={`${styles.trailerLayer} ${styles.trailerVisible} ${styles.fallbackEmbedLayer}`}>
@@ -559,10 +580,15 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       )}
 
       {trailerId && isActive && !fallbackMode && (
-        <>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className={styles.controlsOverlay}
+        >
           <button className={styles.controlLeft} onClick={togglePlay} aria-label={isPlaying ? 'Pause preview' : 'Play preview'}>
             {isPlaying ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 5v14M14 5v14" /></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M10 5v14M14 5v14" /></svg>
             ) : (
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
             )}
@@ -570,9 +596,9 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
 
           <button className={styles.controlRight} onClick={toggleMute} aria-label={isMuted ? 'Unmute preview' : 'Mute preview'}>
             {isMuted ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="m23 9-6 6" /><path d="m17 9 6 6" /></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="m23 9-6 6" /><path d="m17 9 6 6" /></svg>
             ) : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M11 5 6 9H2v6h4l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
             )}
           </button>
 
@@ -590,21 +616,11 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
               e.preventDefault();
               e.stopPropagation();
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                seekToProgressRatio((progress + 2) / 100);
-              }
-              if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-                e.preventDefault();
-                seekToProgressRatio((progress - 2) / 100);
-              }
-            }}
           >
             <span className={styles.progressFill} style={{ width: `${progress}%` }} />
             <span className={styles.progressThumb} style={{ left: `${progress}%` }} />
           </div>
-        </>
+        </motion.div>
       )}
 
       {trailerId && isActive && fallbackMode && (
@@ -621,7 +637,6 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   );
 }
 
-import { motion } from 'framer-motion';
 
 function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const hindiSet = useMemo(() => new Set((hindiIds || []).map((id) => String(id))), [hindiIds]);
@@ -864,12 +879,12 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
               style={{ '--tile-tint': item.tint }}
             >
               <div className={styles.mediaBox}>
-                  {hindiSet.has(String(item.animeId)) && (
-                    <div className="absolute bottom-2 left-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
-                      <span className="w-1 h-1 bg-white rounded-full animate-pulse shadow-[0_0_4px_white]" />
-                      Hindi
-                    </div>
-                  )}
+                {hindiSet.has(String(item.animeId)) && (
+                  <div className="absolute bottom-2 left-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
+                    <span className="w-1 h-1 bg-white rounded-full animate-pulse shadow-[0_0_4px_white]" />
+                    Hindi
+                  </div>
+                )}
                 <TrailerPreview
                   trailerId={item.trailerId}
                   poster={item.poster}

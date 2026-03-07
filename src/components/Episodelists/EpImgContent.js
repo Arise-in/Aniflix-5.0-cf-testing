@@ -113,6 +113,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
   return (
     <Link
       href={watchHref}
+      data-shallow="true"
       key={episode?.id || episode?.episodeId}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

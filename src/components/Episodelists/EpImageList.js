@@ -27,6 +27,7 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpi
   return (
     <Link
       href={watchHref}
+      data-shallow="true"
       key={episode?.id || episode?.episodeId}
       className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''}`}
       onClick={onEpisodeSelect ? (event) => {

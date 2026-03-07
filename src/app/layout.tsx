@@ -16,6 +16,8 @@ import Navbarcomponent from '@/components/navbar/Navbar';
 import { TransitionProvider } from '@/components/providers/TransitionContext';
 import HeroPlayerTransitionOverlay from '@/components/providers/HeroPlayerTransitionOverlay';
 import RouteSettleListener from '@/components/providers/RouteSettleListener';
+import ClientInitializer from '@/components/providers/ClientInitializer';
+import { PartialRenderProvider } from '@/lib/partialRender';
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({ 
@@ -113,44 +115,48 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <meta name="google-site-verification" content="9Cj5Gd0-OuGDtGb4HpRqNfBXy3FuFCcFNWSvTPOlTzE" />
       </head>
-      <body className={`${inter.className} ${spaceGrotesk.variable}`}>
-        <Script
-          id="orchids-browser-logs"
-          src="https://slelguoygbfzlpylpxfs.supabase.co/storage/v1/object/public/scripts/orchids-browser-logs.js"
-          strategy="afterInteractive"
-          data-orchids-project-id="89afe45e-a68b-46db-93ad-4e5a7464fe39"
-        />
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-W661D2QCV3"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-W661D2QCV3');
-          `}
-        </Script>
-          <TransitionProvider>
-            <HeroPlayerTransitionOverlay />
-            <RouteSettleListener />
-            <FirebaseAuthProvider>
-                <NextUiProvider>
-                  <Navbarcomponent />
-                  <main style={{ minHeight: 'calc(100vh - 70px)' }}>
-                    {children}
-                  </main>
-                  <AuthModalWrapper />
-                </NextUiProvider>
-            </FirebaseAuthProvider>
-            <Toaster richColors={true} closeButton={true} theme="dark" />
-            <Search />
-            <FloatingButton />
-            <GoToTop />
-            <Footer />
-          </TransitionProvider>
-      </body>
+        <body className={`${inter.className} ${spaceGrotesk.variable}`}>
+          <Script
+            id="orchids-browser-logs"
+            src="https://slelguoygbfzlpylpxfs.supabase.co/storage/v1/object/public/scripts/orchids-browser-logs.js"
+            strategy="afterInteractive"
+            data-orchids-project-id="89afe45e-a68b-46db-93ad-4e5a7464fe39"
+          />
+          <Script
+            src="https://www.googletagmanager.com/gtag/js?id=G-W661D2QCV3"
+            strategy="afterInteractive"
+          />
+          <Script id="google-analytics" strategy="afterInteractive">
+            {`
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-W661D2QCV3');
+            `}
+          </Script>
+          <ClientInitializer>
+            <PartialRenderProvider>
+              <TransitionProvider>
+                <HeroPlayerTransitionOverlay />
+                <RouteSettleListener />
+                <FirebaseAuthProvider>
+                    <NextUiProvider>
+                      <Navbarcomponent />
+                      <main style={{ minHeight: 'calc(100vh - 70px)' }}>
+                        {children}
+                      </main>
+                      <AuthModalWrapper />
+                    </NextUiProvider>
+                </FirebaseAuthProvider>
+                <Toaster richColors={true} closeButton={true} theme="dark" />
+                <Search />
+                <FloatingButton />
+                <GoToTop />
+                <Footer />
+              </TransitionProvider>
+            </PartialRenderProvider>
+          </ClientInitializer>
+        </body>
     </html>
   )
 }

@@ -43,20 +43,17 @@
   background: #101013;
 }
 
-.poster {
+.posterWrapper {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 1;
+}
+
+.poster {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  opacity: 1;
-  transition: none;
-}
-
-.posterHidden {
-  opacity: 0;
 }
 
 .trailerLayer {
@@ -77,10 +74,12 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 125%; /* Increased scale to hide branding */
-  height: 125%; /* Increased scale to hide branding */
+  width: 125% !important;
+  height: 125% !important;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  border: none;
+  background: #000;
 }
 
 .fallbackEmbedLayer :global(iframe) {
@@ -113,7 +112,7 @@
 .brandingMaskTop,
 .brandingMaskBottom {
   position: absolute;
-  z-index: 3; /* Above trailer layer */
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -133,48 +132,57 @@
   background: linear-gradient(0deg, rgba(3, 3, 6, 0.85) 0%, rgba(3, 3, 6, 0) 100%);
 }
 
+.controlsOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
 .controlLeft,
 .controlRight {
   position: absolute;
   top: 10px;
-  z-index: 4;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
   border: 0;
   color: #ffffff;
-  background: rgba(10, 10, 12, 0.55);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(10, 10, 12, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  pointer-events: auto;
+  transition: all 0.2s ease;
 }
 
-.controlLeft {
-  left: 10px;
-}
-
-.controlRight {
-  right: 10px;
+.controlLeft:hover,
+.controlRight:hover {
+  background: rgba(10, 10, 12, 0.7);
+  transform: scale(1.1);
 }
 
 .controlLeft svg,
 .controlRight svg {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .progressTrack {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 5px;
-  background: rgba(255, 255, 255, 0.18);
-  z-index: 4;
+  bottom: 0px;
+  height: 4.5px;
+  background: rgba(255, 255, 255, 0.16);
+  z-index: 5;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .progressFill {
@@ -190,12 +198,17 @@
 .progressThumb {
   position: absolute;
   top: 50%;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 999px;
   background: #ffffff;
-  box-shadow: 0 0 0 2px rgba(8, 8, 12, 0.45);
-  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 0.15s ease;
+}
+
+.progressTrack:hover .progressThumb {
+  transform: translate(-50%, -50%) scale(1);
 }
 
 .epBadge {
@@ -256,6 +269,7 @@
   line-height: 1.28;
   display: -webkit-box;
   -webkit-line-clamp: 1;
+  line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
