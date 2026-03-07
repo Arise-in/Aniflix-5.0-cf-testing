@@ -11,20 +11,24 @@
  */
 
 import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getRouter } from '@/lib/clientRouter';
 import { cleanupExpiredCache, getCacheStats } from '@/lib/cacheManager';
 
 export default function ClientInitializer({ children }) {
+  const nextRouter = useRouter();
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     console.log('[AriseClientInit] Initializing client-side systems...');
 
-    // Initialize client router
+    // Initialize client router and inject Next.js router
     try {
       const router = getRouter();
-      console.log('[AriseClientInit] ✓ Client router initialized');
-      
+      router.setNextRouter(nextRouter);
+      console.log('[AriseClientInit] ✓ Client router initialized with Next.js support');
+
       // Log navigation events in development
       if (process.env.NODE_ENV === 'development') {
         router.on('route-change', (data) => {

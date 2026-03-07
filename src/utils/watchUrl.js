@@ -211,7 +211,14 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
 
   if (routeTarget) {
     if (type === "hindi") {
-      provider = normalizeServerName(routeTarget) || provider;
+      const resolvedProvider = normalizeServerName(routeTarget) || provider;
+      // If Hindi is requested but the target is an English server (like Belion/Zoro), 
+      // we must fallback to a proper Hindi server if possible, or null (to let the player decide).
+      if (resolvedProvider === "Zoro" || resolvedProvider === "AnimePahe") {
+        provider = "Filemoon"; // Default to Filemoon for Hindi if the target was invalid
+      } else {
+        provider = resolvedProvider;
+      }
     } else if (!episodeId) {
       episodeId = routeTarget;
     }

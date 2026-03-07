@@ -22,8 +22,16 @@ export class ClientRouter {
     this.previousRoute = null;
     this.isNavigating = false;
     this.navigationStack = [];
+    this.nextRouter = null; // Next.js router instance
 
     this.initializeListeners();
+  }
+
+  /**
+   * Inject Next.js router for full transitions
+   */
+  setNextRouter(router) {
+    this.nextRouter = router;
   }
 
   /**
@@ -87,14 +95,24 @@ export class ClientRouter {
       return; // Let external links handle normally
     }
 
-    // Only intercept if explicitly marked for shallow/client navigation
-    if (link.dataset.shallow !== 'true' && link.dataset.clientNavigation !== 'true') return;
+    // Shallow navigation is only for the SAME anime on the watch page
+    let isShallowTarget = false;
+    if (this.matchPath('/anime/watch/[...params]', href)) {
+      const currentParams = this.getParams('/anime/watch/[...params]');
+      const nextParams = this.getParams('/anime/watch/[...params]', this.parseURL(href).pathname);
+      if (currentParams.params && nextParams.params && currentParams.params[0] === nextParams.params[0]) {
+        isShallowTarget = true;
+      }
+    }
 
-    // Prevent default navigation
+    // Determine navigation mode
+    const isShallow = link.dataset.shallow === 'true' || (isShallowTarget && link.dataset.clientNavigation !== 'false');
+
+    // Prevent default navigation if we are handling it
     event.preventDefault();
 
-    // Navigate to the link
-    this.navigate(href);
+    // Navigate with the determined shallow mode
+    this.navigate(href, { shallow: isShallow });
   }
 
   /**
@@ -103,6 +121,15 @@ export class ClientRouter {
   async navigate(url, options = {}) {
     if (this.isNavigating) {
       console.warn('[Router] Navigation already in progress');
+      return;
+    }
+
+    const shallow = options.shallow ?? false; // Default to false for better safety
+
+    // If not shallow and we have a Next.js router, use it!
+    if (!shallow && this.nextRouter) {
+      console.log('[Router] Deep navigation via Next.js:', url);
+      this.nextRouter.push(url, { scroll: options.scroll ?? true });
       return;
     }
 
@@ -236,8 +263,14 @@ export class ClientRouter {
 
     patternSegments.forEach((segment, index) => {
       if (segment.startsWith('[') && segment.endsWith(']')) {
-        const paramName = segment.slice(1, -1).replace(/\.\.\./, '');
-        params[paramName] = pathSegments[index];
+        const isCatchAll = segment.includes('...');
+        const paramName = segment.replace(/[\[\]\.]/g, '');
+
+        if (isCatchAll) {
+          params[paramName] = pathSegments.slice(index);
+        } else {
+          params[paramName] = pathSegments[index];
+        }
       }
     });
 

@@ -19,7 +19,7 @@ import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
 
 
-const PlayerComponent = dynamic(() => import("@/components/videoplayer/PlayerComponent"), {
+const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/PlayerComponentWithCache"), {
   ssr: false,
   loading: () => (
     <div className="xl:w-[99%]" id="player-container">
@@ -88,18 +88,18 @@ async function getInfo(id) {
     if (cachedData) {
       return JSON.parse(cachedData);
     } else {
-        const data = await AnimeInfoAnilist(finalId);
-        const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
-        if (redis && data !== null && data) {
-          await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime);
-        }
-        return data;
+      const data = await AnimeInfoAnilist(finalId);
+      const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
+      if (redis && data !== null && data) {
+        await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime);
       }
-    } catch (error) {
-      console.error("Error fetching info: ", error);
-      return null;
+      return data;
     }
+  } catch (error) {
+    console.error("Error fetching info: ", error);
+    return null;
   }
+}
 
 /**
  * Build a synthetic AniList-shaped data object from raw ADATA.
@@ -164,54 +164,54 @@ async function getAniflixInfo(aid) {
   }
 }
 
-  export async function generateMetadata({ params, searchParams }) {
-    const route = parseWatchRoute({
-      watchSegments: params?.watchid,
-      searchParams,
-    });
-    const rawId = route?.animeId;
-    const epnum = route?.episodeNumber || 1;
+export async function generateMetadata({ params, searchParams }) {
+  const route = parseWatchRoute({
+    watchSegments: params?.watchid,
+    searchParams,
+  });
+  const rawId = route?.animeId;
+  const epnum = route?.episodeNumber || 1;
 
-    const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
-    if (isAniflixOnly) {
-      const aid = parseInt(rawId.slice(1), 10);
-      const af = await getAniflixInfo(aid);
-      const title = `Episode ${epnum} - ${af?.name || 'Anime'}`;
-      return {
-        title,
-        description: af?.synopsis?.slice(0, 180) || '',
-        openGraph: { title, images: [af?.poster?.[0]], description: af?.synopsis },
-        twitter: { card: "summary", title, description: af?.synopsis?.slice(0, 180) },
-      };
-    }
-
-    const data = await getInfo(rawId);
-    const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
-  
+  const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
+  if (isAniflixOnly) {
+    const aid = parseInt(rawId.slice(1), 10);
+    const af = await getAniflixInfo(aid);
+    const title = `Episode ${epnum} - ${af?.name || 'Anime'}`;
     return {
+      title,
+      description: af?.synopsis?.slice(0, 180) || '',
+      openGraph: { title, images: [af?.poster?.[0]], description: af?.synopsis },
+      twitter: { card: "summary", title, description: af?.synopsis?.slice(0, 180) },
+    };
+  }
+
+  const data = await getInfo(rawId);
+  const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
+
+  return {
+    title: title,
+    description: data?.description?.slice(0, 180),
+    openGraph: {
       title: title,
-      description: data?.description?.slice(0,180),
-      openGraph: {
-        title: title,
-        images: [data?.coverImage?.extraLarge],
-        description: data?.description,
-      },
-      twitter: {
-        card: "summary",
-        title: title,
-        description: data?.description?.slice(0,180),
-      },
-    }
+      images: [data?.coverImage?.extraLarge],
+      description: data?.description,
+    },
+    twitter: {
+      card: "summary",
+      title: title,
+      description: data?.description?.slice(0, 180),
+    },
   }
+}
 
-  export async function generateViewport({ params, searchParams }) {
-    return {
-      themeColor: '#000000',
-      width: 'device-width',
-      initialScale: 1,
-      maximumScale: 1,
-    }
+export async function generateViewport({ params, searchParams }) {
+  return {
+    themeColor: '#000000',
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
   }
+}
 
 async function AnimeWatch({ params, searchParams }) {
   const reqHeaders = headers();
@@ -229,63 +229,63 @@ async function AnimeWatch({ params, searchParams }) {
   // Detect aniflix-only route: e.g. "a16"
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
 
-    if (isAniflixOnly) {
-      const aid = parseInt(rawId.slice(1), 10);
-      const af = await getAniflixInfo(aid);
-      const data = buildSyntheticData(af);
+  if (isAniflixOnly) {
+    const aid = parseInt(rawId.slice(1), 10);
+    const af = await getAniflixInfo(aid);
+    const data = buildSyntheticData(af);
 
-      return (
-        <>
-          <TransitionClearSignal />
-          <Navbarcomponent />
-          <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
-            {/* ── Left: Player + info ── */}
-            <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
-                <PlayerComponent
-                  id={rawId}
-                  epId={epId}
-                  provider={provider}
-                  epNum={epNum}
-                  data={data}
-                  episodeData={null} // aniflix-only doesn't use anizip
-                  subdub={subdub}
-                  session={session}
-                  savedep={null}
-                />
-              <div className="lg:px-0 mt-0">
-                <WatchInfoSection
-                  data={data}
-                  epNum={epNum}
-                  epId={epId}
-                  session={session}
-                  animeId={rawId}
-                  provider={provider}
-                  initialEpTitle={null}
-                  initialEpDesc={null}
-                />
-              </div>
+    return (
+      <>
+        <TransitionClearSignal />
+        <Navbarcomponent />
+        <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+          {/* ── Left: Player + info ── */}
+          <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+            <PlayerComponentWithCache
+              id={rawId}
+              epId={epId}
+              provider={provider}
+              epNum={epNum}
+              data={data}
+              episodeData={null} // aniflix-only doesn't use anizip
+              subdub={subdub}
+              session={session}
+              savedep={null}
+            />
+            <div className="lg:px-0 mt-0">
+              <WatchInfoSection
+                data={data}
+                epNum={epNum}
+                epId={epId}
+                session={session}
+                animeId={rawId}
+                provider={provider}
+                initialEpTitle={null}
+                initialEpDesc={null}
+              />
             </div>
+          </div>
 
-            {/* ── Right: Episode list + Related/Similar ── */}
-            <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0">
-              {/* Desktop sidebar */}
-              <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full xl:overflow-y-scroll xl:overflow-x-hidden scrollbar-hide gap-4">
-                <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-                <div className="px-1">
-                  <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-                  <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
-                </div>
-              </div>
-              {/* Mobile: show below player */}
-              <div className="lg:hidden px-2 mt-2 space-y-4">
+          {/* ── Right: Episode list + Related/Similar ── */}
+          <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0">
+            {/* Desktop sidebar */}
+            <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full xl:overflow-y-scroll xl:overflow-x-hidden scrollbar-hide gap-4">
+              <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+              <div className="px-1">
                 <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
                 <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
               </div>
             </div>
+            {/* Mobile: show below player */}
+            <div className="lg:hidden px-2 mt-2 space-y-4">
+              <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+              <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+            </div>
           </div>
-        </>
-      );
-    }
+        </div>
+      </>
+    );
+  }
 
   // Standard AniList flow
   const id = rawId;
@@ -302,50 +302,50 @@ async function AnimeWatch({ params, searchParams }) {
 
   const savedep = null;
 
-    return (
-      <>
-          <TransitionClearSignal />
-          <Navbarcomponent />
-          <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
-              {/* ── Left: Player + info + comments ── */}
-                <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
-                    <PlayerComponent id={id} epId={epId} provider={provider} epNum={epNum} data={data} episodeData={anizipEpisodes} subdub={subdub} session={session} savedep={savedep}/>
-                  {data?.status === 'RELEASING' &&
-                    <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />
-                }
+  return (
+    <>
+      <TransitionClearSignal />
+      <Navbarcomponent />
+      <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+        {/* ── Left: Player + info + comments ── */}
+        <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+          <PlayerComponentWithCache id={id} epId={epId} provider={provider} epNum={epNum} data={data} episodeData={anizipEpisodes} subdub={subdub} session={session} savedep={savedep} />
+          {data?.status === 'RELEASING' &&
+            <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />
+          }
 
-                  <div className="lg:px-0 mt-0">
-                    <WatchInfoSection
-                      data={data}
-                      epNum={epNum}
-                      epId={epId}
-                      session={session}
-                      animeId={id}
-                      provider={provider}
-                      initialEpTitle={initialEpTitle}
-                      initialEpDesc={initialEpDesc}
-                    />
-                  </div>
-              </div>
-
-              {/* ── Right: Episodes (desktop) + Seasons + Recommendations ── */}
-                <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
-                  {/* Desktop sidebar */}
-                    <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
-                      <DesktopEpisodeList id={id} data={data} provider={provider} epNum={epNum} />
-                      <div className="mt-6"><SeasonsSection data={data} currentId={id} /></div>
-                      <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations"/>
-                  </div>
-                  {/* Mobile: show below the player/info section */}
-                  <div className="lg:hidden px-2 mt-2 space-y-4">
-                    <SeasonsSection data={data} currentId={id} />
-                    {data?.recommendations?.nodes?.length > 0 && (
-                      <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations"/>
-                    )}
-                  </div>
-                </div>
+          <div className="lg:px-0 mt-0">
+            <WatchInfoSection
+              data={data}
+              epNum={epNum}
+              epId={epId}
+              session={session}
+              animeId={id}
+              provider={provider}
+              initialEpTitle={initialEpTitle}
+              initialEpDesc={initialEpDesc}
+            />
           </div>
-      </>
+        </div>
+
+        {/* ── Right: Episodes (desktop) + Seasons + Recommendations ── */}
+        <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
+          {/* Desktop sidebar */}
+          <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
+            <DesktopEpisodeList id={id} data={data} provider={provider} epNum={epNum} />
+            <div className="mt-6"><SeasonsSection data={data} currentId={id} /></div>
+            <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
+          </div>
+          {/* Mobile: show below the player/info section */}
+          <div className="lg:hidden px-2 mt-2 space-y-4">
+            <SeasonsSection data={data} currentId={id} />
+            {data?.recommendations?.nodes?.length > 0 && (
+              <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

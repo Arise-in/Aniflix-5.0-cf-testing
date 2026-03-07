@@ -27,6 +27,7 @@ import {
   prefetchAdjacentEpisodes,
 } from '@/lib/partialRender';
 import { getRouter, useClientRouter } from '@/lib/clientRouter';
+import { parseWatchRoute } from '@/utils/watchUrl';
 import PlayerComponent from './PlayerComponent';
 
 /**
@@ -176,22 +177,23 @@ export function PlayerComponentWithCache({
   const [currentEpNum, setCurrentEpNum] = React.useState(propEpNum);
   const [currentProvider, setCurrentProvider] = React.useState(propProvider);
   const [currentSubdub, setCurrentSubdub] = React.useState(propSubdub);
+  const [currentEpId, setCurrentEpId] = React.useState(propEpId);
 
   useEffect(() => {
     if (!currentRoute) return;
 
-    // Check if the route is for the same anime
-    const params = clientRouter.getParams('/anime/watch/[id]', currentRoute.pathname);
-    if (params.id !== String(id)) return;
+    // Use common parser for both client and server
+    const parsed = parseWatchRoute({
+      watchSegments: clientRouter.getParams('/anime/watch/[[...watchid]]', currentRoute.pathname).watchid,
+      searchParams: currentRoute.search
+    });
 
-    // Update internal state from URL params
-    const ep = currentRoute.search.ep || propEpNum;
-    const server = currentRoute.search.server || propProvider;
-    const type = currentRoute.search.type || propSubdub;
+    if (parsed.animeId !== String(id)) return;
 
-    setCurrentEpNum(ep);
-    setCurrentProvider(server);
-    setCurrentSubdub(type);
+    setCurrentEpNum(parsed.episodeNumber || propEpNum);
+    setCurrentProvider(parsed.provider || propProvider);
+    setCurrentSubdub(parsed.type || propSubdub);
+    setCurrentEpId(parsed.episodeId || propEpId);
   }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
 
   /**
@@ -236,7 +238,7 @@ export function PlayerComponentWithCache({
   return (
     <PlayerComponent
       id={id}
-      epId={propEpId}
+      epId={currentEpId}
       provider={currentProvider}
       epNum={currentEpNum}
       subdub={currentSubdub}

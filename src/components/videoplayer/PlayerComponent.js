@@ -139,7 +139,7 @@ function getBufferedAnimePahe(animeId, epNum) {
     return _animePaheBuffer[key] || null;
 }
 
-function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, onEpisodeChange }) {
     const { userProfile } = useAuth();
     const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
     const router = useRouter();
@@ -342,10 +342,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 subtype: currentSubdub || 'sub',
                 createdAt: new Date().toISOString()
             };
-            
+
             // 1. Update Arise-specific history (always)
             updateEp(historyData, username);
-            
+
             // 2. Update Vidstack-compatible progress for local guest toast
             UpdateVideoProgress(String(id), historyData);
         }
@@ -415,7 +415,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     setCurrentSubdub('hindi');
                     setIsPlayerReady(true);
                     setLoading(false);
-                    
+
                     const srvAlias = autoServer.alias || autoServer.name;
                     useNowPlaying.setState({
                         nowPlaying: {
@@ -562,6 +562,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         const buffered = getBufferedEmbed(id, epNum, firstAvailableHindi);
                         autoSwitchedRef.current = `${id}:${epNum}:${hindiServer.name}`;
                         setSelectedServer(hindiServer);
+                        if (onEpisodeChange) {
+                            onEpisodeChange(epNum);
+                        }
 
                         if (buffered) {
                             const hindiAlias = hindiServer.alias || hindiServer.name;
@@ -1097,13 +1100,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         </div>
                                         <div className="text-center space-y-2">
                                             <p className="text-white font-medium text-lg animate-pulse">
-                                              {playerMode === 'aniflix'
-                                                      ? `Loading Hindi Dub...`
-                                                      : playerMode === 'animepahe'
-                                                          ? 'Loading Beru...'
-                                                          : cloudioMode
-                                                              ? `Loading Cloudio HLS...`
-                                                              : 'Initializing Player...'}
+                                                {playerMode === 'aniflix'
+                                                    ? `Loading Hindi Dub...`
+                                                    : playerMode === 'animepahe'
+                                                        ? 'Loading Beru...'
+                                                        : cloudioMode
+                                                            ? `Loading Cloudio HLS...`
+                                                            : 'Initializing Player...'}
                                             </p>
                                             {groupedEp?.currentep?.title && (
                                                 <p className="text-white/60 text-sm max-w-[300px] truncate">

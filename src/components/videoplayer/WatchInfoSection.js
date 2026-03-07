@@ -46,7 +46,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
             <p className="text-[12px] text-white/40 mt-0.5">{animeTitle}</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
 
@@ -70,14 +70,14 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.15)", border: "1px solid rgba(168,85,247,0.3)" }}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                           </div>
                           <div>
                             <p className="text-[13px] font-semibold text-white leading-tight">{d.resolution}p</p>
                             <p className="text-[11px] text-white/40">{d.fansub} · {d.filesize}</p>
                           </div>
                         </div>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                       </a>
                     ))}
                   </div>
@@ -99,14 +99,14 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(234,179,8,0.12)", border: "1px solid rgba(234,179,8,0.3)" }}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-yellow-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-yellow-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                           </div>
                           <div>
                             <p className="text-[13px] font-semibold text-white leading-tight">{d.resolution}p · Eng Dub</p>
                             <p className="text-[11px] text-white/40">{d.fansub} · {d.filesize}</p>
                           </div>
                         </div>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                       </a>
                     ))}
                   </div>
@@ -128,14 +128,14 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(168,85,247,0.35)" }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
                   </div>
                   <div>
                     <p className="text-[13px] font-semibold text-purple-300 leading-tight">Download Hindi Dub</p>
                     <p className="text-[11px] text-white/40">Opens byse.sx search</p>
                   </div>
                 </div>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
               </a>
             </div>
           )}
@@ -153,14 +153,14 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)" }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-white/70"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-white/70"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                   </div>
                   <div>
                     <p className="text-[13px] font-semibold text-white leading-tight">Download Episode</p>
                     <p className="text-[11px] text-white/40">Best available quality</p>
                   </div>
                 </div>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
               </a>
             </div>
           )}
@@ -577,13 +577,13 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const currentEpNum = isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
   const currentEpId = isRouteForCurrentAnime && watchEpId ? watchEpId : epId;
 
-    const visibleServers = prefetchDone
-      ? servers.filter(s =>
-          s.type === 'zoro' ||
-          s.type === 'animepahe' ||
-          serverAvailability[s.name] === true
-        )
-      : servers.filter(s => s.type !== 'aniflix');
+  const visibleServers = prefetchDone
+    ? servers.filter(s =>
+      s.type === 'zoro' ||
+      s.type === 'animepahe' ||
+      serverAvailability[s.name] === true
+    )
+    : servers.filter(s => s.type !== 'aniflix');
 
   // Only show Hindi option when at least one aniflix server passed availability check
   const hindiAvailable = prefetchDone
@@ -596,6 +596,25 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     : activeDubLang === "english"
       ? "english"
       : "sub";
+
+  const [currentEpTitle, setCurrentEpTitle] = useState(initialEpTitle);
+  const [currentEpDesc, setCurrentEpDesc] = useState(initialEpDesc);
+
+  useEffect(() => {
+    if (!isRouteForCurrentAnime || !data?.id) return;
+
+    // When episode changes, update local metadata
+    // We can try to finding it in the anizip data if available
+    const findMeta = () => {
+      const episodes = Array.isArray(data?.episodes) ? data.episodes : (Array.isArray(episodeList) ? episodeList : []);
+      const ep = episodes.find(e => Number(e.number) === Number(currentEpNum));
+      if (ep) {
+        setCurrentEpTitle(ep.title?.en || ep.title?.['x-jat'] || ep.title || `Episode ${currentEpNum}`);
+        setCurrentEpDesc(ep.overview || ep.description || ep.summary || null);
+      }
+    };
+    findMeta();
+  }, [currentEpNum, isRouteForCurrentAnime, data, episodeList]);
 
   const activeServerName =
     selectedServer?.type === "animepahe"
@@ -829,11 +848,11 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
   if (!data) return null;
 
-  // Use fetched Zoro episode list (from PlayerEpisodeList) for real episode title/description
-  const currentEpisode = episodeList?.find(e => String(e.number) === String(currentEpNum));
-  // Prefer server-fetched AniZip data (available immediately), fall back to client-fetched
-  const epTitle = currentEpisode?.title || initialEpTitle || null;
-  const epDescription = currentEpisode?.description || initialEpDesc || null;
+  // Use states for metadata to allow shallow updates
+  const validEpList = Array.isArray(data?.episodes) ? data.episodes : (Array.isArray(episodeList) ? episodeList : []);
+  const currentEpisode = validEpList.find(e => String(e.number) === String(currentEpNum));
+  const epTitle = (currentEpTitle || `Episode ${currentEpNum}`).trim();
+  const epDescription = currentEpDesc || null;
 
   const title = data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || data?.title?.native;
   const startDate = formatDate(data?.startDate);
@@ -925,12 +944,12 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               </span>
             </button>
             {showDubDropdown && (
-                <DubDropdown
-                  activeLanguage={activeLanguage}
-                  onSelect={handleDubSelect}
-                  onClose={() => setShowDubDropdown(false)}
-                  hindiAvailable={hindiAvailable}
-                />
+              <DubDropdown
+                activeLanguage={activeLanguage}
+                onSelect={handleDubSelect}
+                onClose={() => setShowDubDropdown(false)}
+                hindiAvailable={hindiAvailable}
+              />
             )}
           </div>
           <ServerDropdown servers={visibleServers} activeServer={activeServerName} onSelect={handleServerSelect} />
@@ -946,15 +965,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           >
             <FlagIcon />
           </a>
-            {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
-              <button
-                onClick={() => setShowDownloadModal(true)}
-                title="Download episode"
-                className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-              >
-                <DownloadIcon />
-              </button>
-            )}
+          {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
+            <button
+              onClick={() => setShowDownloadModal(true)}
+              title="Download episode"
+              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+            >
+              <DownloadIcon />
+            </button>
+          )}
         </div>
 
         {/* ── Mobile action row ── */}
@@ -1040,15 +1059,15 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             >
               <FlagIcon />
             </a>
-              {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
-                <button
-                  onClick={() => setShowDownloadModal(true)}
-                  title="Download episode"
-                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
-                >
-                  <DownloadIcon />
-                </button>
-              )}
+            {(nowPlayingDownload || nowPlaying?.isAnimePahe || nowPlaying?.isAniflix) && (
+              <button
+                onClick={() => setShowDownloadModal(true)}
+                title="Download episode"
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+              >
+                <DownloadIcon />
+              </button>
+            )}
           </div>
         </div>
       </div>{/* end top action area */}

@@ -10,6 +10,7 @@ import EpGridView from "../Episodelists/EpGridView";
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import Skeleton from "react-loading-skeleton";
 import { useSubtype, useServerConfig, useWatchRoute } from '@/lib/store';
+import { useClientRouter } from '@/lib/clientRouter';
 import { useStore } from 'zustand';
 import { getAniflixDataClient, findAniflixMatchByAnilistId, findAniflixMatchByName } from '@/utils/aniflixFetcher';
 import { toast } from 'sonner';
@@ -41,9 +42,9 @@ import { buildWatchUrl } from '@/utils/watchUrl';
 // UI server definitions
 const UI_SERVERS = [
   { name: 'Filemoon', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00' },
-  { name: 'Cloudio',  type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff' },
+  { name: 'Cloudio', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff' },
   { name: 'RpmShare', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#22c55e' },
-  { name: 'Zoro',     type: 'zoro',    language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#ff0000' },
+  { name: 'Zoro', type: 'zoro', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#ff0000' },
 ];
 
 // Language modes
@@ -57,6 +58,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const watchAnimeId = useWatchRoute((state) => state.animeId);
   const watchEpNum = useWatchRoute((state) => state.epNum);
   const setWatchRoute = useWatchRoute((state) => state.setRoute);
+  const { navigate } = useClientRouter();
   const router = useRouter();
 
   const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(id);
@@ -322,7 +324,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     if (typeof window !== 'undefined') {
       const currentUrl = `${window.location.pathname}${window.location.search}`;
       if (currentUrl !== targetUrl) {
-        window.history.pushState({ watch: true }, '', targetUrl);
+        navigate(targetUrl, { shallow: true });
       }
     }
   }, [activeUIServer, id, langMode, setWatchRoute]);
@@ -344,7 +346,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
       if (currentUrl === targetUrl) return;
       if (typeof window !== 'undefined') {
-        window.history.replaceState({ watch: true }, '', targetUrl);
+        navigate(targetUrl, { shallow: true });
       }
       setWatchRoute({
         animeId: id,
@@ -466,148 +468,148 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
               <Skeleton className="bg-[#18181b] flex w-full h-[50px] rounded-lg" />
             ) : (
               <>
-                  <div className={styles.episodetitle}>
-                    <div className={styles.epleft}>
-                      <h3 className={styles.epheading}>Episodes</h3>
-                      <Tooltip content="Refresh Episodes">
-                        <button className={styles.refresh} onClick={refreshEpisodes}>
-                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={`w-[22px] h-[22px] ${refreshloading ? "animate-spin" : ""}`}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-                          </svg>
-                        </button>
-                      </Tooltip>
-                    </div>
-                    <div className={styles.epright}>
-                      {currentEpisodes?.length > itemsPerPage && (
-                        <Select
-                          label=""
-                          aria-label="Episode Range"
-                          placeholder="Episodes"
-                          labelPlacement="outside"
-                          selectedKeys={[currentPage.toString()]}
-                          disallowEmptySelection={true}
-                          classNames={{
-                            base: "!m-0 !p-0",
-                            mainWrapper: "p-0 m-0 h-[34px]",
-                            trigger: "m-0 !min-h-[30px] w-[120px] pr-0",
-                            listbox: "m-0 p-0",
-                          }}
-                          radius="sm"
-                          onChange={(e) => setCurrentPage(parseInt(e.target.value))}
-                        >
-                          {Array.from({ length: Math.ceil(currentEpisodes?.length / itemsPerPage) }, (_, i) => i + 1).map((page) => {
-                            const startIdx = (page - 1) * itemsPerPage + 1;
-                            const endIdx = Math.min(page * itemsPerPage, currentEpisodes?.length);
-                            return (
-                              <SelectItem key={page} value={page}>
-                                {`${startIdx}-${endIdx}`}
-                              </SelectItem>
-                            );
-                          })}
-                        </Select>
-                      )}
-                      {/* Sort / reverse */}
-                      <span onClick={reversetoggle} className="cursor-pointer text-white/50 hover:text-white transition-colors">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-                        </svg>
-                      </span>
-                      {/* Grid view */}
-                      <span className={`cursor-pointer transition-colors ${eplisttype === 1 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(1)}>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
-                        </svg>
-                      </span>
-                      {/* Card view */}
-                      <span className={`cursor-pointer transition-colors ${eplisttype === 2 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(2)}>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 6.878V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 18 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 0 0 4.5 9v.878m13.5-3A2.25 2.25 0 0 1 19.5 9v.878m0 0a2.246 2.246 0 0 0-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0 1 21 12v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6c0-.98.626-1.813 1.5-2.122" />
-                        </svg>
-                      </span>
-                      {/* Number list view */}
-                      <span className={`cursor-pointer transition-colors ${eplisttype === 3 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(3)}>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
-                        </svg>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Search bar */}
-                  <div className={styles.searchBar}>
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
-                    </svg>
-                    <input
-                      type="text"
-                      placeholder="Search Episode"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className={styles.searchInput}
-                    />
-                    {searchQuery && (
-                      <button onClick={() => setSearchQuery('')} className="text-white/40 hover:text-white/80 transition-colors flex-shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                <div className={styles.episodetitle}>
+                  <div className={styles.epleft}>
+                    <h3 className={styles.epheading}>Episodes</h3>
+                    <Tooltip content="Refresh Episodes">
+                      <button className={styles.refresh} onClick={refreshEpisodes}>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={`w-[22px] h-[22px] ${refreshloading ? "animate-spin" : ""}`}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
                         </svg>
                       </button>
-                    )}
+                    </Tooltip>
                   </div>
+                  <div className={styles.epright}>
+                    {currentEpisodes?.length > itemsPerPage && (
+                      <Select
+                        label=""
+                        aria-label="Episode Range"
+                        placeholder="Episodes"
+                        labelPlacement="outside"
+                        selectedKeys={[currentPage.toString()]}
+                        disallowEmptySelection={true}
+                        classNames={{
+                          base: "!m-0 !p-0",
+                          mainWrapper: "p-0 m-0 h-[34px]",
+                          trigger: "m-0 !min-h-[30px] w-[120px] pr-0",
+                          listbox: "m-0 p-0",
+                        }}
+                        radius="sm"
+                        onChange={(e) => setCurrentPage(parseInt(e.target.value))}
+                      >
+                        {Array.from({ length: Math.ceil(currentEpisodes?.length / itemsPerPage) }, (_, i) => i + 1).map((page) => {
+                          const startIdx = (page - 1) * itemsPerPage + 1;
+                          const endIdx = Math.min(page * itemsPerPage, currentEpisodes?.length);
+                          return (
+                            <SelectItem key={page} value={page}>
+                              {`${startIdx}-${endIdx}`}
+                            </SelectItem>
+                          );
+                        })}
+                      </Select>
+                    )}
+                    {/* Sort / reverse */}
+                    <span onClick={reversetoggle} className="cursor-pointer text-white/50 hover:text-white transition-colors">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+                      </svg>
+                    </span>
+                    {/* Grid view */}
+                    <span className={`cursor-pointer transition-colors ${eplisttype === 1 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(1)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+                      </svg>
+                    </span>
+                    {/* Card view */}
+                    <span className={`cursor-pointer transition-colors ${eplisttype === 2 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(2)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 6.878V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 18 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 0 0 4.5 9v.878m13.5-3A2.25 2.25 0 0 1 19.5 9v.878m0 0a2.246 2.246 0 0 0-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0 1 21 12v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6c0-.98.626-1.813 1.5-2.122" />
+                      </svg>
+                    </span>
+                    {/* Number list view */}
+                    <span className={`cursor-pointer transition-colors ${eplisttype === 3 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(3)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
 
-                  {/* Views */}
-                  {(() => {
-                    const listSubtype = langMode === LANG_SUB ? 'sub' : 'dub';
-                    const displayEp = searchQuery.trim()
-                      ? (currentEpisodes || []).filter(ep =>
-                          ep.number?.toString().includes(searchQuery.trim()) ||
-                          ep.title?.toLowerCase().includes(searchQuery.trim().toLowerCase())
-                        )
-                      : filteredEp;
-                    return (
-                      <>
-                        {eplisttype === 1 && (
-                          <div className="mt-3">
-                            <EpGridView
-                              data={data}
-                              epdata={displayEp}
-                              defaultProvider={defaultProvider}
-                              subtype={listSubtype}
-                              epnum={activeEpisodeNumber}
-                              onEpisodeSelect={handleEpisodeSelect}
-                              autoScroll={false}
-                            />
-                          </div>
-                        )}
-                        {eplisttype === 2 && (
-                          <div className="mt-3">
-                            <EpImgContent
-                              data={data}
-                              epdata={displayEp}
-                              defaultProvider={defaultProvider}
-                              subtype={listSubtype}
-                              epnum={activeEpisodeNumber}
-                              compact={true}
-                              onEpisodeSelect={handleEpisodeSelect}
-                              autoScroll={false}
-                            />
-                          </div>
-                        )}
-                        {eplisttype === 3 && (
-                          <div className={styles.epnumlist}>
-                            <EpNumList
-                              data={data}
-                              epdata={displayEp}
-                              defaultProvider={defaultProvider}
-                              subtype={listSubtype}
-                              epnum={activeEpisodeNumber}
-                              onEpisodeSelect={handleEpisodeSelect}
-                              autoScroll={false}
-                            />
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
+                {/* Search bar */}
+                <div className={styles.searchBar}>
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search Episode"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className={styles.searchInput}
+                  />
+                  {searchQuery && (
+                    <button onClick={() => setSearchQuery('')} className="text-white/40 hover:text-white/80 transition-colors flex-shrink-0">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+
+                {/* Views */}
+                {(() => {
+                  const listSubtype = langMode === LANG_SUB ? 'sub' : 'dub';
+                  const displayEp = searchQuery.trim()
+                    ? (currentEpisodes || []).filter(ep =>
+                      ep.number?.toString().includes(searchQuery.trim()) ||
+                      ep.title?.toLowerCase().includes(searchQuery.trim().toLowerCase())
+                    )
+                    : filteredEp;
+                  return (
+                    <>
+                      {eplisttype === 1 && (
+                        <div className="mt-3">
+                          <EpGridView
+                            data={data}
+                            epdata={displayEp}
+                            defaultProvider={defaultProvider}
+                            subtype={listSubtype}
+                            epnum={activeEpisodeNumber}
+                            onEpisodeSelect={handleEpisodeSelect}
+                            autoScroll={false}
+                          />
+                        </div>
+                      )}
+                      {eplisttype === 2 && (
+                        <div className="mt-3">
+                          <EpImgContent
+                            data={data}
+                            epdata={displayEp}
+                            defaultProvider={defaultProvider}
+                            subtype={listSubtype}
+                            epnum={activeEpisodeNumber}
+                            compact={true}
+                            onEpisodeSelect={handleEpisodeSelect}
+                            autoScroll={false}
+                          />
+                        </div>
+                      )}
+                      {eplisttype === 3 && (
+                        <div className={styles.epnumlist}>
+                          <EpNumList
+                            data={data}
+                            epdata={displayEp}
+                            defaultProvider={defaultProvider}
+                            subtype={listSubtype}
+                            epnum={activeEpisodeNumber}
+                            onEpisodeSelect={handleEpisodeSelect}
+                            autoScroll={false}
+                          />
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </>
             )}
           </>
