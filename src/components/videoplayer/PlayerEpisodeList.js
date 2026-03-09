@@ -414,6 +414,8 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     if (isAniflixOnly) return;
 
     if (watchRouteType === 'hindi' && langMode !== LANG_DUB_HI) return;
+    if (watchRouteType === 'dub' && langMode !== LANG_DUB_EN) return;
+    if (watchRouteType === 'sub' && langMode !== LANG_SUB) return;
 
     const currentEp = currentEpisodes?.find((e) => e.number === activeEpisodeNumber);
     if (!providerChanged && currentEp) {
