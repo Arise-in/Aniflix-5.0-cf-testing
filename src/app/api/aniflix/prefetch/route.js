@@ -19,7 +19,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { findAniflixMatchByTitles, getAniflixDataById } from '@/utils/aniflixFetcher';
+import { findAniflixMatchByTitles, findAniflixMatchByAnilistId, getAniflixDataById } from '@/utils/aniflixFetcher';
 import { getAniflixEpisodeEmbed } from '@/utils/aniflixFetcher';
 import { ANIFLIX_SERVER_CONFIGS } from '@/utils/serverConfig';
 
@@ -27,32 +27,67 @@ export const runtime = 'edge';
 
 const PRIORITY_ORDER = ['Cloudio', 'Filemoon', 'RpmShare'];
 
+function normalizeTitleText(title) {
+  return String(title || '')
+    .replace(/^["']+|["']+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildTitleVariants(titles) {
+  const out = new Set();
+  for (const raw of titles || []) {
+    const base = normalizeTitleText(raw);
+    if (!base) continue;
+    out.add(base);
+
+    // Common long-title separators where the left segment is the ADATA name.
+    const colonSplit = base.split(':')[0]?.trim();
+    const dashSplit = base.split(' - ')[0]?.trim();
+    const quoteSplit = base.split('"')[0]?.trim();
+
+    if (colonSplit && colonSplit.length >= 4) out.add(colonSplit);
+    if (dashSplit && dashSplit.length >= 4) out.add(dashSplit);
+    if (quoteSplit && quoteSplit.length >= 4) out.add(quoteSplit);
+  }
+  return [...out];
+}
+
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
   const aidParam = searchParams.get('aid');
+  const anilistIdParam = searchParams.get('anilistId');
   const epNum = parseInt(searchParams.get('ep') || '1', 10);
 
-  if (!titlesParam.length && !aidParam) {
-    return NextResponse.json({ error: 'Missing titles[] or aid' }, { status: 400 });
+  if (!titlesParam.length && !aidParam && !anilistIdParam) {
+    return NextResponse.json({ error: 'Missing titles[] or aid or anilistId' }, { status: 400 });
   }
 
-  console.log(`[/api/aniflix/prefetch] titles=${titlesParam.join(',')} aid=${aidParam} ep=${epNum}`);
+  const titleVariants = buildTitleVariants(titlesParam);
+  console.log(`[/api/aniflix/prefetch] titles=${titleVariants.join(',')} aid=${aidParam} anilistId=${anilistIdParam} ep=${epNum}`);
 
-  // Step 1: Find the aniflix match — by aid (direct) or by titles (fuzzy)
+  // Step 1: Find the aniflix match — by aid (direct), then anilistId (exact), then titles (fuzzy)
   let match = null;
   try {
     if (aidParam && !isNaN(aidParam)) {
       match = await getAniflixDataById(parseInt(aidParam, 10));
+    } else if (anilistIdParam && !isNaN(anilistIdParam)) {
+      match = await findAniflixMatchByAnilistId(String(parseInt(anilistIdParam, 10)));
     } else {
-      match = await findAniflixMatchByTitles(titlesParam);
+      match = await findAniflixMatchByTitles(titleVariants);
+    }
+
+    // Safety fallback if exact lookup misses due to ADATA drift
+    if (!match && titleVariants.length > 0) {
+      match = await findAniflixMatchByTitles(titleVariants);
     }
   } catch (e) {
     console.error('[prefetch] match failed:', e.message);
   }
 
   if (!match) {
-    console.log(`[/api/aniflix/prefetch] No aniflix match found for titles: ${titlesParam.join(', ')}`);
+    console.log(`[/api/aniflix/prefetch] No aniflix match found for anilistId=${anilistIdParam} titles: ${titleVariants.join(', ')}`);
     return NextResponse.json({
       match: null,
       results: {},

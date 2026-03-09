@@ -573,22 +573,25 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const watchAnimeId = useWatchRoute((s) => s.animeId);
   const watchEpNum = useWatchRoute((s) => s.epNum);
   const watchEpId = useWatchRoute((s) => s.epId);
+  const watchRouteType = useWatchRoute((s) => s.type);
+  const setWatchRoute = useWatchRoute((s) => s.setRoute);
   const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(animeId);
   const currentEpNum = isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
   const currentEpId = isRouteForCurrentAnime && watchEpId ? watchEpId : epId;
 
-  const visibleServers = prefetchDone
-    ? servers.filter(s =>
-      s.type === 'zoro' ||
-      s.type === 'animepahe' ||
-      serverAvailability[s.name] === true
-    )
-    : servers.filter(s => s.type !== 'aniflix');
+  const visibleServers = servers.filter(s => {
+    if (s.type === 'zoro' || s.type === 'animepahe') return true;
+    if (s.type === 'aniflix') {
+      // Show Aniflix servers if prefetch confirmed them, OR if we are still prefetching
+      // (to avoid the UI flickering or hiding them too aggressively)
+      if (!prefetchDone) return true;
+      return serverAvailability[s.name] === true;
+    }
+    return false;
+  });
 
-  // Only show Hindi option when at least one aniflix server passed availability check
-  const hindiAvailable = prefetchDone
-    ? visibleServers.some(s => s.type === 'aniflix')
-    : false;
+  // Show Hindi option if any aniflix server is visible
+  const hindiAvailable = visibleServers.some(s => s.type === 'aniflix');
 
   const isHindiSelected = selectedServer?.type === "aniflix" && hindiAvailable;
   const activeLanguage = isHindiSelected
@@ -596,6 +599,21 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     : activeDubLang === "english"
       ? "english"
       : "sub";
+
+  useEffect(() => {
+    if (!isRouteForCurrentAnime) return;
+    if (selectedServer?.type === 'aniflix' || watchRouteType === 'hindi') {
+      setActiveDubLang('hindi');
+      return;
+    }
+    if (watchRouteType === 'dub') {
+      setActiveDubLang('english');
+      return;
+    }
+    if (watchRouteType === 'sub') {
+      setActiveDubLang('sub');
+    }
+  }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
 
   const [currentEpTitle, setCurrentEpTitle] = useState(initialEpTitle);
   const [currentEpDesc, setCurrentEpDesc] = useState(initialEpDesc);
@@ -778,9 +796,48 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   }, [coverImage]);
 
   const handleServerSelect = useCallback((server) => {
-    if (server.type === "zoro") setSelectedServer(null);
-    else setSelectedServer({ name: server.name, type: server.type });
-  }, [setSelectedServer]);
+    if (!server?.type) return;
+
+    if (server.type === "zoro") {
+      const nextType = activeDubLang === "english" ? "dub" : "sub";
+      setSelectedServer(null);
+      setDubLanguage(activeDubLang === "english" ? "english" : "sub");
+      setWatchRoute({
+        animeId,
+        epNum: String(currentEpNum || 1),
+        epId: currentEpId || null,
+        type: nextType,
+        server: null,
+      });
+      return;
+    }
+
+    if (server.type === "animepahe") {
+      const nextType = activeDubLang === "english" ? "dub" : "sub";
+      setSelectedServer({ name: server.name, type: server.type });
+      setDubLanguage(activeDubLang === "english" ? "english" : "sub");
+      setWatchRoute({
+        animeId,
+        epNum: String(currentEpNum || 1),
+        epId: currentEpId || null,
+        type: nextType,
+        server: server.name,
+      });
+      return;
+    }
+
+    // Aniflix server forces Hindi mode.
+    setActiveDubLang("hindi");
+    setSelectedServer({ name: server.name, type: server.type });
+    setDubLanguage("hindi");
+    setWatchRoute({
+      animeId,
+      epNum: String(currentEpNum || 1),
+      epId: null,
+      type: "hindi",
+      server: server.name,
+    });
+  }, [activeDubLang, animeId, currentEpId, currentEpNum, setDubLanguage, setSelectedServer, setWatchRoute]);
 
   // Handle language selection from the Dub picker
   const handleDubSelect = useCallback((lang) => {
@@ -793,13 +850,30 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       if (hindiServer) {
         setSelectedServer({ name: hindiServer.name, type: "aniflix" });
         setDubLanguage("hindi");
+        setWatchRoute({
+          animeId,
+          epNum: String(currentEpNum || 1),
+          epId: null,
+          type: "hindi",
+          server: hindiServer.name,
+        });
       }
     } else {
-      // English dub or sub → Zoro
-      setSelectedServer(null);
+      const keepAnimePahe = selectedServer?.type === "animepahe";
+      const nextType = lang === "english" ? "dub" : "sub";
+      if (!keepAnimePahe) {
+        setSelectedServer(null);
+      }
       setDubLanguage(lang); // 'english' or 'sub'
+      setWatchRoute({
+        animeId,
+        epNum: String(currentEpNum || 1),
+        epId: currentEpId || null,
+        type: nextType,
+        server: keepAnimePahe ? selectedServer?.name || "AnimePahe" : null,
+      });
     }
-  }, [hindiAvailable, visibleServers, setSelectedServer, setDubLanguage]);
+  }, [animeId, currentEpId, currentEpNum, hindiAvailable, selectedServer, visibleServers, setDubLanguage, setSelectedServer, setWatchRoute]);
 
   // Single left-click: cycle Hindi → English → Sub → Hindi …
   // Skip Hindi entirely if no aniflix server is available

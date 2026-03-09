@@ -27,7 +27,7 @@ import {
   prefetchAdjacentEpisodes,
 } from '@/lib/partialRender';
 import { getRouter, useClientRouter } from '@/lib/clientRouter';
-import { parseWatchRoute } from '@/utils/watchUrl';
+import { buildWatchUrl, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import PlayerComponent from './PlayerComponent';
 
 /**
@@ -104,6 +104,9 @@ export function PlayerComponentWithCache({
               params.set('aid', id.slice(1));
             } else {
               titles.forEach(t => params.append('titles[]', t));
+              if (!isNaN(Number(id))) {
+                params.set('anilistId', String(id));
+              }
             }
             params.set('ep', String(ep));
             return fetch(`/api/aniflix/prefetch?${params.toString()}`).catch(() => { });
@@ -152,25 +155,6 @@ export function PlayerComponentWithCache({
   }, [id, propEpNum]);
 
   /**
-   * Handle episode change with partial rendering
-   */
-  const handleEpisodeChange = useCallback((newEpNum) => {
-    if (!clientRouter) return;
-
-    // Build new URL with shallow routing
-    const params = new URLSearchParams();
-    params.set('ep', String(newEpNum));
-
-    if (propProvider) params.set('server', propProvider);
-    if (propSubdub) params.set('type', propSubdub);
-
-    const newUrl = `/anime/watch/${id}?${params.toString()}`;
-
-    // Use shallow routing to update URL without full page reload
-    clientRouter?.navigate(newUrl, { shallow: true });
-  }, [id, propProvider, propSubdub, clientRouter]);
-
-  /**
    * Sync state with client-side route changes
    */
   const { route: currentRoute } = useClientRouter();
@@ -195,6 +179,34 @@ export function PlayerComponentWithCache({
     setCurrentSubdub(parsed.type || propSubdub);
     setCurrentEpId(parsed.episodeId || propEpId);
   }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
+
+  /**
+   * Handle episode change with partial rendering
+   */
+  const handleEpisodeChange = useCallback((newEpNum) => {
+    if (!clientRouter) return;
+    const watchType = normalizeWatchType(currentSubdub || propSubdub || 'sub');
+    const providerForRoute =
+      watchType === 'hindi'
+        ? (currentProvider || propProvider || 'Filemoon')
+        : null;
+
+    const newUrl = buildWatchUrl({
+      animeId: id,
+      episodeNumber: newEpNum,
+      type: watchType,
+      server: providerForRoute,
+      episodeId: watchType === 'hindi' ? null : (currentEpId || null),
+    });
+
+    if (typeof window !== 'undefined') {
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl === newUrl) return;
+    }
+
+    // Use shallow routing to update URL without full page reload.
+    clientRouter?.navigate(newUrl, { shallow: true });
+  }, [id, currentEpId, currentProvider, currentSubdub, propProvider, propSubdub, clientRouter]);
 
   /**
    * Load enhanced episode data with cache awareness
