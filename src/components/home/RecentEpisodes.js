@@ -204,6 +204,45 @@ function parseEpisode(item) {
   return ep;
 }
 
+function extractYouTubeId(value) {
+  if (!value) return null;
+
+  if (typeof value === 'string') {
+    const raw = value.trim();
+    if (!raw) return null;
+    try {
+      const url = new URL(raw);
+      if (url.hostname.includes('youtu.be')) {
+        return url.pathname.replace('/', '') || null;
+      }
+      const vParam = url.searchParams.get('v');
+      if (vParam) return vParam;
+      if (url.pathname.startsWith('/embed/')) {
+        return url.pathname.split('/')[2] || null;
+      }
+      return null;
+    } catch {
+      return raw;
+    }
+  }
+
+  if (typeof value === 'object') {
+    const site = value.site || value.platform || '';
+    if (site && String(site).toLowerCase() !== 'youtube') return null;
+    if (value.id) return String(value.id);
+    if (value.url) return extractYouTubeId(value.url);
+  }
+
+  return null;
+}
+
+function formatEpisodeDuration(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = typeof value === 'string' ? Number.parseFloat(value) : Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return `${Math.round(parsed)}m`;
+}
+
 function TrailerPreview({ trailerId, poster, title, isActive }) {
   const mountRef = useRef(null);
   const playerRef = useRef(null);
@@ -775,17 +814,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         type: watchType,
         server: watchType === 'hindi' ? 'filemoon' : null,
       });
-      const trailer = item?.trailer || item?.anilistExtra?.trailer || null;
-      const trailerId = trailer?.site?.toLowerCase() === 'youtube' ? trailer.id : null;
-      const youtubeThumb = trailerId ? `https://i.ytimg.com/vi/${trailerId}/hqdefault.jpg` : null;
-      const displayPoster =
-        item?.anizipEpisodeImage ||
-        item?.trailerThumbnail ||
-        youtubeThumb ||
-        item?.bannerImage ||
-        item?.poster ||
-        item?.coverImage ||
-        '/default-banner.svg';
+      const trailerCandidate =
+        item?.episodeTrailer || item?.anizipEpisodeTrailer || item?.trailer || item?.anilistExtra?.trailer || null;
+      const trailerId = extractYouTubeId(trailerCandidate);
+      const bannerFallback = item?.bannerImage || item?.anilistExtra?.bannerImage || null;
+      const displayPoster = item?.anizipEpisodeImage || bannerFallback || '/default-banner.svg';
+      const episodeTitle = item?.anizipEpisodeTitle ? String(item.anizipEpisodeTitle) : '';
+      const durationLabel = formatEpisodeDuration(item?.anizipEpisodeDuration);
 
       return {
         ...item,
@@ -802,6 +837,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           item?.title?.romaji ||
           item?.name ||
           'Untitled',
+        episodeTitle,
         avatar:
           item?.characterAvatar ||
           item?.anilistExtra?.characters?.nodes?.[0]?.image?.large ||
@@ -809,6 +845,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           item?.poster ||
           '/default-avatar.svg',
         poster: displayPoster,
+        durationLabel,
         tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
       };
     });
@@ -820,7 +857,8 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
     // Find items that didn't get Anizip data from the server limits
     const missingAnizip = items.filter(
-      (item) => !item.anizipEpisodeTitle && (item.anilistId || item.id)
+      (item) =>
+        (!item.anizipEpisodeTitle || !item.anizipEpisodeImage) && (item.anilistId || item.id)
     );
 
     if (missingAnizip.length === 0) return;
@@ -832,7 +870,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         try {
           const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${idToFetch}`);
           const json = await res.json();
-          const epNumber = Number(item.episodeString?.split(' ')?.[1]) || Number(item.episode) || 0;
+          const epNumber =
+            Number(item.currentEpisode) ||
+            Number(item.episodes?.sub) ||
+            Number(item.episodes?.dub) ||
+            Number(item.episodeString?.split(' ')?.[1]) ||
+            Number(item.episode) ||
+            0;
 
           if (json.episodes && json.episodes[epNumber]) {
             const epData = json.episodes[epNumber];
@@ -954,9 +998,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                 />
 
                 <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
-                {item.anizipEpisodeDuration && (
-                  <span className={styles.durationBadge}>{item.anizipEpisodeDuration}m</span>
-                )}
+                {item.durationLabel && <span className={styles.durationBadge}>{item.durationLabel}</span>}
               </div>
 
               <div className={styles.metaRow}>
@@ -965,9 +1007,10 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                 </span>
 
                 <div className={styles.infoCol}>
-                  <p className={styles.episodeLine}>
-                    {item.currentEpisode} {item?.anizipEpisodeTitle ? ` ${item.anizipEpisodeTitle}` : ''}
-                  </p>
+                  <p className={styles.episodeLine}>EP {item.currentEpisode}</p>
+                  {item.episodeTitle ? (
+                    <p className={styles.episodeTitleLine}>{item.episodeTitle}</p>
+                  ) : null}
                   <p className={styles.titleLine}>{item.displayTitle}</p>
                   <p className={styles.timeLine}>{item.type ? `${item.type} | ` : ''}{item.relativeTime}</p>
                 </div>
