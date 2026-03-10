@@ -1,0 +1,126 @@
+import { NextResponse } from 'next/server';
+import { getAniflixData } from '@/utils/aniflixFetcher';
+
+export const runtime = 'edge';
+
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 40;
+
+function toList(value) {
+  if (Array.isArray(value)) return value.filter(Boolean).map((item) => String(item).trim());
+  if (!value) return [];
+  return String(value)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function toNumber(value) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+function firstOrNull(value) {
+  if (Array.isArray(value)) return value[0] || null;
+  return value || null;
+}
+
+function producerMatch(record, filterProducer) {
+  const producers = toList(record?.producers).map((producer) => producer.toLowerCase());
+  if (!filterProducer) return producers.includes('aniflix');
+  const needle = filterProducer.toLowerCase();
+  return producers.some((producer) => producer.includes(needle));
+}
+
+function releaseTimestamp(record) {
+  const dateCandidates = [record?.release_date, record?.releaseDate, record?.aired, record?.year];
+  for (const candidate of dateCandidates) {
+    if (!candidate) continue;
+    const parsed = Date.parse(String(candidate));
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return Number(record?.aid || 0);
+}
+
+function mapRecord(record) {
+  return {
+    aid: record?.aid ?? null,
+    name: record?.name || 'Untitled',
+    jname: record?.jname || '',
+    poster: firstOrNull(record?.poster),
+    banner: firstOrNull(record?.banner),
+    trailer: firstOrNull(record?.trailer),
+    genre: toList(record?.genre),
+    producers: toList(record?.producers),
+    type: record?.type || '',
+    status: record?.status || '',
+    total_episodes: toNumber(record?.total_episodes) || 0,
+    synopsis: record?.synopsis || '',
+    imdb_rating: toNumber(record?.imdb_rating),
+    imdb_votes: toNumber(record?.imdb_votes),
+    studio: record?.studio || '',
+    anilist_id: record?.anilist_id || null,
+  };
+}
+
+/**
+ * GET /api/exclusives?limit=20&offset=0&filter=producers:Aniflix&sort=imdb_rating
+ */
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+  const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || `${DEFAULT_LIMIT}`, 10), 1), MAX_LIMIT);
+  const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
+  const filterRaw = searchParams.get('filter') || 'producers:Aniflix';
+  const sort = (searchParams.get('sort') || 'imdb_rating').toLowerCase();
+
+  let producerFilter = 'aniflix';
+  if (filterRaw.toLowerCase().startsWith('producers:')) {
+    producerFilter = filterRaw.slice('producers:'.length).trim() || 'aniflix';
+  }
+
+  try {
+    const data = await getAniflixData();
+    const exclusives = data.filter((record) => producerMatch(record, producerFilter));
+
+    exclusives.sort((a, b) => {
+      if (sort === 'release_date') {
+        return releaseTimestamp(b) - releaseTimestamp(a);
+      }
+
+      const scoreA = toNumber(a?.imdb_rating) ?? -1;
+      const scoreB = toNumber(b?.imdb_rating) ?? -1;
+      if (scoreA !== scoreB) return scoreB - scoreA;
+      return Number(b?.aid || 0) - Number(a?.aid || 0);
+    });
+
+    const page = exclusives.slice(offset, offset + limit).map(mapRecord);
+    const hasMore = offset + page.length < exclusives.length;
+
+    return NextResponse.json(
+      {
+        items: page,
+        total: exclusives.length,
+        offset,
+        limit,
+        hasMore,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=120, s-maxage=1800, stale-while-revalidate=3600',
+        },
+      }
+    );
+  } catch (error) {
+    console.error('[/api/exclusives]', error);
+    return NextResponse.json(
+      {
+        items: [],
+        total: 0,
+        offset,
+        limit,
+        hasMore: false,
+      },
+      { status: 500 }
+    );
+  }
+}

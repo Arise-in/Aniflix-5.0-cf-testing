@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import Image from 'next/image'
 import styles from '../../styles/AnimeDetailsTop.module.css'
 import { Modal, ModalContent, ModalHeader, ModalBody, Button, useDisclosure } from "@nextui-org/react";
@@ -47,6 +47,15 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
   }, [data, animetitle]);
 
   const isAnime = data?.type === 'ANIME' || true;
+  const isAniflixProducer = useMemo(() => {
+    const producers = data?._aniflixData?.producers || aniflixMatch?.producers || [];
+    return producers.some((p) => String(p).toLowerCase().includes('aniflix'));
+  }, [aniflixMatch, data]);
+  const isHindiDubbed = useMemo(() => {
+    if (data?._aniflixData) return true;
+    if (aniflixMatch) return true;
+    return false;
+  }, [aniflixMatch, data]);
 
   function Handlelist() {
     setOpenlist(!openlist);
@@ -111,6 +120,11 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
           {data?.coverImage?.extraLarge && (
             <Image src={data.coverImage.extraLarge} alt='Image' width={200} height={200} className={styles.detailsimage} />
           )}
+          {isAniflixProducer && (
+            <span className={styles.aniflixMark} aria-label="Aniflix Exclusive">
+              <Image src="/branding/aniflix.svg" alt="Aniflix" width={120} height={28} className={styles.aniflixImg} />
+            </span>
+          )}
         </div>
         <div className={styles.detailstitle}>
           <h1 className={`${styles.title} text-[1.7rem] font-[500]`}>
@@ -120,10 +134,15 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
             {animetitle === 'romaji' ? data?.title?.english : data?.title?.romaji}
           </h4>
           <p className={styles.scores}>
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-[17px] h-[17px] mr-[2px]">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-            </svg>
-            {data?.averageScore ? data.averageScore / 10 : 'N/A'} | <span className={`${data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}`}> {data?.status}</span>
+            {isHindiDubbed && <span className={styles.hindiInline}>Hindi Dubbed</span>}
+            <span className={styles.scoreGroup}>
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-[17px] h-[17px]">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+              </svg>
+              <span>{data?.averageScore ? data.averageScore / 10 : 'N/A'}</span>
+              <span className={styles.scoreDivider}>|</span>
+              <span className={`${data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}`}>{data?.status}</span>
+            </span>
           </p>
             <div className='flex flex-wrap gap-2 items-center'>
               {isAnime ? (

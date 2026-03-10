@@ -61,6 +61,52 @@ function buildSyntheticData(af) {
   };
 }
 
+function mergeAniflixIntoAnilist(anilist, af) {
+  if (!anilist) return buildSyntheticData(af);
+  const merged = { ...anilist };
+  merged._isAniflixOnly = true;
+  merged._aniflixData = af;
+
+  if (af?.name || af?.jname) {
+    merged.title = {
+      ...merged.title,
+      ...(af?.name ? { romaji: af.name, english: af.name } : {}),
+      ...(af?.jname ? { native: af.jname } : {}),
+    };
+  }
+
+  if (af?.synopsis) merged.description = af.synopsis;
+
+  const poster = Array.isArray(af?.poster) ? af.poster[0] : null;
+  if (poster) {
+    merged.coverImage = {
+      ...merged.coverImage,
+      extraLarge: poster,
+      large: poster,
+    };
+  }
+
+  const banner = Array.isArray(af?.banner) ? af.banner[0] : null;
+  if (banner) merged.bannerImage = banner;
+
+  if (af?.studio) {
+    const studioName = String(af.studio).split(',').map((s) => s.trim()).filter(Boolean)[0];
+    if (studioName) {
+      merged.studios = { ...(merged.studios || {}), nodes: [{ name: studioName }] };
+    }
+  }
+
+  if (af?.producers) {
+    merged.producers = af.producers;
+  }
+
+  if (af?.characters) {
+    merged.characters = af.characters;
+  }
+
+  return merged;
+}
+
 function DetailsContainer({ data, aniflixData, id, session }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
@@ -68,6 +114,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
 
   // When aniflixData is provided (aniflix-only route), build synthetic AniList-shape
   const displayData = useMemo(() => {
+    if (aniflixData && data) return mergeAniflixIntoAnilist(data, aniflixData);
     if (aniflixData) return buildSyntheticData(aniflixData);
     return data;
   }, [data, aniflixData]);
@@ -104,7 +151,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
       )}
 
       {/* ── AniList: Recommendations ────────────────────────────────────────── */}
-      {!isAniflixOnly && displayData?.recommendations?.nodes?.length > 0 && (
+      {displayData?.recommendations?.nodes?.length > 0 && (
         <div className="recommendationglobal">
           <Animecards data={displayData.recommendations.nodes} cardid={"Recommendations"} />
         </div>

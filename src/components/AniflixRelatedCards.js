@@ -5,8 +5,7 @@ import Link from 'next/link';
 
 /**
  * Renders a titled list of aniflix anime cards (related or similar).
- * Each card links to /anime/info/a{aid} for aniflix-only entries,
- * or /anime/info/{anilist_id} for entries that have an AniList ID.
+ * Each card links to /anime/info/a{aid} (always use Aniflix aid routing).
  *
  * Props:
  *  aid        – current anime's aid (to fetch from /api/aniflix/related)
@@ -48,9 +47,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
 
       <div className="flex flex-col gap-2">
         {items.map((item) => {
-          const href = item.anilist_id
-            ? `/anime/info/${item.anilist_id}`
-            : `/anime/info/a${item.aid}`;
+          const href = `/anime/info/a${item.aid}`;
 
           return (
             <Link key={item.aid} href={href}>
@@ -101,7 +98,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
                   </div>
 
                   {/* Hindi badge */}
-                  {!item.anilist_id && (
+                  {(
                     <div className="ml-auto shrink-0">
                       <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 uppercase tracking-wide">
                         HIN

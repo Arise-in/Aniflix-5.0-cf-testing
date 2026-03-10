@@ -33,7 +33,7 @@ async function resolveAnilistIdBySlug(slug) {
       const cachedId = Number(cached);
       if (cachedId > 0) return cachedId;
     }
-  } catch {}
+  } catch { }
 
   const baseUrl = getRandomServer()?.url;
   if (!baseUrl) return null;
@@ -45,7 +45,7 @@ async function resolveAnilistIdBySlug(slug) {
   if (anilistId && redis) {
     try {
       await redis.set(cacheKey, String(anilistId), 'EX', 60 * 60 * 24 * 7);
-    } catch {}
+    } catch { }
   }
 
   return anilistId;
@@ -60,7 +60,7 @@ async function getAnizipEpisodes(anilistId) {
       const cached = await redis.get(cacheKey);
       if (cached) return JSON.parse(cached);
     }
-  } catch {}
+  } catch { }
 
   const url = `https://api.ani.zip/mappings?anilist_id=${anilistId}`;
   const json = await fetchJsonWithTimeout(url, { next: { revalidate: 60 * 60 * 24 } }, 7000);
@@ -69,7 +69,7 @@ async function getAnizipEpisodes(anilistId) {
   if (redis && episodes.length > 0) {
     try {
       await redis.set(cacheKey, JSON.stringify(episodes), 'EX', 60 * 60 * 24);
-    } catch {}
+    } catch { }
   }
 
   return episodes;
@@ -82,8 +82,11 @@ function buildAnizipImageIndex(episodes = []) {
     const num = Number(ep?.number ?? ep?.episode);
     if (!Number.isFinite(num) || num <= 0) continue;
     const img = ep?.img || ep?.image || null;
-    if (img && !index.has(num)) {
-      index.set(num, img);
+    const title = ep?.title?.en || ep?.title?.ro || ep?.title?.ja || null;
+    const runtime = ep?.runtime || null;
+
+    if (!index.has(num)) {
+      index.set(num, { img, title, runtime });
     }
   }
 
@@ -149,8 +152,16 @@ export async function enrichRecentEpisodes(
     const epNumber = normalizeEpisodeNumber(episode);
 
     let anizipEpisodeImage = episode?.anizipEpisodeImage || null;
-    if (!anizipEpisodeImage && anilistId && epNumber && anizipIndexMap.has(anilistId)) {
-      anizipEpisodeImage = anizipIndexMap.get(anilistId)?.get(epNumber) || null;
+    let anizipEpisodeTitle = null;
+    let anizipEpisodeDuration = null;
+
+    if (anilistId && epNumber && anizipIndexMap.has(anilistId)) {
+      const anizipData = anizipIndexMap.get(anilistId)?.get(epNumber) || null;
+      if (anizipData) {
+        if (!anizipEpisodeImage) anizipEpisodeImage = anizipData.img || null;
+        anizipEpisodeTitle = anizipData.title || null;
+        anizipEpisodeDuration = anizipData.runtime || null;
+      }
     }
 
     return {
@@ -161,6 +172,8 @@ export async function enrichRecentEpisodes(
       trailer,
       trailerThumbnail: episode?.trailerThumbnail || getYoutubeThumbnailFromTrailer(trailer),
       anizipEpisodeImage,
+      anizipEpisodeTitle,
+      anizipEpisodeDuration,
       coverImageColor: episode?.coverImageColor || extra?.coverImage?.color || null,
       title: episode?.title || extra?.title || { romaji: episode?.name || '', english: episode?.name || '' },
     };

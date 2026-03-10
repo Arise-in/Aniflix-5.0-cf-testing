@@ -1,5 +1,5 @@
 import Episodesection from '@/components/Episodesection'
-import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
+import { AnimeInfoAnilist, AdvancedSearch } from '@/lib/Anilistfunctions'
 
 export const runtime = 'edge';
 
@@ -63,6 +63,16 @@ async function getInfo(id) {
   } 
 }
 
+async function resolveAnilistIdFromTitle(title) {
+  if (!title) return null;
+  try {
+    const res = await AdvancedSearch(title);
+    return res?.media?.[0]?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }) {
   const rawId = params.infoid[0];
   const isAniflixOnly = rawId.startsWith('a') && !isNaN(rawId.slice(1));
@@ -114,10 +124,20 @@ async function AnimeDetails({ params }) {
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const aniflixData = await getAniflixDataById(aid);
+    let anilistData = null;
+    const anilistId = aniflixData?.anilist_id;
+    if (anilistId) {
+      anilistData = await getInfo(anilistId);
+    } else if (aniflixData?.name) {
+      const resolvedId = await resolveAnilistIdFromTitle(aniflixData.name);
+      if (resolvedId) {
+        anilistData = await getInfo(resolvedId);
+      }
+    }
     return (
       <div className="">
         <Navbarcomponent />
-        <DetailsContainer data={null} aniflixData={aniflixData} id={rawId} session={session} />
+        <DetailsContainer data={anilistData} aniflixData={aniflixData} id={rawId} session={session} />
       </div>
     );
   }

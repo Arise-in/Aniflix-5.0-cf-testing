@@ -624,14 +624,16 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
       )}
 
       {trailerId && isActive && fallbackMode && (
-        <button
-          type="button"
-          className={styles.openYoutubeButton}
-          onClick={openYoutubeTrailer}
-          aria-label="Open trailer on YouTube"
-        >
-          Open on YouTube
-        </button>
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 z-40 backdrop-blur-sm">
+          <button
+            type="button"
+            className={styles.openYoutubeButton}
+            onClick={openYoutubeTrailer}
+            aria-label="Open trailer on YouTube"
+          >
+            Open on YouTube
+          </button>
+        </div>
       )}
     </div>
   );
@@ -812,6 +814,53 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     });
   }, [items, animetitle, hindiSet]);
 
+  // Client-side fetch for missing Anizip titles/images
+  useEffect(() => {
+    if (!preparedItems || preparedItems.length === 0) return;
+
+    // Find items that didn't get Anizip data from the server limits
+    const missingAnizip = items.filter(
+      (item) => !item.anizipEpisodeTitle && (item.anilistId || item.id)
+    );
+
+    if (missingAnizip.length === 0) return;
+
+    // Use a small delay to avoid blocking main thread render immediately
+    const timer = setTimeout(() => {
+      Promise.all(missingAnizip.map(async (item) => {
+        const idToFetch = item.anilistId || item.id;
+        try {
+          const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${idToFetch}`);
+          const json = await res.json();
+          const epNumber = Number(item.episodeString?.split(' ')?.[1]) || Number(item.episode) || 0;
+
+          if (json.episodes && json.episodes[epNumber]) {
+            const epData = json.episodes[epNumber];
+            const anizipImages = epData.image || epData.img || null;
+            const titleEn = epData.title?.en || epData.title?.['x-jat'] || null;
+            const duration = epData.runtime || null;
+
+            setItems((prevItems) => prevItems.map((prev) => {
+              if (prev.id === item.id) {
+                return {
+                  ...prev,
+                  anizipEpisodeImage: anizipImages || prev.anizipEpisodeImage,
+                  anizipEpisodeTitle: titleEn || prev.anizipEpisodeTitle,
+                  anizipEpisodeDuration: duration || prev.anizipEpisodeDuration,
+                };
+              }
+              return prev;
+            }));
+          }
+        } catch (err) {
+          // ignore fetching errors for single items
+        }
+      }));
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [items.length]); // only run when items array length changes (meaning new page loaded)
+
   const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     holdTimerRef.current = setTimeout(() => {
@@ -831,8 +880,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     longPressedIdRef.current = null;
   };
 
-  const startHoverPreview = (previewId) => {
+  const startHoverPreview = (previewId, hasTrailer) => {
+    if (longPressedIdRef.current) return;
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+
+    // Only set active preview if it actually has a trailer to show
+    if (!hasTrailer) return;
+
     hoverTimerRef.current = setTimeout(() => {
       setActivePreviewId(previewId);
     }, 240);
@@ -847,6 +901,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   };
 
   const handleTileClick = (e, previewId) => {
+    // If we click on the progress bar or mute button, don't navigate
+    if (e.target.closest(`.${styles.progressTrack}`) || e.target.closest(`.${styles.controlRight}`)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
     if (longPressedIdRef.current === previewId) {
       e.preventDefault();
       e.stopPropagation();
@@ -870,7 +931,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
             <Link
               href={item.watchUrl}
               className={styles.tile}
-              onMouseEnter={() => startHoverPreview(item.previewId)}
+              onMouseEnter={() => startHoverPreview(item.previewId, !!item.trailerId)}
               onMouseLeave={() => clearHoverPreview(item.previewId)}
               onTouchStart={() => startHoldPreview(item.previewId)}
               onTouchEnd={clearHold}
@@ -893,6 +954,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                 />
 
                 <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
+                {item.anizipEpisodeDuration && (
+                  <span className={styles.durationBadge}>{item.anizipEpisodeDuration}m</span>
+                )}
               </div>
 
               <div className={styles.metaRow}>
@@ -901,9 +965,11 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                 </span>
 
                 <div className={styles.infoCol}>
-                  <p className={styles.episodeLine}>Episode {item.currentEpisode}</p>
+                  <p className={styles.episodeLine}>
+                    {item.currentEpisode} {item?.anizipEpisodeTitle ? ` ${item.anizipEpisodeTitle}` : ''}
+                  </p>
                   <p className={styles.titleLine}>{item.displayTitle}</p>
-                  <p className={styles.timeLine}>{item.relativeTime}</p>
+                  <p className={styles.timeLine}>{item.type ? `${item.type} | ` : ''}{item.relativeTime}</p>
                 </div>
               </div>
             </Link>

@@ -35,8 +35,35 @@ function Search() {
             _aniflixOnly: true,
         }));
 
-        // Merge: AniList first, then aniflix-only (no duplicates — aniflix-only have anilist_id=null)
-        const combined = [...anilistItems, ...aniflixItems];
+        const normalizeTitle = (value) => String(value || '').toLowerCase().trim();
+        const aniflixByAnilistId = new Map();
+        const aniflixByTitle = new Map();
+        aniflixItems.forEach((item) => {
+            if (item.anilist_id) {
+                aniflixByAnilistId.set(String(item.anilist_id), item);
+            }
+            const nameKey = normalizeTitle(item.name);
+            const jnameKey = normalizeTitle(item.jname);
+            if (nameKey) aniflixByTitle.set(nameKey, item);
+            if (jnameKey) aniflixByTitle.set(jnameKey, item);
+        });
+
+        const matchedAids = new Set();
+        const mergedAnilist = anilistItems.map((item) => {
+            const idStr = String(item?.id || '');
+            const titleKey = normalizeTitle(item?.title?.english || item?.title?.romaji || item?.title?.native);
+            const match = aniflixByAnilistId.get(idStr) || (titleKey ? aniflixByTitle.get(titleKey) : null);
+            if (match?.aid) {
+                matchedAids.add(String(match.aid));
+                return { ...item, _aniflixAid: match.aid };
+            }
+            return item;
+        });
+
+        const aniflixOnlyItems = aniflixItems.filter((item) => !matchedAids.has(String(item.aid)));
+
+        // Merge: AniList first, then remaining aniflix-only items
+        const combined = [...mergedAnilist, ...aniflixOnlyItems];
         setData(combined.length > 0 ? combined : null);
         setNextPage(anilistRes?.pageInfo?.hasNextPage || false);
         setLoading(false);
@@ -128,9 +155,12 @@ function Search() {
                                                 {data?.length > 0
                                                     ? data?.map((item) => {
                                                         const isAniflixOnly = item._aniflixOnly === true;
-                                                        const href = isAniflixOnly
-                                                            ? `/anime/info/a${item.aid}`
-                                                            : `/anime/info/${item.id}`;
+                                                        const isAniflixMatch = Boolean(item._aniflixAid);
+                                                        const href = isAniflixMatch
+                                                            ? `/anime/info/a${item._aniflixAid}`
+                                                            : isAniflixOnly
+                                                                ? `/anime/info/a${item.aid}`
+                                                                : `/anime/info/${item.id}`;
                                                         const poster = isAniflixOnly
                                                             ? (item.poster || null)
                                                             : (item.image || item.coverImage?.large);
@@ -146,7 +176,11 @@ function Search() {
                                                         const format = isAniflixOnly ? item.type : (item.format || item.type || "Na");
                                                         const year = isAniflixOnly ? null : item?.startDate?.year;
                                                         const status = isAniflixOnly ? item.status : item.status;
-                                                        const itemKey = isAniflixOnly ? `aniflix-${item.aid}` : item.id;
+                                                        const itemKey = isAniflixMatch
+                                                            ? `aniflix-match-${item._aniflixAid}`
+                                                            : isAniflixOnly
+                                                                ? `aniflix-${item.aid}`
+                                                                : item.id;
 
                                                         return (
                                                             <Combobox.Option
@@ -175,7 +209,7 @@ function Search() {
                                                                     <div className="flex flex-col overflow-hidden">
                                                                         <p className="line-clamp-2 text-base flex items-center gap-2">
                                                                             {title}
-                                                                            {isAniflixOnly && (
+                                                                            {(isAniflixOnly || isAniflixMatch) && (
                                                                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">Hindi</span>
                                                                             )}
                                                                         </p>
@@ -234,3 +268,5 @@ function Search() {
 }
 
 export default Search;
+
+

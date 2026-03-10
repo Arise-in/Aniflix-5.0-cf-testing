@@ -3,6 +3,7 @@
 import React from 'react'
 import HomePersistence, { useHomeData } from './HomePersistence'
 import Herosection from '@/components/home/Herosection'
+import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import SocialPrompt from '@/components/SocialPrompt'
@@ -39,6 +40,7 @@ function HomeContent({ hindiIds, todayName }) {
         <>
             <SocialPrompt />
             <Herosection data={heroSorted} hindiIds={hindiIds} />
+            <AniflixExclusivesCarousel />
             <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-11 sm:gap-7 gap-5 mt-8'>
                 <div>
                     <ContinueWatching />

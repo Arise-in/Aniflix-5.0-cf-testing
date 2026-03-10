@@ -338,7 +338,10 @@ function Herosection({ data, hindiIds = [] }) {
 
                     </div>
                     {filteredData.length > 1 && (
-                        <div className={styles.slideIndicators}>
+                        <div
+                            className={styles.slideIndicators}
+                            style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
+                        >
                             {filteredData.map((_, index) => (
                                 <button
                                     key={index}

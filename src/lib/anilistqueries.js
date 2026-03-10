@@ -58,6 +58,7 @@ fragment MediaFragment on Media {
   status
   duration
   genres
+  source
   season
   format
   averageScore
@@ -1306,6 +1307,7 @@ fragment MediaFragment on Media {
   status
   duration
   genres
+  source
   season
   format
   averageScore
