@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
+import { Send, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useAccentColor } from '@/lib/store'
 import { toast } from 'sonner';
@@ -79,6 +80,8 @@ function FloatingButton() {
             { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
             { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },
             { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: () => { goSchedule(); toast.dismiss('quick-menu'); } },
+            { key: 'telegram', icon: <Send className="w-4 h-4 pointer-events-none" />, label: 'Telegram', action: () => { window.open('https://t.me/aniflix_official', '_blank'); toast.dismiss('quick-menu'); } },
+            { key: 'help', icon: <HelpCircle className="w-5 h-5 pointer-events-none" />, label: 'Feedback', action: () => { router.push('/contact'); toast.dismiss('quick-menu'); } },
             { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } },
         ];
 
@@ -110,25 +113,31 @@ function FloatingButton() {
     }, [user, userProfile, router, pathname, deferredPrompt]);
 
     const toggleQuickMenu = () => {
-        if (isQuickMenuOpen) {
+        const toastElement = document.getElementById('quick-menu-toast-content');
+
+        if (toastElement) {
             toast.dismiss('quick-menu');
             setIsQuickMenuOpen(false);
         } else {
             setIsQuickMenuOpen(true);
             toast.custom(
                 () => (
-                    <div className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
-                        <p className="text-[17px] font-semibold text-white">Quick Menu Features</p>
-                        <p className="text-[13px] text-white/65 mt-1 mb-4">These are all actions from your old floating menu.</p>
-                        <div className="mt-3 flex flex-wrap gap-2.5">
+                    <div id="quick-menu-toast-content" className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
+                        <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
+                        <p className="text-[13px] text-white/65 mt-1 mb-4">Quick access to everything you need.</p>
+                        <div className="mt-4 grid grid-cols-3 gap-2.5">
                             {floatingFeatures.map((item) => (
                                 <button
                                     key={item.key}
-                                    onClick={item.action}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium bg-white/10 hover:bg-white/20 active:bg-white/30 text-white/90 border border-white/10 transition-colors"
+                                    onClick={() => {
+                                        toast.dismiss('quick-menu');
+                                        setIsQuickMenuOpen(false);
+                                        item.action();
+                                    }}
+                                    className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors"
                                 >
                                     {item.icon}
-                                    {item.label}
+                                    <span className="leading-tight pointer-events-none">{item.label}</span>
                                 </button>
                             ))}
                         </div>
@@ -152,8 +161,8 @@ function FloatingButton() {
                     onClick={goHome}
                     className="flex flex-col items-center justify-center text-white/85"
                 >
-                    <HomeIcon className="w-[16px] h-[16px]" />
-                    <span className="text-[9px] mt-0.5">Home</span>
+                    <HomeIcon className="w-[16px] h-[16px] pointer-events-none" />
+                    <span className="text-[9px] mt-0.5 pointer-events-none">Home</span>
                 </button>
 
                 <button
@@ -161,8 +170,8 @@ function FloatingButton() {
                     onClick={goSchedule}
                     className="flex flex-col items-center justify-center text-white/75"
                 >
-                    <ScheduleIcon className="w-[16px] h-[16px]" />
-                    <span className="text-[9px] mt-0.5">Schedule</span>
+                    <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
+                    <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
                 </button>
 
                 <button
@@ -172,10 +181,10 @@ function FloatingButton() {
                     aria-label="Toggle quick features"
                 >
                     <span
-                        className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10"
+                        className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10 pointer-events-none"
                         style={{ backgroundColor: accentColor }}
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none">
                             <path d="M4 4h6v6h-6z" />
                             <path d="M14 4h6v6h-6z" />
                             <path d="M4 14h6v6h-6z" />
@@ -189,8 +198,8 @@ function FloatingButton() {
                     onClick={goMyList}
                     className="flex flex-col items-center justify-center text-white/75"
                 >
-                    <HeartIcon className="w-[16px] h-[16px]" />
-                    <span className="text-[9px] mt-0.5">My List</span>
+                    <HeartIcon className="w-[16px] h-[16px] pointer-events-none" />
+                    <span className="text-[9px] mt-0.5 pointer-events-none">My List</span>
                 </button>
 
                 <button
@@ -198,20 +207,20 @@ function FloatingButton() {
                     onClick={goYou}
                     className="flex flex-col items-center justify-center text-white/85"
                 >
-                    <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5">
+                    <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5 pointer-events-none">
                         <Image
                             src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
                             alt="User"
                             width={23}
                             height={23}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover pointer-events-none"
                             unoptimized
                         />
                     </div>
-                    <span className="text-[9px] mt-0.5">Profile</span>
+                    <span className="text-[9px] mt-0.5 pointer-events-none">Profile</span>
                 </button>
             </div>
-            <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10" />
+            <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10 pointer-events-none" />
         </div>
     );
 }
