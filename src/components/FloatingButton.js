@@ -1,5 +1,5 @@
 "use client"
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
@@ -8,26 +8,21 @@ import { useAccentColor } from '@/lib/store'
 import { toast } from 'sonner';
 
 function FloatingButton() {
-    const { user, userProfile } = useAuth();
+    const { user, userProfile, loading } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const accentColor = useAccentColor((state) => state.accentColor);
+    const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+    const [deferredPrompt, setDeferredPrompt] = useState(null);
 
-    const floatingFeatures = useMemo(() => {
-        const base = [
-            { key: 'search', icon: <CatalogIcon className="w-4 h-4" />, label: 'Search' },
-            { key: 'home', icon: <HomeIcon className="w-4 h-4" />, label: 'Home' },
-            { key: 'trending', icon: <TrendingIcon className="w-4 h-4" />, label: 'Trending' },
-            { key: 'popular', icon: <HeartIcon className="w-4 h-4" />, label: 'Popular' },
-            { key: 'movies', icon: <MovieIcon className="w-4 h-4" />, label: 'Movies' },
-            { key: 'schedule', icon: <ScheduleIcon className="w-4 h-4" />, label: 'Schedule' },
-            { key: 'settings', icon: <SettingsIcon className="w-4 h-4" />, label: 'Settings' },
-        ];
-        if (user) {
-            return [...base, { key: 'profile', icon: <ProfileIcon className="w-4 h-4" />, label: 'My Profile' }, { key: 'logout', icon: <LogoutIcon className="w-4 h-4" />, label: 'Log Out' }];
-        }
-        return [...base, { key: 'login', icon: <LoginIcon className="w-4 h-4" />, label: 'Sign In' }];
-    }, [user]);
+    React.useEffect(() => {
+        const handler = (e) => {
+            e.preventDefault();
+            setDeferredPrompt(e);
+        };
+        window.addEventListener('beforeinstallprompt', handler);
+        return () => window.removeEventListener('beforeinstallprompt', handler);
+    }, []);
 
     const scrollToSection = (id) => {
         if (pathname !== '/') return false;
@@ -51,44 +46,102 @@ function FloatingButton() {
         if (!scrollToSection('schedule')) router.push('/#schedule');
     };
 
-    const openQuickMenuToast = () => {
-        toast.custom(
-            () => (
-                <div className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl">
-                    <p className="text-[15px] font-semibold text-white">Quick Menu Features</p>
-                    <p className="text-[12px] text-white/65 mt-1">These are all actions from your old floating menu.</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {floatingFeatures.map((item) => (
-                            <span
-                                key={item.key}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/8 text-white/88 border border-white/10"
-                            >
-                                {item.icon}
-                                {item.label}
-                            </span>
-                        ))}
-                    </div>
-                </div>
-            ),
-            { duration: 5000 }
-        );
-    };
-
     const goMyList = () => {
+        if (loading) return;
         if (user) {
-            router.push('/profile?tab=watchlist');
+            const profileId = userProfile?.username || user.uid;
+            router.push(`/profile/${profileId}?tab=watching`);
+            // Add slight delay to allow page render before scrolling to tabs
+            setTimeout(() => {
+                const tabList = document.querySelector('.flex.gap-1.mb-4.border-b');
+                if (tabList) tabList.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 500);
             return;
         }
         router.push('/auth/login');
     };
 
     const goYou = () => {
+        if (loading) return;
         if (user) {
             const profileId = userProfile?.username || user.uid;
             router.push(`/profile/${profileId}`);
             return;
         }
         router.push('/auth/login');
+    };
+
+    const floatingFeatures = useMemo(() => {
+        const base = [
+            { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
+            { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: () => { goHome(); toast.dismiss('quick-menu'); } },
+            { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); toast.dismiss('quick-menu'); } },
+            { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
+            { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },
+            { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: () => { goSchedule(); toast.dismiss('quick-menu'); } },
+            { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } },
+        ];
+
+        if (deferredPrompt) {
+            base.push({
+                key: 'download',
+                icon: (
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                ),
+                label: 'Get App',
+                action: async () => {
+                    toast.dismiss('quick-menu');
+                    deferredPrompt.prompt();
+                    const { outcome } = await deferredPrompt.userChoice;
+                    if (outcome === 'accepted') setDeferredPrompt(null);
+                }
+            });
+        }
+
+        if (user) {
+            return [...base,
+            { key: 'profile', icon: <ProfileIcon className="w-5 h-5" />, label: 'My Profile', action: () => { goYou(); toast.dismiss('quick-menu'); } },
+            { key: 'logout', icon: <LogoutIcon className="w-5 h-5" />, label: 'Log Out', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } }
+            ];
+        }
+        return [...base, { key: 'login', icon: <LoginIcon className="w-5 h-5" />, label: 'Sign In', action: () => { router.push('/auth/login'); toast.dismiss('quick-menu'); } }];
+    }, [user, userProfile, router, pathname, deferredPrompt]);
+
+    const toggleQuickMenu = () => {
+        if (isQuickMenuOpen) {
+            toast.dismiss('quick-menu');
+            setIsQuickMenuOpen(false);
+        } else {
+            setIsQuickMenuOpen(true);
+            toast.custom(
+                () => (
+                    <div className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
+                        <p className="text-[17px] font-semibold text-white">Quick Menu Features</p>
+                        <p className="text-[13px] text-white/65 mt-1 mb-4">These are all actions from your old floating menu.</p>
+                        <div className="mt-3 flex flex-wrap gap-2.5">
+                            {floatingFeatures.map((item) => (
+                                <button
+                                    key={item.key}
+                                    onClick={item.action}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium bg-white/10 hover:bg-white/20 active:bg-white/30 text-white/90 border border-white/10 transition-colors"
+                                >
+                                    {item.icon}
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                ),
+                {
+                    id: 'quick-menu',
+                    duration: 5000,
+                    onDismiss: () => setIsQuickMenuOpen(false),
+                    onAutoClose: () => setIsQuickMenuOpen(false)
+                }
+            );
+        }
     };
 
     return (
@@ -114,9 +167,9 @@ function FloatingButton() {
 
                 <button
                     type="button"
-                    onClick={openQuickMenuToast}
+                    onClick={toggleQuickMenu}
                     className="relative flex items-center justify-center"
-                    aria-label="Open quick features"
+                    aria-label="Toggle quick features"
                 >
                     <span
                         className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10"
@@ -145,17 +198,17 @@ function FloatingButton() {
                     onClick={goYou}
                     className="flex flex-col items-center justify-center text-white/85"
                 >
-                    <div className="w-[18px] h-[18px] rounded-full overflow-hidden border border-white/20 bg-white/5">
-                        <Image 
-                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"} 
-                            alt="User" 
-                            width={18} 
-                            height={18} 
+                    <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5">
+                        <Image
+                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                            alt="User"
+                            width={23}
+                            height={23}
                             className="w-full h-full object-cover"
                             unoptimized
                         />
                     </div>
-                    <span className="text-[9px] mt-0.5">You</span>
+                    <span className="text-[9px] mt-0.5">Profile</span>
                 </button>
             </div>
             <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10" />

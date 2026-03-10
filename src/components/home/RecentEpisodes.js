@@ -243,6 +243,30 @@ function formatEpisodeDuration(value) {
   return `${Math.round(parsed)}m`;
 }
 
+function normalizeImageSource(value) {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return normalizeImageSource(value[0]);
+  if (typeof value === 'object') {
+    return (
+      value.extraLarge ||
+      value.large ||
+      value.medium ||
+      value.url ||
+      value.image ||
+      value.img ||
+      value.thumbnail ||
+      null
+    );
+  }
+  return null;
+}
+
+function toNumericId(value) {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 function TrailerPreview({ trailerId, poster, title, isActive }) {
   const mountRef = useRef(null);
   const playerRef = useRef(null);
@@ -562,6 +586,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const fallbackSrc = trailerId
     ? `${YT_MAIN_HOST}/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&playsinline=1&controls=1&rel=0&modestbranding=1&iv_load_policy=3`
     : '';
+  const posterSrc = normalizeImageSource(poster) || '/default-banner.svg';
 
   return (
     <div className={styles.mediaWrap}>
@@ -575,7 +600,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
             className={styles.posterWrapper}
           >
             <Image
-              src={poster || '/default-banner.svg'}
+              src={posterSrc}
               alt={title}
               width={420}
               height={236}
@@ -817,8 +842,14 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       const trailerCandidate =
         item?.episodeTrailer || item?.anizipEpisodeTrailer || item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = extractYouTubeId(trailerCandidate);
-      const bannerFallback = item?.bannerImage || item?.anilistExtra?.bannerImage || null;
-      const displayPoster = item?.anizipEpisodeImage || bannerFallback || '/default-banner.svg';
+      const bannerFallback =
+        normalizeImageSource(item?.bannerImage) ||
+        normalizeImageSource(item?.anilistExtra?.bannerImage) ||
+        normalizeImageSource(item?.coverImage) ||
+        normalizeImageSource(item?.anilistExtra?.coverImage) ||
+        normalizeImageSource(item?.poster) ||
+        null;
+      const displayPoster = normalizeImageSource(item?.anizipEpisodeImage) || bannerFallback || '/default-banner.svg';
       const episodeTitle = item?.anizipEpisodeTitle ? String(item.anizipEpisodeTitle) : '';
       const durationLabel = formatEpisodeDuration(item?.anizipEpisodeDuration);
 
@@ -839,10 +870,10 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           'Untitled',
         episodeTitle,
         avatar:
-          item?.characterAvatar ||
-          item?.anilistExtra?.characters?.nodes?.[0]?.image?.large ||
-          item?.coverImage ||
-          item?.poster ||
+          normalizeImageSource(item?.characterAvatar) ||
+          normalizeImageSource(item?.anilistExtra?.characters?.nodes?.[0]?.image?.large) ||
+          normalizeImageSource(item?.coverImage) ||
+          normalizeImageSource(item?.poster) ||
           '/default-avatar.svg',
         poster: displayPoster,
         durationLabel,
@@ -856,17 +887,19 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     if (!preparedItems || preparedItems.length === 0) return;
 
     // Find items that didn't get Anizip data from the server limits
-    const missingAnizip = items.filter(
-      (item) =>
-        (!item.anizipEpisodeTitle || !item.anizipEpisodeImage) && (item.anilistId || item.id)
-    );
+    const missingAnizip = items.filter((item) => {
+      const anilistId = toNumericId(item.anilistId || item.id);
+      if (!anilistId) return false;
+      return !item.anizipEpisodeTitle || !item.anizipEpisodeImage;
+    });
 
     if (missingAnizip.length === 0) return;
 
     // Use a small delay to avoid blocking main thread render immediately
     const timer = setTimeout(() => {
       Promise.all(missingAnizip.map(async (item) => {
-        const idToFetch = item.anilistId || item.id;
+        const idToFetch = toNumericId(item.anilistId || item.id);
+        if (!idToFetch) return;
         try {
           const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${idToFetch}`);
           const json = await res.json();
@@ -880,8 +913,11 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
           if (json.episodes && json.episodes[epNumber]) {
             const epData = json.episodes[epNumber];
-            const anizipImages = epData.image || epData.img || null;
-            const titleEn = epData.title?.en || epData.title?.['x-jat'] || null;
+            const anizipImages = normalizeImageSource(epData.image || epData.img || epData.thumbnail || null);
+            const titleEn =
+              typeof epData.title === 'string'
+                ? epData.title
+                : epData.title?.en || epData.title?.['x-jat'] || null;
             const duration = epData.runtime || null;
 
             setItems((prevItems) => prevItems.map((prev) => {

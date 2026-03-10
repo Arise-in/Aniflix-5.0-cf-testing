@@ -17,9 +17,10 @@ import BentoGrid from '@/components/home/BentoGrid'
 import { LatestComments } from '@/components/home/LatestComments'
 import BrowseGenresStrip from '@/components/home/BrowseGenresStrip'
 import { getAniflixData } from '@/utils/aniflixFetcher'
+import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
 
 async function getHomePage() {
-  const cacheKey = 'homepage_v11';
+  const cacheKey = 'homepage_v12';
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
   try {
@@ -38,10 +39,22 @@ async function getHomePage() {
     }
 
     // Parallelize Mega AniList query and HiAnime Recent Episodes
-    const [megaAnilistData, recentEpisodes] = await Promise.all([
+    const [megaAnilistData, recentEpisodesBase] = await Promise.all([
       GetMegaHomePageDataAnilist(),
       getRecentEpisodesByPage(1),
     ]);
+    let recentEpisodes = recentEpisodesBase || [];
+    try {
+      if (Array.isArray(recentEpisodes) && recentEpisodes.length > 0) {
+        recentEpisodes = await enrichRecentEpisodes(recentEpisodes, {
+          maxResolve: 15,
+          maxExtras: 15,
+          maxAnizip: 15,
+        });
+      }
+    } catch {
+      recentEpisodes = recentEpisodesBase || [];
+    }
 
     const data = {
       herodata: megaAnilistData.trending || [],

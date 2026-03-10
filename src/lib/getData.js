@@ -57,13 +57,32 @@ function normalizeBase(url) {
 }
 
 function mapRecentAnimeItem(i) {
+    const resolveAnilistId = () => {
+        const candidates = [
+            i?.anilistId,
+            i?.anilist_id,
+            i?.aniListId,
+            i?.anilistID,
+            i?.anilist,
+        ];
+        for (const candidate of candidates) {
+            const num = Number(candidate);
+            if (Number.isFinite(num) && num > 0) return num;
+        }
+        return null;
+    };
+
     const subId = i.episodes?.sub;
     const dubId = i.episodes?.dub;
     const latestEpId = subId || dubId;
+    const poster = i?.poster || i?.image || i?.coverImage || null;
+    const bannerImage = i?.bannerImage || i?.banner || null;
+    const anilistId = resolveAnilistId();
 
     return {
         ...i,
         id: i.id,
+        anilistId,
         title: {
             romaji: i.name,
             english: i.name
@@ -72,7 +91,9 @@ function mapRecentAnimeItem(i) {
         format: i.type,
         totalEpisodes: (subId > 10000 ? 0 : subId || 0) + (dubId > 10000 ? 0 : dubId || 0),
         currentEpisode: i.episodes?.sub || i.episodes?.dub || 0,
-        coverImage: i.poster,
+        coverImage: poster,
+        poster,
+        bannerImage,
         latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : ''
     };
 }
