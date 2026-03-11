@@ -3,7 +3,8 @@
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  padding: 24px 0 12px;
+  padding: 0;
+  margin-top: -12px;
   background: #00000000;
   overflow: hidden;
   outline: none;
@@ -115,7 +116,7 @@
   position: absolute;
   right: 20px;
   bottom: 20px;
-  z-index: 2;
+  z-index: 5;
   pointer-events: none;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
 }
@@ -140,16 +141,13 @@
 .posterSkeleton {
   width: 100%;
   height: 100%;
-  background: linear-gradient(120deg, #182238, #212c46, #162133);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  composes: skel from global;
 }
 
 .cardOverlay {
   position: absolute;
   inset: auto 0 0 0;
   padding: 14px 18px 14px;
-  background: linear-gradient(180deg, rgba(5, 8, 16, 0) 0%, rgba(5, 8, 16, 0.8) 45%, rgba(5, 8, 16, 0.95) 100%);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -328,18 +326,14 @@
   z-index: 2;
 }
 
-.infoGlyph {
+.infoIconLucide {
+  flex-shrink: 0;
+  color: #f4f7ff;
   width: 18px;
   height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.92rem;
-  font-weight: 900;
-  line-height: 1;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  display: block;
 }
 
 .infoLabel {
@@ -351,28 +345,17 @@
   letter-spacing: 0.08em;
 }
 
-.actions[data-info-hover='true'] .infoIcon {
-  width: 118px;
-  padding: 0 14px;
-}
+@media (min-width: 769px) {
+  .infoIcon:hover {
+    width: 118px;
+    padding: 0 14px;
+    background: rgba(20, 30, 55, 0.95);
+  }
 
-.actions[data-info-hover='true'] .infoLabel {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.actions[data-info-hover='true'] .watchButton {
-  flex: 0 0 44px;
-  width: 44px;
-  min-width: 44px;
-  padding: 0;
-  gap: 0;
-}
-
-.actions[data-info-hover='true'] .watchLabel {
-  opacity: 0;
-  width: 0;
-  overflow: hidden;
+  .infoIcon:hover .infoLabel {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .watchButton:hover,
@@ -389,18 +372,47 @@
 }
 
 .dot {
-  width: 14px;
+  position: relative;
+  width: 24px;
   height: 3px;
   border-radius: 999px;
   border: 0;
-  background: color-mix(in srgb, var(--accent-color, rgb(var(--primary-color))) 35%, transparent);
+  background: rgba(255, 255, 255, 0.2);
   cursor: pointer;
-  transition: width 0.2s ease, background 0.2s ease;
+  overflow: hidden;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.dot:hover {
+  background: rgba(255, 255, 255, 0.4);
 }
 
 .dotActive {
-  width: 32px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.progressFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
   background: var(--accent-color, rgb(var(--primary-color)));
+  border-radius: 999px;
+}
+
+.dotActive .progressFill {
+  animation: fillProgress 10s linear forwards;
+}
+
+@keyframes fillProgress {
+  0% {
+    width: 0%;
+  }
+
+  100% {
+    width: 100%;
+  }
 }
 
 .loadingText,
@@ -436,15 +448,6 @@
   white-space: nowrap;
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: -100% 0;
-  }
-}
 
 @media (max-width: 1200px) {
   .frame {
@@ -552,10 +555,9 @@
     min-height: 32px;
   }
 
-  .infoGlyph {
+  .infoIconLucide {
     width: 14px;
     height: 14px;
-    font-size: 0.72rem;
   }
 
   .infoLabel {

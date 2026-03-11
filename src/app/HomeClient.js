@@ -7,8 +7,7 @@ import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarous
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import SocialPrompt from '@/components/SocialPrompt'
-import BrowseGenresStrip from '@/components/home/BrowseGenresStrip'
-import { LatestComments } from '@/components/home/LatestComments'
+import CommunityGenresSection from '@/components/home/CommunityGenresSection'
 import MovieCards from '@/components/home/MovieCards'
 import EstimatedSchedule from '@/components/home/EstimatedSchedule'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
@@ -56,10 +55,7 @@ function HomeContent({ hindiIds, todayName }) {
                     />
                 </div>
                 <div>
-                    <BrowseGenresStrip data={genreStripData} />
-                </div>
-                <div>
-                    <LatestComments />
+                    <CommunityGenresSection genreData={genreStripData} />
                 </div>
                 <div id="movies">
                     <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />

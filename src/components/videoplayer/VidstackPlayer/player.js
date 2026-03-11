@@ -23,8 +23,9 @@ import { useStore } from "zustand";
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
+import { VisualEngine } from './components/AmbientCanvas';
 
-function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thumbnails, skiptimes, poster, onReady }) {
+function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thumbnails, skiptimes, poster, onReady, onPlaybackError }) {
   const settings = useStore(useSettings, (state) => state.settings);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
@@ -70,7 +71,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
 
   useEffect(() => {
     if (playerRef.current) {
-      // Check for video element after a shot delay
+      // Check for video element after a short delay
       setTimeout(() => {
         const video = playerRef.current?.querySelector?.('video') ||
           playerRef.current?.el?.querySelector?.('video') ||
@@ -160,6 +161,13 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
 
   function onPause() {
     setIsPlaying(false);
+  }
+
+  function onPlayerError() {
+    if (!onPlaybackError) return;
+    if (started || isPlaying) {
+      onPlaybackError();
+    }
   }
 
   useEffect(() => {
@@ -277,8 +285,21 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
 
   return (
     <div className="relative w-full overflow-visible" style={{ '--server-theme': serverTheme }}>
-      {/* Player Layer */}
+      {/* Ambient Glow Layer — rendered BEHIND the player so the glow bleeds below */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 0,
+          pointerEvents: 'none',
+          overflow: 'visible',
+        }}
+      >
+        <VisualEngine pR={playerRef} vU={src} />
+      </div>
 
+      {/* Player Layer */}
       <div className="relative" style={{ zIndex: 10 }}>
         <MediaPlayer
           key={src}
@@ -297,6 +318,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           onEnd={onEnd}
           onEnded={onEnded}
           onCanPlay={onCanPlay}
+          onError={onPlayerError}
           src={{
             src: src,
             type: "application/x-mpegurl",
@@ -304,7 +326,6 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           onPlay={onPlay}
           onStarted={() => setStarted(true)}
           onPause={onPause}
-
           onLoadedMetadata={onLoadedMetadata}
           onTimeUpdate={onTimeUpdate}
           onSourceChange={onSourceChange}

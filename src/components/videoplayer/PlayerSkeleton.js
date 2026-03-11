@@ -5,7 +5,7 @@ export default function PlayerSkeleton() {
   return (
     <div
       className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]"
-        style={{ minHeight: "calc(100vh - 70px)", paddingBottom: "2rem" }}
+      style={{ minHeight: "calc(100vh - 70px)", paddingBottom: "2rem" }}
     >
       {/* ── Left column ── */}
       <div className="flex-1 min-w-0 w-full">
@@ -13,11 +13,7 @@ export default function PlayerSkeleton() {
         {/* Video player area */}
         <div className="relative w-full aspect-video bg-[#0d0d0d] overflow-hidden flex items-center justify-center">
           {/* Subtle shimmer */}
-          <div className="absolute inset-0" style={{
-            background: "linear-gradient(90deg, #0d0d0d 25%, #141414 50%, #0d0d0d 75%)",
-            backgroundSize: "600px 100%",
-            animation: "shimmer 1.6s infinite linear",
-          }} />
+          <div className="absolute inset-0 skel opacity-20" style={{ borderRadius: 0 }} />
 
           {/* Play button ring — matches the actual player's red ring */}
           <div className="relative z-10 flex items-center justify-center w-20 h-20 rounded-full border-[3px] border-red-500/25">
@@ -53,7 +49,7 @@ export default function PlayerSkeleton() {
 
           {/* Top right icons */}
           <div className="absolute top-3 right-4 flex gap-3">
-            {[0,1,2].map(i => (
+            {[0, 1, 2].map(i => (
               <div key={i} className="w-6 h-6 rounded bg-white/10" />
             ))}
           </div>
@@ -124,18 +120,6 @@ export default function PlayerSkeleton() {
           ))}
         </div>
       </div>
-
-      <style>{`
-        .skel {
-          background: linear-gradient(90deg, #18181b 25%, #222228 50%, #18181b 75%);
-          background-size: 600px 100%;
-          animation: shimmer 1.5s infinite linear;
-        }
-        @keyframes shimmer {
-          0%   { background-position: -600px 0; }
-          100% { background-position:  600px 0; }
-        }
-      `}</style>
     </div>
   );
 }

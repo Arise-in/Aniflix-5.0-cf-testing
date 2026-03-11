@@ -59,6 +59,7 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
                                 cardid={activeSegmentData.id} 
                                 show={false} 
                                 hindiIds={hindiIds}
+                                compactPadding
                             />
                         )}
                     </motion.div>

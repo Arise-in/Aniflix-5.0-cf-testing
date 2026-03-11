@@ -87,7 +87,19 @@ fragment MediaFragment on Media {
 `
 
 export const topAnimeByGenreCombined = `
-query($perPage: Int = 15, $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String) {
+query(
+  $perPage: Int = 15,
+  $genre1: String,
+  $genre2: String,
+  $genre3: String,
+  $genre4: String,
+  $genre5: String,
+  $genre6: String,
+  $genre7: String,
+  $genre8: String,
+  $genre9: String,
+  $genre10: String
+) {
   g1: Page(page: 1, perPage: $perPage) { media(genre: $genre1, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g2: Page(page: 1, perPage: $perPage) { media(genre: $genre2, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g3: Page(page: 1, perPage: $perPage) { media(genre: $genre3, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
@@ -95,6 +107,9 @@ query($perPage: Int = 15, $genre1: String, $genre2: String, $genre3: String, $ge
   g5: Page(page: 1, perPage: $perPage) { media(genre: $genre5, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g6: Page(page: 1, perPage: $perPage) { media(genre: $genre6, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g7: Page(page: 1, perPage: $perPage) { media(genre: $genre7, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g8: Page(page: 1, perPage: $perPage) { media(genre: $genre8, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g9: Page(page: 1, perPage: $perPage) { media(genre: $genre9, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g10: Page(page: 1, perPage: $perPage) { media(genre: $genre10, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
 }
 
 fragment GenreMediaFragment on Media {
@@ -1238,7 +1253,7 @@ export const megaHomePageQuery = `
     $seasonYear: Int, $season: MediaSeason,
     $todayFuzzy: FuzzyDateInt,
     $scheduleFrom: Int, $scheduleTo: Int,
-    $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String
+    $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String, $genre8: String, $genre9: String, $genre10: String
   ) {
   trending: Page(page: 1, perPage: 15) {
     media(sort: TRENDING_DESC, type: ANIME) {
@@ -1286,6 +1301,9 @@ export const megaHomePageQuery = `
   g5: Page(page: 1, perPage: 15) { media(genre: $genre5, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g6: Page(page: 1, perPage: 15) { media(genre: $genre6, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
   g7: Page(page: 1, perPage: 15) { media(genre: $genre7, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g8: Page(page: 1, perPage: 15) { media(genre: $genre8, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g9: Page(page: 1, perPage: 15) { media(genre: $genre9, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g10: Page(page: 1, perPage: 15) { media(genre: $genre10, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
 }
 
 fragment MediaFragment on Media {
@@ -1354,4 +1372,3 @@ fragment GenreMediaFragment on Media {
   bannerImage
 }
 `
-

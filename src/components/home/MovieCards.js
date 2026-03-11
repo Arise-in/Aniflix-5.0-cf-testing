@@ -108,7 +108,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                                     title="Trailer"
                                                     frameBorder="0"
                                                     allow="autoplay; encrypted-media; picture-in-picture"
-                                                    className="w-full h-full object-cover scale-[1.3]"
+                                                    className={movieStyles.trailerFrame}
                                                 />
                                                 <div className="absolute top-0 left-0 w-full h-[25%] bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-20" />
                                                 <div className="absolute bottom-0 left-0 w-full h-[25%] bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-20" />

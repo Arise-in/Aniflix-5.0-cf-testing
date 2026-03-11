@@ -6,7 +6,18 @@ import Link from 'next/link';
 import SectionHeading from './SectionHeading';
 import styles from '../../styles/BrowseGenresStrip.module.css';
 
-const DEFAULT_GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance'];
+const DEFAULT_GENRES = [
+  'Action',
+  'Adventure',
+  'Comedy',
+  'Drama',
+  'Fantasy',
+  'Mystery',
+  'Horror',
+  'Sci-Fi',
+  'Romance',
+  'Slice of Life',
+];
 
 function BrowseGenresStrip({ data = [] }) {
   const stripData = (Array.isArray(data) && data.length > 0

@@ -69,13 +69,13 @@ function Herosection({ data, hindiIds = [] }) {
 
     useEffect(() => {
         if (data && Array.isArray(data) && data.length > 0) {
-            const filtered = data.filter(item => 
-                item.trailer && 
-                item.trailer.id && 
-                item.bannerImage !== null && 
+            const filtered = data.filter(item =>
+                item.trailer &&
+                item.trailer.id &&
+                item.bannerImage !== null &&
                 item.status !== 'NOT_YET_RELEASED'
             ).slice(0, 10);
-            
+
             if (filtered.length > 0) {
                 setFilteredData(filtered);
             } else {
@@ -193,7 +193,7 @@ function Herosection({ data, hindiIds = [] }) {
                 } else {
                     playerRef.current.unMute();
                 }
-            } catch (e) {}
+            } catch (e) { }
         }
     }, [isMuted]);
 
@@ -245,8 +245,8 @@ function Herosection({ data, hindiIds = [] }) {
     const Month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "July", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
     return (
-        <div 
-            className={`${styles.herosection}`} 
+        <div
+            className={`${styles.herosection}`}
             ref={herosectionRef}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
@@ -255,25 +255,25 @@ function Herosection({ data, hindiIds = [] }) {
             <div className={styles.herogradient}></div>
             <span className={styles.heroimgcon}>
                 {populardata?.bannerImage && (
-                    <Image 
-                        src={populardata.bannerImage} 
-                        alt={populardata?.title?.[animetitle] || populardata?.title?.romaji || "Banner"} 
-                        loading='eager' 
-                        priority={true} 
-                        width={1280} 
-                        height={720} 
-                        className={`${styles.heroimg} ${populardata?.trailer?.id && settings.herotrailer !== false && isVideoReady ? styles.fadeOut : ''}`} 
-                        unoptimized 
+                    <Image
+                        src={populardata.bannerImage}
+                        alt={populardata?.title?.[animetitle] || populardata?.title?.romaji || "Banner"}
+                        loading='eager'
+                        priority={true}
+                        width={1280}
+                        height={720}
+                        className={`${styles.heroimg} ${populardata?.trailer?.id && settings.herotrailer !== false && isVideoReady ? styles.fadeOut : ''}`}
+                        unoptimized
                     />
                 )}
-                
+
                 {populardata?.trailer?.id && settings.herotrailer !== false && (
                     <>
                         <div className={`${styles.trailerWrapper} ${isVideoReady ? styles.videoVisible : styles.videoHidden}`}>
                             <div id="youtube-player" className={styles.herovideo}></div>
                         </div>
-                        <button 
-                            className={styles.unmutebutton} 
+                        <button
+                            className={styles.unmutebutton}
                             onClick={toggleMute}
                             aria-label={isMuted ? "Unmute" : "Mute"}
                             style={{ opacity: isVideoReady ? 1 : 0 }}
@@ -301,13 +301,13 @@ function Herosection({ data, hindiIds = [] }) {
                     ) : (
                         <h1 className={styles.herotitle}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>
                     )}
-                    
+
                     {/* Secondary title removed when logo exists as per request */}
                     {!logoUrl && <h1 className={styles.herotitleSecondary}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>}
 
                     <div className={styles.herocontent}>
                         <span className='flex items-center'>
-                            <svg xmlns="http://www.w3.org/2000/svg" className='w-4 h-4 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z"/></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" className='w-4 h-4 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z" /></svg>
                             {populardata?.format}
                         </span>
                         <span className={`${populardata?.status === 'RELEASING' || populardata?.status === 'Currently Airing' ? styles.activestatus : styles.notactive}`}>{populardata?.status}</span>
@@ -326,15 +326,15 @@ function Herosection({ data, hindiIds = [] }) {
                                 <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5' viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                             </button>
                         </Link>
-                            <Link href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}>
-                                <button 
-                                    className={styles.watchnowbutton}
-                                    style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z"/></svg>
-                                    Play Now
-                                </button>
-                          </Link>
+                        <Link href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}>
+                            <button
+                                className={styles.watchnowbutton}
+                                style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z" /></svg>
+                                Play Now
+                            </button>
+                        </Link>
 
                     </div>
                     {filteredData.length > 1 && (
@@ -342,14 +342,24 @@ function Herosection({ data, hindiIds = [] }) {
                             className={styles.slideIndicators}
                             style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
                         >
-                            {filteredData.map((_, index) => (
-                                <button
-                                    key={index}
-                                    className={`${styles.slideIndicator} ${index === currentIndex ? styles.activeIndicator : ''}`}
-                                    onClick={() => goToSlide(index)}
-                                    aria-label={`Go to slide ${index + 1}`}
-                                />
-                            ))}
+                            {filteredData.map((_, index) => {
+                                const isActive = index === currentIndex;
+                                return (
+                                    <button
+                                        key={index}
+                                        className={`${styles.slideIndicator} ${isActive ? styles.activeIndicator : ''}`}
+                                        onClick={() => goToSlide(index)}
+                                        aria-label={`Go to slide ${index + 1}`}
+                                    >
+                                        {isActive && (
+                                            <div
+                                                key={`hero-fill-${index}-${Date.now()}`}
+                                                className={styles.progressFill}
+                                            />
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

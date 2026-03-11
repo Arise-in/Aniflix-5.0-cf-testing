@@ -12,10 +12,15 @@ import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 const _sourceCache = new Map();
 const SOURCE_CACHE_TTL = 5 * 60 * 1000;
 
-function getCachedSource(episodeId, category, quality) {
+function getCachedSource(episodeId, category, quality, excludeKeys = []) {
   const key = `${episodeId}:${category}:${quality}`;
   const entry = _sourceCache.get(key);
-  if (entry && Date.now() - entry.ts < SOURCE_CACHE_TTL) return entry.data;
+  if (entry && Date.now() - entry.ts < SOURCE_CACHE_TTL) {
+    if (excludeKeys?.length && entry.data?._zoroKey && excludeKeys.includes(entry.data._zoroKey)) {
+      return null;
+    }
+    return entry.data;
+  }
   return null;
 }
 
@@ -50,7 +55,7 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
       }));
     }
 
-    return data;
+    return { data, key: baseUrl };
   } catch (err) {
     clearTimeout(timeoutId);
     return null;
@@ -61,8 +66,7 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
  * Race ALL available Zoro keys in parallel for a given quality+category.
  * Returns the first successful result.
  */
-async function fetchZoroParallel(episodeId, category, quality) {
-  const keys = getZoroKeys();
+async function fetchZoroParallel(episodeId, category, quality, keys) {
   if (!keys.length) return null;
 
   return new Promise((resolve) => {
@@ -70,12 +74,12 @@ async function fetchZoroParallel(episodeId, category, quality) {
     let remaining = keys.length;
 
     for (const key of keys) {
-      fetchZoroSources(key, episodeId, category, quality).then((data) => {
+      fetchZoroSources(key, episodeId, category, quality).then((result) => {
         remaining--;
-        if (data && !settled) {
+        if (result?.data && !settled) {
           settled = true;
-          console.log(`[Zoro] ✓ key=${key.slice(-20)} cat=${category} q=${quality}`);
-          resolve(data);
+          console.log(`[Zoro] ok key=${key.slice(-20)} cat=${category} q=${quality}`);
+          resolve(result);
         } else if (remaining === 0 && !settled) {
           resolve(null);
         }
@@ -93,13 +97,20 @@ export async function getZoroSources(
   category = "sub",
   preferredQuality = "hd-2",
   specificKey = null,
+  excludeKeys = [],
 ) {
   // Cache hit
-  const cached = getCachedSource(episodeId, category, preferredQuality);
+  const cached = getCachedSource(episodeId, category, preferredQuality, excludeKeys);
   if (cached) {
     console.log(`[Zoro] cache hit ${episodeId} ${category} ${preferredQuality}`);
     return cached;
   }
+
+  const allKeys = getZoroKeys();
+  const filteredKeys = excludeKeys?.length
+    ? allKeys.filter((key) => !excludeKeys.includes(key))
+    : allKeys;
+  const keysToUse = filteredKeys.length ? filteredKeys : allKeys;
 
   const qualityOrder = ["hd-2", "hd-3", "hd-1", "raw"];
   const pIdx = qualityOrder.indexOf(preferredQuality);
@@ -111,23 +122,35 @@ export async function getZoroSources(
   // If a specific key is pinned, try it first (single key, sequential qualities)
   if (specificKey) {
     for (const quality of orderedQualities) {
-      const data = await fetchZoroSources(specificKey, episodeId, category, quality);
-      if (data) { setCachedSource(episodeId, category, quality, data); return data; }
+      const result = await fetchZoroSources(specificKey, episodeId, category, quality);
+      if (result?.data) {
+        const payload = { ...result.data, _zoroKey: result.key };
+        setCachedSource(episodeId, category, quality, payload);
+        return payload;
+      }
     }
   }
 
   // Race all keys in parallel per quality (hd-2 first, then fallbacks)
   for (const quality of orderedQualities) {
-    const data = await fetchZoroParallel(episodeId, category, quality);
-    if (data) { setCachedSource(episodeId, category, quality, data); return data; }
+    const result = await fetchZoroParallel(episodeId, category, quality, keysToUse);
+    if (result?.data) {
+      const payload = { ...result.data, _zoroKey: result.key };
+      setCachedSource(episodeId, category, quality, payload);
+      return payload;
+    }
   }
 
   // Dub fallback → sub
   if (category === "dub") {
     console.log(`[Zoro] Dub exhausted, falling back to sub`);
     for (const quality of orderedQualities) {
-      const data = await fetchZoroParallel(episodeId, "sub", quality);
-      if (data) { setCachedSource(episodeId, "sub", quality, data); return data; }
+      const result = await fetchZoroParallel(episodeId, "sub", quality, keysToUse);
+      if (result?.data) {
+        const payload = { ...result.data, _zoroKey: result.key };
+        setCachedSource(episodeId, "sub", quality, payload);
+        return payload;
+      }
     }
   }
 
@@ -265,6 +288,7 @@ export async function getAnimePaheSource(titles, episodeNumber) {
  * @param {string} params.server          UI server name: 'Zoro' | 'AnimePahe' | 'Filemoon' | 'Cloudio' | 'RpmShare'
  * @param {string} params.quality         Zoro quality hint: 'hd-2' | 'hd-3' | 'hd-1'
  * @param {string[]} [params.titles]      Array of anime titles for AnimePahe matching
+ * @param {string[]} [params.excludeZoroKeys]  Zoro API base URLs to skip (rotation/failover)
  *
  * @returns {Promise<{type: 'zoro'|'aniflix'|'animepahe', data: object|{embedUrl: string}|null, serverName: string}|null>}
  */
@@ -276,6 +300,7 @@ export async function resolveSource({
   server = null,
   quality = "hd-2",
   titles = [],
+  excludeZoroKeys = [],
 }) {
   const isHindi = language === "hindi";
   const isZoroServer = server === "Zoro" || server === null;
@@ -311,7 +336,7 @@ export async function resolveSource({
   // ── C. English / Zoro path ─────────────────────────────────────────────────
   if (zoroEpisodeId) {
     const zoroCategory = isHindi ? "sub" : language === "english" ? "dub" : "sub";
-    const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality);
+    const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality, null, excludeZoroKeys);
     if (data) {
       return { type: "zoro", data, serverName: "Zoro" };
     }

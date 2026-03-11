@@ -20,7 +20,7 @@ import { getAniflixData } from '@/utils/aniflixFetcher'
 import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
 
 async function getHomePage() {
-  const cacheKey = 'homepage_v12';
+  const cacheKey = 'homepage_v14';
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
   try {
@@ -150,7 +150,7 @@ function sortByHindi(list, hindiIds) {
   return [...hindi, ...rest];
 }
 
-import HomeClient from './HomeClient'
+import HomeClient from '../HomeClient'
 
 async function Home() {
   const today = new Date();

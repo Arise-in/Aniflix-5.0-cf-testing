@@ -12,16 +12,29 @@ const DEFAULT_VISIBLE = 5;
 const MAX_VISIBLE = 15;
 const LOAD_MORE_STEP = 5;
 
-export function LatestComments() {
+export function LatestComments({
+  initialVisible = DEFAULT_VISIBLE,
+  maxVisible = MAX_VISIBLE,
+  showControls = true,
+  showHeader = true,
+  interactive = true,
+  className = '',
+  listClassName = '',
+  listStyle,
+  headerTitle = 'Recent Comments',
+  headerHref = '/comments',
+} = {}) {
+  const initialCount = Math.max(1, Number(initialVisible) || DEFAULT_VISIBLE);
+  const maxCount = Math.max(initialCount, Number(maxVisible) || MAX_VISIBLE);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userProfiles, setUserProfiles] = useState({});
-  const [visible, setVisible] = useState(DEFAULT_VISIBLE);
+  const [visible, setVisible] = useState(initialCount);
 
   useEffect(() => {
     const fetchRecentComments = async () => {
       try {
-        const recent = await firestoreService.getRecentComments(MAX_VISIBLE);
+        const recent = await firestoreService.getRecentComments(maxCount);
         setComments(recent);
         const uids = [...new Set(recent.map(c => c.uid))];
         const profiles = {};
@@ -52,13 +65,15 @@ export function LatestComments() {
 
   if (loading) {
     return (
-      <div className="mt-10 px-4 xl:px-0">
-        <div className="flex items-center gap-2 mb-6">
-          <div className="w-1 h-7 bg-primary rounded-full" />
-          <h2 className="text-xl font-bold text-white">Recent Comments</h2>
-        </div>
-        <div className="space-y-2">
-          {[1, 2, 3, 4, 5].map(i => (
+      <div className={`mt-12 px-4 xl:px-0 ${className}`}>
+        {showHeader && (
+          <div className="flex items-center gap-2 mb-6">
+            <div className="w-1 h-7 bg-primary rounded-full" />
+            <h2 className="text-xl font-bold text-white">{headerTitle}</h2>
+          </div>
+        )}
+        <div className={`space-y-2 ${listClassName}`} style={listStyle}>
+          {Array.from({ length: initialCount }).map((_, i) => (
             <div
               key={i}
               className="h-[88px] rounded-2xl animate-pulse"
@@ -76,23 +91,24 @@ export function LatestComments() {
   if (comments.length === 0) return null;
 
   const shown = comments.slice(0, visible);
-  const remaining = Math.min(comments.length, MAX_VISIBLE) - visible;
-  const canLoadMore = remaining > 0;
+  const remaining = Math.min(comments.length, maxCount) - visible;
+  const canLoadMore = showControls && remaining > 0;
 
   return (
-    <div className="mt-12 px-4 xl:px-0">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-5">
-        <Link href="/comments">
-          <SectionHeading title="Recent Comments" />
-        </Link>
-        <span className="text-[11px] font-semibold text-white/25 tracking-wider uppercase">
-          {comments.length} total
-        </span>
-      </div>
+    <div className={`mt-12 px-4 xl:px-0 ${className}`}>
+      {showHeader && (
+        <div className="flex items-center justify-between mb-5">
+          <Link href={headerHref}>
+            <SectionHeading title={headerTitle} />
+          </Link>
+          <span className="text-[11px] font-semibold text-white/25 tracking-wider uppercase">
+            {comments.length} total
+          </span>
+        </div>
+      )}
 
       {/* Stacked cards */}
-      <div className="space-y-2">
+      <div className={`space-y-2 ${listClassName}`} style={listStyle}>
         <AnimatePresence initial={false}>
           {shown.map((comment, index) => {
             const profile = userProfiles[comment.uid] || {};
@@ -104,7 +120,7 @@ export function LatestComments() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6, scale: 0.98 }}
                 transition={{
-                  delay: index < DEFAULT_VISIBLE ? index * 0.035 : 0,
+                  delay: index < initialCount ? index * 0.035 : 0,
                   duration: 0.28,
                   ease: [0.25, 0.46, 0.45, 0.94],
                 }}
@@ -117,31 +133,32 @@ export function LatestComments() {
                     server: watchType === 'hindi' ? comment.provider : null,
                     episodeId: comment.epId || null,
                   })}
-                  className="group block relative rounded-2xl px-5 py-4 overflow-hidden transition-all duration-300"
+                  className={`${interactive ? 'group' : ''} block relative rounded-2xl px-5 py-4 min-h-[96px] overflow-hidden transition-all duration-300`}
                   style={{
                     background: 'rgba(255,255,255,0.028)',
                     backdropFilter: 'blur(20px)',
                     WebkitBackdropFilter: 'blur(20px)',
                     border: '1px solid rgba(255,255,255,0.065)',
                   }}
-                  onMouseEnter={e => {
+                  onMouseEnter={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
                     e.currentTarget.style.border = '1px solid rgba(103,71,149,0.28)';
                     e.currentTarget.style.boxShadow = '0 0 0 1px rgba(103,71,149,0.1), 0 8px 32px rgba(103,71,149,0.08)';
-                  }}
-                  onMouseLeave={e => {
+                  }) : undefined}
+                  onMouseLeave={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.028)';
                     e.currentTarget.style.border = '1px solid rgba(255,255,255,0.065)';
                     e.currentTarget.style.boxShadow = 'none';
-                  }}
+                  }) : undefined}
                 >
-                  {/* Shimmer on hover */}
-                  <div
-                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-2xl"
-                    style={{
-                      background: 'linear-gradient(120deg, rgba(103,71,149,0.07) 0%, transparent 55%)',
-                    }}
-                  />
+                  {interactive && (
+                    <div
+                      className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-2xl"
+                      style={{
+                        background: 'linear-gradient(120deg, rgba(103,71,149,0.07) 0%, transparent 55%)',
+                      }}
+                    />
+                  )}
 
                   <div className="relative flex items-center gap-4">
                     {/* Optional: small poster or GIF thumb */}
@@ -236,10 +253,11 @@ export function LatestComments() {
       </div>
 
       {/* Controls */}
-      <div className="mt-3 flex flex-col gap-1.5">
-        {canLoadMore && (
+      {showControls && (
+        <div className="mt-3 flex flex-col gap-1.5">
+          {canLoadMore && (
           <motion.button
-            onClick={() => setVisible(v => Math.min(v + LOAD_MORE_STEP, MAX_VISIBLE))}
+            onClick={() => setVisible(v => Math.min(v + LOAD_MORE_STEP, maxCount))}
             className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-[12px] font-bold text-white/40 hover:text-white/70 transition-all duration-250"
             style={{
               background: 'rgba(255,255,255,0.025)',
@@ -253,17 +271,18 @@ export function LatestComments() {
             <ChevronDown className="w-3.5 h-3.5" />
             Show {Math.min(LOAD_MORE_STEP, remaining)} more
           </motion.button>
-        )}
-        {visible > DEFAULT_VISIBLE && (
-          <button
-            onClick={() => setVisible(DEFAULT_VISIBLE)}
-            className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-semibold text-white/22 hover:text-white/45 transition-colors"
-          >
-            <ChevronUp className="w-3 h-3" />
-            Collapse
-          </button>
-        )}
-      </div>
+          )}
+          {visible > initialCount && (
+            <button
+              onClick={() => setVisible(initialCount)}
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-semibold text-white/22 hover:text-white/45 transition-colors"
+            >
+              <ChevronUp className="w-3 h-3" />
+              Collapse
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

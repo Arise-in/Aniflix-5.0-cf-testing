@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import styles from '@/styles/AniflixExclusivesCarousel.module.css';
 
@@ -142,6 +143,20 @@ function getWatchUrl(item) {
   return buildWatchUrl({ animeId, episodeNumber: 1 });
 }
 
+function hexToRgb(hex) {
+  const defaultRgb = '5, 8, 16';
+  if (!hex || typeof hex !== 'string') return defaultRgb;
+  let cleanHex = hex.replace('#', '');
+  if (cleanHex.length === 3) {
+    cleanHex = cleanHex.split('').map(char => char + char).join('');
+  }
+  if (cleanHex.length !== 6) return defaultRgb;
+  const result = /^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(cleanHex);
+  return result
+    ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}`
+    : defaultRgb;
+}
+
 function mergeItems(base, incoming) {
   const seen = new Set(base.map((entry) => entry.aid));
   const merged = [...base];
@@ -271,6 +286,7 @@ export default function AniflixExclusivesCarousel() {
       imdb_rating: imdbRating,
       studio: item?.studio || '',
       anilist_id: item?.anilist_id ? String(item.anilist_id) : null,
+      color: item?.color || '',
     };
   }, []);
 
@@ -454,17 +470,16 @@ export default function AniflixExclusivesCarousel() {
       dragStateRef.current = {
         pointerId: event.pointerId,
         startX: event.clientX,
+        startY: event.clientY,
         startTs: now,
         startIndex: activeIndex,
         lastX: event.clientX,
         lastTs: now,
         velocityX: 0,
         deltaX: 0,
+        isVerticalScroll: false,
+        isHorizontalScroll: false,
       };
-
-      if (event.currentTarget.setPointerCapture) {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }
     },
     [activeIndex, stopAnimation, total]
   );
@@ -473,8 +488,31 @@ export default function AniflixExclusivesCarousel() {
     (event) => {
       const drag = dragStateRef.current;
       if (!drag || drag.pointerId !== event.pointerId) return;
-      const now = performance.now();
+
       const deltaX = event.clientX - drag.startX;
+      const deltaY = event.clientY - drag.startY;
+
+      // Determine the primary axis if it hasn't been set yet and movement > 5px
+      if (!drag.isHorizontalScroll && !drag.isVerticalScroll) {
+        if (Math.abs(deltaY) > 5 && Math.abs(deltaY) > Math.abs(deltaX)) {
+          drag.isVerticalScroll = true;
+        } else if (Math.abs(deltaX) > 5 && Math.abs(deltaX) > Math.abs(deltaY)) {
+          drag.isHorizontalScroll = true;
+          if (event.currentTarget.setPointerCapture) {
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch (e) { }
+          }
+        }
+      }
+
+      // If it's a vertical scroll, ignore horizontal carousel movement
+      // If we haven't determined the axis yet, also wait
+      if (drag.isVerticalScroll || !drag.isHorizontalScroll) {
+        return;
+      }
+
+      const now = performance.now();
       const dt = Math.max(16, now - drag.lastTs);
       drag.velocityX = (event.clientX - drag.lastX) / dt;
       drag.lastX = event.clientX;
@@ -589,13 +627,13 @@ export default function AniflixExclusivesCarousel() {
                   : item.poster || item.banner
                 : '';
               const genres = Array.isArray(item.genre) ? item.genre : [];
+              const rgbColor = !isSkeleton ? hexToRgb(item.color) : '5, 8, 16';
 
               return (
                 <article
                   key={`${item.aid}-${index}`}
-                  className={`${styles.card} ${isActive ? styles.cardActive : ''} ${
-                    isSkeleton ? styles.cardSkeleton : ''
-                  }`}
+                  className={`${styles.card} ${isActive ? styles.cardActive : ''} ${isSkeleton ? styles.cardSkeleton + ' skel' : ''
+                    }`}
                   style={{
                     transform: `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity,
@@ -633,7 +671,12 @@ export default function AniflixExclusivesCarousel() {
                         />
                       </div>
 
-                      <div className={styles.cardOverlay}>
+                      <div
+                        className={styles.cardOverlay}
+                        style={{
+                          background: `linear-gradient(to top, rgba(${rgbColor}, 0.95) 0%, rgba(${rgbColor}, 0.8) 35%, rgba(${rgbColor}, 0.2) 75%, rgba(${rgbColor}, 0) 100%)`
+                        }}
+                      >
                         <span className={styles.badge}>
                           <svg viewBox="0 0 24 24" aria-hidden="true">
                             <path d="m12 2 2.6 5.5 6.1.7-4.5 4.3 1.2 6.2L12 16.7 6.6 18.7l1.2-6.2L3.4 8.2l6.1-.7L12 2Z" />
@@ -656,28 +699,33 @@ export default function AniflixExclusivesCarousel() {
                           <span className={styles.metaSpacer} />
                           <span className={styles.metaText}>{item.total_episodes || 0} eps</span>
                         </div>
-                        <div className={styles.actions} data-info-hover={isInfoHover ? 'true' : 'false'}>
-                          <a
-                            href={`/anime/info/${encodeURIComponent(infoId)}`}
+                        <div className={styles.actions}>
+                          <Link
+                            href={`/anime/info/${getInfoId(item)}`}
                             className={styles.infoIcon}
-                            aria-label="Details"
-                            title="Details"
-                            onMouseEnter={() => setInfoHoverId(item.aid)}
-                            onMouseLeave={() => setInfoHoverId(null)}
-                            onFocus={() => setInfoHoverId(item.aid)}
-                            onBlur={() => setInfoHoverId(null)}
                           >
-                            <span className={styles.infoGlyph} aria-hidden="true">
-                              i
-                            </span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                              className={styles.infoIconLucide}
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 10v6" />
+                              <path d="M12 7h.01" />
+                            </svg>
                             <span className={styles.infoLabel}>Details</span>
-                          </a>
-                          <a href={getWatchUrl(item)} className={styles.watchButton}>
+                          </Link>
+                          <Link href={getWatchUrl(item)} className={styles.watchButton}>
                             <svg viewBox="0 0 24 24" aria-hidden="true" className={styles.watchIcon}>
                               <path d="M5 4.8c0-1.6 1.7-2.6 3.1-1.8l10.9 6.1c1.4.8 1.4 2.9 0 3.7l-10.9 6.1C6.7 19.7 5 18.7 5 17.2V4.8Z" />
                             </svg>
                             <span className={styles.watchLabel}>Watch Now</span>
-                          </a>
+                          </Link>
                         </div>
                       </div>
                     </>
@@ -693,15 +741,27 @@ export default function AniflixExclusivesCarousel() {
         </div>
 
         <div className={styles.progressRow}>
-          {items.slice(0, 10).map((item, index) => (
-            <button
-              key={`dot-${item.aid}-${index}`}
-              type="button"
-              aria-label={`Go to ${item.name}`}
-              className={`${styles.dot} ${Math.round(normalizedMotion) === index ? styles.dotActive : ''}`}
-              onClick={() => navigateTo(index, 'button')}
-            />
-          ))}
+          {items.slice(0, 10).map((item, index) => {
+            const isActive = Math.round(normalizedMotion) === index;
+            // Key changing forces a re-render of the DOM node so the CSS animation restarts from 0%
+            return (
+              <button
+                key={`dot-${item.aid}-${index}`}
+                type="button"
+                aria-label={`Go to ${item.name}`}
+                className={`${styles.dot} ${isActive ? styles.dotActive : ''}`}
+                onClick={() => navigateTo(index, 'button')}
+              >
+                {isActive && (
+                  <div
+                    key={`fill-${index}-${Date.now()}`} // Force reflow on index arrival
+                    className={styles.progressFill}
+                    style={{ animationPlayState: autoPausedRef.current ? 'paused' : 'running' }}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {loading || loadingMore ? <p className={styles.loadingText}>Loading exclusives...</p> : null}

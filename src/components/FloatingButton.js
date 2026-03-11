@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
+import { genreOptions } from '@/components/catalogcomponent/options';
 import { Send, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useAccentColor } from '@/lib/store'
@@ -72,6 +73,11 @@ function FloatingButton() {
         router.push('/auth/login');
     };
 
+    const goGenre = (genre) => {
+        router.push(`/anime/catalog?genre=${encodeURIComponent(genre)}&sortby=POPULARITY_DESC`);
+        toast.dismiss('quick-menu');
+    };
+
     const floatingFeatures = useMemo(() => {
         const base = [
             { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
@@ -122,24 +128,58 @@ function FloatingButton() {
             setIsQuickMenuOpen(true);
             toast.custom(
                 () => (
-                    <div id="quick-menu-toast-content" className="w-[min(92vw,420px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
-                        <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
-                        <p className="text-[13px] text-white/65 mt-1 mb-4">Quick access to everything you need.</p>
-                        <div className="mt-4 grid grid-cols-3 gap-2.5">
-                            {floatingFeatures.map((item) => (
-                                <button
-                                    key={item.key}
-                                    onClick={() => {
-                                        toast.dismiss('quick-menu');
-                                        setIsQuickMenuOpen(false);
-                                        item.action();
-                                    }}
-                                    className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors"
-                                >
-                                    {item.icon}
-                                    <span className="leading-tight pointer-events-none">{item.label}</span>
-                                </button>
-                            ))}
+                    <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
+                        <div className="max-h-[70vh] overflow-y-auto pr-1">
+                            <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
+                            <p className="text-[13px] text-white/65 mt-1 mb-4">Quick access to everything you need.</p>
+                            <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
+                                {floatingFeatures.map((item) => (
+                                    <button
+                                        key={item.key}
+                                        onClick={() => {
+                                            toast.dismiss('quick-menu');
+                                            setIsQuickMenuOpen(false);
+                                            item.action();
+                                        }}
+                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors"
+                                    >
+                                        {item.icon}
+                                        <span className="leading-tight pointer-events-none">{item.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="mt-5">
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-[11px] uppercase tracking-[0.28em] text-white/40">Genres</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            toast.dismiss('quick-menu');
+                                            setIsQuickMenuOpen(false);
+                                            router.push('/anime/catalog');
+                                        }}
+                                        className="text-[11px] font-semibold text-white/50 hover:text-white/80 transition-colors"
+                                    >
+                                        All genres
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                                    {genreOptions.map((genre) => (
+                                        <button
+                                            key={genre.value}
+                                            type="button"
+                                            onClick={() => {
+                                                setIsQuickMenuOpen(false);
+                                                goGenre(genre.value);
+                                            }}
+                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 border border-white/[0.08] transition-colors text-center"
+                                        >
+                                            {genre.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 ),
@@ -154,74 +194,77 @@ function FloatingButton() {
     };
 
     return (
-        <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
-            <div className="grid grid-cols-5 h-[50px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
-                <button
-                    type="button"
-                    onClick={goHome}
-                    className="flex flex-col items-center justify-center text-white/85"
-                >
-                    <HomeIcon className="w-[16px] h-[16px] pointer-events-none" />
-                    <span className="text-[9px] mt-0.5 pointer-events-none">Home</span>
-                </button>
-
-                <button
-                    type="button"
-                    onClick={goSchedule}
-                    className="flex flex-col items-center justify-center text-white/75"
-                >
-                    <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
-                    <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
-                </button>
-
-                <button
-                    type="button"
-                    onClick={toggleQuickMenu}
-                    className="relative flex items-center justify-center"
-                    aria-label="Toggle quick features"
-                >
-                    <span
-                        className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10 pointer-events-none"
-                        style={{ backgroundColor: accentColor }}
+        <>
+            <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
+                <div className="grid grid-cols-5 h-[50px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
+                    <button
+                        type="button"
+                        onClick={goHome}
+                        className="flex flex-col items-center justify-center text-white/85"
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none">
-                            <path d="M4 4h6v6h-6z" />
-                            <path d="M14 4h6v6h-6z" />
-                            <path d="M4 14h6v6h-6z" />
-                            <path d="M14 14h6v6h-6z" />
-                        </svg>
-                    </span>
-                </button>
+                        <HomeIcon className="w-[16px] h-[16px] pointer-events-none" />
+                        <span className="text-[9px] mt-0.5 pointer-events-none">Home</span>
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={goMyList}
-                    className="flex flex-col items-center justify-center text-white/75"
-                >
-                    <HeartIcon className="w-[16px] h-[16px] pointer-events-none" />
-                    <span className="text-[9px] mt-0.5 pointer-events-none">My List</span>
-                </button>
+                    <button
+                        type="button"
+                        onClick={goSchedule}
+                        className="flex flex-col items-center justify-center text-white/75"
+                    >
+                        <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
+                        <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={goYou}
-                    className="flex flex-col items-center justify-center text-white/85"
-                >
-                    <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5 pointer-events-none">
-                        <Image
-                            src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
-                            alt="User"
-                            width={23}
-                            height={23}
-                            className="w-full h-full object-cover pointer-events-none"
-                            unoptimized
-                        />
-                    </div>
-                    <span className="text-[9px] mt-0.5 pointer-events-none">Profile</span>
-                </button>
+                    <button
+                        type="button"
+                        onClick={toggleQuickMenu}
+                        className="relative flex items-center justify-center"
+                        aria-label="Toggle quick features"
+                    >
+                        <span
+                            className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10 pointer-events-none"
+                            style={{ backgroundColor: accentColor }}
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none">
+                                <path d="M4 4h6v6h-6z" />
+                                <path d="M14 4h6v6h-6z" />
+                                <path d="M4 14h6v6h-6z" />
+                                <path d="M14 14h6v6h-6z" />
+                            </svg>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={goMyList}
+                        className="flex flex-col items-center justify-center text-white/75"
+                    >
+                        <HeartIcon className="w-[16px] h-[16px] pointer-events-none" />
+                        <span className="text-[9px] mt-0.5 pointer-events-none">My List</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={goYou}
+                        className="flex flex-col items-center justify-center text-white/85"
+                    >
+                        <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5 pointer-events-none">
+                            <Image
+                                src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
+                                alt="User"
+                                width={23}
+                                height={23}
+                                className="w-full h-full object-cover pointer-events-none"
+                                unoptimized
+                            />
+                        </div>
+                        <span className="text-[9px] mt-0.5 pointer-events-none">Profile</span>
+                    </button>
+                </div>
+                <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10 pointer-events-none" />
             </div>
-            <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10 pointer-events-none" />
-        </div>
+
+        </>
     );
 }
 

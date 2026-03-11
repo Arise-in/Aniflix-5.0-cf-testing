@@ -23,6 +23,8 @@ const PLAYER_TIPS = [
     "Scroll to adjust volume",
 ];
 
+const MAX_ZORO_RETRIES = 3;
+
 // â”€â”€ Server buffer: holds prefetched embed URLs per server â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Shape: { Filemoon: { available: true, embedUrl: '...' }, Cloudio: { available: false }, ... }
 const _serverBuffer = {};
@@ -34,6 +36,61 @@ const _animePahePrefetchPromises = {};
 
 function getPrefetchKey(animeId, epNum) {
     return `${animeId}:${epNum}`;
+}
+
+function normalizeImageSource(value) {
+    if (!value) return null;
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return normalizeImageSource(value[0]);
+    if (typeof value === 'object') {
+        const candidate =
+            value.extraLarge ||
+            value.large ||
+            value.medium ||
+            value.original ||
+            value.preview ||
+            value.thumbnail ||
+            value.url ||
+            value.src ||
+            value.path ||
+            value.file ||
+            null;
+        if (candidate) return normalizeImageSource(candidate);
+        if (value.image) return normalizeImageSource(value.image);
+        if (value.img) return normalizeImageSource(value.img);
+    }
+    return null;
+}
+
+function getEpisodeNumber(episode) {
+    const num = Number(episode?.number ?? episode?.episode ?? episode?.ep ?? episode?.episodeNumber);
+    return Number.isFinite(num) ? num : null;
+}
+
+function resolveEpisodeTitle(title) {
+    if (!title) return null;
+    if (typeof title === 'string') return title;
+    if (typeof title === 'object') {
+        return title.en || title['x-jat'] || title.romaji || title.ja || title.jp || title.native || null;
+    }
+    return null;
+}
+
+function normalizeEpisode(entry) {
+    if (!entry) return null;
+    const normalizedImage = normalizeImageSource(
+        entry?.img || entry?.image || entry?.thumbnail || entry?.poster || entry?.coverImage
+    );
+    const normalizedTitle = resolveEpisodeTitle(entry?.title);
+    const normalizedNumber = getEpisodeNumber(entry);
+
+    return {
+        ...entry,
+        number: normalizedNumber ?? entry?.number ?? entry?.episode ?? null,
+        img: normalizedImage || null,
+        image: normalizedImage || null,
+        title: normalizedTitle || entry?.title || null,
+    };
 }
 
 /**
@@ -277,6 +334,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const aniflixMatchRef = useRef(null);
     const autoSwitchedRef = useRef(null); // tracks "animeId:ep:serverName" auto-switched combos
     const lastResolvedRef = useRef(null); // guard for fetchSources loop prevention
+    const zoroRetryRef = useRef(0);
+    const zoroRetryInFlightRef = useRef(false);
+    const lastZoroKeyRef = useRef(null);
 
     const randomTip = useMemo(() => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)], [epId]);
 
@@ -313,8 +373,116 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     }, [data]);
 
     useEffect(() => {
+        zoroRetryRef.current = 0;
+        zoroRetryInFlightRef.current = false;
+        lastZoroKeyRef.current = null;
+    }, [id, epNum, resolvedEpId]);
+
+    const handleZoroPlaybackError = useCallback(async () => {
+        if (playerMode !== 'zoro' || !resolvedEpId) return;
+        if (zoroRetryInFlightRef.current) return;
+
+        if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
+            setError(true);
+            setLoading(false);
+            return;
+        }
+
+        zoroRetryInFlightRef.current = true;
+        zoroRetryRef.current += 1;
+
+        const attempt = zoroRetryRef.current;
+        const excludeKeys = lastZoroKeyRef.current ? [lastZoroKeyRef.current] : [];
+
+        try {
+            setError(false);
+            setLoading(true);
+            toast.error(`Stream error. Rotating source... (${attempt}/${MAX_ZORO_RETRIES})`, { duration: 2200 });
+
+            const tryZoro = async (category) => {
+                const result = await resolveSource({
+                    zoroEpisodeId: resolvedEpId,
+                    aniflixMatch: aniflixMatchRef.current,
+                    episodeNumber: parseInt(epNum),
+                    language: category === 'dub' ? 'english' : 'sub',
+                    server: 'Zoro',
+                    quality: 'hd-2',
+                    titles,
+                    excludeZoroKeys: excludeKeys,
+                });
+                const response = result?.data || result;
+                if (!response?.sources?.length) return null;
+                const url =
+                    response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
+                    response.sources.find(i => i.quality === "1080p")?.url ||
+                    response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
+                    response.sources[0]?.url;
+                if (!url) return null;
+                return { url, response, category };
+            };
+
+            let zoroResult = await tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub');
+            if (!zoroResult && currentSubdub === 'dub') {
+                zoroResult = await tryZoro('sub');
+            }
+
+            if (zoroResult) {
+                const { url: sources, response, category: usedCategory } = zoroResult;
+                const subtitlesArray = response.tracks || response.subtitles || [];
+                const reFormSubtitles = subtitlesArray.map((i) => ({
+                    src: i?.file || i?.url,
+                    label: i?.label || i?.lang,
+                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                    default: i?.default || (i?.lang === "English"),
+                }));
+
+                let skiptime = [];
+                if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
+                if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
+
+                setPlayerMode('zoro');
+                setSrc(sources);
+                setCurrentSubdub(usedCategory);
+                setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
+                setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
+                setSkipTimes(skiptime);
+                useNowPlaying.setState({
+                    nowPlaying: {
+                        download: response?.download || null,
+                        skiptimes: skiptime,
+                        epId: epId || null,
+                        provider: 'Bellion',
+                        epNum: epNum || null,
+                        subtype: usedCategory,
+                        src: sources,
+                        isAniflix: false,
+                    },
+                });
+                lastZoroKeyRef.current = response?._zoroKey || null;
+                setLoading(false);
+                zoroRetryInFlightRef.current = false;
+                return;
+            }
+
+            setLoading(false);
+            if (attempt >= MAX_ZORO_RETRIES) {
+                setError(true);
+            }
+        } catch (err) {
+            console.error('[PlayerComponent] Zoro rotation error:', err);
+            setLoading(false);
+            if (attempt >= MAX_ZORO_RETRIES) {
+                setError(true);
+            }
+        } finally {
+            zoroRetryInFlightRef.current = false;
+        }
+    }, [playerMode, resolvedEpId, epNum, titles, currentSubdub, epId]);
+
+    useEffect(() => {
         if (!epId && episodeData && epNum) {
-            const currentEp = episodeData.find(e => e.number === parseInt(epNum));
+            const targetEpNum = Number.parseInt(epNum, 10);
+            const currentEp = episodeData.find(e => getEpisodeNumber(e) === targetEpNum);
             const newId = currentEp?.id || currentEp?.episodeId;
             if (newId && newId !== resolvedEpId) {
                 setResolvedEpId(newId);
@@ -337,8 +505,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     }, [prefetchDone, routeServerHint, routeTypeParam, selectedServer, serverAvailability, setSelectedServer]);
 
     const thumbnail = useMemo(() => {
-        return groupedEp?.currentep?.img || groupedEp?.currentep?.image || data?.bannerImage || data?.coverImage?.extraLarge;
-    }, [groupedEp?.currentep?.img, groupedEp?.currentep?.image, data?.bannerImage, data?.coverImage?.extraLarge]);
+        const episodeImage = normalizeImageSource(
+            groupedEp?.currentep?.img || groupedEp?.currentep?.image || groupedEp?.currentep?.thumbnail
+        );
+        const fallbackImage = normalizeImageSource(data?.bannerImage || data?.coverImage || data?.coverImage?.extraLarge);
+        return episodeImage || fallbackImage || '/default-banner.svg';
+    }, [groupedEp?.currentep, data?.bannerImage, data?.coverImage]);
 
     const saveIframeHistory = useCallback((srvAlias) => {
         const username = userProfile?.username || session?.user?.name || session?.user?.email || 'Guest';
@@ -973,6 +1145,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
                 setSkipTimes(skiptime);
+                lastZoroKeyRef.current = response?._zoroKey || null;
+                zoroRetryRef.current = 0;
                 useNowPlaying.setState({
                     nowPlaying: {
                         download: download || null,
@@ -1011,18 +1185,24 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     }, [id, epNum, selectedServer, resolvedEpId, prefetchDone, routeTypeParam, dubLanguage, serverAvailability, isAniflixServer, isAnimePaheServer, serverName, epId]);
 
     useEffect(() => {
-        if (episodeData) {
-            const previousep = episodeData.find(i => i.number === parseInt(epNum) - 1);
-            const nextep = episodeData.find(i => i.number === parseInt(epNum) + 1);
-            const currentep = episodeData.find(i => i.number === parseInt(epNum));
-            setGroupedEp({ previousep, currentep, nextep });
-        }
+        if (!Array.isArray(episodeData) || !epNum) return;
+        const currentNum = Number.parseInt(epNum, 10);
+        const previousep = normalizeEpisode(
+            episodeData.find((entry) => getEpisodeNumber(entry) === currentNum - 1)
+        );
+        const nextep = normalizeEpisode(
+            episodeData.find((entry) => getEpisodeNumber(entry) === currentNum + 1)
+        );
+        const currentep = normalizeEpisode(
+            episodeData.find((entry) => getEpisodeNumber(entry) === currentNum)
+        );
+        setGroupedEp({ previousep, currentep, nextep });
     }, [episodeData, epId, provider, epNum, subdub]);
 
     return (
         <div className='xl:w-[99%]' id="player-container">
             <div>
-                <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+            <div className="relative w-full aspect-video rounded-[8px] overflow-visible bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
 
                     {/* â”€â”€ Zoro Vidstack player â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     {!error && playerMode === 'zoro' && src && (
@@ -1039,6 +1219,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 skiptimes={skiptimes}
                                 poster={thumbnail}
                                 onReady={() => setIsPlayerReady(true)}
+                                onPlaybackError={handleZoroPlaybackError}
                             />
                             {cloudioMode && !loading && (
                                 <div
@@ -1054,7 +1235,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                     {/* â”€â”€ AnimePahe (Beru) iframe + quality selector â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     {!error && playerMode === 'animepahe' && !loading && animePaheEmbedUrl && (
-                        <div className="h-full w-full relative">
+                        <div className="h-full w-full relative overflow-hidden rounded-[8px]">
                             <iframe
                                 key={animePaheEmbedUrl}
                                 src={animePaheEmbedUrl}
@@ -1147,7 +1328,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                     {/* â”€â”€ Aniflix iframe embed â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     {!error && playerMode === 'aniflix' && !loading && aniflixEmbedUrl && (
-                        <div className="h-full w-full relative">
+                        <div className="h-full w-full relative overflow-hidden rounded-[8px]">
                             <iframe
                                 src={aniflixEmbedUrl}
                                 className="w-full h-full border-0"
@@ -1172,7 +1353,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
                                 transition={{ duration: 0.5 }}
-                                className="absolute inset-0 z-20 h-full w-full flex items-center justify-center"
+                                className="absolute inset-0 z-20 h-full w-full flex items-center justify-center rounded-[8px] overflow-hidden"
                             >
                                 {thumbnail && (
                                     <div

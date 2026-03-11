@@ -50,8 +50,9 @@
   width: 100%;
   text-align: center;
   color: #fff;
-  font-weight: 700;
+  font-weight: 800;
   font-size: clamp(1.26rem, 1.7vw, 1.9rem);
+  font-family: "Varela Round", var(--font-space-grotesk), "Inter", sans-serif;
   letter-spacing: -0.02em;
   line-height: 1;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.58);

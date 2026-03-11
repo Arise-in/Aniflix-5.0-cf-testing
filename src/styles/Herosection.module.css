@@ -51,84 +51,87 @@
 
 .videoVisible {
     opacity: 1;
-    transform: scale(1.25); /* Scale to hide top/bottom branding */
+    transform: scale(1.25);
+    /* Scale to hide top/bottom branding */
 }
 
 @media (max-width: 768px) {
     .videoVisible {
-        transform: scale(2.5); /* Higher scale for mobile to hide controls */
+        transform: scale(2.5);
+        /* Higher scale for mobile to hide controls */
     }
 }
 
 .trailer-container {
-  position: relative;
-  width: 100%;
-  background: #0f0f0f;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 15px 35px rgba(0,0,0,0.65);
+    position: relative;
+    width: 100%;
+    background: #0f0f0f;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.65);
 }
 
 .thumbnail-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  filter: brightness(0.45) blur(1px);
-  opacity: 0.7;
-  z-index: 1;
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: brightness(0.45) blur(1px);
+    opacity: 0.7;
+    z-index: 1;
 }
 
 .video-aspect-ratio {
-  position: relative;
-  width: 100%;
-  padding-top: 56.25%; /* 16:9 */
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    /* 16:9 */
 }
 
 .trailer-iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
-  border: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    border: none;
 }
 
 /* Optional overlay that disappears after play (you can control with JS too) */
 .video-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 3;
-  pointer-events: none;
-  transition: opacity 0.6s ease;
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
 }
 
 .trailer-container:hover .video-overlay {
-  opacity: 0.15;
+    opacity: 0.15;
 }
 
 .play-circle {
-  width: 90px;
-  height: 90px;
-  background: rgba(77, 20, 140, 0.75);
-  border: 3px solid rgba(255,255,255,0.35);
-  border-radius: 50%;
-  color: white;
-  font-size: 2.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 30px rgba(77, 20, 140, 0.6);
-  transition: all 0.25s ease;
+    width: 90px;
+    height: 90px;
+    background: rgba(77, 20, 140, 0.75);
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    color: white;
+    font-size: 2.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px rgba(77, 20, 140, 0.6);
+    transition: all 0.25s ease;
 }
 
 .trailer-container:hover .play-circle {
-  transform: scale(1.12);
-  background: rgba(77, 20, 140, 0.9);
+    transform: scale(1.12);
+    background: rgba(77, 20, 140, 0.9);
 }
 
 /* YouTube iframe wrapper - this controls the positioning */
@@ -152,9 +155,11 @@
     left: 50%;
     transform: translate(-50%, -50%);
     width: 100vw;
-    height: 56.25vw; /* 16:9 aspect ratio */
+    height: 56.25vw;
+    /* 16:9 aspect ratio */
     min-height: 100vh;
-    min-width: 177.77vh; /* 16:9 aspect ratio */
+    min-width: 177.77vh;
+    /* 16:9 aspect ratio */
     border: none;
     pointer-events: none;
 }
@@ -162,9 +167,9 @@
 .herogradient {
     width: 100%;
     height: 101%;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 60%, #000000 100%), 
-                linear-gradient(180deg, rgba(0, 0, 0, .6235294118) 0%, rgba(255, 255, 255, 0) 60%), 
-                linear-gradient(270deg, rgba(253, 253, 253, 0) 40%, rgba(0, 0, 0, .5411764706) 80%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0) 60%, #000000 100%),
+        linear-gradient(180deg, rgba(0, 0, 0, .6235294118) 0%, rgba(255, 255, 255, 0) 60%),
+        linear-gradient(270deg, rgba(253, 253, 253, 0) 40%, rgba(0, 0, 0, .5411764706) 80%);
     position: absolute;
     bottom: -1px;
     left: 0;
@@ -212,8 +217,17 @@
 }
 
 @keyframes pulseHero {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.6; transform: scale(0.8); }
+
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.6;
+        transform: scale(0.8);
+    }
 }
 
 .heroinfo {
@@ -335,6 +349,7 @@
         width: 85%;
         bottom: 60px;
     }
+
     .heroLogo {
         max-width: 350px;
     }
@@ -345,22 +360,28 @@
         height: 75vh;
         min-height: 500px;
     }
+
     .heroinfo {
         width: 92%;
         bottom: 50px;
         left: 4%;
     }
-    .herotitle, .herotitleSecondary {
+
+    .herotitle,
+    .herotitleSecondary {
         font-size: 1.6rem;
     }
+
     .heroLogo {
         max-width: 300px;
     }
+
     .herodescription {
         font-size: 13px;
         -webkit-line-clamp: 2;
         margin-bottom: 20px;
     }
+
     .herocontent {
         gap: 10px;
         font-size: 12px;
@@ -373,19 +394,24 @@
         height: 70vh;
         min-height: 450px;
     }
+
     .heroinfo {
         bottom: 40px;
     }
+
     .heroLogo {
         max-width: 240px;
     }
+
     .herodescription {
         display: -webkit-box;
         font-size: 12px;
         -webkit-line-clamp: 2;
         margin-bottom: 15px;
     }
-    .herotitle, .herotitleSecondary {
+
+    .herotitle,
+    .herotitleSecondary {
         font-size: 1.4rem;
     }
 
@@ -415,19 +441,25 @@
         height: 65vh;
         min-height: 400px;
     }
+
     .heroLogo {
         max-width: 200px;
     }
-    .herotitle, .herotitleSecondary {
+
+    .herotitle,
+    .herotitleSecondary {
         font-size: 1.2rem;
     }
+
     .herobuttons {
         gap: 10px;
     }
+
     .watchnowbutton {
         padding: 8px 16px;
         font-size: 14px;
     }
+
     .detailsbuttonSecondary {
         width: 40px;
         height: 40px;
@@ -441,23 +473,48 @@
 }
 
 .slideIndicator {
-    width: 14px;
+    position: relative;
+    width: 24px;
     height: 3px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--accent-color, rgb(var(--primary-color))) 35%, transparent);
+    background: rgba(255, 255, 255, 0.2);
     border: none;
     cursor: pointer;
-    transition: all 0.3s ease;
+    overflow: hidden;
+    transition: background 0.2s ease, transform 0.2s ease;
     padding: 0;
 }
 
 .slideIndicator:hover {
-    background: color-mix(in srgb, var(--accent-color, rgb(var(--primary-color))) 60%, transparent);
+    background: rgba(255, 255, 255, 0.4);
 }
 
 .activeIndicator {
-    width: 32px;
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.progressFill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0%;
     background: var(--accent-color, rgb(var(--primary-color)));
+    border-radius: 999px;
+}
+
+.activeIndicator .progressFill {
+    animation: heroProgress 45s linear forwards;
+}
+
+@keyframes heroProgress {
+    0% {
+        width: 0%;
+    }
+
+    100% {
+        width: 100%;
+    }
 }
 
 .activestatus {

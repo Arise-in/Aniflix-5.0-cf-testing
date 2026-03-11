@@ -23,7 +23,7 @@ export const GetMegaHomePageDataAnilist = async (date) => {
     const scheduleTo = scheduleFrom + 86400;
 
     // Genre variables
-    const genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance'];
+    const genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Mystery', 'Horror', 'Sci-Fi', 'Romance', 'Slice of Life'];
     const genreVariables = {};
     genres.forEach((genre, index) => {
         genreVariables[`genre${index + 1}`] = genre;
@@ -73,10 +73,12 @@ export const GetMegaHomePageDataAnilist = async (date) => {
             };
         });
 
-        // Map genres
+        // Map genres (dedupe anime across genre banners)
+        const usedGenreIds = new Set();
         const mappedGenres = genres.map((genre, index) => {
             const list = res[`g${index + 1}`]?.media || [];
-            const picked = list[0] || null;
+            const picked = list.find((item) => item?.id && !usedGenreIds.has(item.id)) || list[0] || null;
+            if (picked?.id) usedGenreIds.add(picked.id);
             return {
                 genre,
                 id: picked?.id || null,
@@ -421,14 +423,14 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
     }
 }
 
-export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Sci-Fi', 'Romance']) => {
+export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Mystery', 'Horror', 'Sci-Fi', 'Romance', 'Slice of Life']) => {
     if (!Array.isArray(genres) || genres.length === 0) return [];
 
     const normalizedGenres = [...new Set(
         genres
             .map((genre) => (typeof genre === 'string' ? genre.trim() : ''))
             .filter(Boolean)
-    )].slice(0, 7); // Limiting to 7 genres as per our combined query
+    )].slice(0, 10); // Limiting to 10 genres as per our combined query
 
     if (normalizedGenres.length === 0) return [];
 

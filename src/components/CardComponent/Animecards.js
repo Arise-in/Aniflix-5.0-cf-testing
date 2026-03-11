@@ -8,7 +8,7 @@ import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
 import { buildWatchUrl } from '@/utils/watchUrl';
 
-function Animecards({ data, cardid, show=true, hindiIds = [] }) {
+function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding = false }) {
   const hindiSet = new Set(hindiIds);
   const containerRef = useRef();
   const { events } = useDraggable(containerRef);
@@ -59,7 +59,13 @@ function Animecards({ data, cardid, show=true, hindiIds = [] }) {
         <span className={`${styles.rightarrow} ${isRightArrowActive ? styles.active : styles.notactive}`}>
           <svg onClick={scrollRight} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m9 18 6-6-6-6"></path></svg>
         </span>
-          <div className={styles.cardcontainer} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
+          <div
+            className={`${styles.cardcontainer} ${compactPadding ? styles.cardcontainerCompact : ''}`}
+            id={cardid}
+            {...events}
+            ref={containerRef}
+            onScroll={handleScroll}
+          >
             {cardid === 'upcoming' ? (
               data?.map((item) => (
                 <Link href={`/anime/info/${item.id}`} key={item.id}>

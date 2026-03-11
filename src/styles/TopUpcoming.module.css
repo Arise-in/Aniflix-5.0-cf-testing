@@ -249,9 +249,7 @@
 .skeletonPoster,
 .skeletonBody {
   border-radius: 16px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-  background-size: 300% 100%;
-  animation: shimmer 1.5s infinite linear;
+  composes: skel from global;
 }
 
 .skeletonPoster {
@@ -262,16 +260,6 @@
 
 .skeletonBody {
   flex: 1;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: -100% 0;
-  }
 }
 
 @media (max-width: 1280px) {
@@ -425,6 +413,7 @@
     -webkit-line-clamp: 3;
   }
 }
-  .content {
-    overflow: hidden;
-  }
+
+.content {
+  overflow: hidden;
+}
