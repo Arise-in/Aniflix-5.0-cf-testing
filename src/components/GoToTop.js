@@ -23,12 +23,16 @@ const GoToTop = () => {
   };
 
   useEffect(() => {
+    if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
+      setIsVisible(false);
+      return;
+    }
     window.addEventListener("scroll", listenToScroll);
     return () => window.removeEventListener("scroll", listenToScroll);
   }, []);
 
   return (
-    <section className="gototop">
+    <section className="gototop hidden md:block">
       {isVisible && (
         <div 
           className="fixed bottom-5 right-4 w-[45px] h-[45px] rounded-full flex items-center justify-center cursor-pointer shadow-2xl transition-all duration-300 hover:scale-110 z-50"

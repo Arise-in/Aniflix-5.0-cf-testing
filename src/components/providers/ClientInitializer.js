@@ -14,14 +14,25 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { getRouter } from '@/lib/clientRouter';
 import { cleanupExpiredCache, getCacheStats } from '@/lib/cacheManager';
+import { detectPerformanceProfile, applyPerformanceProfile } from '@/lib/performance';
+import { usePerf } from '@/lib/store';
 
 export default function ClientInitializer({ children }) {
   const nextRouter = useRouter();
+  const setPerf = usePerf((state) => state.setPerf);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     console.log('[AriseClientInit] Initializing client-side systems...');
+
+    const updatePerfProfile = () => {
+      const perf = detectPerformanceProfile();
+      setPerf(perf);
+      applyPerformanceProfile(perf);
+    };
+
+    updatePerfProfile();
 
     // Initialize client router and inject Next.js router
     try {
@@ -61,11 +72,24 @@ export default function ClientInitializer({ children }) {
       });
     }
 
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handlePerfChange = () => updatePerfProfile();
+    motionQuery.addEventListener?.('change', handlePerfChange);
+    if (navigator.connection?.addEventListener) {
+      navigator.connection.addEventListener('change', handlePerfChange);
+    }
+    window.addEventListener('resize', handlePerfChange);
+
     // Cleanup on unmount
     return () => {
       clearInterval(cleanupInterval);
+      motionQuery.removeEventListener?.('change', handlePerfChange);
+      if (navigator.connection?.removeEventListener) {
+        navigator.connection.removeEventListener('change', handlePerfChange);
+      }
+      window.removeEventListener('resize', handlePerfChange);
     };
-  }, []);
+  }, [nextRouter, setPerf]);
 
   return children;
 }

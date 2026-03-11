@@ -5,10 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import styles from '@/styles/AniflixExclusivesCarousel.module.css';
+import { usePerf } from '@/lib/store';
 
-const PAGE_SIZE = 5;
 const AUTO_SCROLL_MS = 10000;
-const SKELETON_COUNT = 5;
 const LOCAL_CACHE_KEY = 'aniflix_exclusives_cache_v1';
 const LOCAL_CACHE_TTL = 1000 * 60 * 5;
 
@@ -177,11 +176,19 @@ export default function AniflixExclusivesCarousel() {
   const wheelStateRef = useRef({ accumulator: 0, lastTs: 0 });
   const autoPausedRef = useRef(false);
   const activeIndexRef = useRef(0);
+  const perf = usePerf((state) => ({
+    tier: state.tier,
+    allowCarouselMotion: state.allowCarouselMotion,
+    motionDurationFactor: state.motionDurationFactor,
+    motionIntensity: state.motionIntensity,
+  }));
 
   const [items, setItems] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [motionIndex, setMotionIndex] = useState(0);
-  const [viewportWidth, setViewportWidth] = useState(1280);
+  const [viewportWidth, setViewportWidth] = useState(
+    typeof window !== 'undefined' ? window.innerWidth : 1280
+  );
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -190,13 +197,14 @@ export default function AniflixExclusivesCarousel() {
   const [infoHoverId, setInfoHoverId] = useState(null);
 
   const total = items.length;
+  const skeletonCount = viewportWidth < 768 ? 3 : 5;
   const skeletonItems = useMemo(
     () =>
-      Array.from({ length: SKELETON_COUNT }, (_, index) => ({
+      Array.from({ length: skeletonCount }, (_, index) => ({
         aid: `skeleton-${index}`,
         _skeleton: true,
       })),
-    []
+    [skeletonCount]
   );
   const renderItems = total ? items : loading ? skeletonItems : [];
   const renderTotal = renderItems.length;
@@ -226,6 +234,12 @@ export default function AniflixExclusivesCarousel() {
   const animateToIndex = useCallback(
     (targetIndex, options = {}) => {
       if (!total) return;
+      if (!perf.allowCarouselMotion) {
+        const normalizedTarget = wrapIndex(targetIndex, total);
+        motionIndexRef.current = normalizedTarget;
+        setMotionIndex(normalizedTarget);
+        return;
+      }
       const { duration = 420 } = options;
       const normalizedTarget = wrapIndex(targetIndex, total);
       stopAnimation();
@@ -241,8 +255,9 @@ export default function AniflixExclusivesCarousel() {
       }
 
       const start = performance.now();
+      const durationMs = Math.max(120, duration * (perf.motionDurationFactor || 1));
       const tick = (now) => {
-        const progress = clamp((now - start) / duration, 0, 1);
+        const progress = clamp((now - start) / durationMs, 0, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
         const value = from + delta * eased;
         motionIndexRef.current = value;
@@ -257,7 +272,7 @@ export default function AniflixExclusivesCarousel() {
 
       animationRef.current = requestAnimationFrame(tick);
     },
-    [stopAnimation, total]
+    [perf.allowCarouselMotion, perf.motionDurationFactor, stopAnimation, total]
   );
 
   const normalizeItem = useCallback((item) => {
@@ -291,9 +306,9 @@ export default function AniflixExclusivesCarousel() {
   }, []);
 
   const fetchBatch = useCallback(
-    async (offset, append) => {
+    async (offset, append, perPage) => {
       const response = await fetch(
-        `/api/exclusives?limit=${PAGE_SIZE}&offset=${offset}&filter=producers:Aniflix&sort=imdb_rating`,
+        `/api/exclusives?limit=${perPage}&offset=${offset}&filter=producers:Aniflix&sort=imdb_rating`,
         { cache: 'force-cache' }
       );
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -329,6 +344,7 @@ export default function AniflixExclusivesCarousel() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    const perPage = typeof window !== 'undefined' && window.innerWidth < 768 ? 3 : 5;
     const cached = readLocalCache();
     if (cached?.items?.length) {
       setItems(cached.items);
@@ -337,7 +353,7 @@ export default function AniflixExclusivesCarousel() {
       setLoading(false);
     }
 
-    fetchBatch(0, false)
+    fetchBatch(0, false, perPage)
       .then((incoming) => {
         if (cancelled) return;
         if (!incoming.length) {
@@ -367,14 +383,15 @@ export default function AniflixExclusivesCarousel() {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
-      const incoming = await fetchBatch(cursor, true);
+      const perPage = viewportWidth < 768 ? 3 : 5;
+      const incoming = await fetchBatch(cursor, true, perPage);
       if (!incoming.length) setHasMore(false);
     } catch {
       setHasMore(false);
     } finally {
       setLoadingMore(false);
     }
-  }, [cursor, fetchBatch, hasMore, loadingMore]);
+  }, [cursor, fetchBatch, hasMore, loadingMore, viewportWidth]);
 
   useEffect(() => {
     if (!items.length) return;
@@ -405,15 +422,17 @@ export default function AniflixExclusivesCarousel() {
 
   useEffect(() => {
     if (!total) return;
+    if (!perf.allowCarouselMotion) return;
     const timer = setInterval(() => {
       if (autoPausedRef.current) return;
       navigateTo(activeIndexRef.current + 1, 'auto');
-    }, AUTO_SCROLL_MS);
+    }, perf.tier === 'high' ? 8000 : AUTO_SCROLL_MS);
     return () => clearInterval(timer);
-  }, [navigateTo, total]);
+  }, [navigateTo, perf.allowCarouselMotion, perf.tier, total]);
 
   const handleWheel = useCallback(
     (event) => {
+      if (!perf.allowCarouselMotion) return;
       if (total <= 1) return;
       const deltaX = event.deltaX;
       const deltaY = event.deltaY;
@@ -438,7 +457,7 @@ export default function AniflixExclusivesCarousel() {
       wheel.accumulator = 0;
       navigateTo(activeIndex + direction, 'wheel');
     },
-    [activeIndex, navigateTo, total]
+    [activeIndex, navigateTo, perf.allowCarouselMotion, total]
   );
 
   const finishSwipe = useCallback(
@@ -464,6 +483,7 @@ export default function AniflixExclusivesCarousel() {
 
   const handlePointerDown = useCallback(
     (event) => {
+      if (!perf.allowCarouselMotion) return;
       if (event.pointerType !== 'touch') return;
       if (event.target.closest('button, a, input, textarea')) return;
       if (total <= 1) return;
@@ -485,7 +505,7 @@ export default function AniflixExclusivesCarousel() {
         isHorizontalScroll: false,
       };
     },
-    [activeIndex, stopAnimation, total]
+    [activeIndex, perf.allowCarouselMotion, stopAnimation, total]
   );
 
   const handlePointerMove = useCallback(
@@ -613,13 +633,22 @@ export default function AniflixExclusivesCarousel() {
               const isActive = Math.round(normalizedMotion) === index;
               const inWindow = distance <= 2.8;
               const translateX = offset * cardSpread;
-              const translateZ = -Math.min(distance * 60, 160);
+              const intensity = perf.motionIntensity || 1;
+              const translateZ = perf.allowCarouselMotion ? -Math.min(distance * 60 * intensity, 160 * intensity) : 0;
               const dragState = dragStateRef.current;
               const swipeTilt = dragState ? clamp(dragState.velocityX * 120, -12, 12) : 0;
               const dragTilt = dragState ? clamp((dragState.deltaX || 0) / swipeDistance, -1.2, 1.2) * 4 : 0;
-              const rotateY = clamp(-offset * 5 + (swipeTilt + dragTilt) * (isActive ? 0.75 : 0.35), -18, 18);
-              const scale = clamp(1 - distance * 0.06, 0.86, 1.03);
-              const opacity = inWindow ? 1 : 0;
+              const rotateY = perf.allowCarouselMotion
+                ? clamp(
+                  (-offset * 5 * intensity) + (swipeTilt + dragTilt) * (isActive ? 0.75 : 0.35) * intensity,
+                  -18 * intensity,
+                  18 * intensity
+                )
+                : 0;
+              const scale = perf.allowCarouselMotion
+                ? clamp(1 - distance * 0.06 * intensity, 0.84, 1.04 * intensity)
+                : 1;
+              const opacity = inWindow ? 1 : perf.allowCarouselMotion ? 0 : 1;
               const isHindiDub = !isSkeleton && isAniflixProducer(item);
               const studioName = !isSkeleton ? firstStudioName(item.studio) : '';
               const infoId = !isSkeleton ? getInfoId(item) : null;
@@ -642,7 +671,8 @@ export default function AniflixExclusivesCarousel() {
                     transform: `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity,
                     pointerEvents: !isSkeleton && inWindow ? 'auto' : 'none',
-                    filter: !isSkeleton && distance > 0.2 ? 'saturate(0.85) brightness(0.9)' : 'none',
+                    filter: !isSkeleton && distance > 0.2 && perf.allowCarouselMotion ? 'saturate(0.85) brightness(0.9)' : 'none',
+                    transition: perf.allowCarouselMotion ? undefined : 'none',
                   }}
                   role={isSkeleton ? 'presentation' : 'group'}
                   aria-label={isSkeleton ? undefined : `Exclusive: ${item.name}`}
@@ -656,7 +686,7 @@ export default function AniflixExclusivesCarousel() {
                         sizes="(max-width: 768px) 210px, (max-width: 1200px) 480px, 640px"
                         className={styles.poster}
                         unoptimized
-                        priority={distance <= 1}
+                        priority={perf.allowCarouselMotion && distance <= 1}
                       />
                     ) : (
                       <div className={styles.posterSkeleton} />

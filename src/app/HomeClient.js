@@ -12,7 +12,7 @@ import MovieCards from '@/components/home/MovieCards'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
 import BentoGrid from '@/components/home/BentoGrid'
 import MobileContinueWatchingToast from '@/components/home/MobileContinueWatchingToast'
-import { useSettings } from '@/lib/store'
+import { useSettings, usePerf } from '@/lib/store'
 import { useStore } from 'zustand'
 
 function HomeContent({ hindiIds, todayName }) {
@@ -37,12 +37,14 @@ function HomeContent({ hindiIds, todayName }) {
         <>
             <SocialPrompt />
             <Herosection data={heroSorted} hindiIds={hindiIds} />
-            <AniflixExclusivesCarousel />
-            <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-11 sm:gap-7 gap-5 mt-8'>
-                <div className={showStackedOnMobile ? '' : 'hidden md:block'}>
+            <div className="perf-section">
+                <AniflixExclusivesCarousel />
+            </div>
+        <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-11 sm:gap-7 gap-5 mt-8'>
+                <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
                     <ContinueWatching />
                 </div>
-                <div>
+                <div className="perf-section">
                     <SegmentedAnimeSection
                         trending={heroSorted}
                         popular={popularSorted}
@@ -52,20 +54,20 @@ function HomeContent({ hindiIds, todayName }) {
                         hindiIds={hindiIds}
                     />
                 </div>
-                <div id="schedule">
+                <div id="schedule" className="perf-section">
                     <CommunityScheduleSection
                         genreData={genreStripData}
                         scheduleData={scheduleData}
                         todayName={todayName}
                     />
                 </div>
-                <div id="movies">
+                <div id="movies" className="perf-section">
                     <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
                 </div>
-                <div>
+                <div className="perf-section">
                     <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
                 </div>
-                <div>
+                <div className="perf-section">
                     <BentoGrid trending={heroSorted} popular={popularSorted} seasonal={seasonalSorted} movies={moviesdata} hindiIds={hindiIds} />
                 </div>
             </div>
@@ -75,18 +77,20 @@ function HomeContent({ hindiIds, todayName }) {
 }
 
 export default function HomeClient({ initialData, hindiIds, todayName }) {
+    const smoothScroll = usePerf((state) => state.smoothScroll);
     useEffect(() => {
         if (typeof document === 'undefined') return;
         const root = document.documentElement;
         const prevRoot = root.style.scrollBehavior;
         const prevBody = document.body.style.scrollBehavior;
-        root.style.scrollBehavior = 'smooth';
-        document.body.style.scrollBehavior = 'smooth';
+        const behavior = smoothScroll ? 'smooth' : 'auto';
+        root.style.scrollBehavior = behavior;
+        document.body.style.scrollBehavior = behavior;
         return () => {
             root.style.scrollBehavior = prevRoot;
             document.body.style.scrollBehavior = prevBody;
         };
-    }, []);
+    }, [smoothScroll]);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;

@@ -14,19 +14,30 @@ const TABS = [
 ];
 
 function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName }) {
-    const [activeTab, setActiveTab] = useState('comments');
+    // Default to schedule so users see the schedule first (no Firebase request needed)
+    const [activeTab, setActiveTab] = useState('schedule');
+    // LatestComments (and the Firebase request) is only mounted after the user first opens the tab
+    const [commentsEverOpened, setCommentsEverOpened] = useState(false);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const syncFromHash = () => {
             const hash = window.location.hash;
             if (hash === '#schedule') setActiveTab('schedule');
-            if (hash === '#comments') setActiveTab('comments');
+            if (hash === '#comments') {
+                setActiveTab('comments');
+                setCommentsEverOpened(true);
+            }
         };
         syncFromHash();
         window.addEventListener('hashchange', syncFromHash);
         return () => window.removeEventListener('hashchange', syncFromHash);
     }, []);
+
+    const handleTabClick = (tabId) => {
+        setActiveTab(tabId);
+        if (tabId === 'comments') setCommentsEverOpened(true);
+    };
 
     return (
         <section>
@@ -38,12 +49,12 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
                     <SectionHeading title="Estimated Schedule" />
                 )}
 
-                {/* Tab pills — same style as Explore Anime */}
+                {/* Tab pills */}
                 <div className="flex gap-2">
                     {TABS.map((tab) => (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
+                            onClick={() => handleTabClick(tab.id)}
                             className={`${styles.segmentButton} ${activeTab === tab.id ? styles.active : ''}`}
                             style={{ minWidth: 0, width: 'auto', padding: '8px 18px', borderRadius: '999px' }}
                         >
@@ -64,14 +75,17 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
                         transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
                     >
                         {activeTab === 'comments' ? (
-                            <LatestComments
-                                initialVisible={5}
-                                maxVisible={10}
-                                showControls={true}
-                                showHeader={false}
-                                interactive={true}
-                                className="mt-0 px-0"
-                            />
+                            // Only mount LatestComments (and trigger Firebase) after user opens this tab
+                            commentsEverOpened ? (
+                                <LatestComments
+                                    initialVisible={5}
+                                    maxVisible={10}
+                                    showControls={true}
+                                    showHeader={false}
+                                    interactive={true}
+                                    className="mt-0 px-0"
+                                />
+                            ) : null
                         ) : (
                             <EstimatedSchedule
                                 initialData={scheduleData}

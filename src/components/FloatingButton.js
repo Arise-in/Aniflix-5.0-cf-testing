@@ -134,7 +134,10 @@ function FloatingButton() {
         setIsQuickMenuOpen(true);
         const toastId = toast.custom(
                 () => (
-                    <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
+                    <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl">
+                        <div className="flex justify-center pb-2">
+                            <div className="h-1 w-10 rounded-full bg-white/20" />
+                        </div>
                         <div className="max-h-[70vh] overflow-y-auto pr-1">
                             <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
                             <p className="text-[13px] text-white/65 mt-1 mb-4">Quick access to everything you need.</p>
@@ -192,6 +195,7 @@ function FloatingButton() {
                 {
                     id: 'quick-menu',
                     duration: Infinity,
+                    dismissible: true,
                     onDismiss: () => {
                         quickMenuToastRef.current = null;
                         setIsQuickMenuOpen(false);

@@ -157,3 +157,22 @@ export const useWatchRoute = create(
         }),
     }),
 );
+
+// Performance/motion profile (computed client-side; not persisted)
+export const usePerf = create((set) => ({
+    tier: 'mid', // 'low' | 'mid' | 'high'
+    prefersReducedMotion: false,
+    saveData: false,
+    effectiveType: '',
+    deviceMemory: null,
+    hardwareConcurrency: null,
+    motionEnabled: true,
+    motionDurationFactor: 1,
+    motionIntensity: 1,
+    heroProgressMs: 45000,
+    allowHeroTrailer: true,
+    allowAutoSlide: true,
+    allowCarouselMotion: true,
+    smoothScroll: true,
+    setPerf: (perf) => set((state) => ({ ...state, ...perf })),
+}));

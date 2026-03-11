@@ -146,7 +146,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                     {children}
                   </main>
                   <AuthModalWrapper />
-                  <Toaster richColors={true} closeButton={true} theme="dark" />
+                  <Toaster richColors={true} closeButton={true} theme="dark" className="app-toaster" />
                   <Search />
                   <FloatingButton />
                   <GoToTop />

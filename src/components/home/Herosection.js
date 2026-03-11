@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import styles from '../../styles/Herosection.module.css';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useSettings, useTitle, useAccentColor } from '@/lib/store';
+import { useSettings, useTitle, useAccentColor, usePerf } from '@/lib/store';
 import { useStore } from 'zustand';
 import { buildWatchUrl } from '@/utils/watchUrl';
 
@@ -20,6 +20,13 @@ function Herosection({ data, hindiIds = [] }) {
     const [isVisible, setIsVisible] = useState(true);
     const herosectionRef = useRef(null);
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const perf = usePerf((state) => ({
+        tier: state.tier,
+        saveData: state.saveData,
+        allowHeroTrailer: state.allowHeroTrailer,
+        allowAutoSlide: state.allowAutoSlide,
+        heroProgressMs: state.heroProgressMs,
+    }));
     const [logoUrl, setLogoUrl] = useState(null);
     const touchStartX = useRef(0);
     const touchEndX = useRef(0);
@@ -39,6 +46,10 @@ function Herosection({ data, hindiIds = [] }) {
 
     useEffect(() => {
         setIsVideoReady(false);
+        if (perf.tier === 'low' || perf.saveData) {
+            setLogoUrl(null);
+            return;
+        }
         const fetchLogo = async () => {
             if (!populardata?.id) return;
             try {
@@ -56,16 +67,17 @@ function Herosection({ data, hindiIds = [] }) {
             }
         };
         fetchLogo();
-    }, [populardata?.id]);
+    }, [populardata?.id, perf.saveData, perf.tier]);
 
     useEffect(() => {
+        if (!perf.allowHeroTrailer) return;
         if (!window.YT) {
             const tag = document.createElement('script');
             tag.src = "https://www.youtube.com/iframe_api";
             const firstScriptTag = document.getElementsByTagName('script')[0];
             firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
         }
-    }, []);
+    }, [perf.allowHeroTrailer]);
 
     useEffect(() => {
         if (data && Array.isArray(data) && data.length > 0) {
@@ -99,7 +111,7 @@ function Herosection({ data, hindiIds = [] }) {
     }, [currentIndex, goToSlide]);
 
     useEffect(() => {
-        if (filteredData.length <= 1 || !isVisible) return;
+        if (filteredData.length <= 1 || !isVisible || !perf.allowAutoSlide) return;
 
         if (slideTimerRef.current) {
             clearInterval(slideTimerRef.current);
@@ -107,17 +119,18 @@ function Herosection({ data, hindiIds = [] }) {
 
         slideTimerRef.current = setInterval(() => {
             nextSlide();
-        }, SLIDE_INTERVAL);
+        }, perf.heroProgressMs || SLIDE_INTERVAL);
 
         return () => {
             if (slideTimerRef.current) {
                 clearInterval(slideTimerRef.current);
             }
         };
-    }, [filteredData.length, isVisible, nextSlide]);
+    }, [filteredData.length, isVisible, nextSlide, perf.allowAutoSlide, perf.heroProgressMs]);
 
     useEffect(() => {
-        if (!populardata?.trailer?.id || settings.herotrailer === false || !isVisible) {
+        const allowHeroTrailer = settings.herotrailer !== false && perf.allowHeroTrailer;
+        if (!populardata?.trailer?.id || !allowHeroTrailer || !isVisible) {
             return;
         }
 
@@ -183,7 +196,7 @@ function Herosection({ data, hindiIds = [] }) {
         } else {
             window.onYouTubeIframeAPIReady = initPlayer;
         }
-    }, [populardata?.trailer?.id, settings.herotrailer, isVisible, isMuted]);
+    }, [populardata?.trailer?.id, settings.herotrailer, perf.allowHeroTrailer, isVisible, isMuted]);
 
     useEffect(() => {
         if (playerRef.current && typeof playerRef.current.mute === 'function') {
@@ -262,12 +275,12 @@ function Herosection({ data, hindiIds = [] }) {
                         priority={true}
                         width={1280}
                         height={720}
-                        className={`${styles.heroimg} ${populardata?.trailer?.id && settings.herotrailer !== false && isVideoReady ? styles.fadeOut : ''}`}
+                        className={`${styles.heroimg} ${populardata?.trailer?.id && settings.herotrailer !== false && perf.allowHeroTrailer && isVideoReady ? styles.fadeOut : ''}`}
                         unoptimized
                     />
                 )}
 
-                {populardata?.trailer?.id && settings.herotrailer !== false && (
+                {populardata?.trailer?.id && settings.herotrailer !== false && perf.allowHeroTrailer && (
                     <>
                         <div className={`${styles.trailerWrapper} ${isVideoReady ? styles.videoVisible : styles.videoHidden}`}>
                             <div id="youtube-player" className={styles.herovideo}></div>
@@ -351,7 +364,7 @@ function Herosection({ data, hindiIds = [] }) {
                                         onClick={() => goToSlide(index)}
                                         aria-label={`Go to slide ${index + 1}`}
                                     >
-                                        {isActive && (
+                                        {isActive && perf.allowAutoSlide && (
                                             <div
                                                 key={`hero-fill-${index}-${Date.now()}`}
                                                 className={styles.progressFill}

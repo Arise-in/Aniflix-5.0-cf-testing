@@ -14,22 +14,17 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         return DAYS[adjustedToday];
     })();
 
-    const [activeTab, setActiveTab] = useState(defaultTab);
+    const [activeTab, setActiveTab]   = useState(defaultTab);
     const [scheduleData, setScheduleData] = useState(initialData || []);
-    const [loading, setLoading] = useState(!(initialData && initialData.length > 0));
-    const [showAll, setShowAll] = useState(false);
-
-    // Track if it's the first render so we don't refetch initialData immediately
+    const [loading, setLoading]       = useState(!(initialData && initialData.length > 0));
+    const [showAll, setShowAll]       = useState(false);
     const [isFirstRender, setIsFirstRender] = useState(true);
 
     useEffect(() => {
         if (isFirstRender) {
             setIsFirstRender(false);
-            if (initialData && initialData.length > 0 && activeTab === initialActiveTab) {
-                return; // We already have the data
-            }
+            if (initialData && initialData.length > 0 && activeTab === initialActiveTab) return;
         }
-
         if (!activeTab) return;
         setShowAll(false);
 
@@ -38,15 +33,14 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
             try {
                 const today = new Date();
                 const currentDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
-                const targetDayIndex = DAYS.indexOf(activeTab);
+                const targetDayIndex  = DAYS.indexOf(activeTab);
                 const diff = targetDayIndex - currentDayIndex;
-
                 const targetDate = new Date(today);
                 targetDate.setDate(today.getDate() + diff);
                 const formattedDate = targetDate.toISOString().split('T')[0];
 
                 const response = await fetch(`/api/schedule?date=${formattedDate}`);
-                const result = await response.json();
+                const result   = await response.json();
 
                 if (result.success && result.data?.scheduledAnimes) {
                     setScheduleData(result.data.scheduledAnimes);
@@ -54,7 +48,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
                     setScheduleData([]);
                 }
             } catch (error) {
-                console.error("Error fetching schedule:", error);
+                console.error('Error fetching schedule:', error);
                 setScheduleData([]);
             } finally {
                 setLoading(false);
@@ -64,22 +58,17 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         fetchDaySchedule();
     }, [activeTab, isFirstRender, initialData, initialActiveTab]);
 
-    const getAnimeLink = (item) => {
-        if (item.anilistId) {
-            return `/anime/info/${item.anilistId}`;
-        }
-        return `/anime/info/${item.id}`;
-    };
+    const getAnimeLink = (item) => `/anime/info/${item.anilistId || item.id}`;
+
+    const todayIndex = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+    const isToday = activeTab === DAYS[todayIndex];
 
     const isAiringNow = (timeStr) => {
-        if (activeTab !== DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1]) return false;
-
+        if (!isToday) return false;
         const now = new Date();
         const [hours, minutes] = timeStr.split(':').map(Number);
         const airDate = new Date();
         airDate.setHours(hours, minutes, 0);
-
-        // If within 30 minutes of air time
         const diff = (now - airDate) / (1000 * 60);
         return diff >= 0 && diff < 30;
     };
@@ -88,6 +77,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         <div className={styles.scheduleContainer}>
             {!hideHeading && <SectionHeading title="Estimated Schedule" />}
 
+            {/* ── Day tabs ── */}
             <div className={styles.tabsContainer}>
                 {DAYS.map((day) => (
                     <div
@@ -100,14 +90,27 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
                 ))}
             </div>
 
+            {/* ── Card list ── */}
             <div className={styles.scheduleList}>
                 {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
-                        <div key={i} className={`${styles.scheduleItem} animate-pulse`}>
-                            <div className="w-12 h-6 bg-white/10 rounded"></div>
-                            <div className="w-10 h-14 bg-white/10 rounded"></div>
-                            <div className="flex-1 h-6 bg-white/10 rounded"></div>
-                            <div className="w-24 h-8 bg-white/10 rounded"></div>
+                        <div key={i} className={`${styles.skeletonCard} animate-pulse`}>
+                            {/* Poster area */}
+                            <div className={styles.skeletonPoster} />
+
+                            {/* Content area */}
+                            <div className={styles.skeletonContent}>
+                                {/* Top row: title lines + time pill */}
+                                <div className={styles.skeletonTopRow}>
+                                    <div className={styles.skeletonTitleBlock}>
+                                        <div className={styles.skeletonLine} />
+                                        <div className={styles.skeletonLineShort} />
+                                    </div>
+                                    <div className={styles.skeletonPill} />
+                                </div>
+                                {/* Bottom: episode chip */}
+                                <div className={styles.skeletonChip} />
+                            </div>
                         </div>
                     ))
                 ) : scheduleData.length > 0 ? (
@@ -115,40 +118,75 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
                         {(showAll ? scheduleData : scheduleData.slice(0, 6)).map((item, index) => {
                             const airing = isAiringNow(item.time);
                             return (
-                                <Link key={index} href={getAnimeLink(item)} className={`${styles.scheduleItem} ${airing ? styles.airingItem : ''}`}>
-                                    <div className={styles.time}>
-                                        {item.time}
-                                        {airing && <span className={styles.liveIndicator}>LIVE</span>}
+                                <Link
+                                    key={index}
+                                    href={getAnimeLink(item)}
+                                    className={`${styles.scheduleItem} ${airing ? styles.airingItem : ''}`}
+                                >
+                                    {/* ── Poster ── */}
+                                    <div className={styles.posterWrapper}>
+                                        {item.poster ? (
+                                            <Image
+                                                src={item.poster}
+                                                alt={item.name}
+                                                fill
+                                                sizes="84px"
+                                                className={styles.animeThumb}
+                                            />
+                                        ) : (
+                                            <div style={{
+                                                width: '100%', height: '100%',
+                                                display: 'flex', alignItems: 'center',
+                                                justifyContent: 'center', fontSize: 22,
+                                                color: 'rgba(255,255,255,0.15)',
+                                            }}>
+                                                🎬
+                                            </div>
+                                        )}
                                     </div>
-                                    {item.poster && (
-                                        <Image
-                                            src={item.poster}
-                                            alt={item.name}
-                                            width={40}
-                                            height={56}
-                                            className={styles.animeThumb}
-                                        />
-                                    )}
-                                    <div className={styles.animeTitle}>{item.name}</div>
-                                    <div className={styles.episodeBtn}>
-                                        <svg viewBox="0 0 24 24" className={styles.playIcon}><path d="M8 5v14l11-7z" /></svg>
-                                        EP {item.episode || '?'}
+
+                                    {/* ── Right content ── */}
+                                    <div className={styles.cardContent}>
+                                        <div className={styles.cardTopRow}>
+                                            <div className={styles.animeTitle}>
+                                                {item.name}
+                                            </div>
+                                            <div className={styles.timeBadge}>
+                                                {isToday && <span className={styles.timeDot} />}
+                                                {item.time}
+                                            </div>
+                                        </div>
+
+                                        {/* Bottom: episode chip + live tag */}
+                                        <div className={styles.cardBottomRow}>
+                                            <div className={styles.episodeTag}>
+                                                <svg viewBox="0 0 24 24" className={styles.playIcon}>
+                                                    <path d="M8 5v14l11-7z" />
+                                                </svg>
+                                                EP {item.episode || '?'}
+                                            </div>
+                                            {airing && (
+                                                <span className={styles.liveIndicator}>LIVE</span>
+                                            )}
+                                        </div>
                                     </div>
                                 </Link>
                             );
                         })}
+
                         {scheduleData.length > 6 && !showAll && (
-                            <button
-                                className={styles.moreBtn}
-                                onClick={() => setShowAll(true)}
-                            >
-                                Show More
-                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                            <button className={styles.moreBtn} onClick={() => setShowAll(true)}>
+                                Show more
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
                             </button>
                         )}
                     </>
                 ) : (
-                    <div className="text-center py-10 text-white/50">No schedule available for this day</div>
+                    <div className={styles.emptyState}>
+                        Nothing airing this day
+                    </div>
                 )}
             </div>
         </div>

@@ -1,303 +1,390 @@
+/* ═══════════════════════════════════════════════
+   SCHEDULE MODULE  –  Premium Card Design v3
+═══════════════════════════════════════════════ */
+
 .scheduleContainer {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 0;
     width: 100%;
     color: white;
-    padding: 20px 0;
 }
 
-.header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 8px;
-}
-
-.bar {
-    width: 4px;
-    height: 28px;
-    background: rgb(var(--primary-color));
-    border-radius: 2px;
-}
-
-.title {
-    font-size: 26px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    letter-spacing: -0.5px;
-    color: white;
-}
-
+/* ── Day Tabs ─────────────────────────────────── */
 .tabsContainer {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     width: 100%;
-    background: transparent;
-    padding: 0;
-    margin-bottom: 20px;
-    border: none;
-    overflow: hidden;
-}
-
-.tabsContainer::-webkit-scrollbar {
-    display: none;
+    gap: 0;
+    padding: 0 0 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    margin-bottom: 18px;
 }
 
 .tab {
-    flex: 1;
-    padding: 12px 0;
-    font-size: 32px;
+    padding: 14px 0 12px;
+    text-align: center;
+    font-size: clamp(11px, 1.4vw, 15px);
     font-weight: 800;
-    color: #444;
+    letter-spacing: 0.28em;
+    color: rgba(255,255,255,0.35);
     cursor: pointer;
     text-transform: uppercase;
-    transition: all 0.3s ease;
-    border-bottom: 3px solid transparent;
-    text-align: center;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s ease, border-color 0.2s ease;
+    white-space: nowrap;
+    user-select: none;
 }
 
 .tab:hover {
-    color: #888;
+    color: rgba(255,255,255,0.7);
 }
 
 .activeTab {
-    color: white !important;
-    border-bottom: 3px solid rgb(var(--primary-color)) !important;
-    background: transparent !important;
-    box-shadow: none !important;
+    color: #ffffff !important;
+    border-bottom-color: rgb(var(--primary-color));
 }
 
+/* ── Schedule List ────────────────────────────── */
 .scheduleList {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    position: relative;
-    padding-left: 10px;
+    gap: 10px;
 }
 
-/* Vertical Timeline Line */
-.scheduleList::before {
-    content: '';
-    position: absolute;
-    left: 45px;
-    top: 20px;
-    bottom: 20px;
-    width: 2px;
-    background: linear-gradient(to bottom, 
-        rgba(var(--primary-color), 0.5) 0%, 
-        rgba(255, 255, 255, 0.1) 50%, 
-        rgba(var(--primary-color), 0.5) 100%
-    );
-    border-radius: 2px;
-}
-
+/* ── Card ─────────────────────────────────────── */
 .scheduleItem {
-    display: flex;
-    align-items: center;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: stretch;
+    gap: 0;
     border-radius: 16px;
-    padding: 12px 24px 12px 16px;
-    gap: 24px;
-    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    text-decoration: none;
+    color: inherit;
     position: relative;
-    z-index: 1;
-    backdrop-filter: blur(5px);
 }
 
 .scheduleItem:hover {
-    background: rgba(255, 255, 255, 0.07);
     border-color: rgba(var(--primary-color), 0.3);
-    transform: translateX(8px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-}
-
-.time {
-    font-size: 16px;
-    font-weight: 700;
-    min-width: 65px;
-    color: rgb(var(--primary-color));
-    text-shadow: 0 0 10px rgba(var(--primary-color), 0.3);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-}
-
-.time::after {
-    content: '';
-    position: absolute;
-    right: -13px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 10px;
-    height: 10px;
-    background: rgb(var(--primary-color));
-    border-radius: 50%;
-    border: 2px solid #1a1a1a;
-    box-shadow: 0 0 8px rgba(var(--primary-color), 0.6);
-    z-index: 2;
-}
-
-.animeThumb {
-    width: 50px;
-    height: 70px;
-    border-radius: 10px;
-    object-fit: cover;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.animeTitle {
-    flex: 1;
-    font-size: 18px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.9);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-}
-
-.episodeBtn {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: linear-gradient(135deg, rgba(var(--primary-color), 0.1) 0%, rgba(var(--primary-color), 0.2) 100%);
-    padding: 10px 20px;
-    border-radius: 12px;
-    font-size: 14px;
-    font-weight: 600;
-    color: rgb(var(--primary-color));
-    border: 1px solid rgba(var(--primary-color), 0.2);
-    transition: all 0.3s ease;
-}
-
-.scheduleItem:hover .episodeBtn {
-    background: linear-gradient(135deg, rgb(var(--primary-color)) 0%, rgb(var(--primary-color)) 100%);
-    color: white;
-    border-color: transparent;
-    box-shadow: 0 5px 15px rgba(var(--primary-color), 0.4);
-}
-
-.playIcon {
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-}
-
-.moreBtn {
-    width: 100%;
-    padding: 16px;
-    margin-top: 20px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 16px;
-    color: rgba(255, 255, 255, 0.7);
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    backdrop-filter: blur(5px);
-}
-
-.moreBtn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
-    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(var(--primary-color),0.08) inset;
     transform: translateY(-2px);
 }
 
-@media (max-width: 1024px) {
-    .scheduleList::before {
-        left: 42px;
-    }
-}
-
-@media (max-width: 768px) {
-    .title {
-        font-size: 22px;
-    }
-    
-    .tab {
-        padding: 10px 0;
-        font-size: 18px;
-    }
-    
-    .scheduleList::before {
-        left: 38px;
-    }
-    
-    .time {
-        font-size: 14px;
-        min-width: 55px;
-    }
-    
-    .time::after {
-        right: -11px;
-        width: 8px;
-        height: 8px;
-    }
-    
-    .animeThumb {
-        width: 45px;
-        height: 60px;
-    }
-    
-    .animeTitle {
-        font-size: 15px;
-    }
-    
-    .episodeBtn {
-        padding: 8px 14px;
-        font-size: 12px;
-    }
-}
-
+/* ── Currently airing state ───────────────────── */
 .airingItem {
-    background: rgba(var(--primary-color), 0.1);
-    border-color: rgba(var(--primary-color), 0.4);
-    box-shadow: inset 0 0 20px rgba(var(--primary-color), 0.1);
+    background: rgba(var(--primary-color), 0.06);
+    border-color: rgba(var(--primary-color), 0.3);
+    box-shadow: 0 0 18px rgba(var(--primary-color),0.08) inset;
 }
 
-.airingItem .time {
-    color: #fff;
+/* ── Poster column ────────────────────────────── */
+.posterWrapper {
+    position: relative;
+    width: 84px;
+    align-self: stretch;
+    flex-shrink: 0;
+    background: rgba(255,255,255,0.04);
+    overflow: hidden;
 }
 
-.airingItem .time::after {
-    background: #fff;
-    box-shadow: 0 0 12px #fff;
-    animation: pulse-white 2s infinite;
+/* fade from image into card background on right edge */
+.posterWrapper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to right,
+        transparent 60%,
+        rgba(12,12,16,0.72) 100%
+    );
+    pointer-events: none;
 }
 
-@keyframes pulse-white {
-    0% { transform: translateY(-50%) scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
-    70% { transform: translateY(-50%) scale(1.2); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
-    100% { transform: translateY(-50%) scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+.animeThumb {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.6s ease;
 }
 
+.scheduleItem:hover .animeThumb {
+    transform: scale(1.04);
+}
+
+/* ── Right content area ───────────────────────── */
+.cardContent {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 13px 14px 12px 14px;
+    min-width: 0;
+    gap: 8px;
+}
+
+/* ── Top row: title + time badge ─────────────── */
+.cardTopRow {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.animeTitle {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.92);
+    line-height: 1.38;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+    letter-spacing: 0.01em;
+}
+
+/* Time badge – pill with glow ring */
+.timeBadge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(var(--primary-color), 0.12);
+    border: 1px solid rgba(var(--primary-color), 0.28);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: rgb(var(--primary-color));
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+/* pulsing dot inside time badge for today */
+.timeDot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgb(var(--primary-color));
+    flex-shrink: 0;
+}
+
+/* ── Bottom row: episode badge + live tag ────── */
+.cardBottomRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Episode chip */
+.episodeTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255,255,255,0.065);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.4px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.scheduleItem:hover .episodeTag {
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.9);
+}
+
+.playIcon {
+    width: 8px;
+    height: 8px;
+    fill: currentColor;
+    opacity: 0.7;
+    flex-shrink: 0;
+}
+
+/* Live badge */
 .liveIndicator {
-    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9px;
+    font-weight: 900;
     background: #ef4444;
     color: white;
-    padding: 2px 6px;
-    border-radius: 4px;
-    margin-top: 4px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    animation: blink 1.5s infinite;
+    padding: 3px 8px;
+    border-radius: 999px;
+    letter-spacing: 1px;
+    animation: livePulse 2s ease-in-out infinite;
 }
 
-@keyframes blink {
-    0% { opacity: 1; }
-    50% { opacity: 0.5; }
-    100% { opacity: 1; }
+.liveIndicator::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.85);
+    animation: dotBlink 1.2s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+/* ── Skeleton ────────────────────────────────── */
+.skeletonCard {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: stretch;
+    border: 1px solid rgba(255,255,255,0.045);
+    border-radius: 16px;
+    overflow: hidden;
+    min-height: 100px;
+}
+
+.skeletonPoster {
+    background: rgba(255,255,255,0.065);
+    width: 84px;
+    align-self: stretch;
+}
+
+.skeletonContent {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 13px 14px 12px 14px;
+    gap: 10px;
+}
+
+.skeletonTopRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.skeletonTitleBlock {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.skeletonLine {
+    height: 12px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.07);
+}
+
+.skeletonLineShort {
+    height: 12px;
+    width: 55%;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.05);
+}
+
+.skeletonPill {
+    height: 24px;
+    width: 52px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    flex-shrink: 0;
+}
+
+.skeletonChip {
+    height: 24px;
+    width: 64px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.055);
+}
+
+/* ── Show More ───────────────────────────────── */
+.moreBtn {
+    width: 100%;
+    padding: 12px;
+    margin-top: 4px;
+    background: rgba(255,255,255,0.025);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    color: rgba(255,255,255,0.45);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.moreBtn:hover {
+    background: rgba(255,255,255,0.058);
+    color: rgba(255,255,255,0.8);
+    transform: translateY(-1px);
+}
+
+.emptyState {
+    text-align: center;
+    padding: 36px 0;
+    font-size: 13px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 0.3px;
+}
+
+/* ── Keyframes ───────────────────────────────── */
+@keyframes livePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+    50%       { box-shadow: 0 0 0 5px rgba(239,68,68,0); }
+}
+
+@keyframes dotBlink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.35; }
+}
+
+/* ── Responsive ──────────────────────────────── */
+@media (max-width: 480px) {
+    .tab {
+        padding: 6px 12px;
+        font-size: 9.5px;
+        letter-spacing: 1.4px;
+    }
+
+    .scheduleItem {
+        grid-template-columns: 62px 1fr;
+    }
+
+    .posterWrapper { width: 62px; }
+
+    .skeletonCard {
+        grid-template-columns: 62px 1fr;
+    }
+
+    .skeletonPoster { width: 62px; }
+
+    .animeTitle {
+        font-size: 12.5px;
+        -webkit-line-clamp: 2;
+    }
+
+    .timeBadge {
+        font-size: 10.5px;
+        padding: 3px 8px;
+    }
+
+    .episodeTag {
+        font-size: 11px;
+        padding: 3px 8px;
+    }
+
+    .cardContent {
+        padding: 10px 12px 10px 12px;
+    }
 }
