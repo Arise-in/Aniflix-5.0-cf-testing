@@ -66,7 +66,7 @@ function SettingsPage() {
                 ) : (
                     <>
                         {/* ... existing settings rows ... */}
-                        <div className='flex items-center w-[100%] justify-between'>
+                          <div className='flex items-center w-[100%] justify-between'>
                               <div className='mr-4 w-full'>
                                   <p className='text-[18px] md:text-[21px] font-medium'>Homepage Trailer</p>
                                   <p className='text-[11px] md:text-[13px] text-[#bfc6d0] lg:max-w-[55%] line-clamp-3'> Toggle this feature to stop video previews on homepage. Enabled by default for a streamlined experience, consumes more data. </p>
@@ -75,6 +75,39 @@ function SettingsPage() {
                                   value={settings.herotrailer}
                                   onValueChange={(value) => useSettings.setState({ settings: { ...useSettings.getState().settings, herotrailer: value } })}
                               />
+                          </div>
+
+                          <div className='flex flex-col w-full mt-4'>
+                              <div className='flex items-center w-[100%] justify-between'>
+                                  <div className='mr-4 w-full'>
+                                      <p className='text-[18px] md:text-[21px] font-medium'>Continue Watching (Mobile)</p>
+                                      <p className='text-[11px] md:text-[13px] text-[#bfc6d0] lg:max-w-[55%] line-clamp-3'>Choose how the Continue Watching experience appears on mobile: toast, stacked section, or both. Default is toast.</p>
+                                  </div>
+                              </div>
+                              <div className='grid grid-cols-3 gap-2 mt-3'>
+                                  {[
+                                      { value: 'toast', label: 'Toast' },
+                                      { value: 'stacked', label: 'Stacked' },
+                                      { value: 'both', label: 'Both' },
+                                  ].map((option) => {
+                                      const isActive = settings.continueWatchingLayout === option.value || (!settings.continueWatchingLayout && option.value === 'toast');
+                                      return (
+                                          <button
+                                              key={option.value}
+                                              type="button"
+                                              onClick={() => useSettings.setState({ settings: { ...useSettings.getState().settings, continueWatchingLayout: option.value } })}
+                                              className={cn(
+                                                  "py-2.5 rounded-xl border text-[12px] md:text-[13px] font-semibold transition-colors",
+                                                  isActive
+                                                      ? "border-primary/50 bg-primary/20 text-white"
+                                                      : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                                              )}
+                                          >
+                                              {option.label}
+                                          </button>
+                                      );
+                                  })}
+                              </div>
                           </div>
 
                           <div className='backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-5 mb-2'>

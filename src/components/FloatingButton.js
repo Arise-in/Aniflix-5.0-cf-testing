@@ -119,7 +119,8 @@ function FloatingButton() {
     }, [user, userProfile, router, pathname, deferredPrompt]);
 
     const toggleQuickMenu = () => {
-        if (isQuickMenuOpen) {
+        const toastOpen = Boolean(document.getElementById('quick-menu-toast-content'));
+        if (isQuickMenuOpen || toastOpen) {
             toast.dismiss('quick-menu');
             setIsQuickMenuOpen(false);
             return;
@@ -141,7 +142,7 @@ function FloatingButton() {
                                             setIsQuickMenuOpen(false);
                                             item.action();
                                         }}
-                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors backdrop-blur-[3px]"
+                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 transition-colors backdrop-blur-[3px] shadow-[0_8px_18px_rgba(0,0,0,0.25)]"
                                     >
                                         {item.icon}
                                         <span className="leading-tight pointer-events-none">{item.label}</span>
@@ -173,7 +174,7 @@ function FloatingButton() {
                                                 setIsQuickMenuOpen(false);
                                                 goGenre(genre.value);
                                             }}
-                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 border border-white/[0.08] transition-colors text-center backdrop-blur-[1px]"
+                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 transition-colors text-center backdrop-blur-[1px] shadow-[0_6px_14px_rgba(0,0,0,0.22)]"
                                         >
                                             {genre.name}
                                         </button>

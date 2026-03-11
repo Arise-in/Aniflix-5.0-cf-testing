@@ -29,6 +29,7 @@ export const useSettings = create(
                 herotrailer: true,
                 ambilight: true,
                 nextDelay: 5,
+                continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
             },
             setSettings: (settings) => set({ settings }),
         }),
