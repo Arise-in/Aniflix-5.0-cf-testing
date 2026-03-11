@@ -20,7 +20,7 @@ import { getAniflixData } from '@/utils/aniflixFetcher'
 import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
 
 async function getHomePage() {
-  const cacheKey = 'homepage_v14';
+  const cacheKey = 'homepage_v15';
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
   try {
@@ -40,7 +40,7 @@ async function getHomePage() {
 
     // Parallelize Mega AniList query and HiAnime Recent Episodes
     const [megaAnilistData, recentEpisodesBase] = await Promise.all([
-      GetMegaHomePageDataAnilist(),
+      GetMegaHomePageDataAnilist(null, { includeSchedule: false }),
       getRecentEpisodesByPage(1),
     ]);
     let recentEpisodes = recentEpisodesBase || [];
@@ -64,7 +64,7 @@ async function getHomePage() {
       moviesdata: megaAnilistData.movies || [],
       topUpcomingAnimes: megaAnilistData.upcoming || [],
       genreStripData: megaAnilistData.genres || [],
-      scheduleData: megaAnilistData.schedule || [],
+      scheduleData: [],
       hianimeData: {
         latestEpisodeAnimes: recentEpisodes || []
       }

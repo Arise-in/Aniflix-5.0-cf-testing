@@ -52,7 +52,7 @@ function HomeContent({ hindiIds, todayName }) {
                         hindiIds={hindiIds}
                     />
                 </div>
-                <div>
+                <div id="schedule">
                     <CommunityScheduleSection
                         genreData={genreStripData}
                         scheduleData={scheduleData}

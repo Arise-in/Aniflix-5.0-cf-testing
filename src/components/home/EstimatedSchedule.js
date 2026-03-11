@@ -16,7 +16,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
 
     const [activeTab, setActiveTab] = useState(defaultTab);
     const [scheduleData, setScheduleData] = useState(initialData || []);
-    const [loading, setLoading] = useState(!initialData);
+    const [loading, setLoading] = useState(!(initialData && initialData.length > 0));
     const [showAll, setShowAll] = useState(false);
 
     // Track if it's the first render so we don't refetch initialData immediately
@@ -25,7 +25,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
     useEffect(() => {
         if (isFirstRender) {
             setIsFirstRender(false);
-            if (initialData && activeTab === initialActiveTab) {
+            if (initialData && initialData.length > 0 && activeTab === initialActiveTab) {
                 return; // We already have the data
             }
         }
@@ -85,7 +85,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
     };
 
     return (
-        <div id="schedule" className={styles.scheduleContainer}>
+        <div className={styles.scheduleContainer}>
             {!hideHeading && <SectionHeading title="Estimated Schedule" />}
 
             <div className={styles.tabsContainer}>

@@ -1,7 +1,8 @@
 "use server"
 import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre, homePageCombinedQuery, topAnimeByGenreCombined, schedule, megaHomePageQuery } from "./anilistqueries";
 
-export const GetMegaHomePageDataAnilist = async (date) => {
+export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
+    const includeSchedule = options?.includeSchedule !== false;
     const now = new Date();
     const todayFuzzy = Number(
         `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
@@ -16,11 +17,15 @@ export const GetMegaHomePageDataAnilist = async (date) => {
 
     const seasonYear = now.getFullYear();
 
-    // Schedule variables
-    const targetDate = new Date(date || now.toISOString().split('T')[0]);
-    targetDate.setHours(0, 0, 0, 0);
-    const scheduleFrom = Math.floor(targetDate.getTime() / 1000);
-    const scheduleTo = scheduleFrom + 86400;
+    // Schedule variables (only needed if schedule is requested)
+    let scheduleFrom = null;
+    let scheduleTo = null;
+    if (includeSchedule) {
+        const targetDate = new Date(date || now.toISOString().split('T')[0]);
+        targetDate.setHours(0, 0, 0, 0);
+        scheduleFrom = Math.floor(targetDate.getTime() / 1000);
+        scheduleTo = scheduleFrom + 86400;
+    }
 
     // Genre variables
     const genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Mystery', 'Horror', 'Sci-Fi', 'Romance', 'Slice of Life'];
@@ -44,6 +49,7 @@ export const GetMegaHomePageDataAnilist = async (date) => {
                     seasonYear,
                     scheduleFrom,
                     scheduleTo,
+                    includeSchedule,
                     ...genreVariables
                 },
             }),
@@ -53,8 +59,8 @@ export const GetMegaHomePageDataAnilist = async (date) => {
         const data = await response.json();
         const res = data?.data || {};
 
-        // Map schedule
-        const schedules = res.schedule?.airingSchedules || [];
+        // Map schedule (only if requested)
+        const schedules = includeSchedule ? (res.schedule?.airingSchedules || []) : [];
         const mappedSchedule = schedules.map((s) => {
             const airDate = new Date(s.airingAt * 1000);
             const time = airDate.toLocaleTimeString('en-US', {

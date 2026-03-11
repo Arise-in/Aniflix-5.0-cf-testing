@@ -1253,7 +1253,8 @@ export const megaHomePageQuery = `
     $seasonYear: Int, $season: MediaSeason,
     $todayFuzzy: FuzzyDateInt,
     $scheduleFrom: Int, $scheduleTo: Int,
-    $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String, $genre8: String, $genre9: String, $genre10: String
+    $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String, $genre8: String, $genre9: String, $genre10: String,
+    $includeSchedule: Boolean = true
   ) {
   trending: Page(page: 1, perPage: 15) {
     media(sort: TRENDING_DESC, type: ANIME) {
@@ -1285,7 +1286,7 @@ export const megaHomePageQuery = `
       ...MediaFragment
     }
   }
-  schedule: Page(page: 1, perPage: 50) {
+  schedule: Page(page: 1, perPage: 50) @include(if: $includeSchedule) {
     airingSchedules(airingAt_greater: $scheduleFrom, airingAt_lesser: $scheduleTo) {
       episode
       airingAt

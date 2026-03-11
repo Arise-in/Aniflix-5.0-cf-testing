@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LatestComments } from './LatestComments';
 import EstimatedSchedule from './EstimatedSchedule';
@@ -15,6 +15,18 @@ const TABS = [
 
 function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName }) {
     const [activeTab, setActiveTab] = useState('comments');
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const syncFromHash = () => {
+            const hash = window.location.hash;
+            if (hash === '#schedule') setActiveTab('schedule');
+            if (hash === '#comments') setActiveTab('comments');
+        };
+        syncFromHash();
+        window.addEventListener('hashchange', syncFromHash);
+        return () => window.removeEventListener('hashchange', syncFromHash);
+    }, []);
 
     return (
         <section>

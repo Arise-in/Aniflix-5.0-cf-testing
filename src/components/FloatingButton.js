@@ -1,5 +1,5 @@
 "use client"
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useRef } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
@@ -16,6 +16,7 @@ function FloatingButton() {
     const accentColor = useAccentColor((state) => state.accentColor);
     const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
     const [deferredPrompt, setDeferredPrompt] = useState(null);
+    const quickMenuToastRef = useRef(null);
 
     React.useEffect(() => {
         const handler = (e) => {
@@ -35,6 +36,9 @@ function FloatingButton() {
         const element = document.getElementById(id);
         if (element) {
             element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (id === 'schedule' || id === 'comments') {
+                window.location.hash = `#${id}`;
+            }
             return true;
         }
         return false;
@@ -119,15 +123,16 @@ function FloatingButton() {
     }, [user, userProfile, router, pathname, deferredPrompt]);
 
     const toggleQuickMenu = () => {
-        const toastOpen = Boolean(document.getElementById('quick-menu-toast-content'));
+        const toastOpen = Boolean(document.getElementById('quick-menu-toast-content')) || Boolean(quickMenuToastRef.current);
         if (isQuickMenuOpen || toastOpen) {
-            toast.dismiss('quick-menu');
+            toast.dismiss(quickMenuToastRef.current || 'quick-menu');
+            quickMenuToastRef.current = null;
             setIsQuickMenuOpen(false);
             return;
         }
 
         setIsQuickMenuOpen(true);
-        toast.custom(
+        const toastId = toast.custom(
                 () => (
                     <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
                         <div className="max-h-[70vh] overflow-y-auto pr-1">
@@ -187,10 +192,17 @@ function FloatingButton() {
                 {
                     id: 'quick-menu',
                     duration: Infinity,
-                    onDismiss: () => setIsQuickMenuOpen(false),
-                    onAutoClose: () => setIsQuickMenuOpen(false)
+                    onDismiss: () => {
+                        quickMenuToastRef.current = null;
+                        setIsQuickMenuOpen(false);
+                    },
+                    onAutoClose: () => {
+                        quickMenuToastRef.current = null;
+                        setIsQuickMenuOpen(false);
+                    }
                 }
             );
+        quickMenuToastRef.current = toastId || 'quick-menu';
     };
 
     return (

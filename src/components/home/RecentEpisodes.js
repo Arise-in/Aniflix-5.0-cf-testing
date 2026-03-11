@@ -1022,7 +1022,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
               <div className={styles.mediaBox}>
                 <span className={styles.ambientGlow} aria-hidden="true" />
                 {hindiSet.has(String(item.animeId)) && (
-                  <div className="absolute bottom-2 left-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
+                  <div className="absolute top-2 right-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
                     <span className="w-1 h-1 bg-white rounded-full animate-pulse shadow-[0_0_4px_white]" />
                     Hindi
                   </div>
