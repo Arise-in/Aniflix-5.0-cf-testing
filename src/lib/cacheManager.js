@@ -387,6 +387,26 @@ async function getEmbedUrlCache(serverId, episodeKey) {
 }
 
 /**
+ * High-level API for search results
+ */
+function normalizeSearchKey(query) {
+  return String(query || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+async function cacheSearchResults(query, results) {
+  const key = `${CACHE_KEYS.SEARCH}${normalizeSearchKey(query)}`;
+  return setCacheItem(key, results, CACHE_TTL.SEARCH, 'search');
+}
+
+async function getSearchResultsCache(query) {
+  const key = `${CACHE_KEYS.SEARCH}${normalizeSearchKey(query)}`;
+  return getCacheItem(key);
+}
+
+/**
  * High-level API for player state (progress, timestamps)
  */
 async function cachePlayerState(animeId, epNum, state) {
@@ -435,6 +455,8 @@ export {
   getAnimeInfoCache,
   cacheEmbedUrl,
   getEmbedUrlCache,
+  cacheSearchResults,
+  getSearchResultsCache,
   cachePlayerState,
   getPlayerStateCache,
   cacheHomePageData,

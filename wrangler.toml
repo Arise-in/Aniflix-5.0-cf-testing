@@ -12,6 +12,22 @@ pages_build_output_dir = ".vercel/output/static"
 binding = "SEARCH_CACHE"
 id = "d42798f258f34761a0ea992854088f29"
 
+# ---------------------------------------------------------------------------
+# NEXT-ON-PAGES SUSPENSE CACHE (Next.js data cache backing store)
+# Note: Can reuse SEARCH_CACHE or point to a dedicated namespace if desired.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "__NEXT_ON_PAGES__KV_SUSPENSE_CACHE"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
+# ANILIST_CACHE — dedicated KV cache for AniList GraphQL responses (optional).
+# Falls back to SEARCH_CACHE in code if not bound.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "ANILIST_CACHE"
+id = "d42798f258f34761a0ea992854088f29"
+
 [vars]
 
 # ============================================================================

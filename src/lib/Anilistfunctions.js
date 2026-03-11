@@ -1,5 +1,21 @@
 "use server"
 import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre, homePageCombinedQuery, topAnimeByGenreCombined, schedule, megaHomePageQuery } from "./anilistqueries";
+import { fetchAnilistJson } from "./anilistFetch";
+
+const ONE_HOUR = 60 * 60;
+const TWO_HOURS = 2 * ONE_HOUR;
+const FOUR_HOURS = 4 * ONE_HOUR;
+const SIX_HOURS = 6 * ONE_HOUR;
+const TWELVE_HOURS = 12 * ONE_HOUR;
+
+function normalizeIdList(ids) {
+    if (!Array.isArray(ids)) return [];
+    return [...new Set(
+        ids
+            .map((id) => Number(id))
+            .filter((n) => Number.isFinite(n) && n > 0)
+    )].sort((a, b) => a - b);
+}
 
 export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     const includeSchedule = options?.includeSchedule !== false;
@@ -35,28 +51,24 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     });
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const scheduleKey = includeSchedule ? `${scheduleFrom}-${scheduleTo}` : 'no-schedule';
+        const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleKey}`;
+        const data = await fetchAnilistJson({
+            query: megaHomePageQuery,
+            variables: {
+                todayFuzzy,
+                season,
+                seasonYear,
+                scheduleFrom,
+                scheduleTo,
+                includeSchedule,
+                ...genreVariables
             },
-            body: JSON.stringify({
-                query: megaHomePageQuery,
-                variables: {
-                    todayFuzzy,
-                    season,
-                    seasonYear,
-                    scheduleFrom,
-                    scheduleTo,
-                    includeSchedule,
-                    ...genreVariables
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
         const res = data?.data || {};
 
         // Map schedule (only if requested)
@@ -121,24 +133,19 @@ export const GetScheduleAnilist = async (date) => {
     const to = from + 86400;
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = `anilist:schedule:${from}:${to}`;
+        const data = await fetchAnilistJson({
+            query: schedule,
+            variables: {
+                from,
+                to,
+                perPage: 50,
             },
-            body: JSON.stringify({
-                query: schedule,
-                variables: {
-                    from,
-                    to,
-                    perPage: 50,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
         const schedules = data?.data?.Page?.airingSchedules || [];
 
         // Map AniList structure to the expected shape in EstimatedSchedule.js
@@ -185,24 +192,19 @@ export const GetHomePageDataAnilist = async () => {
     const seasonYear = now.getFullYear();
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = `anilist:home:${todayFuzzy}:${season}:${seasonYear}`;
+        const data = await fetchAnilistJson({
+            query: homePageCombinedQuery,
+            variables: {
+                todayFuzzy,
+                season,
+                seasonYear
             },
-            body: JSON.stringify({
-                query: homePageCombinedQuery,
-                variables: {
-                    todayFuzzy,
-                    season,
-                    seasonYear
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
         const res = data?.data || {};
 
         return {
@@ -222,23 +224,20 @@ export const GetHomePageDataAnilist = async () => {
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const normalizedIds = normalizeIdList(ids);
+        if (normalizedIds.length === 0) return [];
+        const cacheKey = `anilist:mediaByIds:${normalizedIds.join(',')}`;
+        const data = await fetchAnilistJson({
+            query: mediaByIds,
+            variables: {
+                ids: normalizedIds,
             },
-            body: JSON.stringify({
-                query: mediaByIds,
-                variables: {
-                    ids: ids,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching multiple media data from AniList:', error);
         return [];
@@ -247,24 +246,19 @@ export const GetMultipleAnimeInfoAnilist = async (ids) => {
 
 export const TrendingAnilist = async () => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = 'anilist:trending:p1:pp15';
+        const data = await fetchAnilistJson({
+            query: trending,
+            variables: {
+                page: 1,
+                perPage: 15,
             },
-            body: JSON.stringify({
-                query: trending,
-                variables: {
-                    page: 1,
-                    perPage: 15,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
@@ -272,24 +266,19 @@ export const TrendingAnilist = async () => {
 
 export const PopularAnilist = async () => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = 'anilist:popular:p1:pp15';
+        const data = await fetchAnilistJson({
+            query: popular,
+            variables: {
+                page: 1,
+                perPage: 15,
             },
-            body: JSON.stringify({
-                query: popular,
-                variables: {
-                    page: 1,
-                    perPage: 15,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching popular data from AniList:', error);
     }
@@ -297,24 +286,19 @@ export const PopularAnilist = async () => {
 
 export const Top100Anilist = async () => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = 'anilist:top100:p1:pp10';
+        const data = await fetchAnilistJson({
+            query: top100anime,
+            variables: {
+                page: 1,
+                perPage: 10,
             },
-            body: JSON.stringify({
-                query: top100anime,
-                variables: {
-                    page: 1,
-                    perPage: 10,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
@@ -322,24 +306,19 @@ export const Top100Anilist = async () => {
 
 export const SeasonalAnilist = async () => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = 'anilist:seasonal:p1:pp10';
+        const data = await fetchAnilistJson({
+            query: seasonal,
+            variables: {
+                page: 1,
+                perPage: 10,
             },
-            body: JSON.stringify({
-                query: seasonal,
-                variables: {
-                    page: 1,
-                    perPage: 10,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
@@ -347,24 +326,19 @@ export const SeasonalAnilist = async () => {
 
 export const MoviesAnilist = async () => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = 'anilist:movies:p1:pp15';
+        const data = await fetchAnilistJson({
+            query: movies,
+            variables: {
+                page: 1,
+                perPage: 15,
             },
-            body: JSON.stringify({
-                query: movies,
-                variables: {
-                    page: 1,
-                    perPage: 15,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: ONE_HOUR,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page.media;
+        return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching movies from AniList:', error);
     }
@@ -377,24 +351,19 @@ export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
     );
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = `anilist:upcoming:${page}:${perPage}:${todayFuzzy}`;
+        const data = await fetchAnilistJson({
+            query: topUpcoming,
+            variables: {
+                page,
+                perPage,
+                today: todayFuzzy,
             },
-            body: JSON.stringify({
-                query: topUpcoming,
-                variables: {
-                    page,
-                    perPage,
-                    today: todayFuzzy,
-                },
-            }),
-            next: { revalidate: 60 * 60 * 2 },
+            cacheKey,
+            ttlSeconds: TWO_HOURS,
+            revalidateSeconds: TWO_HOURS,
         });
 
-        const data = await response.json();
         return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching top upcoming from AniList:', error);
@@ -406,22 +375,19 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
     if (!ids || !Array.isArray(ids) || ids.length === 0) return [];
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const normalizedIds = normalizeIdList(ids);
+        if (normalizedIds.length === 0) return [];
+        const cacheKey = `anilist:recentExtras:${normalizedIds.join(',')}`;
+        const data = await fetchAnilistJson({
+            query: recentEpisodeExtrasByIds,
+            variables: {
+                ids: normalizedIds,
             },
-            body: JSON.stringify({
-                query: recentEpisodeExtrasByIds,
-                variables: {
-                    ids,
-                },
-            }),
-            next: { revalidate: 60 * 60 * 4 },
+            cacheKey,
+            ttlSeconds: FOUR_HOURS,
+            revalidateSeconds: FOUR_HOURS,
         });
 
-        const data = await response.json();
         return data?.data?.Page?.media || [];
     } catch (error) {
         console.error('Error fetching recent episode extras from AniList:', error);
@@ -446,20 +412,15 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
             variables[`genre${index + 1}`] = genre;
         });
 
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-            },
-            body: JSON.stringify({
-                query: topAnimeByGenreCombined,
-                variables,
-            }),
-            next: { revalidate: 60 * 60 * 12 },
+        const cacheKey = `anilist:topGenres:${normalizedGenres.join('|')}`;
+        const data = await fetchAnilistJson({
+            query: topAnimeByGenreCombined,
+            variables,
+            cacheKey,
+            ttlSeconds: TWELVE_HOURS,
+            revalidateSeconds: TWELVE_HOURS,
         });
 
-        const data = await response.json();
         const resList = data?.data || {};
 
         const candidatesByGenre = normalizedGenres.map((genre, index) => {
@@ -495,23 +456,18 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
 
 export const AnimeInfoAnilist = async (animeid) => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const cacheKey = `anilist:info:${animeid}`;
+        const data = await fetchAnilistJson({
+            query: animeinfo,
+            variables: {
+                id: animeid,
             },
-            body: JSON.stringify({
-                query: animeinfo,
-                variables: {
-                    id: animeid,
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: SIX_HOURS,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Media;
+        return data?.data?.Media;
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
@@ -531,33 +487,43 @@ export const AdvancedSearch = async (searchvalue, selectedYear = null, seasonval
     }
 
     try {
-        const response = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
+        const typesKey = Object.entries(types)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, values]) => `${key}:${[...values].sort().join('|')}`)
+            .join(',');
+        const searchKey = encodeURIComponent(String(searchvalue || '').trim().toLowerCase());
+        const cacheKey = [
+            'anilist:search',
+            searchKey || 'all',
+            selectedYear || 'any',
+            seasonvalue || 'any',
+            formatvalue || 'any',
+            sortbyvalue || 'any',
+            currentPage || 1,
+            typesKey || 'none',
+        ].join(':');
+
+        const data = await fetchAnilistJson({
+            query: advancedsearch,
+            variables: {
+                ...(searchvalue && {
+                    search: searchvalue,
+                    ...(!sortbyvalue && { sort: "SEARCH_MATCH" }),
+                }),
+                type: "ANIME",
+                ...(selectedYear && { seasonYear: selectedYear }),
+                ...(seasonvalue && { season: seasonvalue }),
+                ...(formatvalue && { format: formatvalue }),
+                ...(sortbyvalue && { sort: sortbyvalue }),
+                ...(types && { ...types }),
+                ...(currentPage && { page: currentPage }),
             },
-            body: JSON.stringify({
-                query: advancedsearch,
-                variables: {
-                    ...(searchvalue && {
-                        search: searchvalue,
-                        ...(!sortbyvalue && { sort: "SEARCH_MATCH" }),
-                    }),
-                    type: "ANIME",
-                    ...(selectedYear && { seasonYear: selectedYear }),
-                    ...(seasonvalue && { season: seasonvalue }),
-                    ...(formatvalue && { format: formatvalue }),
-                    ...(sortbyvalue && { sort: sortbyvalue }),
-                    ...(types && { ...types }),
-                    ...(currentPage && { page: currentPage }),
-                },
-            }),
-            next: { revalidate: 3600 }
+            cacheKey,
+            ttlSeconds: TWELVE_HOURS,
+            revalidateSeconds: ONE_HOUR,
         });
 
-        const data = await response.json();
-        return data.data.Page;
+        return data?.data?.Page;
     } catch (error) {
         console.error('Error fetching search data from AniList:', error);
     }

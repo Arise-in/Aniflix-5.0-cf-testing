@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { cacheHomePageData, getHomePageDataCache } from '@/lib/cacheManager';
 
 const HomeDataContext = createContext(null);
@@ -16,32 +16,46 @@ export function useHomeData() {
  */
 export default function HomePersistence({ initialData, children }) {
     const [data, setData] = useState(initialData);
-    const [isHydrated, setIsHydrated] = useState(false);
 
-    // 1. On Mount: Try to load from IndexedDB if initialData is somehow stale or missing
+    const hasMeaningfulHomeData = (payload) => {
+        if (!payload || typeof payload !== 'object') return false;
+        const candidates = [
+            payload.heroSorted,
+            payload.popularSorted,
+            payload.upcomingSorted,
+            payload.top100Sorted,
+            payload.latestEpisodes,
+        ];
+        return candidates.some((list) => Array.isArray(list) && list.length > 0);
+    };
+
+    // 1. On Mount: Try to load from IndexedDB if initialData is stale or missing
     useEffect(() => {
+        let cancelled = false;
+
         async function loadFromCache() {
             if (typeof window === 'undefined') return;
 
             const cached = await getHomePageDataCache();
-            if (cached && !isHydrated) {
+            if (cached && !cancelled) {
                 console.log('[HomePersistence] Loading from cache');
                 setData(cached);
             }
-            setIsHydrated(true);
+            // Hydration complete (cache attempt finished)
         }
 
-        // If initialData is null/empty, definitely check cache
-        if (!initialData || Object.keys(initialData).length === 0) {
+        // If initialData is missing or clearly empty, use cache
+        if (!hasMeaningfulHomeData(initialData)) {
             loadFromCache();
-        } else {
-            setIsHydrated(true);
         }
-    }, [initialData, isHydrated]);
+        return () => {
+            cancelled = true;
+        };
+    }, [initialData]);
 
     // 2. Sync server data to cache on change
     useEffect(() => {
-        if (initialData && Object.keys(initialData).length > 0) {
+        if (hasMeaningfulHomeData(initialData)) {
             console.log('[HomePersistence] Syncing server data to cache');
             setData(initialData);
             cacheHomePageData(initialData);

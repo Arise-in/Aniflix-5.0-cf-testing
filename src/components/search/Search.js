@@ -7,6 +7,7 @@ import UseDebounce from "@/utils/UseDebounce";
 import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { useRouter } from 'next/navigation';
 import { useTitle, useSearchbar } from '@/lib/store';
+import { cacheSearchResults, getSearchResultsCache } from '@/lib/cacheManager';
 import { useStore } from 'zustand';
 
 function Search() {
@@ -22,7 +23,22 @@ function Search() {
     let focusInput = useRef(null);
 
     async function searchdata() {
+        const queryValue = String(debouncedSearch || '').trim();
+        if (!queryValue) {
+            setData(null);
+            setNextPage(false);
+            return;
+        }
+
         setLoading(true);
+        const cached = await getSearchResultsCache(queryValue);
+        if (cached?.items) {
+            setData(cached.items.length > 0 ? cached.items : null);
+            setNextPage(Boolean(cached.nextPage));
+            setLoading(false);
+            return;
+        }
+
         // Run AniList search and Aniflix-only search in parallel
         const [anilistRes, aniflixRes] = await Promise.all([
             AdvancedSearch(debouncedSearch).catch(() => null),
@@ -64,8 +80,13 @@ function Search() {
 
         // Merge: AniList first, then remaining aniflix-only items
         const combined = [...mergedAnilist, ...aniflixOnlyItems];
+        const nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
+        const hadSuccess = Boolean(anilistRes || aniflixRes);
+        if (hadSuccess) {
+            cacheSearchResults(queryValue, { items: combined, nextPage: nextPageValue }).catch(() => {});
+        }
         setData(combined.length > 0 ? combined : null);
-        setNextPage(anilistRes?.pageInfo?.hasNextPage || false);
+        setNextPage(nextPageValue);
         setLoading(false);
     }
 
