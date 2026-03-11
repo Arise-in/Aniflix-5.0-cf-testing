@@ -316,14 +316,16 @@
 .infoIcon {
   width: 44px;
   min-width: 44px;
-  min-height: 40px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   font-size: 0.95rem;
   font-weight: 700;
-  gap: 8px;
+  gap: 6px;
   order: 2;
   justify-content: center;
   z-index: 2;
+  box-sizing: border-box;
 }
 
 .infoIconLucide {
@@ -334,27 +336,36 @@
   stroke: currentColor;
   stroke-width: 2.2;
   display: block;
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 .infoLabel {
   opacity: 0;
   transform: translateX(-4px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, max-width 0.25s ease;
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 @media (min-width: 769px) {
   .infoIcon:hover {
     width: 118px;
-    padding: 0 14px;
+    padding: 0 16px 0 44px;
     background: rgba(20, 30, 55, 0.95);
+    justify-content: flex-start;
   }
 
   .infoIcon:hover .infoLabel {
     opacity: 1;
     transform: translateX(0);
+    max-width: 90px;
   }
 }
 
@@ -553,11 +564,15 @@
     order: 2;
     min-width: 32px;
     min-height: 32px;
+    padding: 0;
+    justify-content: center;
   }
 
   .infoIconLucide {
     width: 14px;
     height: 14px;
+    position: static;
+    transform: none;
   }
 
   .infoLabel {
