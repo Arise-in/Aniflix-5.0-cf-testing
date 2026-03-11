@@ -73,6 +73,19 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         return diff >= 0 && diff < 30;
     };
 
+    const formatTime = (timeStr) => {
+        if (!timeStr || typeof timeStr !== 'string') return timeStr;
+        const [rawH, rawM] = timeStr.split(':');
+        const hours = Number(rawH);
+        const minutes = Number(rawM);
+        if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return timeStr;
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        const hour12 = ((hours + 11) % 12) + 1;
+        const paddedHour = String(hour12).padStart(2, '0');
+        const paddedMin = String(minutes).padStart(2, '0');
+        return `${paddedHour}:${paddedMin} ${ampm}`;
+    };
+
     return (
         <div className={styles.scheduleContainer}>
             {!hideHeading && <SectionHeading title="Estimated Schedule" />}
@@ -152,8 +165,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
                                                 {item.name}
                                             </div>
                                             <div className={styles.timeBadge}>
-                                                {isToday && <span className={styles.timeDot} />}
-                                                {item.time}
+                                                {formatTime(item.time)}
                                             </div>
                                         </div>
 
