@@ -415,10 +415,14 @@ export default function AniflixExclusivesCarousel() {
   const handleWheel = useCallback(
     (event) => {
       if (total <= 1) return;
-      const axisDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-      if (Math.abs(axisDelta) < 2) return;
+      const deltaX = event.deltaX;
+      const deltaY = event.deltaY;
+      const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 2;
+      if (!isHorizontal) return;
 
       event.preventDefault();
+      event.stopPropagation();
+      const axisDelta = deltaX;
       const now = performance.now();
       const wheel = wheelStateRef.current;
       if (now - wheel.lastTs > 240) {

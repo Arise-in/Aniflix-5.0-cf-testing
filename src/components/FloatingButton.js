@@ -119,14 +119,14 @@ function FloatingButton() {
     }, [user, userProfile, router, pathname, deferredPrompt]);
 
     const toggleQuickMenu = () => {
-        const toastElement = document.getElementById('quick-menu-toast-content');
-
-        if (toastElement) {
+        if (isQuickMenuOpen) {
             toast.dismiss('quick-menu');
             setIsQuickMenuOpen(false);
-        } else {
-            setIsQuickMenuOpen(true);
-            toast.custom(
+            return;
+        }
+
+        setIsQuickMenuOpen(true);
+        toast.custom(
                 () => (
                     <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl mb-[60px]">
                         <div className="max-h-[70vh] overflow-y-auto pr-1">
@@ -141,7 +141,7 @@ function FloatingButton() {
                                             setIsQuickMenuOpen(false);
                                             item.action();
                                         }}
-                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors"
+                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 border border-white/[0.08] transition-colors backdrop-blur-[3px]"
                                     >
                                         {item.icon}
                                         <span className="leading-tight pointer-events-none">{item.label}</span>
@@ -173,7 +173,7 @@ function FloatingButton() {
                                                 setIsQuickMenuOpen(false);
                                                 goGenre(genre.value);
                                             }}
-                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 border border-white/[0.08] transition-colors text-center"
+                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 border border-white/[0.08] transition-colors text-center backdrop-blur-[1px]"
                                         >
                                             {genre.name}
                                         </button>
@@ -185,12 +185,11 @@ function FloatingButton() {
                 ),
                 {
                     id: 'quick-menu',
-                    duration: 5000,
+                    duration: Infinity,
                     onDismiss: () => setIsQuickMenuOpen(false),
                     onAutoClose: () => setIsQuickMenuOpen(false)
                 }
             );
-        }
     };
 
     return (

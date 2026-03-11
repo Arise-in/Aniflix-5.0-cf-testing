@@ -1,15 +1,14 @@
 "use client"
 
-import React from 'react'
+import React, { useEffect } from 'react'
 import HomePersistence, { useHomeData } from './HomePersistence'
 import Herosection from '@/components/home/Herosection'
 import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import ContinueWatching from '@/components/home/ContinueWatching'
 import SocialPrompt from '@/components/SocialPrompt'
-import CommunityGenresSection from '@/components/home/CommunityGenresSection'
+import CommunityScheduleSection from '@/components/home/CommunityScheduleSection'
 import MovieCards from '@/components/home/MovieCards'
-import EstimatedSchedule from '@/components/home/EstimatedSchedule'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
 import BentoGrid from '@/components/home/BentoGrid'
 import MobileContinueWatchingToast from '@/components/home/MobileContinueWatchingToast'
@@ -28,12 +27,6 @@ function HomeContent({ hindiIds, todayName }) {
         scheduleData = [],
         latestEpisodes = []
     } = data || {};
-
-    const initialSchedule = {
-        data: {
-            scheduledAnimes: scheduleData || []
-        }
-    };
 
     return (
         <>
@@ -55,13 +48,14 @@ function HomeContent({ hindiIds, todayName }) {
                     />
                 </div>
                 <div>
-                    <CommunityGenresSection genreData={genreStripData} />
+                    <CommunityScheduleSection
+                        genreData={genreStripData}
+                        scheduleData={scheduleData}
+                        todayName={todayName}
+                    />
                 </div>
                 <div id="movies">
                     <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
-                </div>
-                <div id="schedule">
-                    <EstimatedSchedule initialData={initialSchedule.data.scheduledAnimes} initialActiveTab={todayName} />
                 </div>
                 <div>
                     <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
@@ -76,6 +70,19 @@ function HomeContent({ hindiIds, todayName }) {
 }
 
 export default function HomeClient({ initialData, hindiIds, todayName }) {
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const root = document.documentElement;
+        const prevRoot = root.style.scrollBehavior;
+        const prevBody = document.body.style.scrollBehavior;
+        root.style.scrollBehavior = 'smooth';
+        document.body.style.scrollBehavior = 'smooth';
+        return () => {
+            root.style.scrollBehavior = prevRoot;
+            document.body.style.scrollBehavior = prevBody;
+        };
+    }, []);
+
     return (
         <HomePersistence initialData={initialData}>
             <HomeContent hindiIds={hindiIds} todayName={todayName} />

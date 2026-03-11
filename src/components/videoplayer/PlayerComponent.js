@@ -338,6 +338,19 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const zoroRetryInFlightRef = useRef(false);
     const lastZoroKeyRef = useRef(null);
 
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const root = document.documentElement;
+        const prevRoot = root.style.scrollBehavior;
+        const prevBody = document.body.style.scrollBehavior;
+        root.style.scrollBehavior = 'smooth';
+        document.body.style.scrollBehavior = 'smooth';
+        return () => {
+            root.style.scrollBehavior = prevRoot;
+            document.body.style.scrollBehavior = prevBody;
+        };
+    }, []);
+
     const randomTip = useMemo(() => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)], [epId]);
 
     const serverName = useMemo(() => selectedServer?.name || null, [selectedServer]);

@@ -18,7 +18,7 @@ export function LatestComments({
   showControls = true,
   showHeader = true,
   interactive = true,
-  className = '',
+  className = 'mt-12 px-4 xl:px-0',
   listClassName = '',
   listStyle,
   headerTitle = 'Recent Comments',
@@ -65,7 +65,7 @@ export function LatestComments({
 
   if (loading) {
     return (
-      <div className={`mt-12 px-4 xl:px-0 ${className}`}>
+      <div className={className}>
         {showHeader && (
           <div className="flex items-center gap-2 mb-6">
             <div className="w-1 h-7 bg-primary rounded-full" />
@@ -95,7 +95,7 @@ export function LatestComments({
   const canLoadMore = showControls && remaining > 0;
 
   return (
-    <div className={`mt-12 px-4 xl:px-0 ${className}`}>
+    <div className={className}>
       {showHeader && (
         <div className="flex items-center justify-between mb-5">
           <Link href={headerHref}>
@@ -171,15 +171,15 @@ export function LatestComments({
                             : { width: 40, height: 56 }
                         }
                       >
-                          <Image
-                            src={comment.gifUrl || comment.animePoster}
-                            alt=""
-                            width={68}
-                            height={56}
-                            unoptimized={!!comment.gifUrl}
-                            className="w-full h-full object-cover"
-                            />
-                        </div>
+                        <Image
+                          src={comment.gifUrl || comment.animePoster}
+                          alt=""
+                          width={68}
+                          height={56}
+                          unoptimized={!!comment.gifUrl}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
                     )}
 
                     {/* Main content */}
@@ -256,21 +256,21 @@ export function LatestComments({
       {showControls && (
         <div className="mt-3 flex flex-col gap-1.5">
           {canLoadMore && (
-          <motion.button
-            onClick={() => setVisible(v => Math.min(v + LOAD_MORE_STEP, maxCount))}
-            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-[12px] font-bold text-white/40 hover:text-white/70 transition-all duration-250"
-            style={{
-              background: 'rgba(255,255,255,0.025)',
-              border: '1px solid rgba(255,255,255,0.06)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-            }}
-            whileHover={{ scale: 1.008 }}
-            whileTap={{ scale: 0.985 }}
-          >
-            <ChevronDown className="w-3.5 h-3.5" />
-            Show {Math.min(LOAD_MORE_STEP, remaining)} more
-          </motion.button>
+            <motion.button
+              onClick={() => setVisible(v => Math.min(v + LOAD_MORE_STEP, maxCount))}
+              className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-[12px] font-bold text-white/40 hover:text-white/70 transition-all duration-250"
+              style={{
+                background: 'rgba(255,255,255,0.025)',
+                border: '1px solid rgba(255,255,255,0.06)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}
+              whileHover={{ scale: 1.008 }}
+              whileTap={{ scale: 0.985 }}
+            >
+              <ChevronDown className="w-3.5 h-3.5" />
+              Show {Math.min(LOAD_MORE_STEP, remaining)} more
+            </motion.button>
           )}
           {visible > initialCount && (
             <button

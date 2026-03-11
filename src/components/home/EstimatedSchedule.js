@@ -7,7 +7,7 @@ import SectionHeading from './SectionHeading';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
-export default function EstimatedSchedule({ initialData = null, initialActiveTab = null }) {
+export default function EstimatedSchedule({ initialData = null, initialActiveTab = null, hideHeading = false }) {
     const defaultTab = initialActiveTab || (() => {
         const today = new Date().getDay();
         const adjustedToday = today === 0 ? 6 : today - 1;
@@ -86,7 +86,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
 
     return (
         <div id="schedule" className={styles.scheduleContainer}>
-            <SectionHeading title="Estimated Schedule" />
+            {!hideHeading && <SectionHeading title="Estimated Schedule" />}
 
             <div className={styles.tabsContainer}>
                 {DAYS.map((day) => (
