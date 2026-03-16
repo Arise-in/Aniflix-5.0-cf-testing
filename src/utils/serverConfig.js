@@ -6,6 +6,19 @@ function hexToRgb(hex) {
   return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
 }
 
+function envBool(value, fallback = true) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const v = String(value).trim().toLowerCase();
+  if (["false", "0", "no", "off"].includes(v)) return false;
+  if (["true", "1", "yes", "on"].includes(v)) return true;
+  return fallback;
+}
+
+function isServerEnabled(envName, fallback = true) {
+  const raw = process.env[envName] ?? process.env[`NEXT_PUBLIC_${envName}`];
+  return envBool(raw, fallback);
+}
+
 // ---------------------------------------------------------------------------
 // Aniflix server configuration
 // Each entry maps a UI name to env-driven API/embed config
@@ -174,95 +187,105 @@ export const getServers = () => {
   const servers = [];
 
   // ── Aniflix Hindi servers ──────────────────────────────────────────────────
-  const igrisTheme = (process.env.NEXT_PUBLIC_SERVER_1_THEME || '#ff0000').replace(/"/g, '');
-  const igrisRgb = hexToRgb(igrisTheme);
-  servers.push({
-    name: 'Filemoon',
-    alias: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Igris',
-    type: 'aniflix',
-    language: 'hindi',
-    priority: 1,
-    icon: SERVER_1_ICON || null,
-    theme: igrisTheme,
-    accentBg: `rgba(${igrisRgb},0.18)`,
-    accentBorder: `rgba(${igrisRgb},0.45)`,
-    accentText: igrisTheme,
-    mode: 'iframe',
-  });
+  if (isServerEnabled('SERVER_IGRIS_ENABLED', true)) {
+    const igrisTheme = (process.env.NEXT_PUBLIC_SERVER_1_THEME || '#ff0000').replace(/"/g, '');
+    const igrisRgb = hexToRgb(igrisTheme);
+    servers.push({
+      name: 'Filemoon',
+      alias: process.env.NEXT_PUBLIC_SERVER_1_NAME || 'Igris',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 1,
+      icon: SERVER_1_ICON || null,
+      theme: igrisTheme,
+      accentBg: `rgba(${igrisRgb},0.18)`,
+      accentBorder: `rgba(${igrisRgb},0.45)`,
+      accentText: igrisTheme,
+      mode: 'iframe',
+    });
+  }
 
-  const tuskTheme = (process.env.NEXT_PUBLIC_SERVER_2_THEME || '#30e222').replace(/"/g, '');
-  const tuskRgb = hexToRgb(tuskTheme);
-  servers.push({
-    name: 'RpmShare',
-    alias: process.env.NEXT_PUBLIC_SERVER_2_NAME || 'Tusk',
-    type: 'aniflix',
-    language: 'hindi',
-    priority: 2,
-    icon: SERVER_2_ICON || null,
-    theme: tuskTheme,
-    accentBg: `rgba(${tuskRgb},0.18)`,
-    accentBorder: `rgba(${tuskRgb},0.45)`,
-    accentText: tuskTheme,
-    mode: 'iframe',
-  });
+  if (isServerEnabled('SERVER_TUSK_ENABLED', true)) {
+    const tuskTheme = (process.env.NEXT_PUBLIC_SERVER_2_THEME || '#30e222').replace(/"/g, '');
+    const tuskRgb = hexToRgb(tuskTheme);
+    servers.push({
+      name: 'RpmShare',
+      alias: process.env.NEXT_PUBLIC_SERVER_2_NAME || 'Tusk',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 2,
+      icon: SERVER_2_ICON || null,
+      theme: tuskTheme,
+      accentBg: `rgba(${tuskRgb},0.18)`,
+      accentBorder: `rgba(${tuskRgb},0.45)`,
+      accentText: tuskTheme,
+      mode: 'iframe',
+    });
+  }
 
-  const tankTheme = (process.env.NEXT_PUBLIC_SERVER_3_THEME || '#14d0fa').replace(/"/g, '');
-  const tankRgb = hexToRgb(tankTheme);
-  servers.push({
-    name: 'Cloudio',
-    alias: 'Tank',
-    type: 'aniflix',
-    language: 'hindi',
-    priority: 3,
-    icon: SERVER_3_ICON || null,
-    theme: tankTheme,
-    accentBg: `rgba(${tankRgb},0.18)`,
-    accentBorder: `rgba(${tankRgb},0.45)`,
-    accentText: tankTheme,
-    mode: 'iframe',
-  });
+  if (isServerEnabled('SERVER_TANK_ENABLED', true)) {
+    const tankTheme = (process.env.NEXT_PUBLIC_SERVER_3_THEME || '#14d0fa').replace(/"/g, '');
+    const tankRgb = hexToRgb(tankTheme);
+    servers.push({
+      name: 'Cloudio',
+      alias: 'Tank',
+      type: 'aniflix',
+      language: 'hindi',
+      priority: 3,
+      icon: SERVER_3_ICON || null,
+      theme: tankTheme,
+      accentBg: `rgba(${tankRgb},0.18)`,
+      accentBorder: `rgba(${tankRgb},0.45)`,
+      accentText: tankTheme,
+      mode: 'iframe',
+    });
+  }
 
   // ── Zoro — single logical server (backed by random key selection) ──────────
-  const zoroTheme = (
-    process.env.NEXT_PUBLIC_SERVER_4_THEME ||
-    process.env.NEXT_PUBLIC_ZORO_THEME ||
-    '#e1a023'
-  ).replace(/"/g, '');
-  const zoroRgb = hexToRgb(zoroTheme);
-  servers.push({
-    name: 'Zoro',
-    alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || 'Bellion',
-    type: 'zoro',
-    language: 'english',
-    priority: 4,
-    icon: SERVER_4_ICON || null,
-    theme: zoroTheme,
-    accentBg: `rgba(${zoroRgb},0.14)`,
-    accentBorder: `rgba(${zoroRgb},0.40)`,
-    accentText: zoroTheme,
-    getUrl: () => getRandomZoroKey(),
-    url: getRandomZoroKey(),
-  });
+  if (isServerEnabled('SERVER_ZORO_ENABLED', true)) {
+    const zoroTheme = (
+      process.env.NEXT_PUBLIC_SERVER_4_THEME ||
+      process.env.NEXT_PUBLIC_ZORO_THEME ||
+      '#e1a023'
+    ).replace(/"/g, '');
+    const zoroRgb = hexToRgb(zoroTheme);
+    servers.push({
+      name: 'Zoro',
+      alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || 'Bellion',
+      type: 'zoro',
+      language: 'english',
+      priority: 4,
+      icon: SERVER_4_ICON || null,
+      theme: zoroTheme,
+      accentBg: `rgba(${zoroRgb},0.14)`,
+      accentBorder: `rgba(${zoroRgb},0.40)`,
+      accentText: zoroTheme,
+      getUrl: () => getRandomZoroKey(),
+      url: getRandomZoroKey(),
+    });
+  }
 
   // ── AnimePahe (Beru) ──────────────────────────────────────────────────
-  const beruTheme = (
-    process.env.NEXT_PUBLIC_SERVER_5_THEME || '#a855f7'
-  ).replace(/"/g, '');
-  const beruRgb = hexToRgb(beruTheme);
-  servers.push({
-    name: 'AnimePahe',
-    alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
-    type: 'animepahe',
-    language: 'english',
-    priority: 5,
-    icon: SERVER_5_ICON || null,
-    theme: beruTheme,
-    accentBg: `rgba(${beruRgb},0.14)`,
-    accentBorder: `rgba(${beruRgb},0.40)`,
-    accentText: beruTheme,
-    getUrl: () => getRandomAnimePaheKey(),
-    url: getRandomAnimePaheKey(),
-  });
+  if (isServerEnabled('SERVER_BERU_ENABLED', true)) {
+    const beruTheme = (
+      process.env.NEXT_PUBLIC_SERVER_5_THEME || '#a855f7'
+    ).replace(/"/g, '');
+    const beruRgb = hexToRgb(beruTheme);
+    servers.push({
+      name: 'AnimePahe',
+      alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
+      type: 'animepahe',
+      language: 'english',
+      priority: 5,
+      icon: SERVER_5_ICON || null,
+      theme: beruTheme,
+      accentBg: `rgba(${beruRgb},0.14)`,
+      accentBorder: `rgba(${beruRgb},0.40)`,
+      accentText: beruTheme,
+      getUrl: () => getRandomAnimePaheKey(),
+      url: getRandomAnimePaheKey(),
+    });
+  }
 
   return servers;
 };

@@ -1,17 +1,16 @@
 "use client"
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import styles from '../styles/Episodesection.module.css'
-import { getEpisodes, getEpisodesMetadata } from "@/actions/episode";
-import { ProvidersMap, isDefaultImage } from "@/utils/EpisodeFunctions";
+import { ProvidersMap } from "@/utils/EpisodeFunctions";
+import { fetchEpisodeBundle, buildLegacyEpisodeProviders } from "@/lib/episodeBundleClient";
 import EpImageList from "./Episodelists/EpImageList";
 import EpNumList from "./Episodelists/EpNumList";
 import EpImgContent from "./Episodelists/EpImgContent";
 import { toast } from "sonner";
-import { useSubtype, useEpisodeStore } from '@/lib/store';
+import { useSubtype, useEpisodeStore, useEpisodeBundleStore } from '@/lib/store';
 import { useStore } from 'zustand';
-import { getServers, getMyServerAlias, getZoroServer } from "@/utils/serverConfig";
 import { buildWatchUrl } from "@/utils/watchUrl";
 
 // Skeleton widths for title and description lines to make them look organic
@@ -126,16 +125,14 @@ function Episodesection({ data, id, progress, setUrl }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const subtype = useStore(useSubtype, (state) => state.subtype);
-  const servers = getServers();
-  const myServerAlias = getMyServerAlias();
-  const zoroServerUrl = getZoroServer()?.url || null;
+  const setBundle = useEpisodeBundleStore((state) => state.setBundle);
+  const bundle = useEpisodeBundleStore((state) => state.bundle);
 
   const { animeId: storedAnimeId, episodes: storedEpisodes, setEpisodes: setStoredEpisodes } = useEpisodeStore();
   const [loading, setloading] = useState(!(storedAnimeId === String(id) && storedEpisodes));
 
   const [providerChanged, setproviderChanged] = useState(false);
   const [refreshloading, setrefreshloading] = useState(false);
-  const [metaLoading, setMetaLoading] = useState(false);
   const [reversed, setReversed] = useState(false);
   const [filteredEpisodes, setFilteredEpisodes] = useState([]);
   const [selectedRange, setSelectedRange] = useState("1-100");
@@ -148,8 +145,27 @@ function Episodesection({ data, id, progress, setUrl }) {
   const [episodeData, setEpisodeData] = useState([]);
   const [dubcount, setDubcount] = useState(0);
   const [currentEpisodes, setCurrentEpisodes] = useState(null);
-  const [tmdbId, setTmdbId] = useState(null);
-  const fetchedRangesRef = useRef(new Set());
+  const bundleEpisodeList = useMemo(() => {
+    const bundleMatch = bundle?.anime?.anilist_id != null
+      ? String(bundle.anime.anilist_id) === String(id)
+      : false;
+    if (!bundleMatch || !bundle?.anime?.episodes?.length) return null;
+    return bundle.anime.episodes.map((ep) => {
+      const num = Number.parseInt(ep?.ep_no, 10);
+      const safeNum = Number.isFinite(num) ? num : ep?.ep_no;
+      return {
+        number: safeNum,
+        title: ep?.ep_title || `Episode ${safeNum}`,
+        description: ep?.synopsis || "",
+        img: ep?.thumbnail || null,
+        rating: ep?.rating || null,
+        isFiller: ep?.is_filler === true,
+        isHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
+        id: ep?.zoro_episode_id || null,
+        episodeId: ep?.zoro_episode_id || null,
+      };
+    });
+  }, [bundle, id]);
 
   useEffect(() => {
     const listtype = localStorage.getItem('eplisttype');
@@ -171,74 +187,7 @@ function Episodesection({ data, id, progress, setUrl }) {
     localStorage.setItem('eplisttype', option.toString());
   };
 
-  // Helper to fetch metadata for a range and update state
-  const fetchMetadataForRange = useCallback(async (rangeStr, episodesToUpdate, currentTmdbId) => {
-    if (!currentTmdbId || fetchedRangesRef.current.has(rangeStr)) return;
-
-    // Check if any episode in this range is missing an image
-    const missingImages = episodesToUpdate.filter(ep => isDefaultImage(ep.img)).map(ep => ep.number);
-
-    if (missingImages.length === 0) {
-      fetchedRangesRef.current = new Set(fetchedRangesRef.current).add(rangeStr);
-      return;
-    }
-
-    setMetaLoading(true);
-    try {
-      const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-      const response = await getEpisodesMetadata(title, currentTmdbId, missingImages);
-
-      if (response.success && response.metadata) {
-        // Update episodeData state by merging metadata
-        setEpisodeData(prev => {
-          if (!prev) return prev;
-          return prev.map(provider => ({
-            ...provider,
-            episodes: Array.isArray(provider.episodes)
-              ? provider.episodes.map(ep => {
-                const meta = response.metadata[ep.number.toString()];
-                if (meta) {
-                  const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
-                  return {
-                    ...ep,
-                    img: meta.thumbnail || ep.img,
-                    description: meta.synopsis || ep.description,
-                    title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title,
-                    rating: ep.rating ?? metaRating,
-                    source: 'tmdb-stitch'
-                  };
-                }
-                return ep;
-              })
-              : {
-                sub: provider.episodes.sub?.map(ep => {
-                  const meta = response.metadata[ep.number.toString()];
-                  if (meta) {
-                    const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
-                    return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, rating: ep.rating ?? metaRating, source: 'tmdb-stitch' };
-                  }
-                  return ep;
-                }),
-                dub: provider.episodes.dub?.map(ep => {
-                  const meta = response.metadata[ep.number.toString()];
-                  if (meta) {
-                    const metaRating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
-                    return { ...ep, img: meta.thumbnail || ep.img, description: meta.synopsis || ep.description, title: (ep.title && !ep.title.toUpperCase().startsWith('EPISODE')) ? ep.title : meta.title, rating: ep.rating ?? metaRating, source: 'tmdb-stitch' };
-                  }
-                  return ep;
-                })
-              }
-          }));
-        });
-
-        fetchedRangesRef.current = new Set(fetchedRangesRef.current).add(rangeStr);
-      }
-    } catch (err) {
-      console.error("Metadata fetch error:", err);
-    } finally {
-      setMetaLoading(false);
-    }
-  }, [data?.title?.english, data?.title?.native, data?.title?.romaji]);
+  // Metadata is pre-aggregated in the bundle; no extra range fetch required.
 
   useEffect(() => {
     // 1. Synchronously check store
@@ -255,8 +204,6 @@ function Episodesection({ data, id, progress, setUrl }) {
 
     const fetchepisodes = async () => {
       setloading(true);
-      fetchedRangesRef.current = new Set();
-
       // Aniflix-only anime: build synthetic episode list from total_episodes
       const isAniflixOnly = String(id).startsWith('a');
       if (isAniflixOnly) {
@@ -292,20 +239,22 @@ function Episodesection({ data, id, progress, setUrl }) {
           start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
         };
 
-        const response = await getEpisodes(id, data?.status === "RELEASING", false, title, zoroServerUrl, extraParams);
+        const bundle = await fetchEpisodeBundle({
+          anilistId: id,
+          animeTitle: title,
+          titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+        });
 
-        const epList = response?.episodes || [];
-        const debugLogs = response?.debugLogs;
-
-        if (debugLogs) {
-          setTmdbId(debugLogs.tmdbId);
+        if (bundle) {
+          setBundle(id, bundle);
         }
 
-        setEpisodeData(epList);
-        setStoredEpisodes(id, epList); // Store fetched episodes
+        const { providers } = buildLegacyEpisodeProviders(bundle);
+        setEpisodeData(providers);
+        setStoredEpisodes(id, providers); // Store fetched episodes
 
-        if (epList && epList.length > 0) {
-          const { suboptions, dubLength } = ProvidersMap(epList, defaultProvider, setdefaultProvider);
+        if (providers && providers.length > 0) {
+          const { suboptions, dubLength } = ProvidersMap(providers, defaultProvider, setdefaultProvider);
           setSuboptions(suboptions);
           setDubcount(dubLength);
           if (!suboptions?.includes(subtype)) {
@@ -337,7 +286,6 @@ function Episodesection({ data, id, progress, setUrl }) {
     defaultProvider,
     id,
     subtype,
-    zoroServerUrl,
   ])
 
   const handleProviderChange = (event) => {
@@ -345,13 +293,17 @@ function Episodesection({ data, id, progress, setUrl }) {
   };
 
   useEffect(() => {
+    if (Array.isArray(bundleEpisodeList) && bundleEpisodeList.length > 0) {
+      setCurrentEpisodes(bundleEpisodeList);
+      return;
+    }
     const provider = episodeData?.find((i) => i.providerId === defaultProvider);
     const filteredEp = provider?.episodes?.sub
       ? (subtype === 'sub' ? provider?.episodes?.sub : provider?.episodes?.dub)
       : (subtype === 'dub' ? provider?.episodes?.slice(0, dubcount) : provider?.episodes);
 
     setCurrentEpisodes(filteredEp ?? []);
-  }, [subtype, episodeData, defaultProvider, dubcount]);
+  }, [bundleEpisodeList, subtype, episodeData, defaultProvider, dubcount]);
 
   const totalEpisodes = currentEpisodes?.length || 0;
 
@@ -374,10 +326,6 @@ function Episodesection({ data, id, progress, setUrl }) {
     setFilteredEpisodes(selectedEpisodes);
     setSelectedRange(rangeStr);
 
-    // Trigger smart metadata fetch for this range
-    if (tmdbId && selectedEpisodes) {
-      fetchMetadataForRange(rangeStr, selectedEpisodes, tmdbId);
-    }
   };
 
   // Fix: Only reset to 1-100 when currentEpisodes changes (new anime/provider)
@@ -390,20 +338,13 @@ function Episodesection({ data, id, progress, setUrl }) {
         const selectedEpisodes = currentEpisodes.slice(start - 1, end);
         setFilteredEpisodes(selectedEpisodes);
 
-        // Trigger fetch for the current range (handles both initial 1-100 and subsequent ranges)
-        if (tmdbId && selectedEpisodes && !fetchedRangesRef.current.has(selectedRange)) {
-          fetchMetadataForRange(selectedRange, selectedEpisodes, tmdbId);
-        }
       } else {
         const initialEpisodes = currentEpisodes.slice(0, 100);
         setFilteredEpisodes(initialEpisodes || null);
         setSelectedRange("1-100");
-        if (tmdbId && initialEpisodes && !fetchedRangesRef.current.has("1-100")) {
-          fetchMetadataForRange("1-100", initialEpisodes, tmdbId);
-        }
       }
     }
-  }, [currentEpisodes, fetchMetadataForRange, selectedRange, tmdbId]); // Added tmdbId to ensure it triggers after it's loaded
+  }, [currentEpisodes, selectedRange]);
 
   const reverseOrder = () => {
     setReversed(!reversed)
@@ -411,38 +352,24 @@ function Episodesection({ data, id, progress, setUrl }) {
 
   const refreshEpisodes = async () => {
     setloading(true);
-    fetchedRangesRef.current = new Set();
     try {
       const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
 
-      const extraParams = {
-        type: data?.type,
-        status: data?.status,
-        season: data?.season,
-        genres: data?.genres?.join(','),
-        start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
-      };
+      const bundle = await fetchEpisodeBundle({
+        anilistId: id,
+        animeTitle: title,
+        titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+        forceRefresh: true,
+      });
 
-      const response = await getEpisodes(id, data?.status === "RELEASING", true, title, zoroServerUrl, extraParams);
-
-      const epList = response?.episodes || [];
-      const debugLogs = response?.debugLogs;
-
-      if (debugLogs) {
-        setTmdbId(debugLogs.tmdbId);
-        console.log("%c[EPISODE REFRESH DEBUG]", "color: #00ff00; font-weight: bold;", {
-          anime: title,
-          tmdbId: debugLogs.tmdbId,
-          initialRangeFilled: debugLogs.filledFromTMDB
-        });
-        if (debugLogs.filledFromTMDB > 0) {
-          fetchedRangesRef.current = new Set(["1-100"]);
-        }
+      if (bundle) {
+        setBundle(id, bundle);
       }
 
-      setEpisodeData(epList);
-      if (epList && epList.length > 0) {
-        const { suboptions, dubLength } = ProvidersMap(epList, defaultProvider, setdefaultProvider);
+      const { providers } = buildLegacyEpisodeProviders(bundle);
+      setEpisodeData(providers);
+      if (providers && providers.length > 0) {
+        const { suboptions, dubLength } = ProvidersMap(providers, defaultProvider, setdefaultProvider);
         setSuboptions(suboptions);
         setDubcount(dubLength);
       }
@@ -466,7 +393,8 @@ function Episodesection({ data, id, progress, setUrl }) {
     if (currentEpisodes) {
       const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
       if (episode) {
-        const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+        const hasZoroId = Boolean(episode?.id || episode?.episodeId);
+        const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype;
         const watchurl = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,

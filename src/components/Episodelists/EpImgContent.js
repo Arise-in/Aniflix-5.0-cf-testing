@@ -72,7 +72,8 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
   const [thumbColor, setThumbColor] = useState(null);
 
   const isActive = episode.number === parseInt(epnum);
-  const effectiveSubtype = episode?.isHindi ? 'hindi' : subtype;
+  const hasZoroId = Boolean(episode?.id || episode?.episodeId);
+  const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype;
   const ratingLabel = formatEpisodeRating(episode?.rating);
   const watchHref = buildWatchUrl({
     animeId: data?.id,

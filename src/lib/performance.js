@@ -53,7 +53,7 @@ export function detectPerformanceProfile() {
   const allowAutoSlide = tier !== "low" && !prefersReducedMotion;
   const allowCarouselMotion = tier !== "low";
   const heroProgressMs = allowAutoSlide ? (tier === "high" ? 35000 : 45000) : 0;
-  const smoothScroll = tier !== "low" && !prefersReducedMotion;
+  const smoothScroll = !prefersReducedMotion;
 
   return {
     tier,
@@ -76,8 +76,14 @@ export function detectPerformanceProfile() {
 export function applyPerformanceProfile(perf) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  const scrollBehavior = perf.smoothScroll ? "smooth" : "auto";
   root.dataset.perf = perf.tier;
   root.dataset.motion = perf.motionEnabled ? "on" : "off";
+  root.dataset.scrollBehavior = scrollBehavior;
+  root.style.scrollBehavior = scrollBehavior;
+  if (document.body) {
+    document.body.style.scrollBehavior = scrollBehavior;
+  }
   root.style.setProperty("--motion-duration-multiplier", String(perf.motionDurationFactor || 1));
   root.style.setProperty("--motion-intensity", String(perf.motionIntensity || 1));
   root.style.setProperty(

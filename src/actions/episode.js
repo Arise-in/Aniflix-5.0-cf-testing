@@ -2,7 +2,8 @@
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
 import { getLoadBalancedServer, recordServerRequest, getServers } from "@/utils/serverConfig";
-import { findAniflixMatchByAnilistId, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
+import { findAniflixMatchByAnilistId, findAniflixMatchByName, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
+import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 
 async function fetchWithTracking(url, serverName) {
   const startTime = Date.now();
@@ -242,6 +243,66 @@ export async function getEpisodesMetadata(animeName, tmdbId, episodeNumbers) {
   }
 }
 
+async function resolveHindiEpisodes(aniflixMatch) {
+  const episodeNumbers = new Set();
+  let list = null;
+  let providerName = null;
+
+  if (aniflixMatch?.servers) {
+    try {
+      const serverEntries = Object.entries(aniflixMatch.servers).filter(([, folderId]) => !!folderId);
+      if (serverEntries.length > 0) {
+        const priority = ['Cloudio', 'Aniflix', 'Filemoon', 'RpmShare'];
+        const orderedEntries = serverEntries.sort(([a], [b]) => {
+          const ai = priority.indexOf(a);
+          const bi = priority.indexOf(b);
+          const aRank = ai === -1 ? 999 : ai;
+          const bRank = bi === -1 ? 999 : bi;
+          return aRank - bRank;
+        });
+
+        for (const [cname, folderId] of orderedEntries) {
+          let fetched = [];
+          try {
+            fetched = await fetchAniflixEpisodes(cname, folderId);
+          } catch {
+            fetched = [];
+          }
+
+          if (!list && fetched.length > 0) {
+            list = fetched;
+            providerName = fetched[0]?.serverName || cname;
+          }
+
+          for (const ep of fetched) {
+            const episodeNumber = parseInt(ep?.episodeNumber, 10);
+            if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
+              episodeNumbers.add(episodeNumber);
+            }
+          }
+
+          if (episodeNumbers.size > 0) {
+            break;
+          }
+        }
+      }
+    } catch {
+      // Non-critical: if this fails, fall back to total_episodes (if present)
+    }
+  }
+
+  if (episodeNumbers.size === 0) {
+    const totalHindiEpisodes = parseInt(aniflixMatch?.total_episodes, 10);
+    if (Number.isFinite(totalHindiEpisodes) && totalHindiEpisodes > 0) {
+      for (let i = 1; i <= totalHindiEpisodes; i += 1) {
+        episodeNumbers.add(i);
+      }
+    }
+  }
+
+  return { episodeNumbers, list, providerName };
+}
+
 /**
  * Main function to get episodes
  */
@@ -292,6 +353,8 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
       let finalId = id;
       let aniflixMatch = null;
       let hindiEpisodeNumbers = new Set();
+      let hindiEpisodeList = null;
+      let hindiProviderName = null;
       // Try to find a verified Aniflix match for this AniList ID.
       // If found, prefer ADATA's canonical name for Zoro search (more reliable than AniList title).
       let searchTitle = title;
@@ -311,51 +374,11 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
         if (slug) finalId = slug;
       }
 
-      if (aniflixMatch?.servers) {
-        try {
-          const serverEntries = Object.entries(aniflixMatch.servers).filter(([, folderId]) => !!folderId);
-          if (serverEntries.length > 0) {
-            const priority = ['Cloudio', 'Aniflix', 'Filemoon', 'RpmShare'];
-            const orderedEntries = serverEntries.sort(([a], [b]) => {
-              const ai = priority.indexOf(a);
-              const bi = priority.indexOf(b);
-              const aRank = ai === -1 ? 999 : ai;
-              const bRank = bi === -1 ? 999 : bi;
-              return aRank - bRank;
-            });
-
-            for (const [cname, folderId] of orderedEntries) {
-              let list = [];
-              try {
-                list = await fetchAniflixEpisodes(cname, folderId);
-              } catch {
-                list = [];
-              }
-
-              for (const ep of list) {
-                const episodeNumber = parseInt(ep?.episodeNumber, 10);
-                if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
-                  hindiEpisodeNumbers.add(episodeNumber);
-                }
-              }
-
-              if (hindiEpisodeNumbers.size > 0) {
-                break;
-              }
-            }
-          }
-        } catch {
-          // Non-critical: if this fails, we fall back to total_episodes (if present)
-        }
-      }
-
-      if (hindiEpisodeNumbers.size === 0) {
-        const totalHindiEpisodes = parseInt(aniflixMatch?.total_episodes, 10);
-        if (Number.isFinite(totalHindiEpisodes) && totalHindiEpisodes > 0) {
-          for (let i = 1; i <= totalHindiEpisodes; i += 1) {
-            hindiEpisodeNumbers.add(i);
-          }
-        }
+      if (aniflixMatch) {
+        const hindi = await resolveHindiEpisodes(aniflixMatch);
+        hindiEpisodeNumbers = hindi.episodeNumbers;
+        hindiEpisodeList = hindi.list;
+        hindiProviderName = hindi.providerName;
       }
 
     const [zoroEpisodes, anizipData] = await Promise.all([
@@ -364,7 +387,9 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     ]);
 
     let episodes = [];
-    if (zoroEpisodes && zoroEpisodes.length > 0) {
+    const hasZoroEpisodes = Array.isArray(zoroEpisodes) && zoroEpisodes.length > 0;
+
+    if (hasZoroEpisodes) {
       const zoroEpisodesWithHindi = zoroEpisodes.map((ep) => {
         const episodeNumber = parseInt(ep?.number, 10);
         return {
@@ -376,6 +401,85 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
         episodes: zoroEpisodesWithHindi,
         providerId: "ZORO",
       });
+    } else {
+      // Zoro failed: try Hindi (Aniflix) first, then AnimePahe (Beru)
+      if (!hindiEpisodeList?.length && searchTitle) {
+        if (!aniflixMatch) {
+          try {
+            aniflixMatch = await findAniflixMatchByName(searchTitle);
+          } catch {
+            // Non-critical
+          }
+        }
+        if (aniflixMatch) {
+          const hindi = await resolveHindiEpisodes(aniflixMatch);
+          if (!hindiEpisodeNumbers.size && hindi.episodeNumbers.size) {
+            hindiEpisodeNumbers = hindi.episodeNumbers;
+          }
+          if (!hindiEpisodeList?.length && hindi.list?.length) {
+            hindiEpisodeList = hindi.list;
+            hindiProviderName = hindi.providerName;
+          }
+        }
+      }
+
+      if (hindiEpisodeList?.length) {
+        const hindiEpisodes = hindiEpisodeList
+          .map((ep) => {
+            const episodeNumber = parseInt(ep?.episodeNumber, 10);
+            if (!Number.isFinite(episodeNumber) || episodeNumber <= 0) return null;
+            return {
+              number: episodeNumber,
+              title: ep.title || `Episode ${episodeNumber}`,
+              id: null,
+              img: ep.thumbnail || null,
+              description: "",
+              isHindi: true,
+            };
+          })
+          .filter(Boolean);
+
+        if (hindiEpisodes.length > 0) {
+          episodes.push({
+            episodes: hindiEpisodes,
+            providerId: hindiProviderName || "Filemoon",
+          });
+          debugLogs.fallbackProvider = hindiProviderName || "aniflix";
+        }
+      }
+
+      if (episodes.length === 0) {
+        const animePaheTitles = [searchTitle, title, aniflixMatch?.name, aniflixMatch?.jname].filter(Boolean);
+        const animePaheId = !isNaN(id) ? parseInt(id, 10) : null;
+        try {
+          const animePaheFallback = await fetchAnimePaheEpisodesByTitles(animePaheTitles, animePaheId);
+          if (animePaheFallback?.episodes?.length) {
+            const animePaheEpisodes = animePaheFallback.episodes
+              .map((ep) => {
+                const episodeNumber = parseInt(ep?.number, 10);
+                if (!Number.isFinite(episodeNumber) || episodeNumber <= 0) return null;
+                return {
+                  number: episodeNumber,
+                  title: ep.title || `Episode ${episodeNumber}`,
+                  id: null,
+                  img: ep.img || null,
+                  description: "",
+                };
+              })
+              .filter(Boolean);
+
+            if (animePaheEpisodes.length > 0) {
+              episodes.push({
+                episodes: animePaheEpisodes,
+                providerId: "AnimePahe",
+              });
+              debugLogs.fallbackProvider = "animepahe";
+            }
+          }
+        } catch {
+          // ignore AnimePahe fallback errors
+        }
+      }
     }
 
     // Identify TMDB ID and Season Map early
@@ -386,7 +490,12 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
 
     if (anizipData && anizipData.length > 0) {
       try {
-        const initialRange = zoroEpisodes.slice(0, 100).map(e => e.number);
+        const primaryEpisodes = Array.isArray(episodes?.[0]?.episodes)
+          ? episodes[0].episodes
+          : Array.isArray(episodes?.[0]?.episodes?.sub)
+            ? episodes[0].episodes.sub
+            : [];
+        const initialRange = primaryEpisodes.slice(0, 100).map(e => e.number);
         episodes = await CombineEpisodeMeta(episodes, anizipData, title, debugLogs, initialRange, tmdbInfo?.tmdbId);
       } catch (metaErr) {
         console.error("[META MERGE ERROR]", metaErr);

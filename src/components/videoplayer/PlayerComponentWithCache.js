@@ -21,6 +21,7 @@ import {
   getPlayerStateCache,
   cachePlayerState,
   getCacheStats,
+  getEpisodeBundleCache,
 } from '@/lib/cacheManager';
 import {
   getEpisodeWithCache,
@@ -29,6 +30,9 @@ import {
 import { getRouter, useClientRouter } from '@/lib/clientRouter';
 import { buildWatchUrl, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import PlayerComponent from './PlayerComponent';
+import PlayerErrorBoundary from './PlayerErrorBoundary';
+import { useWatchRoute, useEpisodeBundleStore } from '@/lib/store';
+import { fetchEpisodeBundle } from '@/lib/episodeBundleClient';
 
 /**
  * Caching wrapper for PlayerComponent
@@ -43,12 +47,18 @@ export function PlayerComponentWithCache({
   episodeData: initialEpisodeData,
   session,
   savedep,
+  prefetchSeed,
 }) {
   const searchParams = useSearchParams();
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
   const [cacheStats, setCacheStats] = React.useState(null);
   const [isPrefetching, setIsPrefetching] = React.useState(false);
+  const routeAnimeId = useWatchRoute((s) => s.animeId);
+  const routeEpNum = useWatchRoute((s) => s.epNum);
+  const routeType = useWatchRoute((s) => s.type);
+  const routeServer = useWatchRoute((s) => s.server);
+  const setBundle = useEpisodeBundleStore((s) => s.setBundle);
 
   /**
    * Initialize episode cache on mount
@@ -63,6 +73,30 @@ export function PlayerComponentWithCache({
           episodeDataRef.current = initialEpisodeData;
         }
 
+        const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
+        if (!isAniflixOnly && id) {
+          const cachedBundle = await getEpisodeBundleCache(id);
+          if (cachedBundle?.anime?.episodes?.length) {
+            setBundle(id, cachedBundle);
+            episodeDataRef.current = cachedBundle.anime.episodes;
+            await cacheEpisodeData(id, cachedBundle.anime.episodes);
+          } else if (data) {
+            const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
+            if (title) {
+              const bundle = await fetchEpisodeBundle({
+                anilistId: id,
+                animeTitle: title,
+                titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+              });
+              if (bundle?.anime?.episodes?.length) {
+                setBundle(id, bundle);
+                episodeDataRef.current = bundle.anime.episodes;
+                await cacheEpisodeData(id, bundle.anime.episodes);
+              }
+            }
+          }
+        }
+
         // Log cache stats
         const stats = await getCacheStats();
         setCacheStats(stats);
@@ -71,18 +105,13 @@ export function PlayerComponentWithCache({
         console.warn('[PlayerCache] Error initializing cache:', err);
       }
     })();
-  }, [id, initialEpisodeData]);
+  }, [id, initialEpisodeData, data, setBundle]);
 
   /**
    * Prefetch adjacent episodes when episode changes
    */
   useEffect(() => {
     const currentEpNum = parseInt(propEpNum) || 1;
-    const titles = [
-      data?.title?.english,
-      data?.title?.romaji,
-      data?.title?.native,
-    ].filter(Boolean);
 
     (async () => {
       try {
@@ -90,41 +119,13 @@ export function PlayerComponentWithCache({
 
         // Prefetch surrounding episodes for instant switching
         await prefetchAdjacentEpisodes(id, currentEpNum, 3);
-
-        // Also try to fetch embed URLs for next/prev episodes
-        if (titles.length > 0 || (typeof id === 'string' && id.startsWith('a'))) {
-          const nextEp = currentEpNum + 1;
-          const prevEp = Math.max(1, currentEpNum - 1);
-
-          console.log('[PlayerCache] Prefetching embeds for episodes:', [prevEp, nextEp]);
-
-          const fetchEmbed = (ep) => {
-            const params = new URLSearchParams();
-            if (typeof id === 'string' && id.startsWith('a')) {
-              params.set('aid', id.slice(1));
-            } else {
-              titles.forEach(t => params.append('titles[]', t));
-              if (!isNaN(Number(id))) {
-                params.set('anilistId', String(id));
-              }
-            }
-            params.set('ep', String(ep));
-            return fetch(`/api/aniflix/prefetch?${params.toString()}`).catch(() => { });
-          };
-
-          // Fire and forget
-          fetchEmbed(nextEp);
-          if (prevEp !== currentEpNum) {
-            fetchEmbed(prevEp);
-          }
-        }
       } catch (err) {
         console.warn('[PlayerCache] Prefetch error:', err);
       } finally {
         setIsPrefetching(false);
       }
     })();
-  }, [id, propEpNum, data]);
+  }, [id, propEpNum]);
 
   /**
    * Save player state (progress, timestamp) to cache
@@ -162,6 +163,16 @@ export function PlayerComponentWithCache({
   const [currentProvider, setCurrentProvider] = React.useState(propProvider);
   const [currentSubdub, setCurrentSubdub] = React.useState(propSubdub);
   const [currentEpId, setCurrentEpId] = React.useState(propEpId);
+  const playerKey = useMemo(() => {
+    const keyAnime = routeAnimeId ?? id ?? "";
+    const keyType = routeType ?? currentSubdub ?? propSubdub ?? "";
+    const keyServer = routeServer ?? currentProvider ?? propProvider ?? "";
+    return `${keyAnime}:${keyType}:${keyServer}`;
+  }, [routeAnimeId, routeType, routeServer, id, currentSubdub, currentProvider, propSubdub, propProvider]);
+  const resetKey = useMemo(() => {
+    const keyEpisode = routeEpNum ?? currentEpNum ?? propEpNum ?? "";
+    return `${playerKey}:${keyEpisode}`;
+  }, [playerKey, routeEpNum, currentEpNum, propEpNum]);
 
   useEffect(() => {
     if (!currentRoute) return;
@@ -221,6 +232,13 @@ export function PlayerComponentWithCache({
           return;
         }
 
+        const cachedBundle = await getEpisodeBundleCache(id);
+        if (cachedBundle?.anime?.episodes?.length) {
+          episodeDataRef.current = cachedBundle.anime.episodes;
+          setEnhancedEpisodeData(cachedBundle.anime.episodes);
+          return;
+        }
+
         // Try to load from cache
         const cached = await getEpisodeDataCache(id);
         if (cached) {
@@ -248,22 +266,26 @@ export function PlayerComponentWithCache({
 
   // Render original player with enhanced caching capabilities
   return (
-    <PlayerComponent
-      id={id}
-      epId={currentEpId}
-      provider={currentProvider}
-      epNum={currentEpNum}
-      subdub={currentSubdub}
-      data={data}
-      episodeData={enhancedEpisodeData}
-      session={session}
-      savedep={savedep}
-      // Additional cache-aware props
-      onEpisodeChange={handleEpisodeChange}
-      onPlayerStateChange={savePlayerState}
-      getPlayerState={getPlayerState}
-      isPrefetching={isPrefetching}
-    />
+    <PlayerErrorBoundary resetKey={resetKey}>
+      <PlayerComponent
+        key={playerKey}
+        id={id}
+        epId={currentEpId}
+        provider={currentProvider}
+        epNum={currentEpNum}
+        subdub={currentSubdub}
+        data={data}
+        episodeData={enhancedEpisodeData}
+        session={session}
+        savedep={savedep}
+        prefetchSeed={prefetchSeed}
+        // Additional cache-aware props
+        onEpisodeChange={handleEpisodeChange}
+        onPlayerStateChange={savePlayerState}
+        getPlayerState={getPlayerState}
+        isPrefetching={isPrefetching}
+      />
+    </PlayerErrorBoundary>
   );
 }
 

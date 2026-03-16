@@ -1,7 +1,6 @@
 import React from "react";
-import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
 import dynamic from "next/dynamic";
-import { cache } from "react";
+import { getAniflixInfo, getAnilistInfo, buildSyntheticData, resolveAnilistId } from "@/lib/watchBundle";
 
 export const runtime = 'edge';
 
@@ -10,8 +9,6 @@ import PlayerAnimeCard from "@/components/videoplayer/PlayerAnimeCard";
 import Navbarcomponent from "@/components/navbar/Navbar";
 import { getAuthSessionEdge } from "@/lib/auth-edge";
 import { headers } from "next/headers";
-import { redis } from '@/lib/rediscache';
-import { getRandomServer } from '@/utils/serverConfig'
 import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
 import SeasonsSection from "@/components/videoplayer/SeasonsSection"
 import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
@@ -32,140 +29,6 @@ const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/
     </div>
   ),
 });
-
-// Fetch AniZip episode metadata with Redis cache (24h TTL)
-const getAnizipEpisodes = cache(async (anilistId) => {
-  if (!anilistId) return [];
-  const cacheKey = `anizip:${anilistId}`;
-  try {
-    if (redis) {
-      const cached = await redis.get(cacheKey);
-      if (cached) return JSON.parse(cached);
-    }
-    const url = `https://api.ani.zip/mappings?anilist_id=${anilistId}`;
-    const resp = await fetch(url, { next: { revalidate: 86400 } });
-    if (!resp.ok) return [];
-    const json = await resp.json();
-    const episodes = json.episodes ? Object.values(json.episodes) : [];
-    if (redis && episodes.length > 0) {
-      await redis.set(cacheKey, JSON.stringify(episodes), "EX", 60 * 60 * 24);
-    }
-    return episodes;
-  } catch {
-    return [];
-  }
-});
-
-
-async function resolveAnilistId(slug) {
-  const baseUrl = getRandomServer().url;
-  const url = `${baseUrl}/api/v2/hianime/anime/${slug}`;
-  try {
-    const resp = await fetch(url);
-    const json = await resp.json();
-    return json?.data?.anime?.info?.anilistId || null;
-  } catch (err) {
-    console.error('Error resolving AniList ID:', err);
-    return null;
-  }
-}
-
-const getInfo = cache(async (id) => {
-  try {
-    let finalId = id;
-    if (isNaN(id)) {
-      const resolvedId = await resolveAnilistId(id);
-      if (resolvedId) {
-        finalId = resolvedId;
-      }
-    }
-
-    let cachedData;
-    if (redis) {
-      cachedData = await redis.get(`info:${finalId}`);
-      if (!JSON.parse(cachedData)) {
-        await redis.del(`info:${finalId}`);
-        cachedData = null;
-      }
-    }
-    if (cachedData) {
-      return JSON.parse(cachedData);
-    } else {
-      const data = await AnimeInfoAnilist(finalId);
-      const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
-      if (redis && data !== null && data) {
-        await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime);
-      }
-      return data;
-    }
-  } catch (error) {
-    console.error("Error fetching info: ", error);
-    return null;
-  }
-});
-
-/**
- * Build a synthetic AniList-shaped data object from raw ADATA.
- * Mirrors buildSyntheticData in DetailsContainer.js.
- */
-function buildSyntheticData(af) {
-  if (!af) return null;
-  return {
-    id: `a${af.aid}`,
-    title: {
-      romaji: af.name || '',
-      english: af.name || '',
-      native: af.jname || '',
-    },
-    description: af.synopsis || '',
-    coverImage: {
-      extraLarge: af.poster?.[0] || null,
-      large: af.poster?.[0] || null,
-    },
-    bannerImage: af.banner?.[0] || null,
-    genres: Array.isArray(af.genre) ? af.genre : [],
-    episodes: af.total_episodes || null,
-    status: af.status ? af.status.toUpperCase() : null,
-    format: af.type || null,
-    studios: { nodes: af.studio ? [{ name: af.studio }] : [] },
-    trailer: null,
-    averageScore: af.imdb_rating ? Math.round(parseFloat(af.imdb_rating) * 10) : null,
-    source: null,
-    season: null,
-    seasonYear: null,
-    duration: null,
-    popularity: null,
-    countryOfOrigin: null,
-    startDate: { year: null, month: null, day: null },
-    endDate: { year: null, month: null, day: null },
-    nextAiringEpisode: null,
-    airing: af.airing || false,
-    characters: { edges: [] },
-    relations: { edges: [] },
-    recommendations: { nodes: [] },
-    _isAniflixOnly: true,
-    _aniflixData: af,
-  };
-}
-
-/**
- * Fetch Aniflix record by aid from the /api/aniflix/info route.
- * Edge-compatible (no direct Node imports).
- */
-async function getAniflixInfo(aid) {
-  try {
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-    const resp = await fetch(`${siteUrl}/api/aniflix/info?aid=${aid}`, {
-      next: { revalidate: 21600 },
-    });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    return json?.anime || null;
-  } catch (e) {
-    console.error('[watch page] getAniflixInfo error:', e.message);
-    return null;
-  }
-}
 
 export async function generateMetadata({ params, searchParams }) {
   const route = parseWatchRoute({
@@ -188,7 +51,8 @@ export async function generateMetadata({ params, searchParams }) {
     };
   }
 
-  const data = await getInfo(rawId);
+  const resolvedId = await resolveAnilistId(rawId);
+  const data = await getAnilistInfo(resolvedId);
   const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
 
   return {
@@ -233,7 +97,6 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     const aid = parseInt(rawId.slice(1), 10);
     const af = await getAniflixInfo(aid);
     const data = buildSyntheticData(af);
-
     return (
       <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
         {/* ── Left: Player + info ── */}
@@ -248,6 +111,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
             subdub={subdub}
             session={session}
             savedep={null}
+            prefetchSeed={null}
           />
           <div className="lg:px-0 mt-0">
             <WatchInfoSection
@@ -281,23 +145,42 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     );
   }
 
-  // Standard flow
-  const id = rawId;
-  const data = await getInfo(id);
+  const resolvedId = await resolveAnilistId(rawId);
+  const data = await getAnilistInfo(resolvedId);
 
   return (
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
       {/* ── Left: Player + info ── */}
       <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
         <Suspense fallback={<div className="aspect-video bg-black/20 animate-pulse rounded-lg" />}>
-          <WatchPlayerSection id={id} epId={epId} provider={provider} epNum={epNum} data={data} subdub={subdub} session={session} />
+          <PlayerComponentWithCache
+            id={rawId}
+            epId={epId}
+            provider={provider}
+            epNum={epNum}
+            data={data}
+            episodeData={null}
+            subdub={subdub}
+            session={session}
+            savedep={null}
+            prefetchSeed={null}
+          />
         </Suspense>
 
         {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
         <div className="lg:px-0 mt-0">
           <Suspense fallback={<div className="h-40 w-full bg-white/5 animate-pulse rounded-xl mt-4" />}>
-            <WatchMetadataSection data={data} epNum={epNum} epId={epId} session={session} id={id} provider={provider} />
+            <WatchInfoSection
+              data={data}
+              epNum={epNum}
+              epId={epId}
+              session={session}
+              animeId={rawId}
+              provider={provider}
+              initialEpTitle={null}
+              initialEpDesc={null}
+            />
           </Suspense>
         </div>
       </div>
@@ -306,42 +189,17 @@ async function AnimeWatchContent({ params, searchParams, session }) {
       <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
         <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
           <Suspense fallback={<div className="h-96 w-full bg-white/5 animate-pulse rounded-xl" />}>
-            <DesktopEpisodeList id={id} data={data} provider={provider} epNum={epNum} />
+            <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>
-          <div className="mt-6"><SeasonsSection data={data} currentId={id} /></div>
+          <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
         </div>
         <div className="lg:hidden px-2 mt-2 space-y-4">
-          <SeasonsSection data={data} currentId={id} />
+          <SeasonsSection data={data} currentId={rawId} />
           {data?.recommendations?.nodes?.length > 0 && <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />}
         </div>
       </div>
     </div>
-  );
-}
-
-async function WatchPlayerSection({ id, epId, provider, epNum, data, subdub, session }) {
-  const anizipEpisodes = await getAnizipEpisodes(id);
-  return <PlayerComponentWithCache id={id} epId={epId} provider={provider} epNum={epNum} data={data} episodeData={anizipEpisodes} subdub={subdub} session={session} savedep={null} />;
-}
-
-async function WatchMetadataSection({ data, epNum, epId, session, id, provider }) {
-  const anizipEpisodes = await getAnizipEpisodes(id);
-  const currentAnizipEp = anizipEpisodes.find((e) => String(e.episode || e.number) === String(epNum));
-  const initialEpTitle = currentAnizipEp?.title?.en || currentAnizipEp?.title?.['x-jat'] || null;
-  const initialEpDesc = currentAnizipEp?.overview || currentAnizipEp?.description || currentAnizipEp?.summary || null;
-
-  return (
-    <WatchInfoSection
-      data={data}
-      epNum={epNum}
-      epId={epId}
-      session={session}
-      animeId={id}
-      provider={provider}
-      initialEpTitle={initialEpTitle}
-      initialEpDesc={initialEpDesc}
-    />
   );
 }
 

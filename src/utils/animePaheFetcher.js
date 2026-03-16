@@ -3,17 +3,19 @@
  *
  * API shape (from animepahe-api-xi.vercel.app):
  *
- *  Search:   GET /api/search?q=<title>
+ *  Search:   GET /?m=search&q=<title>
  *    → { data: [{ id, title, session, episodes, ... }] }
  *
- *  Episodes: GET /api/<session>/releases?sort=episode_asc&page=1
+ *  Episodes: GET /?m=release&id=<session>&page=1
  *    → { data: [{ episode, session, audio, ... }], paginationInfo: { lastPage } }
  *
- *  Stream:   GET /api/play/<animeSession>?episodeId=<epSession>
+ *  Stream:   GET /?m=play&id=<animeSession>&episodeId=<epSession>
  *    → { sources: [{ url, isM3U8, resolution, isDub, download }], ids: { anilist_id } }
  */
 
 import { getAnimePaheKeys } from './serverConfig';
+
+const MAX_ANIMEPAHE_PAGES = parseInt(process.env.ANIMEPAHE_MAX_PAGES || '30', 10);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -94,6 +96,30 @@ async function fetchWithFallback(path, timeout = 10000) {
   return null;
 }
 
+function parseEpisodeNumber(value) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+function mapReleaseEpisode(item) {
+  if (!item) return null;
+  const number = parseEpisodeNumber(item.episode ?? item.ep ?? item.number ?? item.episodeNumber);
+  if (!number) return null;
+
+  return {
+    number,
+    title: item.title || item.name || `Episode ${number}`,
+    img: item.snapshot || item.thumbnail || item.image || item.poster || null,
+    episodeSession: item.session || item.episodeSession || null,
+    audio: item.audio || null,
+  };
+}
+
+async function fetchReleasePage(animeSession, page) {
+  if (!animeSession) return null;
+  return fetchWithFallback(`/?m=release&id=${animeSession}&page=${page}`);
+}
+
 // ---------------------------------------------------------------------------
 // Search by AniList ID: use the first result's episode list's play endpoint
 // which returns `ids.anilist_id`. We do a targeted search by all title variants
@@ -123,7 +149,7 @@ export async function findAnimePaheMatch(titles, anilistId = null) {
     const q = query.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!q) continue;
 
-    const data = await fetchWithFallback(`/api/search?q=${encodeURIComponent(q)}`);
+    const data = await fetchWithFallback(`/?m=search&q=${encodeURIComponent(q)}`);
     if (!data?.data?.length) continue;
 
     for (const item of data.data) {
@@ -189,7 +215,7 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
     tried.add(startPage);
 
     const data = await fetchWithFallback(
-      `/api/${animeSession}/releases?sort=episode_asc&page=${startPage}`
+      `/?m=release&id=${animeSession}&page=${startPage}`
     );
     if (!data?.data?.length) continue;
 
@@ -203,13 +229,11 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
 
   // Full scan if still not found
   let page = 1;
-  while (page <= 30) {
+  while (page <= MAX_ANIMEPAHE_PAGES) {
     if (tried.has(page)) { page++; continue; }
     tried.add(page);
 
-    const data = await fetchWithFallback(
-      `/api/${animeSession}/releases?sort=episode_asc&page=${page}`
-    );
+    const data = await fetchReleasePage(animeSession, page);
     if (!data?.data?.length) break;
 
     const ep = data.data.find(
@@ -239,7 +263,7 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
 export async function getAnimePaheSources(animeSession, episodeSession) {
   if (!animeSession || !episodeSession) return null;
 
-  const data = await fetchWithFallback(`/api/play/${animeSession}?episodeId=${episodeSession}`);
+  const data = await fetchWithFallback(`/?m=play&id=${animeSession}&episodeId=${episodeSession}`);
   if (!data?.sources?.length) return null;
 
   const dubSources = data.sources.filter(s => s.isDub === true);
@@ -279,6 +303,76 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
 }
 
 // ---------------------------------------------------------------------------
+// Episode list: fetch all episodes for a session (used as fallback)
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch full episode list for an AnimePahe session.
+ * Returns array of { number, title, img, episodeSession, audio }.
+ */
+export async function fetchAnimePaheEpisodeList(animeSession) {
+  if (!animeSession) return [];
+
+  const episodes = [];
+  let page = 1;
+  let lastPage = 1;
+
+  while (page <= lastPage && page <= MAX_ANIMEPAHE_PAGES) {
+    const data = await fetchReleasePage(animeSession, page);
+    if (!data) break;
+
+    const list = Array.isArray(data?.data)
+      ? data.data
+      : Array.isArray(data?.episodes)
+        ? data.episodes
+        : Array.isArray(data?.result)
+          ? data.result
+          : [];
+
+    if (!list.length) break;
+
+    for (const item of list) {
+      const mapped = mapReleaseEpisode(item);
+      if (mapped) episodes.push(mapped);
+    }
+
+    const info = data?.paginationInfo || data?.pagination || data?.meta?.pagination || null;
+    const detectedLast =
+      parseEpisodeNumber(info?.lastPage ?? info?.last_page ?? info?.total_pages ?? info?.totalPages) || null;
+    if (detectedLast) lastPage = detectedLast;
+
+    page += 1;
+  }
+
+  if (!episodes.length) return [];
+
+  // Deduplicate by episode number (keep first)
+  const seen = new Set();
+  const unique = episodes.filter((ep) => {
+    if (!ep?.number) return false;
+    if (seen.has(ep.number)) return false;
+    seen.add(ep.number);
+    return true;
+  });
+
+  return unique.sort((a, b) => a.number - b.number);
+}
+
+/**
+ * Convenience: find a match by titles, then fetch its episode list.
+ * Returns { match, episodes } or null.
+ */
+export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
+  const match = await findAnimePaheMatch(titles, anilistId);
+  if (!match?.session) return null;
+
+  const episodes = await fetchAnimePaheEpisodeList(match.session);
+  if (!episodes.length) return null;
+
+  return { match, episodes };
+}
+
+// ---------------------------------------------------------------------------
 // One-shot: find match → episode session → sources
 // ---------------------------------------------------------------------------
 
@@ -303,3 +397,4 @@ export async function resolveAnimePaheSource(titles, episodeNumber, anilistId = 
     animeTitle: match.title,
   };
 }
+

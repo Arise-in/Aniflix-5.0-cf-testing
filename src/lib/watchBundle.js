@@ -1,0 +1,466 @@
+import { cache } from "react";
+import { redis } from "@/lib/rediscache";
+import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
+import { getRandomServer } from "@/utils/serverConfig";
+import {
+  findAniflixMatchByTitles,
+  findAniflixMatchByAnilistId,
+  getAniflixDataById,
+  getAniflixEpisodeEmbed,
+} from "@/utils/aniflixFetcher";
+import {
+  findAnimePaheMatch,
+  getAnimePaheEpisodeSession,
+  getAnimePaheSources,
+} from "@/utils/animePaheFetcher";
+
+const ONE_HOUR = 60 * 60;
+const ONE_DAY = ONE_HOUR * 24;
+
+const ANIFLIX_PRIORITY = ["Cloudio", "Filemoon", "RpmShare"];
+const ANIFLIX_CNAME_ALIAS_MAP = {
+  filemoon: "Filemoon",
+  rpmshare: "RpmShare",
+  rpmdshare: "RpmShare",
+  aniflix: "Cloudio",
+  cloudio: "Cloudio",
+};
+
+function resolveEpisodeTitle(title) {
+  if (!title) return null;
+  if (typeof title === "string") return title;
+  if (typeof title === "number") return String(title);
+  if (Array.isArray(title)) {
+    for (const entry of title) {
+      const resolved = resolveEpisodeTitle(entry);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
+  if (typeof title === "object") {
+    const candidate =
+      title.en ||
+      title["x-jat"] ||
+      title.english ||
+      title.romaji ||
+      title.ja ||
+      title.jp ||
+      title.native ||
+      title.userPreferred ||
+      title.title ||
+      title.name ||
+      null;
+    const resolved = resolveEpisodeTitle(candidate);
+    if (resolved) return resolved;
+    for (const value of Object.values(title)) {
+      const next = resolveEpisodeTitle(value);
+      if (next) return next;
+    }
+  }
+  return null;
+}
+
+function normalizeTitleText(title) {
+  return String(title || "")
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildTitleVariants(titles) {
+  const out = new Set();
+  for (const raw of titles || []) {
+    const base = normalizeTitleText(raw);
+    if (!base) continue;
+    out.add(base);
+
+    const colonSplit = base.split(":")[0]?.trim();
+    const dashSplit = base.split(" - ")[0]?.trim();
+    const quoteSplit = base.split('"')[0]?.trim();
+
+    if (colonSplit && colonSplit.length >= 4) out.add(colonSplit);
+    if (dashSplit && dashSplit.length >= 4) out.add(dashSplit);
+    if (quoteSplit && quoteSplit.length >= 4) out.add(quoteSplit);
+  }
+  return [...out];
+}
+
+function proxyM3u8(rawUrl, embedUrl) {
+  if (!rawUrl) return null;
+  const encodedUrl = encodeURIComponent(rawUrl);
+  const refParam = embedUrl ? `&referer=${encodeURIComponent(embedUrl)}` : "";
+  const externalProxy = process.env.NEXT_PUBLIC_PROXY_URI?.trim();
+  if (externalProxy) {
+    return `${externalProxy}${encodedUrl}${refParam}`;
+  }
+  return `/api/hlsproxy?url=${encodedUrl}${refParam}`;
+}
+
+export function buildSyntheticData(af) {
+  if (!af) return null;
+  return {
+    id: `a${af.aid}`,
+    title: {
+      romaji: af.name || "",
+      english: af.name || "",
+      native: af.jname || "",
+    },
+    description: af.synopsis || "",
+    coverImage: {
+      extraLarge: af.poster?.[0] || null,
+      large: af.poster?.[0] || null,
+    },
+    bannerImage: af.banner?.[0] || null,
+    genres: Array.isArray(af.genre) ? af.genre : [],
+    episodes: af.total_episodes || null,
+    status: af.status ? af.status.toUpperCase() : null,
+    format: af.type || null,
+    studios: { nodes: af.studio ? [{ name: af.studio }] : [] },
+    trailer: null,
+    averageScore: af.imdb_rating ? Math.round(parseFloat(af.imdb_rating) * 10) : null,
+    source: null,
+    season: null,
+    seasonYear: null,
+    duration: null,
+    popularity: null,
+    countryOfOrigin: null,
+    startDate: { year: null, month: null, day: null },
+    endDate: { year: null, month: null, day: null },
+    nextAiringEpisode: null,
+    airing: af.airing || false,
+    characters: { edges: [] },
+    relations: { edges: [] },
+    recommendations: { nodes: [] },
+    _isAniflixOnly: true,
+    _aniflixData: af,
+  };
+}
+
+export async function getAniflixInfo(aid) {
+  try {
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const resp = await fetch(`${siteUrl}/api/aniflix/info?aid=${aid}`, {
+      next: { revalidate: 21600 },
+    });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    return json?.anime || null;
+  } catch (e) {
+    console.error("[watch bundle] getAniflixInfo error:", e.message);
+    return null;
+  }
+}
+
+export async function resolveAnilistId(rawId) {
+  if (!rawId) return null;
+  if (!isNaN(rawId)) return String(rawId);
+  const baseUrl = getRandomServer().url;
+  const url = `${baseUrl}/api/v2/hianime/anime/${rawId}`;
+  try {
+    const resp = await fetch(url);
+    const json = await resp.json();
+    return json?.data?.anime?.info?.anilistId || null;
+  } catch (err) {
+    console.error("[watch bundle] resolveAnilistId error:", err);
+    return null;
+  }
+}
+
+export const getAnizipEpisodes = cache(async (anilistId) => {
+  if (!anilistId) return [];
+  const cacheKey = `anizip:${anilistId}`;
+  try {
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      if (cached) return JSON.parse(cached);
+    }
+    const url = `https://api.ani.zip/mappings?anilist_id=${anilistId}`;
+    const resp = await fetch(url, { next: { revalidate: ONE_DAY } });
+    if (!resp.ok) return [];
+    const json = await resp.json();
+    const episodes = json?.episodes ? Object.values(json.episodes) : [];
+    if (redis && episodes.length > 0) {
+      await redis.set(cacheKey, JSON.stringify(episodes), "EX", ONE_DAY);
+    }
+    return episodes;
+  } catch {
+    return [];
+  }
+});
+
+export const getAnilistInfo = cache(async (anilistId) => {
+  if (!anilistId) return null;
+  try {
+    const cacheKey = `info:${anilistId}`;
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed) return parsed;
+          await redis.del(cacheKey);
+        } catch {
+          await redis.del(cacheKey);
+        }
+      }
+    }
+
+    const data = await AnimeInfoAnilist(anilistId);
+    const cacheTime = data?.nextAiringEpisode?.episode ? ONE_HOUR * 2 : ONE_DAY * 45;
+    if (redis && data) {
+      await redis.set(cacheKey, JSON.stringify(data), "EX", cacheTime);
+    }
+    return data;
+  } catch (error) {
+    console.error("[watch bundle] getAnilistInfo error:", error);
+    return null;
+  }
+});
+
+export async function prefetchAniflix({ titles = [], anilistId = null, aid = null, epNum = 1 }) {
+  if (!titles.length && !aid && !anilistId) {
+    return { match: null, results: {}, availableServers: [], firstAvailable: null };
+  }
+
+  const titleVariants = buildTitleVariants(titles);
+  let match = null;
+  try {
+    if (aid && !isNaN(aid)) {
+      match = await getAniflixDataById(parseInt(aid, 10));
+    } else if (anilistId && !isNaN(anilistId)) {
+      match = await findAniflixMatchByAnilistId(String(parseInt(anilistId, 10)));
+    } else {
+      match = await findAniflixMatchByTitles(titleVariants);
+    }
+
+    if (!match && titleVariants.length > 0) {
+      match = await findAniflixMatchByTitles(titleVariants);
+    }
+  } catch (e) {
+    console.error("[watch bundle] aniflix match failed:", e.message);
+  }
+
+  if (!match) {
+    return { match: null, results: {}, availableServers: [], firstAvailable: null };
+  }
+
+  const serverEntries = Object.entries(match.servers || {});
+  const probePromises = serverEntries
+    .filter(([cname, folderId]) => folderId && ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()])
+    .map(async ([cname, folderId]) => {
+      const canonicalName = ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()];
+      try {
+        const embedUrl = await getAniflixEpisodeEmbed(cname, folderId, epNum);
+        if (embedUrl) {
+          return { canonicalName, cname, available: true, embedUrl, serverName: canonicalName };
+        }
+        return { canonicalName, cname, available: false };
+      } catch (e) {
+        return { canonicalName, cname, available: false, error: e.message };
+      }
+    });
+
+  const probeResults = await Promise.all(probePromises);
+  const results = {};
+  for (const r of probeResults) {
+    if (!results[r.canonicalName] || (r.available && !results[r.canonicalName].available)) {
+      results[r.canonicalName] = r.available
+        ? { available: true, embedUrl: r.embedUrl, serverName: r.canonicalName }
+        : { available: false };
+    }
+  }
+
+  for (const sName of ANIFLIX_PRIORITY) {
+    if (!results[sName]) results[sName] = { available: false };
+  }
+
+  const availableServers = ANIFLIX_PRIORITY.filter((s) => results[s]?.available);
+  const firstAvailable = availableServers[0] || null;
+
+  return {
+    match: { aid: match.aid, name: match.name, servers: match.servers },
+    results,
+    availableServers,
+    firstAvailable,
+  };
+}
+
+export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum = 1 }) {
+  if (!titles.length) {
+    return { match: null, available: false, src: null, downloadUrl: null };
+  }
+
+  let match = null;
+  try {
+    match = await findAnimePaheMatch(titles, anilistId ? parseInt(anilistId, 10) : null);
+  } catch (e) {
+    console.error("[watch bundle] animepahe match error:", e.message);
+  }
+
+  if (!match) {
+    return { match: null, available: false, src: null, downloadUrl: null };
+  }
+
+  let episodeSession = null;
+  try {
+    const epResult = await getAnimePaheEpisodeSession(match.session, epNum);
+    episodeSession = epResult?.episodeSession || null;
+  } catch (e) {
+    console.error("[watch bundle] animepahe episode session error:", e.message);
+  }
+
+  if (!episodeSession) {
+    return {
+      match: { session: match.session, title: match.title, animeId: match.animeId },
+      available: false,
+      src: null,
+      downloadUrl: null,
+      episodeSession: null,
+    };
+  }
+
+  let sources = null;
+  try {
+    sources = await getAnimePaheSources(match.session, episodeSession);
+  } catch (e) {
+    console.error("[watch bundle] animepahe sources error:", e.message);
+  }
+
+  if (!sources?.src) {
+    return {
+      match: { session: match.session, title: match.title, animeId: match.animeId },
+      available: false,
+      src: null,
+      downloadUrl: null,
+      episodeSession,
+    };
+  }
+
+  const proxiedSrc = proxyM3u8(sources.src, sources.embed);
+  const proxiedAllSources = (sources.allSources || []).map((s) => ({
+    ...s,
+    proxiedUrl: proxyM3u8(s.url, s.embed),
+  }));
+
+  return {
+    match: { session: match.session, title: match.title, animeId: match.animeId },
+    available: true,
+    src: proxiedSrc,
+    embed: sources.embed,
+    isM3U8: sources.isM3U8,
+    downloadUrl: sources.downloadUrl,
+    resolution: sources.resolution,
+    isDub: sources.isDub,
+    allSources: proxiedAllSources,
+    downloads: sources.downloads || [],
+    anilistId: sources.anilistId || null,
+    episodeSession,
+  };
+}
+
+function buildEpisodeMeta(episodes, epNum) {
+  if (!Array.isArray(episodes) || !epNum) return { title: null, description: null };
+  const match = episodes.find(
+    (e) => String(e.episode || e.number) === String(epNum),
+  );
+  if (!match) return { title: null, description: null };
+  return {
+    title: resolveEpisodeTitle(match?.title) || `Episode ${epNum}`,
+    description: match?.overview || match?.description || match?.summary || null,
+    image: match?.img || match?.image || match?.thumbnail || null,
+    duration: match?.runtime || null,
+  };
+}
+
+export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefetch = true, includeAnimePahe = true } = {}) {
+  const rawId = String(animeId || "");
+  if (!rawId) return { ok: false, error: "Missing anime id" };
+
+  const isAniflixOnly = rawId.startsWith("a") && !isNaN(rawId.slice(1));
+  if (isAniflixOnly) {
+    const aid = parseInt(rawId.slice(1), 10);
+    const af = await getAniflixInfo(aid);
+    const synthetic = buildSyntheticData(af);
+    const titles = [
+      synthetic?.title?.english,
+      synthetic?.title?.romaji,
+      synthetic?.title?.native,
+    ].filter(Boolean);
+    const [aniflixPrefetch, animePahePrefetch] = includePrefetch
+      ? await Promise.all([
+          prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 }),
+          includeAnimePahe
+            ? prefetchAnimePahe({ titles, epNum: Number(episodeNumber) || 1 })
+            : Promise.resolve(null),
+        ])
+      : [null, null];
+
+    return {
+      ok: true,
+      animeId: rawId,
+      resolvedAnilistId: null,
+      isAniflixOnly: true,
+      anilist: synthetic,
+      aniflix: af,
+      anizipEpisodes: [],
+      episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
+      prefetch: includePrefetch
+        ? {
+            key: `${rawId}:${episodeNumber || 1}`,
+            aniflix: aniflixPrefetch,
+            animePahe: animePahePrefetch,
+          }
+        : null,
+    };
+  }
+
+  const resolvedId = await resolveAnilistId(rawId);
+  if (!resolvedId) {
+    return { ok: false, error: "Failed to resolve AniList id", animeId: rawId };
+  }
+
+  const [anilist, anizipEpisodes] = await Promise.all([
+    getAnilistInfo(resolvedId),
+    getAnizipEpisodes(resolvedId),
+  ]);
+
+  const titles = [
+    anilist?.title?.english,
+    anilist?.title?.romaji,
+    anilist?.title?.native,
+  ].filter(Boolean);
+
+  const [aniflixPrefetch, animePahePrefetch] = includePrefetch
+    ? await Promise.all([
+        prefetchAniflix({
+          titles,
+          anilistId: resolvedId,
+          epNum: Number(episodeNumber) || 1,
+        }),
+        includeAnimePahe
+          ? prefetchAnimePahe({
+              titles,
+              anilistId: resolvedId,
+              epNum: Number(episodeNumber) || 1,
+            })
+          : Promise.resolve(null),
+      ])
+    : [null, null];
+
+  return {
+    ok: true,
+    animeId: rawId,
+    resolvedAnilistId: resolvedId,
+    isAniflixOnly: false,
+    anilist,
+    anizipEpisodes,
+    episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber),
+    prefetch: includePrefetch
+      ? {
+          key: `${rawId}:${episodeNumber || 1}`,
+          aniflix: aniflixPrefetch,
+          animePahe: animePahePrefetch,
+        }
+      : null,
+  };
+}

@@ -111,7 +111,7 @@ export const metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className='dark text-foreground bg-background' suppressHydrationWarning={true}>
+    <html lang="en" data-scroll-behavior="smooth" className='dark text-foreground bg-background' suppressHydrationWarning={true}>
       <head>
         <meta name="google-site-verification" content="9Cj5Gd0-OuGDtGb4HpRqNfBXy3FuFCcFNWSvTPOlTzE" />
       </head>

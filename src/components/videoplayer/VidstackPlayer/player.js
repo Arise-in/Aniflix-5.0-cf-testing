@@ -25,6 +25,40 @@ import { getServers } from '@/utils/serverConfig';
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 import { VisualEngine } from './components/AmbientCanvas';
 
+function resolveEpisodeTitle(title) {
+  if (!title) return null;
+  if (typeof title === "string") return title;
+  if (typeof title === "number") return String(title);
+  if (Array.isArray(title)) {
+    for (const entry of title) {
+      const resolved = resolveEpisodeTitle(entry);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
+  if (typeof title === "object") {
+    const candidate =
+      title.en ||
+      title["x-jat"] ||
+      title.english ||
+      title.romaji ||
+      title.ja ||
+      title.jp ||
+      title.native ||
+      title.userPreferred ||
+      title.title ||
+      title.name ||
+      null;
+    const resolved = resolveEpisodeTitle(candidate);
+    if (resolved) return resolved;
+    for (const value of Object.values(title)) {
+      const next = resolveEpisodeTitle(value);
+      if (next) return next;
+    }
+  }
+  return null;
+}
+
 function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thumbnails, skiptimes, poster, onReady, onPlaybackError }) {
   const settings = useStore(useSettings, (state) => state.settings);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -181,7 +215,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
         await updateEp({
           aniId: String(dataInfo?.id) || String(id),
           aniTitle: dataInfo?.title?.[animetitle] || dataInfo?.title?.romaji,
-          epTitle: currentep?.title || `EP ${epNum}`,
+          epTitle: safeEpisodeTitle,
           image: currentep?.img || currentep?.image ||
             dataInfo?.bannerImage || dataInfo?.coverImage?.extraLarge || '',
           epId: epId,
@@ -197,7 +231,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
         UpdateVideoProgress(dataInfo?.id || id, {
           aniId: String(dataInfo?.id) || String(id),
           aniTitle: dataInfo?.title?.[animetitle] || dataInfo?.title?.romaji,
-          epTitle: currentep?.title || `EP ${epNum}`,
+          epTitle: safeEpisodeTitle,
           image: currentep?.img || currentep?.image ||
             dataInfo?.bannerImage || dataInfo?.coverImage?.extraLarge || '',
           epId: epId,
@@ -282,6 +316,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
 
   const servers = getServers();
   const serverTheme = selectedServer?.theme || servers.find(s => s.name === 'igris')?.theme || '#ff0000';
+  const safeEpisodeTitle = resolveEpisodeTitle(currentep?.title) || `EP ${epNum}`;
 
   return (
     <div className="relative w-full overflow-visible" style={{ '--server-theme': serverTheme }}>
@@ -309,7 +344,7 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           load={settings?.load || 'idle'}
           muted={settings?.audio || false}
           autoPlay={settings?.autoplay || false}
-          title={currentep?.title || `EP ${epNum}` || 'Loading...'}
+          title={safeEpisodeTitle || 'Loading...'}
           className={`${styles.player} player relative`}
           style={{ '--media-brand': serverTheme }}
           crossOrigin="anonymous"

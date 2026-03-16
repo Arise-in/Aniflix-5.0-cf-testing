@@ -38,6 +38,7 @@ interface Env extends CacheEnv {
   UPSTASH_REDIS_REST_URL: string;
   UPSTASH_REDIS_REST_TOKEN: string;
   SEARCH_CACHE: KVNamespace;
+  ANIME_EPISODE_API_SECRET?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -62,6 +63,7 @@ const TTL = {
 function getTtlForPath(pathname: string): { redis: number; kv: number } {
   if (pathname.includes('/api/search')) return TTL.SEARCH;
   if (pathname.includes('/api/aniflix/episodes')) return TTL.EPISODES;
+  if (pathname.includes('/api/anime/episodes')) return TTL.EPISODES;
   if (pathname.includes('/api/animepahe')) return TTL.EPISODES;
   if (pathname.includes('/api/schedule')) return TTL.SCHEDULE;
   if (pathname.includes('/api/aniflix/match')) return TTL.METADATA;
@@ -106,15 +108,26 @@ function buildCacheHeaders(ttl: { redis: number; kv: number }): HeadersInit {
 // ---------------------------------------------------------------------------
 // Origin fetch with timeout
 // ---------------------------------------------------------------------------
-async function fetchOrigin(originUrl: string, req: Request, url: URL): Promise<Response> {
+async function fetchOrigin(originUrl: string, req: Request, url: URL, env: Env): Promise<Response> {
   const targetUrl = `${originUrl}${url.pathname}${url.search}`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000); // 10s timeout
 
   try {
+    const headers = new Headers(req.headers);
+    if (url.pathname.startsWith('/api/anime/episodes')) {
+      if (headers.has('x-aniflix-secret')) headers.delete('x-aniflix-secret');
+      if (headers.has('x-episode-secret')) headers.delete('x-episode-secret');
+      if (headers.has('x-bundle-secret')) headers.delete('x-bundle-secret');
+      // Worker-only auth header to protect aggregated episode API
+      // (must be set as a Worker env var, not exposed to browsers)
+      if (env.ANIME_EPISODE_API_SECRET) {
+        headers.set('x-aniflix-secret', env.ANIME_EPISODE_API_SECRET);
+      }
+    }
     const res = await fetch(targetUrl, {
       method: req.method,
-      headers: req.headers,
+      headers,
       signal: controller.signal,
     });
     return res;
@@ -161,7 +174,7 @@ export default {
     // 3. Non-cacheable requests — pass directly to origin
     // ------------------------------------------------------------------
     if (!isCacheable(request, url)) {
-      return fetchOrigin(env.ORIGIN_URL, request, url);
+      return fetchOrigin(env.ORIGIN_URL, request, url, env);
     }
 
     // ------------------------------------------------------------------
@@ -194,7 +207,7 @@ export default {
     // ------------------------------------------------------------------
     let originRes: Response;
     try {
-      originRes = await fetchOrigin(env.ORIGIN_URL, request, url);
+      originRes = await fetchOrigin(env.ORIGIN_URL, request, url, env);
     } catch (err) {
       return new Response('Origin unreachable', { status: 502 });
     }

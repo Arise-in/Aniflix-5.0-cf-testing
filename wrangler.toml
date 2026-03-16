@@ -41,6 +41,12 @@ ANIFLIX_DOMAIN         = "aniflix.in"
 ARISE_DOMAIN           = "arise.aniflix.uno"
 
 # ============================================================================
+# EPISODE AGGREGATION API SECURITY
+# Set this as a secret in Cloudflare for production.
+# ============================================================================
+ANIME_EPISODE_API_SECRET = "change-me"
+
+# ============================================================================
 # ANILIST OAUTH (NextAuth v5)
 # ANILIST_CLIENT_SECRET must be set as a Cloudflare Pages secret (not here).
 # ============================================================================
@@ -91,9 +97,9 @@ ZORO_KEY_3_URL         = "https://arise-api-cf.ankitexperiment03.workers.dev"
 # Add up to 10 wrapper API base URLs.  Only populated slots are used.
 # ANIMEPAHE_URI is the legacy single-key fallback.
 # ============================================================================
-ANIMEPAHE_URI          = "https://animepahe-api-xi.vercel.app"
+ANIMEPAHE_URI          = "https://pahe.aniflix-00.workers.dev"
 
-ANIMEPAHE_KEY_1_URL    = "https://animepahe-api-xi.vercel.app"
+ANIMEPAHE_KEY_1_URL    = "https://pahe.aniflix-00.workers.dev"
 # ANIMEPAHE_KEY_2_URL  = ""
 # ANIMEPAHE_KEY_3_URL  = ""
 
@@ -158,3 +164,12 @@ NEXT_PUBLIC_SERVER_4_THEME = "#e1a023"
 NEXT_PUBLIC_SERVER_5_NAME  = "Beru"
 NEXT_PUBLIC_SERVER_5_URL   = "https://animepahe-api-xi.vercel.app"
 NEXT_PUBLIC_SERVER_5_THEME = "#a855f7"
+
+# ============================================================================
+# SERVER TOGGLES  —  disable a server without code changes
+# ============================================================================
+SERVER_IGRIS_ENABLED = "true"
+SERVER_TUSK_ENABLED  = "true"
+SERVER_TANK_ENABLED  = "true"
+SERVER_BERU_ENABLED  = "true"
+SERVER_ZORO_ENABLED  = "true"

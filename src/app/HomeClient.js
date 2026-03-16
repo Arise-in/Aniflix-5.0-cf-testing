@@ -12,7 +12,7 @@ import MovieCards from '@/components/home/MovieCards'
 import RecentEpisodes from '@/components/home/RecentEpisodes'
 import BentoGrid from '@/components/home/BentoGrid'
 import MobileContinueWatchingToast from '@/components/home/MobileContinueWatchingToast'
-import { useSettings, usePerf } from '@/lib/store'
+import { useSettings } from '@/lib/store'
 import { useStore } from 'zustand'
 
 function HomeContent({ hindiIds, todayName }) {
@@ -77,21 +77,6 @@ function HomeContent({ hindiIds, todayName }) {
 }
 
 export default function HomeClient({ initialData, hindiIds, todayName }) {
-    const smoothScroll = usePerf((state) => state.smoothScroll);
-    useEffect(() => {
-        if (typeof document === 'undefined') return;
-        const root = document.documentElement;
-        const prevRoot = root.style.scrollBehavior;
-        const prevBody = document.body.style.scrollBehavior;
-        const behavior = smoothScroll ? 'smooth' : 'auto';
-        root.style.scrollBehavior = behavior;
-        document.body.style.scrollBehavior = behavior;
-        return () => {
-            root.style.scrollBehavior = prevRoot;
-            document.body.style.scrollBehavior = prevBody;
-        };
-    }, [smoothScroll]);
-
     useEffect(() => {
         if (typeof window === 'undefined') return;
 

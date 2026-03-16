@@ -18,6 +18,7 @@
 const MEMORY_CACHE = new Map();
 const CACHE_KEYS = {
   EPISODE_DATA: 'ep_',
+  EPISODE_BUNDLE: 'anime_bundle_',
   ANIME_INFO: 'anime_',
   EMBED_URL: 'embed_',
   SEARCH: 'search_',
@@ -27,6 +28,7 @@ const CACHE_KEYS = {
 
 const CACHE_TTL = {
   EPISODE_DATA: 24 * 60 * 60 * 1000,      // 24h
+  EPISODE_BUNDLE: 24 * 60 * 60 * 1000,    // 24h
   ANIME_INFO: 48 * 60 * 60 * 1000,        // 48h
   EMBED_URL: 6 * 60 * 60 * 1000,          // 6h (volatile)
   SEARCH: 12 * 60 * 60 * 1000,            // 12h
@@ -361,6 +363,19 @@ async function getEpisodeDataCache(animeId) {
 }
 
 /**
+ * Episode bundle cache (aggregated API payload)
+ */
+async function cacheEpisodeBundle(anilistId, bundle) {
+  const key = `${CACHE_KEYS.EPISODE_BUNDLE}${anilistId}`;
+  return setCacheItem(key, bundle, CACHE_TTL.EPISODE_BUNDLE, 'episode_bundle');
+}
+
+async function getEpisodeBundleCache(anilistId) {
+  const key = `${CACHE_KEYS.EPISODE_BUNDLE}${anilistId}`;
+  return getCacheItem(key);
+}
+
+/**
  * High-level API for anime info
  */
 async function cacheAnimeInfo(animeId, info) {
@@ -451,6 +466,8 @@ export {
   // High-level APIs
   cacheEpisodeData,
   getEpisodeDataCache,
+  cacheEpisodeBundle,
+  getEpisodeBundleCache,
   cacheAnimeInfo,
   getAnimeInfoCache,
   cacheEmbedUrl,

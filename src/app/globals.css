@@ -88,26 +88,35 @@
 }
 
 html {
-  scroll-behavior: smooth !important;
+  scroll-behavior: smooth;
   letter-spacing: 0.05rem;
   overflow-x: hidden;
 }
 
 body {
   overflow-x: hidden;
+  scroll-behavior: inherit;
 }
 
-html[data-perf='low'] {
+html[data-scroll-behavior='smooth'] {
+  scroll-behavior: smooth !important;
+}
+
+html[data-scroll-behavior='auto'] {
   scroll-behavior: auto !important;
 }
 
-html[data-perf='low'] body {
+html[data-perf='low'][data-scroll-behavior='auto'] {
   scroll-behavior: auto !important;
 }
 
-html[data-perf='low'] *,
-html[data-perf='low'] *::before,
-html[data-perf='low'] *::after {
+html[data-perf='low'][data-scroll-behavior='auto'] body {
+  scroll-behavior: auto !important;
+}
+
+html[data-perf='low'][data-scroll-behavior='auto'] *,
+html[data-perf='low'][data-scroll-behavior='auto'] *::before,
+html[data-perf='low'][data-scroll-behavior='auto'] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;

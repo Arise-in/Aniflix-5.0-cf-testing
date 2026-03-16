@@ -90,6 +90,14 @@ export const useServerConfig = create(
         setDubLanguage: (dubLanguage) => set((state) => (
             state.dubLanguage === dubLanguage ? state : { dubLanguage }
         )),
+        // Manual Hindi server preference (keeps user choice from snapping back)
+        manualHindiServer: null,
+        setManualHindiServer: (serverName) => set((state) => (
+            state.manualHindiServer === serverName ? state : { manualHindiServer: serverName }
+        )),
+        clearManualHindiServer: () => set((state) => (
+            state.manualHindiServer ? { manualHindiServer: null } : state
+        )),
     })
 );
 
@@ -126,6 +134,16 @@ export const useEpisodeStore = create(
         episodes: null,
         setEpisodes: (id, episodes) => set({ animeId: String(id), episodes }),
         clearEpisodes: () => set({ animeId: null, episodes: null }),
+    })
+);
+
+// Aggregated episode bundle store (from /api/anime/episodes)
+export const useEpisodeBundleStore = create(
+    (set) => ({
+        anilistId: null,
+        bundle: null,
+        setBundle: (id, bundle) => set({ anilistId: String(id), bundle }),
+        clearBundle: () => set({ anilistId: null, bundle: null }),
     })
 );
 

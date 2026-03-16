@@ -16,7 +16,9 @@ import {
   getAnimeInfoCache,
   cacheEpisodeData,
   cacheAnimeInfo,
+  getEpisodeBundleCache,
 } from './cacheManager';
+import { fetchEpisodeBundle } from './episodeBundleClient';
 
 const PartialRenderContext = createContext(null);
 
@@ -136,27 +138,37 @@ export function useEpisodeNavigation(animeId) {
    */
   const loadEpisodeData = useCallback(async (newEpNum) => {
     try {
-      // Try cache first
-      let cached = await getEpisodeDataCache(animeId);
+      // Try bundled cache first
+      const cachedBundle = await getEpisodeBundleCache(animeId);
+      if (cachedBundle?.anime?.episodes?.length) {
+        setEpData(cachedBundle.anime.episodes);
+        await cacheEpisodeData(animeId, cachedBundle.anime.episodes);
+        return cachedBundle.anime.episodes;
+      }
+
+      // Try legacy episode cache
+      const cached = await getEpisodeDataCache(animeId);
       if (cached) {
         setEpData(cached);
         return cached;
       }
 
-      // Fetch from API if not cached
-      const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${animeId}`);
-      if (!res.ok) return null;
+      // Attempt to fetch aggregated bundle (requires title)
+      const info = await getAnimeInfoCache(animeId);
+      const title =
+        info?.title?.english || info?.title?.romaji || info?.title?.native || null;
+      if (!title) return null;
 
-      const json = await res.json();
-      const episodes = json?.episodes ? Object.values(json.episodes) : [];
+      const bundle = await fetchEpisodeBundle({
+        anilistId: animeId,
+        animeTitle: title,
+        titles: [info?.title?.english, info?.title?.romaji, info?.title?.native],
+      });
+      if (!bundle?.anime?.episodes?.length) return null;
 
-      // Cache episodes
-      if (episodes.length > 0) {
-        await cacheEpisodeData(animeId, episodes);
-      }
-
-      setEpData(episodes);
-      return episodes;
+      setEpData(bundle.anime.episodes);
+      await cacheEpisodeData(animeId, bundle.anime.episodes);
+      return bundle.anime.episodes;
     } catch (err) {
       console.error('[EpisodeNav] Error loading episode data:', err);
       return null;
