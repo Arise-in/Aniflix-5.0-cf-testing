@@ -335,7 +335,7 @@ export async function resolveSource({
 
   // ── C. English / Zoro path ─────────────────────────────────────────────────
   if (zoroEpisodeId) {
-    const zoroCategory = isHindi ? "sub" : language === "english" ? "dub" : "sub";
+    const zoroCategory = isHindi ? "dub" : language === "english" ? "dub" : "sub";
     const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality, null, excludeZoroKeys);
     if (data) {
       return { type: "zoro", data, serverName: "Zoro" };

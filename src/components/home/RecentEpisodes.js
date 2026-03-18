@@ -9,9 +9,10 @@ import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 let youtubeApiPromise;
-const RECENT_PAGE_SIZE = 40;
+const DEFAULT_RECENT_PAGE_SIZE = 12;
 const LOAD_RETRY_ATTEMPTS = 3;
 const RETRY_BACKOFF_MS = 450;
 const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
@@ -267,7 +268,7 @@ function toNumericId(value) {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
-function TrailerPreview({ trailerId, poster, title, isActive }) {
+function TrailerPreview({ trailerId, posterCandidates, title, isActive }) {
   const mountRef = useRef(null);
   const playerRef = useRef(null);
   const progressTimerRef = useRef(null);
@@ -282,6 +283,27 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [fallbackMode, setFallbackMode] = useState(false);
   const [shouldShowTrailer, setShouldShowTrailer] = useState(false);
+  const [posterIndex, setPosterIndex] = useState(0);
+
+  const posterList = useMemo(() => {
+    const candidates = Array.isArray(posterCandidates) ? posterCandidates : [posterCandidates];
+    const normalized = [];
+    for (const entry of candidates) {
+      const value = normalizeImageSource(entry);
+      if (value && !normalized.includes(value)) normalized.push(value);
+    }
+    if (!normalized.includes('/default-banner.svg')) {
+      normalized.push('/default-banner.svg');
+    }
+    return normalized;
+  }, [posterCandidates]);
+
+  const posterKey = useMemo(() => posterList.join('|'), [posterList]);
+  const posterSrc = posterList[Math.min(posterIndex, posterList.length - 1)] || '/default-banner.svg';
+
+  useEffect(() => {
+    setPosterIndex(0);
+  }, [posterKey]);
 
   const stopProgressTimer = useCallback(() => {
     if (progressTimerRef.current) {
@@ -586,7 +608,13 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
   const fallbackSrc = trailerId
     ? `${YT_MAIN_HOST}/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&playsinline=1&controls=1&rel=0&modestbranding=1&iv_load_policy=3`
     : '';
-  const posterSrc = normalizeImageSource(poster) || '/default-banner.svg';
+  const handlePosterError = () => {
+    setPosterIndex((idx) => {
+      const next = idx + 1;
+      if (next < posterList.length) return next;
+      return idx;
+    });
+  };
 
   return (
     <div className={styles.mediaWrap}>
@@ -605,6 +633,7 @@ function TrailerPreview({ trailerId, poster, title, isActive }) {
               width={420}
               height={236}
               className={styles.poster}
+              onError={handlePosterError}
             />
           </motion.div>
         )}
@@ -713,11 +742,14 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [pageSize, setPageSize] = useState(DEFAULT_RECENT_PAGE_SIZE);
 
   const holdTimerRef = useRef(null);
   const hoverTimerRef = useRef(null);
   const longPressedIdRef = useRef(null);
   const loadMoreRef = useRef(null);
+  const loadMoreInFlightRef = useRef(false);
+  const getRecentCacheKey = useCallback((page) => `recently_updated_${page}`, []);
 
   const dedupeEpisodes = useCallback((list = []) => {
     const seen = new Set();
@@ -742,11 +774,16 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       return;
     }
 
-    // Estimate next page from currently seeded content (page size is 40 on source API).
-    const estimatedLoadedPages = Math.max(1, Math.ceil(seeded.length / RECENT_PAGE_SIZE));
+    setCacheItem(getRecentCacheKey(1), seeded, CACHE_TTL.HOME_PAGE, 'home').catch(() => {});
+
+    const detectedPageSize = seeded.length >= 30 ? 40 : DEFAULT_RECENT_PAGE_SIZE;
+    setPageSize(detectedPageSize);
+
+    // Estimate next page from currently seeded content (AnimePahe = 12, Zoro fallback = 40).
+    const estimatedLoadedPages = Math.max(1, Math.ceil(seeded.length / detectedPageSize));
     setNextPage(estimatedLoadedPages + 1);
     setHasMore(true);
-  }, [propData, dedupeEpisodes]);
+  }, [propData, dedupeEpisodes, getRecentCacheKey]);
 
   useEffect(() => {
     return () => {
@@ -756,28 +793,37 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
+    if (loadingMore || !hasMore || loadMoreInFlightRef.current) return;
+    loadMoreInFlightRef.current = true;
     setLoadingMore(true);
     setLoadError('');
 
     try {
       let incoming = null;
+      const cacheKey = getRecentCacheKey(nextPage);
+      const cached = await getCacheItem(cacheKey);
+      if (cached) {
+        incoming = Array.isArray(cached) ? cached : [];
+      }
 
-      for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
-        try {
-          const resp = await fetch(`/api/recently-updated?page=${nextPage}`, { cache: 'no-store' });
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!cached) {
+        for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
+          try {
+            const resp = await fetch(`/api/recently-updated?page=${nextPage}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-          const json = await resp.json();
-          if (!json?.success) throw new Error('Request failed');
-          incoming = Array.isArray(json?.data) ? json.data : [];
-          break;
-        } catch {
-          if (attempt === LOAD_RETRY_ATTEMPTS) {
-            incoming = null;
+            const json = await resp.json();
+            if (!json?.success) throw new Error('Request failed');
+            incoming = Array.isArray(json?.data) ? json.data : [];
+            await setCacheItem(cacheKey, incoming, CACHE_TTL.HOME_PAGE, 'home');
             break;
+          } catch {
+            if (attempt === LOAD_RETRY_ATTEMPTS) {
+              incoming = null;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS * attempt));
           }
-          await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS * attempt));
         }
       }
 
@@ -794,7 +840,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
       setItems((prev) => dedupeEpisodes([...prev, ...incoming]));
       setNextPage((p) => p + 1);
-      if (incoming.length < RECENT_PAGE_SIZE) {
+      if (incoming.length < pageSize) {
         setHasMore(false);
       }
     } catch {
@@ -802,8 +848,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       setHasMore(false);
     } finally {
       setLoadingMore(false);
+      loadMoreInFlightRef.current = false;
     }
-  }, [dedupeEpisodes, hasMore, loadingMore, nextPage]);
+  }, [dedupeEpisodes, hasMore, loadingMore, nextPage, pageSize]);
 
   useEffect(() => {
     if (items.length === 0 && !loadingMore && hasMore && !loadError) {
@@ -849,7 +896,22 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         normalizeImageSource(item?.anilistExtra?.coverImage) ||
         normalizeImageSource(item?.poster) ||
         null;
-      const displayPoster = normalizeImageSource(item?.anizipEpisodeImage) || bannerFallback || '/default-banner.svg';
+      const displayPoster =
+        normalizeImageSource(item?.animePaheEpisodeImage) ||
+        normalizeImageSource(item?.anizipEpisodeImage) ||
+        bannerFallback ||
+        '/default-banner.svg';
+
+      const posterCandidates = [
+        item?.animePaheEpisodeImage,
+        item?.anizipEpisodeImage,
+        item?.bannerImage,
+        item?.anilistExtra?.bannerImage,
+        item?.coverImage,
+        item?.anilistExtra?.coverImage,
+        item?.poster,
+        '/default-banner.svg',
+      ];
       const episodeTitle = item?.anizipEpisodeTitle ? String(item.anizipEpisodeTitle) : '';
       const durationLabel = formatEpisodeDuration(item?.anizipEpisodeDuration);
 
@@ -876,6 +938,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           normalizeImageSource(item?.poster) ||
           '/default-avatar.svg',
         poster: displayPoster,
+        posterCandidates,
         durationLabel,
         tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
       };
@@ -890,7 +953,10 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     const missingAnizip = items.filter((item) => {
       const anilistId = toNumericId(item.anilistId || item.id);
       if (!anilistId) return false;
-      return !item.anizipEpisodeTitle || !item.anizipEpisodeImage;
+      const needsTitle = !item.anizipEpisodeTitle;
+      const needsDuration = !item.anizipEpisodeDuration;
+      const needsImage = !item.anizipEpisodeImage && !item.animePaheEpisodeImage;
+      return needsTitle || needsDuration || needsImage;
     });
 
     if (missingAnizip.length === 0) return;
@@ -1029,7 +1095,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                 )}
                 <TrailerPreview
                   trailerId={item.trailerId}
-                  poster={item.poster}
+                  posterCandidates={item.posterCandidates}
                   title={item.displayTitle}
                   isActive={activePreviewId === item.previewId}
                 />

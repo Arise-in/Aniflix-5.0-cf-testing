@@ -11,6 +11,11 @@ import { normalizeServerName } from "@/utils/watchUrl";
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
 const ZORO_TIMEOUT = 6500;
+const ANIMEPAHE_EPISODE_BASE = (
+  process.env.ANIMEPAHE_EPISODE_URI ||
+  process.env.ANIMEPAHE_EPISODE_URL ||
+  "https://pahe.aniflix-00.workers.dev"
+).replace(/\/$/, "");
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -143,6 +148,13 @@ function mapServerEntry(name, link, m3u8) {
     link,
     m3u8: Boolean(m3u8),
   };
+}
+
+function buildAnimePaheEpisodeLink(animeSession, episodeSession) {
+  if (!animeSession || !episodeSession) return null;
+  const session = encodeURIComponent(animeSession);
+  const ep = encodeURIComponent(episodeSession);
+  return `${ANIMEPAHE_EPISODE_BASE}/?method=episode&session=${session}&ep=${ep}`;
 }
 
 function resolveAniflixFolder(match, canonicalName) {
@@ -537,17 +549,23 @@ export async function GET(req) {
 
     if (toggles.beru) {
       const beruEntries = beruByNumber.get(num) || [];
+      // Determine language availability for this episode across Beru entries
+      const langsForBeru = new Set((beruEntries || []).map((e) => normalizeAudioToLang(e?.audio)));
+      // If Jap is available for this episode, prefer Jap over Eng for Beru
+      const hasJap = langsForBeru.has('jap');
       for (const entry of beruEntries) {
         const lang = normalizeAudioToLang(entry?.audio);
         const episodeSession = entry?.episodeSession || entry?.session || null;
-        const link = beruAnimeSession && episodeSession
-          ? `${beruAnimeSession}:${episodeSession}`
-          : episodeSession;
+        const link =
+          buildAnimePaheEpisodeLink(beruAnimeSession, episodeSession) ||
+          (episodeSession && /^https?:\/\//i.test(String(episodeSession)) ? episodeSession : null);
         if (!link) continue;
+        // If Jap exists for this episode, skip Eng entries to prefer Jap
+        if (lang === 'eng' && hasJap) continue;
         if (lang === "eng") {
-          servers.eng.push(mapServerEntry("AnimePahe", link, true));
+          servers.eng.push(mapServerEntry("AnimePahe", link, false));
         } else {
-          servers.jap.push(mapServerEntry("AnimePahe", link, true));
+          servers.jap.push(mapServerEntry("AnimePahe", link, false));
         }
       }
     }
@@ -555,10 +573,15 @@ export async function GET(req) {
     const availableCount =
       (servers.hindi?.length || 0) + (servers.eng?.length || 0) + (servers.jap?.length || 0);
 
+    const isHttp = (value) => /^https?:\/\//i.test(String(value || ""));
     const downloads = {
-      hindi: servers.hindi.map((s) => ({ link: s.link })),
-      eng: servers.eng.filter((s) => normalizeServerName(s.server_name) === "AnimePahe").map((s) => ({ link: s.link })),
-      jap: servers.jap.filter((s) => normalizeServerName(s.server_name) === "AnimePahe").map((s) => ({ link: s.link })),
+      hindi: servers.hindi.map((s) => ({ link: s.link.replace('/e/', '/download/') })),
+      eng: servers.eng
+        .filter((s) => normalizeServerName(s.server_name) === "AnimePahe" && isHttp(s.link))
+        .map((s) => ({ link: s.link })),
+      jap: servers.jap
+        .filter((s) => normalizeServerName(s.server_name) === "AnimePahe" && isHttp(s.link))
+        .map((s) => ({ link: s.link })),
     };
 
     return {

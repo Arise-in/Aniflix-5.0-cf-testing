@@ -7,12 +7,13 @@ import { Combobox, Transition } from '@headlessui/react'
 import Searchcard from './Searchcard';
 
 function Catalog({ searchParams }) {
-    const { year, season, format, genre, search, sortby, mood } = searchParams;
+    const { year, season, format, genre, search, sortby, mood, dub } = searchParams;
     const [selectedYear, setSelectedYear] = useState(null);
     const [seasonvalue, setSeasonvalue] = useState(null);
     const [formatvalue, setFormatvalue] = useState(null);
     const [genrevalue, setGenrevalue] = useState([])
     const [moodvalue, setMoodvalue] = useState(null);
+    const [dubvalue, setDubvalue] = useState(null);
     const [query, setQuery] = useState('')
     const [sortbyvalue, setSortbyvalue] = useState(null);
     // const [airingvalue, setAiringvalue] = useState(null);
@@ -46,7 +47,8 @@ function Catalog({ searchParams }) {
         setSortbyvalue(sortby || null);
         setSearchvalue(search || "");
         setMoodvalue(mood || null);
-    }, [year, season, format, genre, search, sortby, mood]);
+        setDubvalue(dub || null);
+    }, [year, season, format, genre, search, sortby, mood, dub]);
     // console.log(sortbyvalue)
 
     const handleResize = () => {
@@ -425,11 +427,21 @@ function Catalog({ searchParams }) {
                             </AccordionItem>
                         </Accordion>
                     </div>
+                    <div className={styles.accordion}>
+                        <Accordion isCompact variant="splitted" expandedKeys={dubvalue === 'hindi' ? ["4"] : []} onSelectionChange={(keys) => setDubvalue(keys.has("4") ? 'hindi' : null)}>
+                            <AccordionItem key="4" aria-label="Hindi Dubbed" title="Hindi Dubbed">
+                                <div className="flex items-center gap-2">
+                                    <input type="checkbox" checked={dubvalue === 'hindi'} onChange={(e) => setDubvalue(e.target.checked ? 'hindi' : null)} />
+                                    <span>Enabled</span>
+                                </div>
+                            </AccordionItem>
+                        </Accordion>
+                    </div>
                 </div>
                 <div className={styles.catalogright}>
                     <Searchcard searchvalue={searchvalue} seasonvalue={seasonvalue}
                         selectedYear={selectedYear} formatvalue={formatvalue}
-                        sortbyvalue={sortbyvalue} genrevalue={genrevalue} />
+                        sortbyvalue={sortbyvalue} genrevalue={genrevalue} dubvalue={dubvalue} />
                 </div>
             </div>
         </div>

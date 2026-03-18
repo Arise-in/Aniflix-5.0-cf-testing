@@ -1,11 +1,57 @@
 import { redis } from '@/lib/rediscache';
 import { getRandomServer } from '@/utils/serverConfig';
 import { GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions';
+import { fetchAnilistJson } from '@/lib/anilistFetch';
+
+const TITLE_SEARCH_QUERY = `
+query ($search: String) {
+  Page(page: 1, perPage: 1) {
+    media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+      id
+      title {
+        romaji
+        english
+        userPreferred
+      }
+    }
+  }
+}
+`;
+
+const ONE_DAY = 60 * 60 * 24;
 
 function normalizeEpisodeNumber(item) {
   const raw = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub || 0;
   const num = Number(raw);
   return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+function normalizeTitleForLookup(value) {
+  if (!value) return '';
+  let text = String(value).toLowerCase();
+  text = text.replace(/\[[^\]]*]/g, ' ').replace(/\([^\)]*\)/g, ' ');
+  text = text.replace(/\b(\d+)(st|nd|rd|th)\s+season\b/g, ' ');
+  text = text.replace(/\bseason\s*\d+\b/g, ' ');
+  text = text.replace(/\bpart\s*\d+\b/g, ' ');
+  text = text.replace(/\bcour\s*\d+\b/g, ' ');
+  text = text.replace(/\bfinal\s+season\b/g, ' ');
+  text = text.replace(/[^a-z0-9]+/g, ' ');
+  text = text.replace(/\s{2,}/g, ' ').trim();
+  return text;
+}
+
+function getTitleCandidate(item) {
+  if (!item) return null;
+  const rawTitle =
+    item?.title?.english ||
+    item?.title?.romaji ||
+    item?.title?.userPreferred ||
+    (typeof item?.title === 'string' ? item.title : null) ||
+    item?.anime_title ||
+    item?.animeTitle ||
+    item?.name ||
+    null;
+  return rawTitle ? String(rawTitle).trim() : null;
 }
 
 async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 7000) {
@@ -49,6 +95,59 @@ async function resolveAnilistIdBySlug(slug) {
   }
 
   return anilistId;
+}
+
+async function resolveAnilistIdByTitle(title) {
+  const raw = title ? String(title).trim() : '';
+  const normalized = normalizeTitleForLookup(raw);
+  if (!normalized) return null;
+
+  const cacheKey = `recent:title2aid:${normalized}`;
+  try {
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      const cachedId = Number(cached);
+      if (cachedId > 0) return cachedId;
+    }
+  } catch { }
+
+  const candidates = [];
+  if (raw) candidates.push(raw);
+  if (normalized && normalized !== raw.toLowerCase()) candidates.push(normalized);
+  if (raw.includes(':')) {
+    const beforeColon = raw.split(':')[0]?.trim();
+    if (beforeColon && !candidates.includes(beforeColon)) candidates.push(beforeColon);
+  }
+  if (raw.includes(' - ')) {
+    const beforeDash = raw.split(' - ')[0]?.trim();
+    if (beforeDash && !candidates.includes(beforeDash)) candidates.push(beforeDash);
+  }
+
+  for (const candidate of candidates) {
+    const searchKey = normalizeTitleForLookup(candidate) || candidate.toLowerCase();
+    try {
+      const json = await fetchAnilistJson({
+        query: TITLE_SEARCH_QUERY,
+        variables: { search: candidate },
+        cacheKey: `anilist:search:${searchKey}`,
+        ttlSeconds: ONE_DAY,
+        revalidateSeconds: ONE_DAY,
+      });
+      const id = Number(json?.data?.Page?.media?.[0]?.id) || null;
+      if (id) {
+        if (redis) {
+          try {
+            await redis.set(cacheKey, String(id), 'EX', ONE_DAY * 7);
+          } catch { }
+        }
+        return id;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
 }
 
 async function getAnizipEpisodes(anilistId) {
@@ -107,24 +206,57 @@ export async function enrichRecentEpisodes(
 
   const candidates = recentEpisodes.slice(0, Math.max(1, maxResolve));
   const idBySlug = new Map();
+  const idByTitle = new Map();
 
   await Promise.all(
     candidates.map(async (episode) => {
-      if (!episode?.id) return;
+      if (!episode) return;
       const existing = Number(episode?.anilistId) || null;
+      const titleCandidate = getTitleCandidate(episode);
+      const titleKey = normalizeTitleForLookup(titleCandidate);
+      if (!episode?.id && !titleKey) return;
+
       if (existing) {
         idBySlug.set(episode.id, existing);
+        if (titleKey) idByTitle.set(titleKey, existing);
         return;
       }
-      const resolved = await resolveAnilistIdBySlug(episode.id);
-      if (resolved) idBySlug.set(episode.id, resolved);
+
+      let resolved = null;
+      const rawSlug = String(episode.id || '');
+      const shouldTrySlug = rawSlug && /[a-z]/i.test(rawSlug);
+      if (shouldTrySlug) {
+        resolved = await resolveAnilistIdBySlug(rawSlug);
+      }
+
+      if (!resolved && titleCandidate) {
+        if (titleKey && idByTitle.has(titleKey)) {
+          resolved = idByTitle.get(titleKey);
+        } else {
+          resolved = await resolveAnilistIdByTitle(titleCandidate);
+          if (titleKey && resolved) idByTitle.set(titleKey, resolved);
+        }
+      }
+
+      if (resolved) {
+        if (episode?.id) idBySlug.set(episode.id, resolved);
+        if (titleKey) idByTitle.set(titleKey, resolved);
+      }
     })
   );
 
   const allAnilistIds = [
     ...new Set(
       recentEpisodes
-        .map((episode) => Number(episode?.anilistId) || idBySlug.get(episode?.id) || null)
+        .map((episode) => {
+          const titleKey = normalizeTitleForLookup(getTitleCandidate(episode));
+          return (
+            Number(episode?.anilistId) ||
+            idBySlug.get(episode?.id) ||
+            (titleKey ? idByTitle.get(titleKey) : null) ||
+            null
+          );
+        })
         .filter(Boolean)
     ),
   ];
@@ -146,7 +278,12 @@ export async function enrichRecentEpisodes(
   );
 
   return recentEpisodes.map((episode) => {
-    const anilistId = Number(episode?.anilistId) || idBySlug.get(episode?.id) || null;
+    const titleKey = normalizeTitleForLookup(getTitleCandidate(episode));
+    const anilistId =
+      Number(episode?.anilistId) ||
+      idBySlug.get(episode?.id) ||
+      (titleKey ? idByTitle.get(titleKey) : null) ||
+      null;
     const extra = anilistId ? extrasMap.get(anilistId) || episode?.anilistExtra || null : episode?.anilistExtra || null;
     const trailer = episode?.trailer || extra?.trailer || null;
     const epNumber = normalizeEpisodeNumber(episode);

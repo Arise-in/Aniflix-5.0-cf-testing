@@ -1,7 +1,9 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useSWR } from '@/lib/swrCache';
+import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 /**
  * Renders a titled list of aniflix anime cards (related or similar).
@@ -14,25 +16,29 @@ import Link from 'next/link';
  *  initialData – optional pre-fetched array (skips client fetch if supplied)
  */
 export default function AniflixRelatedCards({ aid, section = 'related', title, initialData }) {
-  const [items, setItems] = useState(initialData || null);
-  const [loading, setLoading] = useState(!initialData);
+  const swrKey = aid ? `aniflix_${section}_${aid}` : `aniflix_${section}_none`;
+
+  const fetchSection = useCallback(async () => {
+    if (!aid) return [];
+    const resp = await fetch(`/api/aniflix/related?aid=${aid}`);
+    const json = resp.ok ? await resp.json() : { related: [], similar: [] };
+    return section === 'similar' ? (json.similar || []) : (json.related || []);
+  }, [aid, section]);
 
   useEffect(() => {
-    if (initialData) { setItems(initialData); setLoading(false); return; }
-    if (!aid) return;
-    let cancelled = false;
-    setLoading(true);
-    fetch(`/api/aniflix/related?aid=${aid}`)
-      .then(r => r.ok ? r.json() : { related: [], similar: [] })
-      .then(json => {
-        if (!cancelled) {
-          setItems(section === 'similar' ? (json.similar || []) : (json.related || []));
-          setLoading(false);
-        }
-      })
-      .catch(() => { if (!cancelled) { setItems([]); setLoading(false); } });
-    return () => { cancelled = true; };
-  }, [aid, section, initialData]);
+    if (!swrKey) return;
+    if (initialData && initialData.length > 0) {
+      setCacheItem(swrKey, initialData, CACHE_TTL.HOME_PAGE, 'aniflix_related').catch(() => {});
+    }
+  }, [initialData, swrKey]);
+
+  const { data: swrItems, isValidating } = useSWR(swrKey, fetchSection, {
+    ttl: CACHE_TTL.HOME_PAGE,
+    category: 'aniflix_related',
+  });
+
+  const items = swrItems ?? initialData ?? [];
+  const loading = isValidating && (!swrItems && !initialData);
 
   if (loading) return null;
   if (!items || items.length === 0) return null;

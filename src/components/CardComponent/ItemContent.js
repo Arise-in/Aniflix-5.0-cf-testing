@@ -92,9 +92,17 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                 setInWatchlist(false);
                 toast.success('Removed from watchlist');
             } else {
+                const watchTitle =
+                    typeof anime?.title === 'object'
+                        ? (anime.title?.[animetitle] || anime.title?.romaji || anime.title?.english || anime.title?.native)
+                        : (anime?.title || anime?.name || 'Untitled');
+                const watchCover =
+                    typeof anime?.coverImage === 'string'
+                        ? anime.coverImage
+                        : (anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.coverImage?.medium) || anime?.image || '/default-banner.svg';
                 await firestoreService.addToWatchlist(user.uid, anime.id, {
-                    title: anime.title[animetitle] || anime.title.romaji,
-                    coverImage: anime.coverImage || anime.image
+                    title: watchTitle,
+                    coverImage: watchCover
                 });
                 setInWatchlist(true);
                 toast.success('Added to watchlist');
@@ -108,11 +116,41 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
 
     function containsEngChar(text) {
         if (!text) return false;
-        const englishRegex = /[a-zA-Z!@#$%^&*()_+{}\[\]:;<>,.?~\\/-] /;
+        const englishRegex = /[a-zA-Z]/;
         return englishRegex.test(text);
     }
 
     const currentEp = anime?.currentEpisode || anime?.latestEpisode?.replace('Episode ', '') || '?';
+    const titleRaw = anime?.title;
+    const titleByLang =
+        titleRaw && typeof titleRaw === 'object'
+            ? (titleRaw?.[animetitle] || titleRaw?.romaji || titleRaw?.english || titleRaw?.native)
+            : null;
+    const titleValue =
+        titleByLang ||
+        (typeof titleRaw === 'string' ? titleRaw : null) ||
+        anime?.name ||
+        'Untitled';
+    const romajiFallback =
+        titleRaw && typeof titleRaw === 'object'
+            ? (titleRaw?.romaji || titleRaw?.english || titleRaw?.native)
+            : null;
+    const displayTitle = containsEngChar(titleValue) ? titleValue : (romajiFallback || titleValue);
+    const panelFormat = anime?.format ? String(anime.format).replace(/_/g, ' ') : null;
+    const panelYear = anime?.seasonYear || anime?.startDate?.year || null;
+    const panelEpisodes = anime?.episodes || anime?.totalEpisodes || null;
+    const scoreValue = Number(anime?.averageScore);
+    const panelScore = Number.isFinite(scoreValue) && scoreValue > 0 ? `${Math.round(scoreValue)}%` : 'N/A';
+    const statusLabel = anime?.status ? String(anime.status).replace(/_/g, ' ') : null;
+    const rawSynopsis = anime?.description ? anime.description.replace(/<[^>]*>?/gm, '').trim() : '';
+    const synopsis = rawSynopsis ? `${rawSynopsis.slice(0, 120)}...` : 'No description available.';
+    const fallbackImage = '/default-banner.svg';
+    const coverImageValue = anime?.coverImage;
+    const coverImageSrc = typeof coverImageValue === 'string'
+        ? coverImageValue
+        : (coverImageValue?.extraLarge || coverImageValue?.large || coverImageValue?.medium);
+    const bannerSrc = anime?.bannerImage || coverImageSrc || anime?.image || fallbackImage;
+    const posterSrc = coverImageSrc || anime?.image || anime?.bannerImage || fallbackImage;
 
     const getDaysLeft = (airingAt) => {
         const now = Math.floor(Date.now() / 1000);
@@ -385,7 +423,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                         </div>
                         <div className={styles.bottomOverlay}>
                             <span className={styles.landscapeTitle}>
-                                {containsEngChar(anime.title[animetitle]) ? anime.title[animetitle] : anime.title.romaji}
+                                {displayTitle}
                             </span>
                             <div className={styles.genreList}>
                                 {anime.genres?.slice(0, 3).map((genre, index) => (
@@ -409,13 +447,13 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                     </div>
                 )}
                 <Image
-                    src={(landscape && anime?.bannerImage) ? anime?.bannerImage : (anime?.coverImage || anime?.image)}
-                    alt={anime?.title[animetitle] || anime?.title?.romaji}
+                    src={(landscape ? bannerSrc : posterSrc) || bannerSrc || posterSrc}
+                    alt={displayTitle}
                     width={landscape ? 280 : 155}
                     height={landscape ? 155 : 230}
                     placeholder="blur"
                     loading='eager'
-                    blurDataURL={'https://wallpapercave.com/wp/wp11913677.jpg' || anime.coverImage || anime.image}
+                    blurDataURL={fallbackImage}
                     className={`${styles.cardimage} opacity-0 transition-all duration-500`}
                     onLoad={(e) => e.target.classList.remove('opacity-0')}
                 />
@@ -429,11 +467,11 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                                     <path d="M8 5v14l11-7z" />
                                 </svg>
                             </div>
-                            <span className="text-[10px] font-bold text-white uppercase tracking-wider">{anime.format || "ANIME"}</span>
+                            <span className="text-[10px] font-bold text-white uppercase tracking-wider">{panelFormat || "ANIME"}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${anime.status === 'RELEASING' ? 'text-green-400 border-green-500/30' : 'text-white/60 border-white/10'}`}>
-                                {anime.status}
+                                {statusLabel || 'N/A'}
                             </span>
                             <span className="text-[9px] font-bold text-white/50 uppercase">
                                 {cardid === 'Recent Episodes' ? (
@@ -450,7 +488,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                 <span className={styles.cardtitle}>
                     <span className={`aspect-square w-1.5 h-1.5 inline-block mr-1.5 rounded-full ${anime.status === "NOT_YET_RELEASED" ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]' : anime.status === 'RELEASING' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : 'hidden'}`}>
                     </span>
-                    {containsEngChar(anime.title[animetitle]) ? anime.title[animetitle] : anime.title.romaji}
+                    {displayTitle}
                 </span>
             )}
 
@@ -469,7 +507,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                                         className="absolute inset-0 z-[1]"
                                     >
                                         <Image
-                                            src={anime.bannerImage || anime.coverImage}
+                                            src={bannerSrc || posterSrc}
                                             alt="Banner"
                                             width={350}
                                             height={200}
@@ -547,21 +585,21 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
 
                         <div className={styles.panelDetails}>
                             <h3 className={styles.panelTitle}>
-                                {containsEngChar(anime.title[animetitle]) ? anime.title[animetitle] : anime.title.romaji}
+                                {displayTitle}
                             </h3>
 
                             <div className={styles.panelMeta}>
                                 <span className={styles.panelScore}>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-yellow-400"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"></path></svg>
-                                    {anime.averageScore ? `${anime.averageScore}%` : 'N/A'}
+                                    {panelScore}
                                 </span>
-                                <span className={styles.panelYear}>{anime.seasonYear || 'N/A'}</span>
-                                <span className={styles.panelFormat}>{anime.format}</span>
-                                <span className={styles.panelEpisodes}>{anime.episodes || '?'} EPS</span>
+                                <span className={styles.panelYear}>{panelYear || 'N/A'}</span>
+                                <span className={styles.panelFormat}>{panelFormat || 'N/A'}</span>
+                                <span className={styles.panelEpisodes}>{panelEpisodes || '?'} EPS</span>
                             </div>
 
                             <p className={styles.panelSynopsis}>
-                                {anime.description?.replace(/<[^>]*>?/gm, '').slice(0, 120)}...
+                                {synopsis}
                             </p>
 
                             <div className={styles.panelGenres}>
@@ -598,4 +636,3 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
 }
 
 export default ItemContent
-

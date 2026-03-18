@@ -1,171 +1,71 @@
-'use client';
-import { useEffect, useRef, useState, useCallback } from 'react';
+"use client";
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import SectionHeading from './SectionHeading';
-import styles from '@/styles/NewOnAniflix.module.css';
-
-function AniflixTile({ item }) {
-  const [hovered, setHovered] = useState(false);
-  const [videoReady, setVideoReady] = useState(false);
-  const videoRef = useRef(null);
-  const timerRef = useRef(null);
-
-  const handleMouseEnter = useCallback(() => {
-    timerRef.current = setTimeout(() => setHovered(true), 300);
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    clearTimeout(timerRef.current);
-    setHovered(false);
-    setVideoReady(false);
-    if (videoRef.current) {
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (hovered && item.trailer && videoRef.current) {
-      videoRef.current.play().catch(() => {});
-    }
-  }, [hovered, item.trailer]);
-
-  // Extract YouTube video ID from trailer URL
-  const getYouTubeId = (url) => {
-    if (!url) return null;
-    const match = url.match(
-      /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^?&/#\s]{11})/
-    );
-    return match?.[1] || null;
-  };
-
-  const ytId = getYouTubeId(item.trailer);
-  const hasTrailer = !!ytId;
-
-  // Thumbnail for youtube: high quality
-  const ytThumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
-  const bannerSrc = item.banner || item.poster || ytThumb;
-
-  return (
-    <Link href={`/anime/${encodeURIComponent(item.name)}`} className={styles.tile}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-    >
-      {/* Static thumbnail */}
-      <div className={`${styles.imgWrap} ${hovered && hasTrailer ? styles.imgHidden : ''}`}>
-        {bannerSrc ? (
-          <Image
-            src={bannerSrc}
-            alt={item.name}
-            fill
-            sizes="(max-width: 768px) 280px, 340px"
-            className={styles.img}
-            unoptimized
-          />
-        ) : (
-          <div className={styles.placeholder} />
-        )}
-        <div className={styles.gradient} />
-      </div>
-
-      {/* Trailer video (iframe inside tile, hidden until hover) */}
-      {hasTrailer && (
-        <div className={`${styles.videoWrap} ${hovered ? styles.videoVisible : ''}`}>
-          <iframe
-            src={
-              hovered
-                ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&modestbranding=1&loop=1&playlist=${ytId}&rel=0&showinfo=0`
-                : ''
-            }
-            allow="autoplay; encrypted-media"
-            allowFullScreen={false}
-            title={item.name}
-            className={styles.iframe}
-          />
-        </div>
-      )}
-
-      {/* Info overlay */}
-      <div className={styles.info}>
-        <p className={styles.title}>{item.name}</p>
-        {item.genre?.length > 0 && (
-          <p className={styles.genres}>{item.genre.slice(0, 2).join(' · ')}</p>
-        )}
-        <div className={styles.meta}>
-          {item.type && <span className={styles.badge}>{item.type}</span>}
-          {item.total_episodes > 0 && (
-            <span className={styles.eps}>{item.total_episodes} eps</span>
-          )}
-        </div>
-      </div>
-
-      {/* "New on Aniflix" badge */}
-      <div className={styles.newBadge}>NEW</div>
-    </Link>
-  );
-}
+import { getAniflixDataClient } from '@/utils/aniflixFetcher';
 
 export default function NewOnAniflix() {
-  const [items, setItems] = useState([]);
+  const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const rowRef = useRef(null);
-  const isDragging = useRef(false);
-  const startX = useRef(0);
-  const scrollLeft = useRef(0);
 
   useEffect(() => {
-    fetch('/api/aniflix/new?limit=24')
-      .then((r) => r.json())
-      .then((d) => {
-        setItems(d.items || []);
+    const fetchData = async () => {
+      try {
+        const latestRes = await fetch('https://new-on-aniflix.vercel.app/api/latest?get=10');
+        const latest = await latestRes.json();
+        const aniflixData = await getAniflixDataClient();
+        
+        const enriched = latest.map(item => {
+          const match = aniflixData.find(ani => ani.cid.includes(String(item.fld_id)));
+          return { ...item, ...match };
+        }).filter(item => item.name);
+
+        setData(enriched);
         setLoading(false);
-      })
-      .catch(() => setLoading(false));
+      } catch (error) {
+        console.error('Error fetching New On Aniflix:', error);
+        setLoading(false);
+      }
+    };
+    fetchData();
   }, []);
 
-  // Drag-to-scroll
-  const onMouseDown = (e) => {
-    isDragging.current = true;
-    startX.current = e.pageX - rowRef.current.offsetLeft;
-    scrollLeft.current = rowRef.current.scrollLeft;
-    rowRef.current.style.cursor = 'grabbing';
-  };
-  const onMouseLeave = () => {
-    isDragging.current = false;
-    if (rowRef.current) rowRef.current.style.cursor = 'grab';
-  };
-  const onMouseUp = () => {
-    isDragging.current = false;
-    if (rowRef.current) rowRef.current.style.cursor = 'grab';
-  };
-  const onMouseMove = (e) => {
-    if (!isDragging.current) return;
-    e.preventDefault();
-    const x = e.pageX - rowRef.current.offsetLeft;
-    const walk = (x - startX.current) * 1.5;
-    rowRef.current.scrollLeft = scrollLeft.current - walk;
-  };
-
-  if (!loading && items.length === 0) return null;
+  if (loading || data.length === 0) return null;
 
   return (
-    <section className={styles.section}>
-      <SectionHeading title="New on Aniflix" />
-      <div
-        ref={rowRef}
-        className={styles.row}
-        onMouseDown={onMouseDown}
-        onMouseLeave={onMouseLeave}
-        onMouseUp={onMouseUp}
-        onMouseMove={onMouseMove}
-      >
-        {loading
-          ? Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className={styles.skeleton} />
-            ))
-          : items.map((item) => <AniflixTile key={item.aid} item={item} />)}
+    <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8">
+      <h2 className="text-white text-2xl font-bold mb-4 ml-2 border-l-4 border-red-500 pl-2">New On Aniflix</h2>
+      <div ref={rowRef} className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+        {data.map((item, index) => (
+          <Link href={item.anilist_id ? `/anime/info/${item.anilist_id}` : `/anime/info/a${item.aid}`} key={index} className="flex-none w-[280px] md:w-[320px]">
+            <div className="relative group rounded-lg overflow-hidden bg-[#18181b] aspect-video">
+              {(item.banner || item.poster) ? (
+                <Image
+                  src={
+                    (item.banner && item.banner.length > 0)
+                      ? (item.banner[1] || item.banner[2] || item.banner[0])
+                      : (item.poster && item.poster.length > 0 ? item.poster[0] : '')
+                  }
+                  alt={item.name}
+                  fill
+                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              ) : (
+                <div className="w-full h-full bg-[#27272a]" />
+              )}
+              <div className="absolute top-0 right-0 bg-black/60 text-white px-2 py-1 rounded-bl-lg text-xs flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                {item.ep ? `Episode ${item.ep}` : 'New Episode'}
+              </div>
+              <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black to-transparent">
+                <p className="text-white font-semibold truncate">{item.name}</p>
+                <p className="text-gray-300 text-xs truncate">{item.genre?.slice(0, 2).join(' • ')}</p>
+              </div>
+            </div>
+          </Link>
+        ))}
       </div>
-    </section>
+    </div>
   );
 }

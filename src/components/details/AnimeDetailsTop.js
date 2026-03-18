@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import Image from 'next/image'
 import styles from '../../styles/AnimeDetailsTop.module.css'
 import { Modal, ModalContent, ModalHeader, ModalBody, Button, useDisclosure } from "@nextui-org/react";
@@ -10,7 +10,25 @@ import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { useAuth } from '@/components/providers/AuthContext';
 import ShareButton from '@/components/ShareButton';
-import { findAniflixMatch } from '@/utils/aniflixFetcher';
+import { findAniflixMatchByTitles, findAniflixMatchByAnilistId } from '@/utils/aniflixFetcher';
+
+function expandMatchTitles(value) {
+  if (!value) return [];
+  const raw = String(value).trim();
+  if (!raw) return [];
+  const variants = new Set([raw]);
+  if (raw.includes(':')) {
+    const beforeColon = raw.split(':')[0]?.trim();
+    if (beforeColon) variants.add(beforeColon);
+  }
+  if (raw.includes(' - ')) {
+    const beforeDash = raw.split(' - ')[0]?.trim();
+    if (beforeDash) variants.add(beforeDash);
+  }
+  const noPart = raw.replace(/\bpart\s*\d+\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  if (noPart && noPart !== raw) variants.add(noPart);
+  return Array.from(variants);
+}
 
 function AnimeDetailsTop({ data, list, session, setList, url }) {
   const { user } = useAuth();
@@ -18,32 +36,42 @@ function AnimeDetailsTop({ data, list, session, setList, url }) {
   const [openlist, setOpenlist] = useState(false);
   const { openAuthModal } = useAuthModal();
     const [aniflixMatch, setAniflixMatch] = useState(null);
+    const aniflixMatchKeyRef = useRef(null);
     const mangaId = data?.relations?.edges?.find(edge => 
       edge.node.type === 'MANGA' && 
       (edge.relationType === 'SOURCE' || edge.relationType === 'ADAPTATION')
     )?.node?.id || data?.relations?.edges?.find(edge => edge.node.type === 'MANGA')?.node?.id;
 
     useEffect(() => {
-    if (data) {
-      const titles = [
-        data.title?.[animetitle],
-        data.title?.romaji,
-        data.title?.english,
-        data.title?.native
-      ].filter(Boolean);
-      
-      const tryMatch = async () => {
-        for (const t of titles) {
-          const match = await findAniflixMatch(t);
-          if (match) {
-            setAniflixMatch(match);
-            return;
-          }
-        }
-        setAniflixMatch(null);
-      };
-      tryMatch();
-    }
+    if (!data) return;
+    const baseTitles = [
+      data.title?.[animetitle],
+      data.title?.romaji,
+      data.title?.english,
+      data.title?.native
+    ].filter(Boolean);
+    const titles = Array.from(new Set(baseTitles.flatMap(expandMatchTitles)));
+
+    const anilistId = data?.id && !String(data.id).startsWith('a') ? String(data.id) : null;
+    const key = `${anilistId || ''}|${titles.join('|')}`;
+    if (aniflixMatchKeyRef.current === key) return;
+    aniflixMatchKeyRef.current = key;
+
+    let cancelled = false;
+    const tryMatch = async () => {
+      let match = null;
+      if (anilistId) {
+        match = await findAniflixMatchByAnilistId(anilistId);
+      }
+      if (!match) {
+        match = await findAniflixMatchByTitles(titles);
+      }
+      if (!cancelled) {
+        setAniflixMatch(match || null);
+      }
+    };
+    tryMatch();
+    return () => { cancelled = true; };
   }, [data, animetitle]);
 
   const isAnime = data?.type === 'ANIME' || true;

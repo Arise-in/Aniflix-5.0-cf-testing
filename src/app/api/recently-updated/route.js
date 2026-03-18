@@ -5,21 +5,36 @@ import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment';
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
-  const { searchParams } = new URL(request.url);
-  const page = Math.max(1, Number(searchParams.get('page') || 1));
-  const headers = { 'Cache-Control': 'no-store, max-age=0' };
+export async function GET(req) {
+  const { searchParams } = new URL(req.url);
+  const pageParam = parseInt(searchParams.get('page') || '1', 10);
+  const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
 
-    try {
-      const data = await getRecentEpisodesByPage(page);
-      // Reduce enrichment limits for Cloudflare compatibility
-      const enrichedData = await enrichRecentEpisodes(data, {
-        maxResolve: 15, // Stay well under the 50 subrequest limit
-        maxExtras: 15,
-        maxAnizip: 15,
+  try {
+    let items = await getRecentEpisodesByPage(page);
+    if (!Array.isArray(items)) items = [];
+
+    if (items.length > 0) {
+      const resolveLimit = items.length;
+      const extrasLimit = items.length;
+      const anizipLimit = Math.min(items.length, 15);
+      items = await enrichRecentEpisodes(items, {
+        maxResolve: resolveLimit,
+        maxExtras: extrasLimit,
+        maxAnizip: anizipLimit,
       });
-      return NextResponse.json({ success: true, data: enrichedData, page }, { headers });
-    } catch {
-    return NextResponse.json({ success: false, data: [], page }, { status: 500, headers });
+    }
+
+    return NextResponse.json(
+      { success: true, data: items },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
+  } catch (err) {
+    console.error('[/api/recently-updated]', err);
+    return NextResponse.json({ success: false, data: [] }, { status: 500 });
   }
 }

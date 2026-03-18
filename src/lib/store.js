@@ -30,6 +30,8 @@ export const useSettings = create(
                 ambilight: true,
                 nextDelay: 5,
                 continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
+                playbackPriority: 'hindi-english-sub',
+                collapseLanguageUI: true,
             },
             setSettings: (settings) => set({ settings }),
         }),

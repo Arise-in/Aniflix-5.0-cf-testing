@@ -34,7 +34,7 @@ export const ANIFLIX_SERVER_CONFIGS = {
     priority: 1, // lowest number = highest priority in Hindi fallback
     mode: 'iframe',
   },
-  RpmShare: {
+  Cloudio: {
     name: 'RpmShare',
     apiUrlTemplate: process.env.ANIFLIX_RPMSHARE_AURL ||
       'https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}',
@@ -147,7 +147,7 @@ export function getRandomZoroKey() {
 }
 
 // ---------------------------------------------------------------------------
-// AnimePahe (Anikai) API key pool — random selection per request
+// AnimePahe API key pool — random selection per request
 // ---------------------------------------------------------------------------
 
 let _cachedAnimePaheKeys = null;
@@ -156,11 +156,14 @@ export function getAnimePaheKeys() {
   if (_cachedAnimePaheKeys) return _cachedAnimePaheKeys;
   const keys = [];
   for (let i = 1; i <= 10; i++) {
-    const url = process.env[`ANIMEPAHE_KEY_${i}_URL`] || process.env[`ANIKAI_KEY_${i}_URL`];
+    const url = process.env[`ANIMEPAHE_KEY_${i}_URL`];
     if (url && url.trim() !== '') keys.push(url.trim().replace(/\/$/, ''));
   }
   if (keys.length === 0) {
-    const fallback = process.env.ANIMEPAHE_URI || process.env.ANIKAI_URI || 'https://animepahe-api-xi.vercel.app';
+    const fallback =
+      process.env.ANIMEPAHE_EPISODE_URI ||
+      process.env.ANIMEPAHE_EPISODE_URL ||
+      'https://pahe.aniflix-00.workers.dev';
     keys.push(fallback.trim().replace(/\/$/, ''));
   }
   _cachedAnimePaheKeys = keys;
@@ -213,7 +216,7 @@ export const getServers = () => {
       alias: process.env.NEXT_PUBLIC_SERVER_2_NAME || 'Tusk',
       type: 'aniflix',
       language: 'hindi',
-      priority: 2,
+      priority: 3,
       icon: SERVER_2_ICON || null,
       theme: tuskTheme,
       accentBg: `rgba(${tuskRgb},0.18)`,
@@ -231,7 +234,7 @@ export const getServers = () => {
       alias: 'Tank',
       type: 'aniflix',
       language: 'hindi',
-      priority: 3,
+    priority: 2,
       icon: SERVER_3_ICON || null,
       theme: tankTheme,
       accentBg: `rgba(${tankRgb},0.18)`,
@@ -254,7 +257,7 @@ export const getServers = () => {
       alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || 'Bellion',
       type: 'zoro',
       language: 'english',
-      priority: 4,
+      priority: 5,
       icon: SERVER_4_ICON || null,
       theme: zoroTheme,
       accentBg: `rgba(${zoroRgb},0.14)`,
@@ -276,7 +279,7 @@ export const getServers = () => {
       alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || 'Beru',
       type: 'animepahe',
       language: 'english',
-      priority: 5,
+      priority: 4,
       icon: SERVER_5_ICON || null,
       theme: beruTheme,
       accentBg: `rgba(${beruRgb},0.14)`,

@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react'
 import HomePersistence, { useHomeData } from './HomePersistence'
 import Herosection from '@/components/home/Herosection'
+import NewOnAniflix from '@/components/home/NewOnAniflix'
 import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import ContinueWatching from '@/components/home/ContinueWatching'
@@ -37,10 +38,11 @@ function HomeContent({ hindiIds, todayName }) {
         <>
             <SocialPrompt />
             <Herosection data={heroSorted} hindiIds={hindiIds} />
+            <NewOnAniflix />
             <div className="perf-section">
                 <AniflixExclusivesCarousel />
             </div>
-        <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-11 sm:gap-7 gap-5 mt-8'>
+        <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-8 sm:gap-6 gap-4 mt-6'>
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
                     <ContinueWatching />
                 </div>

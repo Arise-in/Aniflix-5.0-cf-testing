@@ -1,21 +1,31 @@
 /**
- * AnimePahe (Anikai/Beru) fetcher utilities.
+ * AnimePahe (Beru) fetcher utilities.
  *
- * API shape (from animepahe-api-xi.vercel.app):
+ * API shape:
  *
- *  Search:   GET /?m=search&q=<title>
+ *  Search:   GET https://animepahe.si/api?m=search&q=<title>
  *    → { data: [{ id, title, session, episodes, ... }] }
  *
- *  Episodes: GET /?m=release&id=<session>&page=1
+ *  Episodes: GET https://animepahe.si/api?m=release&id=<session>&page=1
  *    → { data: [{ episode, session, audio, ... }], paginationInfo: { lastPage } }
  *
- *  Stream:   GET /?m=play&id=<animeSession>&episodeId=<epSession>
+ *  Stream:   GET https://pahe.aniflix-00.workers.dev/?method=episode&session=<animeSession>&ep=<epSession>
  *    → { sources: [{ url, isM3U8, resolution, isDub, download }], ids: { anilist_id } }
  */
 
 import { getAnimePaheKeys } from './serverConfig';
 
 const MAX_ANIMEPAHE_PAGES = parseInt(process.env.ANIMEPAHE_MAX_PAGES || '30', 10);
+const ANIMEPAHE_API_BASE = 'https://pahe.aniflix-00.workers.dev';
+const ANIMEPAHE_API = `${ANIMEPAHE_API_BASE}/api`;
+const ANIMEPAHE_API_FALLBACK =
+  process.env.ANIMEPAHE_API_FALLBACK ||
+  'https://animepahe-api-xi.vercel.app';
+const ANIMEPAHE_EPISODE_BASE = (
+  process.env.ANIMEPAHE_EPISODE_URI ||
+  process.env.ANIMEPAHE_EPISODE_URL ||
+  'https://pahe.aniflix-00.workers.dev'
+).replace(/\/$/, '');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -78,9 +88,46 @@ function titleScore(query, candidate) {
   return 0;
 }
 
+async function fetchJsonUrl(url, timeout = 10000) {
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), timeout);
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(tid);
+    if (!res.ok) return null;
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  } catch {
+    clearTimeout(tid);
+    return null;
+  }
+}
+
+function buildLegacyAnimePaheApiUrl(base, path) {
+  const clean = String(base || '').replace(/\/$/, '');
+  if (!clean) return null;
+  if (path.startsWith('?')) return `${clean}/${path}`;
+  return `${clean}/?${path}`;
+}
+
+async function fetchAnimePaheApi(path, timeout = 10000) {
+  const primaryUrl = `${ANIMEPAHE_API}${path}`;
+  const primary = await fetchJsonUrl(primaryUrl, timeout);
+  if (primary) return primary;
+
+  const fallbackUrl = buildLegacyAnimePaheApiUrl(ANIMEPAHE_API_FALLBACK, path);
+  if (!fallbackUrl) return null;
+  return fetchJsonUrl(fallbackUrl, timeout);
+}
+
 async function fetchWithFallback(path, timeout = 10000) {
   const keys = getAnimePaheKeys();
-  for (const base of keys) {
+  const bases = Array.isArray(keys) && keys.length ? keys : [ANIMEPAHE_EPISODE_BASE];
+  for (const base of bases) {
     const url = `${base}${path}`;
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), timeout);
@@ -117,7 +164,7 @@ function mapReleaseEpisode(item) {
 
 async function fetchReleasePage(animeSession, page) {
   if (!animeSession) return null;
-  return fetchWithFallback(`/?m=release&id=${animeSession}&page=${page}`);
+  return fetchAnimePaheApi(`?m=release&id=${animeSession}&page=${page}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -149,7 +196,7 @@ export async function findAnimePaheMatch(titles, anilistId = null) {
     const q = query.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!q) continue;
 
-    const data = await fetchWithFallback(`/?m=search&q=${encodeURIComponent(q)}`);
+    const data = await fetchAnimePaheApi(`?m=search&q=${encodeURIComponent(q)}`);
     if (!data?.data?.length) continue;
 
     for (const item of data.data) {
@@ -214,9 +261,7 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
     if (tried.has(startPage)) continue;
     tried.add(startPage);
 
-    const data = await fetchWithFallback(
-      `/?m=release&id=${animeSession}&page=${startPage}`
-    );
+    const data = await fetchAnimePaheApi(`?m=release&id=${animeSession}&page=${startPage}`);
     if (!data?.data?.length) continue;
 
     const ep = data.data.find(
@@ -263,7 +308,12 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
 export async function getAnimePaheSources(animeSession, episodeSession) {
   if (!animeSession || !episodeSession) return null;
 
-  const data = await fetchWithFallback(`/?m=play&id=${animeSession}&episodeId=${episodeSession}`);
+  const session = encodeURIComponent(animeSession);
+  const ep = encodeURIComponent(episodeSession);
+  let data = await fetchWithFallback(`/?method=episode&session=${session}&ep=${ep}`);
+  if (!data?.sources?.length) {
+    data = await fetchAnimePaheApi(`?m=play&id=${session}&episodeId=${ep}`);
+  }
   if (!data?.sources?.length) return null;
 
   const dubSources = data.sources.filter(s => s.isDub === true);

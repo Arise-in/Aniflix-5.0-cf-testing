@@ -19,6 +19,38 @@ import BrowseGenresStrip from '@/components/home/BrowseGenresStrip'
 import { getAniflixData } from '@/utils/aniflixFetcher'
 import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment'
 
+function normalizeHindiTitle(value) {
+  if (!value) return '';
+  let text = String(value).toLowerCase();
+  text = text.replace(/\[[^\]]*]/g, ' ').replace(/\([^\)]*\)/g, ' ');
+  text = text.replace(/\b(\d+)(st|nd|rd|th)\s+season\b/g, ' ');
+  text = text.replace(/\bseason\s*\d+\b/g, ' ');
+  text = text.replace(/\bpart\s*\d+\b/g, ' ');
+  text = text.replace(/\bcour\s*\d+\b/g, ' ');
+  text = text.replace(/\bfinal\s+season\b/g, ' ');
+  text = text.replace(/[^a-z0-9]+/g, ' ');
+  text = text.replace(/\s{2,}/g, ' ').trim();
+  return text;
+}
+
+function expandHindiTitleVariants(value) {
+  if (!value) return [];
+  const raw = String(value).trim();
+  if (!raw) return [];
+  const variants = new Set([raw]);
+  if (raw.includes(':')) {
+    const beforeColon = raw.split(':')[0]?.trim();
+    if (beforeColon) variants.add(beforeColon);
+  }
+  if (raw.includes(' - ')) {
+    const beforeDash = raw.split(' - ')[0]?.trim();
+    if (beforeDash) variants.add(beforeDash);
+  }
+  const noPart = raw.replace(/\bpart\s*\d+\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  if (noPart && noPart !== raw) variants.add(noPart);
+  return Array.from(variants);
+}
+
 async function getHomePage() {
   const cacheKey = 'homepage_v15';
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
@@ -93,11 +125,22 @@ async function buildHindiIds(lists) {
 
     // Build a fast lookup: anilist_id (string) → true
     const aniflixById = new Set();
-    const aniflixByNameLower = new Map();
+    const aniflixByNameLower = new Set();
+    const aniflixByNameNormalized = new Set();
+    const addName = (name) => {
+      if (!name) return;
+      const lower = String(name).toLowerCase().trim();
+      if (lower) aniflixByNameLower.add(lower);
+      const variants = expandHindiTitleVariants(name);
+      for (const variant of variants) {
+        const normalized = normalizeHindiTitle(variant);
+        if (normalized) aniflixByNameNormalized.add(normalized);
+      }
+    };
     for (const item of aniflixData) {
       if (item.anilist_id) aniflixById.add(item.anilist_id);
-      if (item._nameLower) aniflixByNameLower.set(item._nameLower, true);
-      if (item._jnameLower) aniflixByNameLower.set(item._jnameLower, true);
+      addName(item.name || item._nameLower);
+      addName(item.jname || item._jnameLower);
     }
 
     const result = new Set();
@@ -115,16 +158,33 @@ async function buildHindiIds(lists) {
         const titles = [
           item?.title?.english,
           item?.title?.romaji,
+          item?.title?.native,
           item?.mediaRecommendation?.title?.english,
           item?.mediaRecommendation?.title?.romaji,
+          item?.mediaRecommendation?.title?.native,
           item?.node?.title?.english,
           item?.node?.title?.romaji,
+          item?.node?.title?.native,
         ].filter(Boolean);
+        let matched = false;
         for (const t of titles) {
-          if (aniflixByNameLower.has(t.toLowerCase().trim())) {
-            result.add(idStr);
+          const lower = t.toLowerCase().trim();
+          if (aniflixByNameLower.has(lower)) {
+            matched = true;
             break;
           }
+          const variants = expandHindiTitleVariants(t);
+          for (const variant of variants) {
+            const normalized = normalizeHindiTitle(variant);
+            if (normalized && aniflixByNameNormalized.has(normalized)) {
+              matched = true;
+              break;
+            }
+          }
+          if (matched) break;
+        }
+        if (matched) {
+          result.add(idStr);
         }
       }
     }

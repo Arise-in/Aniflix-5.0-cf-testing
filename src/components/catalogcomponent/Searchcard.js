@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { AdvancedSearch } from '@/lib/Anilistfunctions';
+import { getAniflixDataClient } from '@/utils/aniflixFetcher';
 import React, { useEffect, useState } from 'react';
 import { Pagination } from "@nextui-org/react";
 import styles from '../../styles/Catalog.module.css'
@@ -9,7 +10,7 @@ import UseDebounce from '@/utils/UseDebounce';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 
-function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue }) {
+function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchdata, setsearchdata] = useState(null);
@@ -21,17 +22,43 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
         const fetchsearch = async () => {
             setLoading(true);
             try {
-                const response = await AdvancedSearch(debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue,currentPage);
-                setsearchdata(response.media);
-                setlastpage(response.pageInfo.lastPage);
-                setLoading(false);
+                if (dubvalue === 'hindi') {
+                    const allData = await getAniflixDataClient();
+                    const filteredData = allData.filter(item => 
+                        (item._nameLower.includes(debouncedSearch.toLowerCase()) || 
+                         item._jnameLower.includes(debouncedSearch.toLowerCase())) &&
+                        (selectedYear ? item.status?.includes(selectedYear) : true) // Simplistic filter
+                    );
+                    
+                    const mappedData = filteredData.map(item => ({
+                        id: item.anilist_id || `a${item.aid}`,
+                        title: {
+                            romaji: item.name,
+                            english: item.name,
+                        },
+                        image: item.poster[0],
+                        coverImage: { extraLarge: item.poster[0] },
+                        format: item.type,
+                        status: item.status,
+                        episodes: item.total_episodes
+                    }));
+
+                    setsearchdata(mappedData);
+                    setlastpage(1);
+                    setLoading(false);
+                } else {
+                    const response = await AdvancedSearch(debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage);
+                    setsearchdata(response.media);
+                    setlastpage(response.pageInfo.lastPage);
+                    setLoading(false);
+                }
             } catch (error) {
                 console.error('Error fetching search results:', error);
                 setLoading(false);
             }
         };
         fetchsearch();
-    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue]);
+    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue]);
 
     return (
         <div className={styles.searchcard}>

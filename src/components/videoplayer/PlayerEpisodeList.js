@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import styles from '../../styles/PlayerEpisodeList.module.css'
 import { ProvidersMap } from "@/utils/EpisodeFunctions";
+import { getRandomAnimePaheKey } from '@/utils/serverConfig';
 import { useRouter } from 'next-nprogress-bar';
 import EpImgContent from "../Episodelists/EpImgContent";
 import EpNumList from "../Episodelists/EpNumList";
@@ -40,9 +41,11 @@ import { buildWatchUrl, normalizeServerName } from '@/utils/watchUrl';
 
 // UI server definitions
 const UI_SERVERS = [
-  { name: 'Filemoon', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00' },
-  { name: 'Cloudio', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff' },
-  { name: 'RpmShare', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#22c55e' },
+  { name: 'Filemoon', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00', getUrl: () => getRandomAnimePaheKey(), url: getRandomAnimePaheKey() },
+  { name: 'Cloudio', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff', getUrl: () => getRandomAnimePaheKey(), url: getRandomAnimePaheKey() },
+  { name: 'RpmShare', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#22c55e', getUrl: () => getRandomAnimePaheKey(), url: getRandomAnimePaheKey() },
+  // Added Beru as a selectable Hindi server so the UI can reflect AnimePahe when chosen
+  { name: 'Beru', type: 'aniflix', language: 'hindi', description: 'Beru (AnimePahe)', theme: '#a855f7', getUrl: () => getRandomAnimePaheKey(), url: getRandomAnimePaheKey() },
   { name: 'Zoro', type: 'zoro', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#ff0000' },
 ];
 

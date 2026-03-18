@@ -67,8 +67,8 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
     ];
 
     return (
-        <div className="w-full px-4 py-8">
-            <div className="flex items-center justify-between mb-8">
+        <div className="w-full px-4 py-6">
+            <div className="flex items-center justify-between mb-6">
                 <SectionHeading title="Featured" />
                 <Link href="/anime/popular" className="group flex items-center gap-2 text-sm font-medium text-white/50 hover:text-[#96daf0] transition-colors">
                     View Catalog <ChevronRight size={16} className="group-hover:translate-x-1 transition-transform" />

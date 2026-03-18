@@ -47,6 +47,10 @@ function SettingsPage() {
     const settings = useStore(useSettings, (state) => state.settings);
     const { theme: currentTheme, setTheme } = useThemeStore();
     const [loading, setLoading] = useState(false);
+    const priorityLabel = (settings.playbackPriority || 'hindi-english-sub')
+        .split('-')
+        .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
+        .join(' - ');
 
     return (
         <div>
@@ -195,6 +199,25 @@ function SettingsPage() {
                                         <SwitchSetting
                                             value={settings.autonext}
                                             onValueChange={(value) => useSettings.setState({ settings: { ...useSettings.getState().settings, autonext: value } })}
+                                        />
+                                    </div>
+                                    <div className='flex items-center w-[100%] justify-between'>
+                                        <div className='mr-4 w-full'>
+                                            <p className='text-[16px] md:text-[18px] font-medium text-white'>Playback Priority</p>
+                                            <p className='text-[11px] text-[#bfc6d0]'>Auto-fallback: Hindi, English, Sub.</p>
+                                        </div>
+                                        <div className='text-[12px] md:text-[13px] font-semibold text-white/80 whitespace-nowrap'>
+                                            {priorityLabel}
+                                        </div>
+                                    </div>
+                                    <div className='flex items-center w-[100%] justify-between'>
+                                        <div className='mr-4 w-full'>
+                                            <p className='text-[18px] md:text-[21px] font-medium text-white'>Collapse Language Labels</p>
+                                            <p className='text-[11px] text-[#bfc6d0]'>Hide Hindi/English/Sub labels and show icons by default. Hover to reveal full labels.</p>
+                                        </div>
+                                        <SwitchSetting
+                                            value={settings.collapseLanguageUI}
+                                            onValueChange={(value) => useSettings.setState({ settings: { ...useSettings.getState().settings, collapseLanguageUI: value } })}
                                         />
                                     </div>
                                 </div>

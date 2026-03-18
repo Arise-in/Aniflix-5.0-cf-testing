@@ -159,6 +159,7 @@ function Navbarcomponent() {
         { key: 'browse', label: 'Browse Anime', href: '/anime/catalog', icon: <CatalogIcon className={styles.menuItemIcon} /> },
         { key: 'discover', label: 'Discover', href: '/anime/catalog?sortby=TRENDING_DESC', icon: <TrendingIcon className={styles.menuItemIcon} /> },
         { key: 'movies', label: 'Movies', href: '/anime/catalog?format=MOVIE', icon: <MovieIcon className={styles.menuItemIcon} /> },
+        { key: 'hindi', label: 'Hindi Dubbed', href: '/anime/catalog?dub=hindi', icon: <MovieIcon className={styles.menuItemIcon} /> },
         { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
         { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>

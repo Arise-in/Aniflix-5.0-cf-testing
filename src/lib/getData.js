@@ -1,6 +1,6 @@
 "use server"
 import { redis } from "@/lib/rediscache";
-import { getRandomServer, getServers, getZoroKeys } from "@/utils/serverConfig";
+import { getRandomServer, getServers } from "@/utils/serverConfig";
 
 async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
     const controller = new AbortController();
@@ -8,6 +8,21 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
 
     try {
         return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 6500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const resp = await fetch(url, { ...init, signal: controller.signal });
+        if (!resp.ok) return null;
+        return await resp.json();
+    } catch {
+        return null;
     } finally {
         clearTimeout(timer);
     }
@@ -56,6 +71,44 @@ function normalizeBase(url) {
     return url.trim().replace(/\/+$/, '');
 }
 
+function buildAnimePaheAiringUrl(base, page) {
+    const clean = normalizeBase(base);
+    if (!clean) return null;
+    if (/\/api$/i.test(clean)) {
+        return `${clean}?m=airing&page=${page}`;
+    }
+    return `${clean}/api?m=airing&page=${page}`;
+}
+
+async function fetchAnimePaheAiringPage(page) {
+    const primaryBase = process.env.ANIMEPAHE_AIRING_URL || 'https://animepahe.si/api';
+    const fallbackBase =
+        process.env.ANIMEPAHE_AIRING_FALLBACK ||
+        process.env.ANIMEPAHE_API_FALLBACK ||
+        'https://pahe.aniflix-00.workers.dev/api';
+
+    const bases = [
+        normalizeBase(primaryBase),
+        normalizeBase(fallbackBase),
+    ].filter(Boolean);
+
+    for (const base of bases) {
+        const url = buildAnimePaheAiringUrl(base, page);
+        if (!url) continue;
+        const json = await fetchJsonWithTimeout(
+            url,
+            { next: { revalidate: 300 } },
+            6500
+        );
+        const list = json?.data;
+        if (Array.isArray(list) && list.length > 0) {
+            return list;
+        }
+    }
+
+    return null;
+}
+
 function mapRecentAnimeItem(i) {
     const resolveAnilistId = () => {
         const candidates = [
@@ -94,13 +147,53 @@ function mapRecentAnimeItem(i) {
         coverImage: poster,
         poster,
         bannerImage,
-        latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : ''
+        latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : '',
+        source: i?.source || 'zoro',
+    };
+}
+
+function mapAnimePaheAiringItem(item) {
+    if (!item) return null;
+    const episodeNumber = parseInt(item.episode ?? item.episode2 ?? item.ep ?? item.episodeNumber, 10) || 0;
+    const title = item.anime_title || item.animeTitle || item.title || item.name || '';
+    const snapshot = item.snapshot || item.image || item.thumbnail || null;
+    const createdAt = item.created_at || item.createdAt || null;
+
+    return {
+        id: item.id,
+        anilistId: null,
+        title: {
+            romaji: title,
+            english: title,
+        },
+        name: title,
+        currentEpisode: episodeNumber || 0,
+        episodes: { sub: episodeNumber || 0, dub: 0 },
+        coverImage: snapshot,
+        poster: snapshot,
+        bannerImage: snapshot,
+        animePaheEpisodeImage: snapshot,
+        createdAt,
+        animePaheAnimeId: item.anime_id ?? item.animeId ?? null,
+        animePaheEpisodeId: item.id ?? null,
+        animePaheSession: item.anime_session ?? null,
+        animePaheEpisodeSession: item.session ?? null,
+        animePaheFansub: item.fansub ?? null,
+        animePaheFiller: item.filler ?? null,
+        source: 'animepahe',
     };
 }
 
 export async function getRecentEpisodesByPage(page = 1) {
     const safePage = Math.max(1, Number(page) || 1);
-    
+
+    // Primary: AnimePahe airing feed (with Beru fallback)
+    const animePaheList = await fetchAnimePaheAiringPage(safePage);
+    if (Array.isArray(animePaheList) && animePaheList.length > 0) {
+        const mapped = animePaheList.map(mapAnimePaheAiringItem).filter(Boolean);
+        if (mapped.length > 0) return mapped;
+    }
+
     // Use a prioritized list of bases for Cloudflare stability
     const zoroBases = Array.from(new Set([
         normalizeBase(process.env.API_ZORO),

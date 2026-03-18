@@ -76,6 +76,7 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
               data?.map((item) => {
                 const anime = {
                   id: item.id || '',
+                  anilistId: item?.anilistId || '',
                   coverImage: item?.coverImage || '',
                   title: item.title || '',
                   status: item.status || '',
@@ -90,17 +91,19 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                   averageScore: item.averageScore || '',
                   trailer: item.trailer || null,
                 };
+                const hindiKey = anime.anilistId || anime.id;
+                const isHindi = hindiSet.has(String(hindiKey));
                   return (
                       <Link
                         href={buildWatchUrl({
                           animeId: anime.id,
                           episodeNumber: item?.currentEpisode,
-                          type: hindiSet.has(String(anime.id)) ? 'hindi' : 'sub',
-                          server: hindiSet.has(String(anime.id)) ? 'filemoon' : null,
+                          type: isHindi ? 'hindi' : 'sub',
+                          server: isHindi ? 'filemoon' : null,
                         })}
                         key={anime.id}
                       >
-                        <ItemContent anime={anime} cardid={cardid} isHindi={hindiSet.has(String(anime.id))} />
+                        <ItemContent anime={anime} cardid={cardid} isHindi={isHindi} />
                       </Link>
                   );
 

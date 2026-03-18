@@ -33,6 +33,23 @@ const _serverBuffer = {};
 const _animePaheBuffer = {};
 // Per-(animeId+epNum) prefetch promise â€” avoid duplicate fetches
 const _prefetchPromises = {};
+// New helper to fetch a direct AnimePahe embed URL from its episode URL
+async function fetchDirectAnimePaheEmbedFromUrl(epLink) {
+  if (!epLink) return null;
+  try {
+    const resp = await fetch(epLink, { cache: 'no-store' });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    const sources = json?.sources ?? [];
+    const embed = Array.isArray(sources) ? sources.find((s) => s.embed)?.embed : null;
+    const embedDirect = json?.embed ?? embed ?? null;
+    if (!embedDirect) return null;
+    return { embedUrl: embedDirect, raw: json };
+  } catch (e) {
+    console.error('[AnimePaheDirect] fetch failed', e);
+    return null;
+  }
+}
 const _animePahePrefetchPromises = {};
 
 function getPrefetchKey(animeId, epNum) {
@@ -150,6 +167,59 @@ function extractZoroEpisodeId(entry) {
     return null;
 }
 
+function extractAnimePaheSession(entry) {
+    if (!entry) return null;
+    const serverLists = [
+        ...(entry?.servers?.eng || []),
+        ...(entry?.servers?.jap || []),
+    ];
+    for (const srv of serverLists) {
+        const canonical = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
+        if (canonical === "AnimePahe" && srv?.link) {
+            const raw = String(srv.link);
+            if (raw.includes('session=') && raw.includes('ep=')) {
+                try {
+                    const url = new URL(raw);
+                    const animeSession = url.searchParams.get('session');
+                    const episodeSession = url.searchParams.get('ep');
+                    if (animeSession && episodeSession) {
+                        return { animeSession, episodeSession };
+                    }
+                } catch {
+                    const query = raw.split('?')[1] || '';
+                    const params = new URLSearchParams(query);
+                    const animeSession = params.get('session');
+                    const episodeSession = params.get('ep');
+                    if (animeSession && episodeSession) {
+                        return { animeSession, episodeSession };
+                    }
+                }
+            }
+            const [animeSession, episodeSession] = raw.split(":");
+            if (animeSession && episodeSession) {
+                return { animeSession, episodeSession };
+            }
+        }
+    }
+    return null;
+}
+
+function extractAnimePaheEpisodeUrl(entry) {
+    if (!entry) return null;
+    const serverLists = [
+        ...(entry?.servers?.eng || []),
+        ...(entry?.servers?.jap || []),
+    ];
+    for (const srv of serverLists) {
+        const canonical = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
+        if (canonical === "AnimePahe" && srv?.link) {
+            const raw = String(srv.link);
+            if (/^https?:\/\//i.test(raw)) return raw;
+        }
+    }
+    return null;
+}
+
 /**
  * Fire-and-forget parallel prefetch for all Aniflix servers.
  * Fills _serverBuffer[key] as each server resolves.
@@ -220,14 +290,26 @@ function getBufferedEmbed(animeId, epNum, serverName) {
  * Fire-and-forget prefetch for AnimePahe (Beru).
  * Fills _animePaheBuffer[key] when resolved.
  */
-function prefetchAnimePahe(titles, epNum, animeId, anilistId = null) {
+function prefetchAnimePahe(titles, epNum, animeId, anilistId = null, sessionHint = null, episodeUrl = null) {
     const key = getPrefetchKey(animeId, epNum);
     if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
+    if (_animePaheBuffer[key]?.available) {
+        _animePahePrefetchPromises[key] = Promise.resolve(_animePaheBuffer[key]);
+        return _animePahePrefetchPromises[key];
+    }
 
     const params = new URLSearchParams();
-    titles.filter(Boolean).forEach(t => params.append('titles[]', t));
-    params.set('ep', String(epNum));
-    if (anilistId) params.set('anilistId', String(anilistId));
+    if (episodeUrl) {
+        params.set('episodeUrl', episodeUrl);
+    } else {
+        titles.filter(Boolean).forEach(t => params.append('titles[]', t));
+        params.set('ep', String(epNum));
+        if (anilistId) params.set('anilistId', String(anilistId));
+        if (sessionHint?.animeSession && sessionHint?.episodeSession) {
+            params.set('session', sessionHint.animeSession);
+            params.set('episodeSession', sessionHint.episodeSession);
+        }
+    }
 
     const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
         .then(r => r.ok ? r.json() : null)
@@ -296,6 +378,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         () => getBundleEpisode(bundle, epNum),
         [bundle, epNum],
     );
+    const animePaheSessionHint = useMemo(
+        () => extractAnimePaheSession(bundleEpisode),
+        [bundleEpisode],
+    );
+    const animePaheEpisodeUrl = useMemo(
+        () => extractAnimePaheEpisodeUrl(bundleEpisode),
+        [bundleEpisode],
+    );
 
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
 
@@ -336,6 +426,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
     const [loading, setLoading] = useState(true);
+    const [showBuffer, setShowBuffer] = useState(false);
+    const bufferTimerRef = useRef(null);
     const [groupedEp, setGroupedEp] = useState(null);
 
     // Update state if prop changes
@@ -431,6 +523,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [resolvedEpId, setResolvedEpId] = useState(epId);
     const routeTypeParam = normalizeWatchType(routeType || searchParams?.get('type') || subdub || 'sub');
     const routeServerHint = normalizeServerName(routeServer || searchParams?.get('server') || provider || null);
+    const prefersHindiRoute = useMemo(() => {
+        const selectedType = selectedServer?.type;
+        if (selectedType === 'animepahe' || selectedType === 'zoro') return false;
+        if (selectedType === 'aniflix') return true;
+        return routeTypeParam === 'hindi';
+    }, [routeTypeParam, selectedServer]);
+    const overlayLoading =
+        loading ||
+        (playerMode === 'zoro' && !src) ||
+        (playerMode === 'animepahe' && !animePaheEmbedUrl);
 
     const titles = useMemo(() => {
         if (!data) return [];
@@ -447,11 +549,56 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         lastZoroKeyRef.current = null;
     }, [id, epNum, resolvedEpId]);
 
+    useEffect(() => {
+        if (error) {
+            if (bufferTimerRef.current) {
+                clearTimeout(bufferTimerRef.current);
+                bufferTimerRef.current = null;
+            }
+            setShowBuffer(true);
+            return;
+        }
+
+        if (overlayLoading) {
+            if (!bufferTimerRef.current) {
+                bufferTimerRef.current = setTimeout(() => {
+                    bufferTimerRef.current = null;
+                    setShowBuffer(true);
+                }, 220);
+            }
+            return;
+        }
+
+        if (bufferTimerRef.current) {
+            clearTimeout(bufferTimerRef.current);
+            bufferTimerRef.current = null;
+        }
+        if (showBuffer) setShowBuffer(false);
+    }, [error, overlayLoading, showBuffer]);
+
+    useEffect(() => {
+        return () => {
+            if (bufferTimerRef.current) {
+                clearTimeout(bufferTimerRef.current);
+                bufferTimerRef.current = null;
+            }
+        };
+    }, []);
+
     const handleZoroPlaybackError = useCallback(async () => {
         if (playerMode !== 'zoro' || !resolvedEpId) return;
         if (zoroRetryInFlightRef.current) return;
 
         if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
+            const beruServer = getServers().find((srv) => srv.type === 'animepahe');
+            if (beruServer && serverAvailability['AnimePahe'] === true) {
+                import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
+                setSelectedServer(beruServer);
+                setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
+                zoroRetryInFlightRef.current = false;
+                zoroRetryRef.current = 0;
+                return;
+            }
             setError(true);
             setLoading(false);
             return;
@@ -466,7 +613,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         try {
             setError(false);
             setLoading(true);
-            toast.error(`Stream error. Rotating source... (${attempt}/${MAX_ZORO_RETRIES})`, { duration: 2200 });
+            if (attempt === 1) toast.error(`Stream error. Finding alternative source...`, { duration: 2200 });
 
             const tryZoro = async (category) => {
                 const result = await resolveSource({
@@ -564,6 +711,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // Honor explicit Hindi server target from URL early (e.g. /.../hindi/filemoon).
     useEffect(() => {
         if (routeTypeParam !== 'hindi' || !routeServerHint) return;
+        if (selectedServer?.type === 'animepahe' || selectedServer?.type === 'zoro') return;
         if (routeServerHint !== normalizeServerName(manualHindiServer)) {
             setManualHindiServer(routeServerHint);
         }
@@ -717,16 +865,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
         const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
         const storeSnapshot = useServerConfig.getState();
+        const snapshotServer = storeSnapshot?.selectedServer || null;
+        const snapshotType = snapshotServer?.type || null;
         const shouldPreferHindiNow =
             isAniflixOnlyId ||
-            routeTypeParam === 'hindi' ||
-            storeSnapshot?.dubLanguage === 'hindi';
-        // Don't prefetch Beru when Hindi is active/selected. We'll fetch it only on explicit selection.
+            snapshotType === 'aniflix' ||
+            ((snapshotType !== 'animepahe' && snapshotType !== 'zoro') &&
+                routeTypeParam === 'hindi');
         const seedResult = applyPrefetchSeed(key);
-        const p1 =
-            isAniflixOnlyId || shouldPreferHindiNow || seedResult.seededAnimePahe
-                ? Promise.resolve(seedResult.animePaheSeed || null)
-                : prefetchAnimePahe(titles, parseInt(epNum), id, id);
+        // Skip AnimePahe prefetch here; load on-demand when user selects Beru.
+        const p1 = Promise.resolve(seedResult.animePaheSeed || null);
         const p2 = seedResult.seededAniflix
             ? Promise.resolve(seedResult.aniflixSeed || null)
             : prefetchAllServers(titles, parseInt(epNum), id);
@@ -750,11 +898,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             setPrefetchDone(true);
 
             // Auto-switch logic
+            const currentSnapshot = useServerConfig.getState();
+            const currentServer = currentSnapshot?.selectedServer || null;
+            const currentType = currentServer?.type || null;
             const shouldPreferHindi =
                 isAniflixOnlyId ||
-                routeTypeParam === 'hindi' ||
-                useServerConfig.getState().dubLanguage === 'hindi';
-            const currentServer = useServerConfig.getState().selectedServer;
+                currentType === 'aniflix' ||
+                ((currentType !== 'animepahe' && currentType !== 'zoro') &&
+                    routeTypeParam === 'hindi');
             const manualHint = normalizeServerName(manualHindiServer);
             const preferredHindiServer =
                 manualHint && aniflixJson?.results?.[manualHint]?.available
@@ -793,7 +944,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         });
         // We omit saveIframeHistory and other stable store setters to avoid loops
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum, data, titles, resolvedEpId, routeTypeParam, routeServerHint, applyPrefetchSeed, bundleEpisode, manualHindiServer]);
+    }, [id, epNum, data, titles, resolvedEpId, routeTypeParam, routeServerHint, applyPrefetchSeed, bundleEpisode, manualHindiServer, animePaheSessionHint]);
 
     // If a stale Aniflix selection is carried over but this anime/episode has no
     // Aniflix availability, normalize immediately to Zoro + Sub.
@@ -837,19 +988,56 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 return;
             }
 
-            if (!id || (!resolvedEpId && !isAniflixServer && !isAnimePaheServer)) {
-                setLoading(true);
-                return;
+            const typeParam = routeTypeParam;
+
+            const availabilityReady = prefetchDone || Boolean(bundleEpisode);
+            const hindiCandidates = availabilityReady
+                ? getServers().filter(
+                    (srv) => srv.type === 'aniflix' && serverAvailability[srv.name] === true,
+                )
+                : [];
+            const hasHindiAvailable = hindiCandidates.length > 0;
+            const hasAnimePaheAvailable = availabilityReady && serverAvailability['AnimePahe'] === true;
+            const hasZoroAvailable = Boolean(resolvedEpId);
+
+            if (!isAniflixServer && !isAnimePaheServer && !hasZoroAvailable && availabilityReady) {
+                const manualHint = normalizeServerName(manualHindiServer);
+                const preferredHindi =
+                    (manualHint && serverAvailability[manualHint] === true && manualHint) ||
+                    (routeServerHint && serverAvailability[routeServerHint] === true && routeServerHint) ||
+                    hindiCandidates[0]?.name ||
+                    null;
+
+                // Only auto-fallback to Hindi if Hindi is preferred!
+                if (prefersHindiRoute && hasHindiAvailable && preferredHindi) {
+                    const hindiServer = getServers().find(
+                        (srv) => srv.type === 'aniflix' && srv.name === preferredHindi,
+                    );
+                    if (hindiServer) {
+                        setSelectedServer(hindiServer);
+                        setManualHindiServer(preferredHindi);
+                        setDubLanguage('hindi');
+                        setCurrentSubdub('hindi');
+                        return;
+                    }
+                }
+
+                // Otherwise, fallback to AnimePahe if possible
+                if (hasAnimePaheAvailable) {
+                    const beruServer = getServers().find((srv) => srv.type === 'animepahe');
+                    if (beruServer) {
+                        setSelectedServer(beruServer);
+                        setDubLanguage(typeParam === 'dub' ? 'english' : 'sub');
+                        setCurrentSubdub(typeParam === 'dub' ? 'dub' : 'sub');
+                        return;
+                    }
+                }
+                
+                // If neither match, just let it proceed to Zoro to show error
             }
 
-            const typeParam = routeTypeParam;
-            const prefersHindiRoute =
-                typeParam === 'hindi' || dubLanguage === 'hindi';
-
-            if (prefersHindiRoute && selectedServer?.type === 'animepahe') {
-                setSelectedServer(null);
-                setPlayerMode('zoro');
-                setAnimePaheEmbedUrl(null);
+            if (!id || (!resolvedEpId && !isAniflixServer && !isAnimePaheServer)) {
+                setLoading(true);
                 return;
             }
 
@@ -857,8 +1045,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             if (isAniflixServer && serverName) {
                 const autoKey = `${id}:${epNum}:${serverName}`;
                 if (autoSwitchedRef.current === autoKey) {
-                    console.log(`[PlayerComponent] fetchSources skipped â€” auto-switch already handled ${serverName} ep${epNum}`);
-                    // Keep autoSwitchedRef set; it is cleared on ep/anime change
+                    console.log(`[PlayerComponent] fetchSources skipped â€” auto-switch or bundle data already handled ${serverName} ep${epNum}`);
                     return;
                 }
             }
@@ -948,6 +1135,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 }
 
+                if (serverAvailability['AnimePahe'] === true) {
+                    const beruServer = allServers.find((srv) => srv.type === 'animepahe');
+                    if (beruServer) {
+                        setSelectedServer(beruServer);
+                        setDubLanguage('english');
+                        setCurrentSubdub('dub');
+                        return;
+                    }
+                }
+
+                setCurrentSubdub('sub');
+                setDubLanguage('sub');
                 console.log(`[PlayerComponent] Hindi server unavailable for ep${epNum}; falling back to Bellion.`);
             }
 
@@ -969,15 +1168,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     const fallback = wantsDubTrack ? subSrcs : dubSrcs;
                     const sorted = [...preferred, ...fallback];
                     const best = sorted[0] || null;
-                    const embedUrl = best?.embed || null;
+                    const embedUrl = best?.embed || buf.embed || null;
 
-                    if (wantsDubTrack && dubSrcs.length === 0 && subSrcs.length > 0) {
-                        toast.info('Dub not available on Beru for this episode. Playing sub instead.', { duration: 3200 });
-                    }
                     if (!embedUrl) {
                         console.warn(`[PlayerComponent][AnimePahe] No playable source for ep${epNum}`);
-                        setError(true);
-                        setLoading(false);
+                        setSelectedServer(null);
+                        setDubLanguage('sub');
+                        setCurrentSubdub('sub');
+                        setPlayerMode('zoro');
                         return;
                     }
 
@@ -1016,10 +1214,30 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     return;
                 }
 
+                // Before prefetch, try a direct embed fetch to avoid extra prefetch calls
+                if (animePaheEpisodeUrl) {
+                    const direct = await fetchDirectAnimePaheEmbedFromUrl(animePaheEpisodeUrl);
+                    if (direct?.embedUrl) {
+                        setAnimePaheEmbedUrl(direct.embedUrl);
+                        setAnimePaheSources([]);
+                        setAnimePaheQuality(null);
+                        setShowQualityMenu(false);
+                        setLoading(false);
+                        return;
+                    }
+                }
+
                 // Await in-flight prefetch (or kick one off if it was skipped for Hindi)
                 const key = getPrefetchKey(id, epNum);
                 if (!_animePahePrefetchPromises[key]) {
-                    prefetchAnimePahe(titles, parseInt(epNum), id, id);
+                    prefetchAnimePahe(
+                        titles,
+                        parseInt(epNum),
+                        id,
+                        id,
+                        animePaheSessionHint,
+                        animePaheEpisodeUrl,
+                    );
                 }
                 await (_animePahePrefetchPromises[key] || Promise.resolve(null));
                 const nowBuffered = getBufferedAnimePahe(id, epNum);
@@ -1031,7 +1249,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                 // AnimePahe unavailable â€” fall through to Zoro
                 console.warn(`[PlayerComponent] AnimePahe unavailable for ep${epNum}, falling back to Zoro`);
-                toast.error('Beru unavailable, trying Bellion...', { duration: 3000 });
+                setSelectedServer(null);
+                setDubLanguage('sub');
+                setCurrentSubdub('sub');
             }
 
             // â”€â”€ Aniflix path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1105,18 +1325,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         );
                         if (fallbackHindi) {
                             console.warn(`[PlayerComponent] ${serverName} unavailable; switching to ${fallbackHindi.name}`);
-                            toast.error(`${srvAlias} unavailable, switching to ${fallbackHindi.alias || fallbackHindi.name}...`, { duration: 2800 });
                             setSelectedServer(fallbackHindi);
                             setLoading(false);
                             return;
                         }
                         console.warn(`[PlayerComponent] No Hindi fallback available for ep${epNum}`);
-                        setError(true);
-                        setLoading(false);
-                        return;
+                        setSelectedServer(null);
+                        setDubLanguage('sub');
+                        setCurrentSubdub('sub');
+                        setAniflixEmbedUrl(null);
+                        setAniflixServerName(null);
                     }
                     console.warn(`[PlayerComponent] Prefetch completed but ${serverName} is unavailable. Falling through to Zoro.`);
-                    toast.error(`${srvAlias} unavailable, trying Bellion...`, { duration: 3000 });
                     // fall through â€” do NOT return; Zoro path continues below
                 } catch (e) {
                     console.error(`[PlayerComponent] Failed to await prefetch:`, e);
@@ -1203,17 +1423,17 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         );
                         if (fallbackHindi) {
                             console.warn(`[PlayerComponent] ${serverName} invalid; switching to ${fallbackHindi.name}`);
-                            toast.error(`${srvAlias} unavailable, switching to ${fallbackHindi.alias || fallbackHindi.name}...`, { duration: 2800 });
                             setSelectedServer(fallbackHindi);
                             setLoading(false);
                             return;
                         }
-                        setError(true);
-                        setLoading(false);
-                        return;
+                        setSelectedServer(null);
+                        setDubLanguage('sub');
+                        setCurrentSubdub('sub');
+                        setAniflixEmbedUrl(null);
+                        setAniflixServerName(null);
                     }
                     console.warn(`[PlayerComponent] ${serverName} returned no valid result. Falling back to Zoro.`);
-                    toast.error(`${srvAlias} unavailable, trying Bellion...`, { duration: 3000 });
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
                     if (prefersHindiRoute) {
@@ -1224,24 +1444,24 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 serverAvailability[srv.name] === true,
                         );
                         if (fallbackHindi) {
-                            toast.error(`${srvAlias} failed, switching to ${fallbackHindi.alias || fallbackHindi.name}...`, { duration: 2800 });
                             setSelectedServer(fallbackHindi);
                             setLoading(false);
                             return;
                         }
-                        setError(true);
-                        setLoading(false);
-                        return;
+                        setSelectedServer(null);
+                        setDubLanguage('sub');
+                        setCurrentSubdub('sub');
+                        setAniflixEmbedUrl(null);
+                        setAniflixServerName(null);
                     }
-                    toast.error(`${srvAlias} failed, trying Bellion...`, { duration: 3000 });
                 }
             }
 
             if (prefersHindiRoute) {
-                console.warn(`[PlayerComponent] Hindi mode active; skipping Bellion/Beru fallback for ep${epNum}`);
-                setError(true);
-                setLoading(false);
-                return;
+                console.warn(`[PlayerComponent] Hindi mode active; falling back to sub for ep${epNum}`);
+                setSelectedServer(null);
+                setDubLanguage('sub');
+                setCurrentSubdub('sub');
             }
 
             // â”€â”€ Zoro path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1332,6 +1552,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 return;
             }
 
+            if (!isAnimePaheServer) {
+                const beruServer = getServers().find((srv) => srv.type === 'animepahe');
+                if (beruServer && serverAvailability['AnimePahe'] === true) {
+                    import('sonner').then(({ toast }) => toast.error('Zoro unavailable. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
+                    setSelectedServer(beruServer);
+                    setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
+                    return;
+                }
+            }
+
             // All paths exhausted
             console.error(`[PlayerComponent] All sources exhausted for ep${epNum}`);
             setError(true);
@@ -1350,7 +1580,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
         fetchSources();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum, selectedServer, resolvedEpId, prefetchDone, routeTypeParam, dubLanguage, serverAvailability, isAniflixServer, isAnimePaheServer, serverName, epId, manualHindiServer]);
+    }, [id, epNum, selectedServer, resolvedEpId, prefetchDone, routeTypeParam, dubLanguage, serverAvailability, isAniflixServer, isAnimePaheServer, serverName, epId, manualHindiServer, bundleEpisode, routeServerHint, setManualHindiServer, animePaheSessionHint, animePaheEpisodeUrl]);
 
     useEffect(() => {
         if (!Array.isArray(episodeData) || !epNum) return;
@@ -1517,7 +1747,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                     {/* â”€â”€ Loading / Error overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     <AnimatePresence>
-                        {(error || loading || (playerMode === 'zoro' && !src) || (playerMode === 'animepahe' && !animePaheEmbedUrl)) && (
+                        {(error || showBuffer) && (
                             <motion.div
                                 initial={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
@@ -1534,7 +1764,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                     />
                                 )}
 
-                                {!loading && error ? (
+                                {error ? (
                                     <div className='relative z-30 w-full h-full flex items-center justify-center p-4'>
                                         <div className="bg-white/10 backdrop-blur-md border border-white/20 p-8 rounded-2xl shadow-2xl max-w-md w-full text-center space-y-4">
                                             <div className="flex justify-center">

@@ -7,6 +7,7 @@ import { useDraggable } from 'react-use-draggable-scroll';
 import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
 import styles from '@/styles/TopUpcoming.module.css';
+import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 const UPCOMING_PAGE_SIZE = 50;
 
@@ -92,12 +93,16 @@ function TopUpcomingSection({ data = [] }) {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState((data || []).length >= UPCOMING_PAGE_SIZE);
   const [loadingMore, setLoadingMore] = useState(false);
+  const getUpcomingCacheKey = useCallback((p) => `upcoming_${p}_${UPCOMING_PAGE_SIZE}`, []);
 
   useEffect(() => {
     setItems(data || []);
     setPage(1);
     setHasMore((data || []).length >= UPCOMING_PAGE_SIZE);
-  }, [data]);
+    if ((data || []).length) {
+      setCacheItem(getUpcomingCacheKey(1), data, CACHE_TTL.HOME_PAGE, 'upcoming').catch(() => {});
+    }
+  }, [data, getUpcomingCacheKey]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
@@ -105,11 +110,15 @@ function TopUpcomingSection({ data = [] }) {
 
     const nextPage = page + 1;
     try {
-      const resp = await fetch(`/api/anilist/upcoming?page=${nextPage}&perPage=${UPCOMING_PAGE_SIZE}`, {
-        cache: 'no-store',
-      });
-      const json = await resp.json();
-      const incoming = Array.isArray(json?.data) ? json.data : [];
+      const cacheKey = getUpcomingCacheKey(nextPage);
+      const cached = await getCacheItem(cacheKey);
+      let incoming = Array.isArray(cached) ? cached : null;
+      if (!incoming) {
+        const resp = await fetch(`/api/anilist/upcoming?page=${nextPage}&perPage=${UPCOMING_PAGE_SIZE}`);
+        const json = await resp.json();
+        incoming = Array.isArray(json?.data) ? json.data : [];
+        await setCacheItem(cacheKey, incoming, CACHE_TTL.HOME_PAGE, 'upcoming');
+      }
 
       setItems((prev) => {
         const existing = new Set(prev.map((entry) => entry.id));

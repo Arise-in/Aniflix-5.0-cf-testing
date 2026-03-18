@@ -1,9 +1,11 @@
 "use client"
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Image from 'next/image';
 import styles from '../../styles/Schedule.module.css';
 import Link from 'next/link';
 import SectionHeading from './SectionHeading';
+import { useSWR } from '@/lib/swrCache';
+import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -14,49 +16,64 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         return DAYS[adjustedToday];
     })();
 
-    const [activeTab, setActiveTab]   = useState(defaultTab);
+    const [activeTab, setActiveTab] = useState(defaultTab);
     const [scheduleData, setScheduleData] = useState(initialData || []);
-    const [loading, setLoading]       = useState(!(initialData && initialData.length > 0));
-    const [showAll, setShowAll]       = useState(false);
-    const [isFirstRender, setIsFirstRender] = useState(true);
+    const [showAll, setShowAll] = useState(false);
+
+    const initialTab = initialActiveTab || defaultTab;
+
+    const formattedDate = useMemo(() => {
+        if (!activeTab) return null;
+        const today = new Date();
+        const currentDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+        const targetDayIndex = DAYS.indexOf(activeTab);
+        const diff = targetDayIndex - currentDayIndex;
+        const targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + diff);
+        return targetDate.toISOString().split('T')[0];
+    }, [activeTab]);
+
+    const useInitialData = Boolean(initialData && initialData.length > 0 && activeTab === initialTab);
+    const swrKey = !useInitialData && formattedDate ? `schedule_${formattedDate}` : null;
+
+    const fetchSchedule = useCallback(async () => {
+        if (!formattedDate) return [];
+        const response = await fetch(`/api/schedule?date=${formattedDate}`);
+        const result = await response.json();
+        if (result.success && result.data?.scheduledAnimes) {
+            return result.data.scheduledAnimes;
+        }
+        return [];
+    }, [formattedDate]);
 
     useEffect(() => {
-        if (isFirstRender) {
-            setIsFirstRender(false);
-            if (initialData && initialData.length > 0 && activeTab === initialActiveTab) return;
+        if (!formattedDate) return;
+        if (initialData && initialData.length > 0 && activeTab === initialTab) {
+            const key = `schedule_${formattedDate}`;
+            setCacheItem(key, initialData, CACHE_TTL.HOME_PAGE, 'schedule').catch(() => {});
         }
-        if (!activeTab) return;
+    }, [activeTab, initialTab, initialData, formattedDate]);
+
+    const { data: swrData, isValidating } = useSWR(swrKey, fetchSchedule, {
+        ttl: CACHE_TTL.HOME_PAGE,
+        category: 'schedule',
+    });
+
+    useEffect(() => {
+        if (useInitialData && Array.isArray(initialData)) {
+            setScheduleData(initialData);
+            return;
+        }
+        if (Array.isArray(swrData)) {
+            setScheduleData(swrData);
+        }
+    }, [initialData, swrData, useInitialData]);
+
+    useEffect(() => {
         setShowAll(false);
+    }, [activeTab]);
 
-        const fetchDaySchedule = async () => {
-            setLoading(true);
-            try {
-                const today = new Date();
-                const currentDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
-                const targetDayIndex  = DAYS.indexOf(activeTab);
-                const diff = targetDayIndex - currentDayIndex;
-                const targetDate = new Date(today);
-                targetDate.setDate(today.getDate() + diff);
-                const formattedDate = targetDate.toISOString().split('T')[0];
-
-                const response = await fetch(`/api/schedule?date=${formattedDate}`);
-                const result   = await response.json();
-
-                if (result.success && result.data?.scheduledAnimes) {
-                    setScheduleData(result.data.scheduledAnimes);
-                } else {
-                    setScheduleData([]);
-                }
-            } catch (error) {
-                console.error('Error fetching schedule:', error);
-                setScheduleData([]);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchDaySchedule();
-    }, [activeTab, isFirstRender, initialData, initialActiveTab]);
+    const loading = !useInitialData && isValidating && scheduleData.length === 0;
 
     const getAnimeLink = (item) => `/anime/info/${item.anilistId || item.id}`;
 

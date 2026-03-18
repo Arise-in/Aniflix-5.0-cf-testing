@@ -88,8 +88,8 @@
     overflow-y: visible !important;
     gap: 10px;
     scroll-behavior: smooth;
-    padding: 100px 0 350px !important;
-    margin-bottom: -338px !important;
+    padding: 24px 0 40px;
+    margin-bottom: 0;
     scrollbar-width: none;
     /* Firefox */
     -ms-overflow-style: none;
@@ -97,8 +97,8 @@
 }
 
 .cardcontainerCompact {
-    padding: 24px 0 60px !important;
-    margin-bottom: 0 !important;
+    padding: 18px 0 32px;
+    margin-bottom: 0;
 }
 
 .cardcontainer::-webkit-scrollbar {
@@ -114,8 +114,8 @@
     overflow-x: auto;
     overflow-y: visible;
     gap: 15px 10px;
-    padding: 100px 0 350px !important;
-    margin-bottom: -338px !important;
+    padding: 24px 0 40px;
+    margin-bottom: 0;
     scroll-behavior: smooth;
 }
 
@@ -869,11 +869,11 @@
 
 @media(max-width:1280px) {
     .cardcontainer {
-        padding: 12px 0 12px 0.75rem;
+        padding: 16px 0 28px 0.75rem;
     }
 
     .cardcontainerCompact {
-        padding: 12px 0 40px 0.75rem !important;
+        padding: 14px 0 26px 0.75rem;
     }
 
     .leftarrow svg {
@@ -889,8 +889,8 @@
     }
 
     .carditem {
-        width: 155px;
-        height: 280px;
+        width: 160px;
+        height: 290px;
     }
 
     .carditem.landscape {
@@ -899,7 +899,7 @@
     }
 
     .cardimgcontainer {
-        height: 230px;
+        height: 235px;
     }
 
     .landscape .cardimgcontainer {
@@ -918,25 +918,25 @@
 
 @media(max-width:768px) {
     .cardcontainer {
-        padding: 8px 0 8px 0.5rem;
+        padding: 12px 0 22px 0.5rem;
     }
 
     .cardcontainerCompact {
-        padding: 8px 0 36px 0.5rem !important;
+        padding: 10px 0 24px 0.5rem;
     }
 
     .cardimgcontainer {
-        height: 190px;
+        height: 205px;
         margin: 0 3px 0 0;
     }
 
     .landscape .cardimgcontainer {
-        height: 115px;
+        height: 125px;
     }
 
     .carditem.landscape {
-        width: 200px;
-        height: 140px;
+        width: 220px;
+        height: 150px;
     }
 
     .leftarrow {
@@ -951,8 +951,8 @@
         position: relative;
         display: flex;
         flex-direction: column;
-        height: 240px;
-        width: 135px;
+        height: 255px;
+        width: 150px;
     }
 
     .animecard {
@@ -992,15 +992,15 @@
 @media(max-width:600px) {
     .cardcontainer {
         gap: 8px;
-        padding: 6px 0 6px 0.25rem;
+        padding: 10px 0 18px 0.25rem;
     }
 
     .cardcontainerCompact {
-        padding: 6px 0 32px 0.25rem !important;
+        padding: 8px 0 20px 0.25rem;
     }
 
     .cardimgcontainer {
-        height: 160px;
+        height: 175px;
         margin: 0 0 0 0px;
     }
 
@@ -1008,8 +1008,8 @@
         position: relative;
         display: flex;
         flex-direction: column;
-        height: 205px;
-        width: 105px;
+        height: 220px;
+        width: 120px;
     }
 
     .rightarrow {

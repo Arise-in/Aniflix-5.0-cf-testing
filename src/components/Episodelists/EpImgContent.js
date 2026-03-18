@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
+import { useSettings } from '../../lib/store';
 import { buildWatchUrl } from '@/utils/watchUrl';
 
 function extractDominantColor(imgEl) {
@@ -64,6 +65,8 @@ function formatEpisodeRating(rating) {
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
 function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl, compact, onEpisodeSelect }) {
+  const settings = useSettings((state) => state.settings);
+  const collapseLanguageUI = settings?.collapseLanguageUI ?? true;
   const thumbnailUrl = episode?.img || episode?.image || null;
   const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge || null;
   const [imgSrc, setImgSrc] = useState(thumbnailUrl || fallbackSrc);
@@ -95,6 +98,14 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
       if (color) setThumbColor(color);
     };
   }, [thumbnailUrl, fallbackSrc]);
+
+  // Downloads popup for Beru (AnimePahe) choices
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
+  const hasDownloads = Boolean(episode?.downloads && (
+    (episode.downloads.hindi && episode.downloads.hindi.length) ||
+    (episode.downloads.eng && episode.downloads.eng.length) ||
+    (episode.downloads.jap && episode.downloads.jap.length)
+  ));
 
   // Sync imgSrc when episode changes
   useEffect(() => {
@@ -154,6 +165,32 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             </svg>
           </div>
         )}
+        {hasDownloads && (
+          <div style={{ position: 'absolute', top: 6, left: 6 }}>
+            <button
+              onClick={() => setDownloadsOpen(v => !v)}
+              aria-label="Downloads"
+              style={{ width: 24, height: 24, borderRadius: 6, border: '1px solid rgba(255,255,255,.4)', background: 'rgba(0,0,0,.3)', color: '#fff', fontSize: 12 }}
+            >
+              ⬇
+            </button>
+            {downloadsOpen && (
+              <div style={{ position: 'absolute', top: 28, left: 0, background: '#111', border: '1px solid #333', padding: 8, borderRadius: 6, minWidth: 180, zIndex: 50 }}>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                  {episode?.downloads?.hindi?.map((d, i) => (
+                    <li key={`h-${i}`}><a href={d.link} target="_blank" rel="noreferrer" style={{ color: '#fff' }}>{d.link}</a></li>
+                  ))}
+                  {episode?.downloads?.eng?.map((d, i) => (
+                    <li key={`e-${i}`}><a href={d.link} target="_blank" rel="noreferrer" style={{ color: '#fff' }}>{d.link}</a></li>
+                  ))}
+                  {episode?.downloads?.jap?.map((d, i) => (
+                    <li key={`j-${i}`}><a href={d.link} target="_blank" rel="noreferrer" style={{ color: '#fff' }}>{d.link}</a></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
         {parseInt(epnum) === episode.number && (
           <div className={styles.epimgplayico}>
             <svg xmlns="http://www.w3.org/2000/svg" className={`play-buttonicon w-7 h-7 ${styles.play}`} viewBox="0 0 24 24">
@@ -171,8 +208,9 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
           </span>
         )}
         {episode?.isHindi && (
-          <span className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}>
-            हिंदी
+          <span className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS} ${collapseLanguageUI ? 'hindi-collapsed' : ''}`}>
+            <span className="lang-icon" aria-label="Hindi" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 16, height: 16, borderRadius: 4, background: 'rgba(255,255,255,0.4)' }}>H</span>
+            <span className="lang-text" style={{ marginLeft: 6 }}>हिंदी</span>
           </span>
         )}
         {isWatched && (

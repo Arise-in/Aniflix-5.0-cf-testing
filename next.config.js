@@ -55,6 +55,7 @@ const nextConfig = {
       "img.ani.zip",
       "ani.zip",
       "ani-zip.com",
+      "i.animepahe.si",
     ],
     unoptimized: true,
   },
