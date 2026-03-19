@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { fetchPaheEpisodeDataByLink, parsePaheEpisodeLink } from '@/lib/pahe';
 import {
   findAnimePaheMatch,
   getAnimePaheEpisodeSession,
@@ -16,11 +17,6 @@ import {
 } from '@/utils/animePaheFetcher';
 
 export const runtime = 'edge';
-const ANIMEPAHE_EPISODE_BASE = (
-  process.env.ANIMEPAHE_EPISODE_URI ||
-  process.env.ANIMEPAHE_EPISODE_URL ||
-  'https://pahe.aniflix-00.workers.dev'
-).replace(/\/$/, '');
 
 function proxyM3u8(rawUrl, embedUrl) {
   if (!rawUrl) return null;
@@ -72,17 +68,6 @@ function pickBestSource(data) {
   };
 }
 
-function isAllowedEpisodeUrl(raw) {
-  if (!raw) return false;
-  try {
-    const url = new URL(raw);
-    const allowedHost = new URL(ANIMEPAHE_EPISODE_BASE).host;
-    return url.host === allowedHost;
-  } catch {
-    return false;
-  }
-}
-
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
@@ -99,32 +84,30 @@ export async function GET(req) {
   console.log(`[/api/animepahe/prefetch] titles=${titlesParam.join(', ')} ep=${epNum} anilistId=${anilistId}`);
 
   if (episodeUrl) {
-    if (!isAllowedEpisodeUrl(episodeUrl)) {
+    const parsedEpisode = parsePaheEpisodeLink(episodeUrl);
+    if (!parsedEpisode) {
       return NextResponse.json({ error: 'Invalid episodeUrl' }, { status: 400 });
     }
 
     let data = null;
     try {
-      const resp = await fetch(episodeUrl, { cache: 'no-store' });
-      if (resp.ok) {
-        data = await resp.json();
-      }
+      data = await fetchPaheEpisodeDataByLink(episodeUrl);
     } catch (e) {
       console.error('[animepahe/prefetch] episodeUrl fetch error:', e.message);
     }
 
     const picked = pickBestSource(data);
-    if (!picked?.best?.url) {
+    if (!picked?.best || (!picked.best.url && !picked.best.embed)) {
       return NextResponse.json({
-        match: { session: null, title: null, animeId: null },
+        match: { session: parsedEpisode.animeSession, title: null, animeId: null },
         available: false,
         src: null,
         downloadUrl: null,
-        episodeSession: null,
+        episodeSession: parsedEpisode.episodeSession,
       }, { status: 200 });
     }
 
-    const episodeSession = data?.session || null;
+    const episodeSession = data?.session || parsedEpisode.episodeSession || null;
     const proxiedSrc = proxyM3u8(picked.best.url, picked.best.embed);
     const proxiedAllSources = picked.sorted.map(s => ({
       ...s,
@@ -132,7 +115,7 @@ export async function GET(req) {
     }));
 
     return NextResponse.json({
-      match: { session: null, title: data?.anime_title || null, animeId: data?.ids?.animepahe_id || null },
+      match: { session: parsedEpisode.animeSession, title: data?.anime_title || null, animeId: data?.ids?.animepahe_id || null },
       available: true,
       src: proxiedSrc,
       embed: picked.best.embed || null,
@@ -158,7 +141,7 @@ export async function GET(req) {
       console.error('[animepahe/prefetch] direct sources error:', e.message);
     }
 
-    if (!sources?.src) {
+    if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
       return NextResponse.json({
         match: { session: sessionHint, title: null, animeId: null },
         available: false,
@@ -237,7 +220,7 @@ export async function GET(req) {
       console.error('[animepahe/prefetch] sources error:', e.message);
     }
 
-    if (!sources?.src) {
+    if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
       return NextResponse.json({
         match: { session: match.session, title: match.title, animeId: match.animeId },
         available: false,

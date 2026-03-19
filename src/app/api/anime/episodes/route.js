@@ -2,6 +2,7 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
+import { buildPaheEpisodeLink } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { findAniflixMatchByAnilistId, findAniflixMatchByTitles, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
@@ -11,11 +12,6 @@ import { normalizeServerName } from "@/utils/watchUrl";
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
 const ZORO_TIMEOUT = 6500;
-const ANIMEPAHE_EPISODE_BASE = (
-  process.env.ANIMEPAHE_EPISODE_URI ||
-  process.env.ANIMEPAHE_EPISODE_URL ||
-  "https://pahe.aniflix-00.workers.dev"
-).replace(/\/$/, "");
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -180,10 +176,7 @@ function mapServerEntry(name, link, m3u8, extra = null) {
 }
 
 function buildAnimePaheEpisodeLink(animeSession, episodeSession) {
-  if (!animeSession || !episodeSession) return null;
-  const session = encodeURIComponent(animeSession);
-  const ep = encodeURIComponent(episodeSession);
-  return `${ANIMEPAHE_EPISODE_BASE}/?method=episode&session=${session}&ep=${ep}`;
+  return buildPaheEpisodeLink(animeSession, episodeSession);
 }
 
 function isHttpUrl(value) {
@@ -429,7 +422,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v5:${anilistId}`;
+  const cacheKey = `anime:bundle:v6:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);

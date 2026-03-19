@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { redis } from "@/lib/rediscache";
+import { fetchPaheEpisodeDataByLink, parsePaheEpisodeLink } from "@/lib/pahe";
 import { inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
 
 const SOURCE_CACHE_TTL = 60 * 15; // 15 minutes
@@ -31,14 +32,17 @@ function dedupeAnimePaheEntries(entries) {
 
 function mapSourceEntry(source) {
   if (!source?.embed && !source?.download) return null;
-  const isDub = inferAnimePaheIsDub(source);
+  const isDub = typeof source?.isDub === "boolean" ? source.isDub : inferAnimePaheIsDub(source);
   return {
     embed: source.embed || null,
+    url: source.url || null,
+    isM3U8: source.isM3U8 ?? Boolean(source.url),
     resolution: source.resolution || null,
     isDub,
     language: isDub ? "eng" : "jap",
     fanSub: source.fanSub || null,
     download: source.download || null,
+    mp4: source.mp4 || source.download || null,
   };
 }
 
@@ -55,7 +59,7 @@ function resolveAnimePaheFileName(value) {
 function mapDownloadEntry(download) {
   const link = download?.download || download?.link || null;
   if (!link && !download?.pahe) return null;
-  const isDub = inferAnimePaheIsDub(download);
+  const isDub = typeof download?.isDub === "boolean" ? download.isDub : inferAnimePaheIsDub(download);
 
   return {
     name: resolveAnimePaheFileName(link || download?.pahe || null),
@@ -67,6 +71,7 @@ function mapDownloadEntry(download) {
     fanSub: download?.fansub || download?.fanSub || null,
     pahe: download?.pahe || null,
     download: link,
+    mp4: download?.mp4 || link,
     link,
   };
 }
@@ -94,24 +99,39 @@ function buildAnimePahePayload(link, data) {
     eng: downloads.filter((entry) => entry.isDub === true),
     jap: downloads.filter((entry) => entry.isDub !== true),
   };
+  const groupedMp4 = {
+    eng: groupedDownloads.eng
+      .filter((entry) => entry.mp4)
+      .map((entry) => ({
+        resolution: entry.resolution || null,
+        isDub: true,
+        language: "eng",
+        fanSub: entry.fanSub || null,
+        mp4: entry.mp4,
+      })),
+    jap: groupedDownloads.jap
+      .filter((entry) => entry.mp4)
+      .map((entry) => ({
+        resolution: entry.resolution || null,
+        isDub: false,
+        language: "jap",
+        fanSub: entry.fanSub || null,
+        mp4: entry.mp4,
+      })),
+  };
 
   return {
     available: sources.length > 0 || downloads.length > 0,
     link: link || null,
     sources: grouped,
     downloads: groupedDownloads,
+    mp4: groupedMp4,
   };
 }
 
 async function fetchAnimePaheEpisodePayload(link) {
   if (!link) return null;
-  try {
-    const response = await fetch(link, { cache: "no-store" });
-    if (!response.ok) return null;
-    return await response.json();
-  } catch {
-    return null;
-  }
+  return fetchPaheEpisodeDataByLink(link);
 }
 
 function isAuthorizedRequest(req) {
@@ -146,16 +166,7 @@ function isAuthorizedRequest(req) {
 }
 
 function parseAnimePaheLink(link) {
-  if (!link) return null;
-  try {
-    const url = new URL(link);
-    const animeSession = url.searchParams.get("session");
-    const episodeSession = url.searchParams.get("ep");
-    if (!animeSession || !episodeSession) return null;
-    return { animeSession, episodeSession, link: url.toString() };
-  } catch {
-    return null;
-  }
+  return parsePaheEpisodeLink(link);
 }
 
 export async function GET(req) {
@@ -182,7 +193,7 @@ export async function GET(req) {
   }
 
   const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
-  const cacheKey = `anime:sources:v5:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+  const cacheKey = `anime:sources:v7:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
   try {
     if (redis) {
@@ -200,7 +211,7 @@ export async function GET(req) {
 
   let payload = {
     available: false,
-    link: rawLinks[0] || null,
+    link: parsedLinks[0]?.link || rawLinks[0] || null,
     sources: {
       eng: [],
       jap: [],

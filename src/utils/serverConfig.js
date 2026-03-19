@@ -154,18 +154,16 @@ let _cachedAnimePaheKeys = null;
 
 export function getAnimePaheKeys() {
   if (_cachedAnimePaheKeys) return _cachedAnimePaheKeys;
-  const keys = [];
-  for (let i = 1; i <= 10; i++) {
-    const url = process.env[`ANIMEPAHE_KEY_${i}_URL`];
-    if (url && url.trim() !== '') keys.push(url.trim().replace(/\/$/, ''));
-  }
-  if (keys.length === 0) {
-    const fallback =
-      process.env.ANIMEPAHE_EPISODE_URI ||
-      process.env.ANIMEPAHE_EPISODE_URL ||
-      'https://pahe.aniflix-00.workers.dev';
-    keys.push(fallback.trim().replace(/\/$/, ''));
-  }
+  const keys = Array.from(new Set([
+    ...(process.env.ANIMEPAHE_DOMAINS || '')
+      .split(/[,\n\r]+/)
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`).replace(/\/$/, '')),
+    'https://animepahe.si',
+    'https://animepahe.com',
+    'https://animepahe.org',
+  ]));
   _cachedAnimePaheKeys = keys;
   return keys;
 }
@@ -285,8 +283,8 @@ export const getServers = () => {
       accentBg: `rgba(${beruRgb},0.14)`,
       accentBorder: `rgba(${beruRgb},0.40)`,
       accentText: beruTheme,
-      getUrl: () => getRandomAnimePaheKey(),
-      url: getRandomAnimePaheKey(),
+      getUrl: () => null,
+      url: null,
     });
   }
 

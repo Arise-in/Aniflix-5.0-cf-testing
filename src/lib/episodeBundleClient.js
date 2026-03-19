@@ -7,7 +7,7 @@ const inFlight = new Map();
 
 export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], forceRefresh = false } = {}) {
   if (!anilistId || !animeTitle) return null;
-  const cacheKey = String(anilistId);
+  const cacheKey = `bundle:v2:${String(anilistId)}`;
 
   if (!forceRefresh) {
     const cached = await getEpisodeBundleCache(cacheKey);

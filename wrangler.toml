@@ -97,11 +97,12 @@ ZORO_KEY_3_URL         = "https://arise-api-cf.ankitexperiment03.workers.dev"
 # Add up to 10 wrapper API base URLs.  Only populated slots are used.
 # ANIMEPAHE_URI is the legacy single-key fallback.
 # ============================================================================
-ANIMEPAHE_URI          = "https://pahe.aniflix-00.workers.dev"
+ANIMEPAHE_URI          = "https://animepahe.si"
+ANIMEPAHE_DOMAINS      = "https://animepahe.si,https://animepahe.com,https://animepahe.org"
 
-ANIMEPAHE_KEY_1_URL    = "https://pahe.aniflix-00.workers.dev"
-# ANIMEPAHE_KEY_2_URL  = ""
-# ANIMEPAHE_KEY_3_URL  = ""
+ANIMEPAHE_KEY_1_URL    = "https://animepahe.si"
+# ANIMEPAHE_KEY_2_URL  = "https://animepahe.com"
+# ANIMEPAHE_KEY_3_URL  = "https://animepahe.org"
 
 # ============================================================================
 # ANIFLIX HINDI  —  per-server API + embed URLs and API keys

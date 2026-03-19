@@ -328,7 +328,7 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
     console.error("[watch bundle] animepahe sources error:", e.message);
   }
 
-  if (!sources?.src) {
+  if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
     return {
       match: { session: match.session, title: match.title, animeId: match.animeId },
       available: false,
@@ -341,7 +341,7 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
   const proxiedSrc = proxyM3u8(sources.src, sources.embed);
   const proxiedAllSources = (sources.allSources || []).map((s) => ({
     ...s,
-    proxiedUrl: proxyM3u8(s.url, s.embed),
+    proxiedUrl: s?.url ? proxyM3u8(s.url, s.embed) : null,
   }));
 
   return {

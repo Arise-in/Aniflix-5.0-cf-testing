@@ -1,4 +1,5 @@
 "use server"
+import { fetchPaheAiringPage } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { getRandomServer, getServers } from "@/utils/serverConfig";
 
@@ -94,32 +95,8 @@ function buildAnimePaheAiringUrl(base, page) {
 }
 
 async function fetchAnimePaheAiringPage(page) {
-    const primaryBase = process.env.ANIMEPAHE_AIRING_URL || 'https://animepahe.si/api';
-    const fallbackBase =
-        process.env.ANIMEPAHE_AIRING_FALLBACK ||
-        process.env.ANIMEPAHE_API_FALLBACK ||
-        'https://pahe.aniflix-00.workers.dev/api';
-
-    const bases = [
-        normalizeBase(primaryBase),
-        normalizeBase(fallbackBase),
-    ].filter(Boolean);
-
-    for (const base of bases) {
-        const url = buildAnimePaheAiringUrl(base, page);
-        if (!url) continue;
-        const json = await fetchJsonWithTimeout(
-            url,
-            { next: { revalidate: 300 } },
-            6500
-        );
-        const list = json?.data;
-        if (Array.isArray(list) && list.length > 0) {
-            return list;
-        }
-    }
-
-    return null;
+    const payload = await fetchPaheAiringPage(page);
+    return Array.isArray(payload?.data) && payload.data.length > 0 ? payload.data : null;
 }
 
 function mapRecentAnimeItem(i) {

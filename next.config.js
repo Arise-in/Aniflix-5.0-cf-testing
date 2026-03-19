@@ -55,6 +55,7 @@ const nextConfig = {
         "img.ani.zip",
         "ani.zip",
         "ani-zip.com",
+        "iili.io",
         "i.animepahe.si",
       ],
       deviceSizes: [640, 768, 1024, 1280, 1536],

@@ -187,23 +187,32 @@ function extractAnimePaheSourceHint(entry) {
 function normalizeAnimePahePrefetchPayload(json) {
     if (!json) return null;
 
-    const normalizeSource = (source, isDub) => ({
+    const normalizeSource = (source, forcedDub = null) => ({
         embed: source?.embed || null,
+        proxiedUrl: source?.proxiedUrl || null,
+        url: source?.url || source?.src || source?.proxiedUrl || null,
         resolution: source?.resolution || null,
-        isDub,
+        isDub: forcedDub === null ? source?.isDub === true : forcedDub,
         fanSub: source?.fanSub || source?.fansub || null,
         download: source?.download || source?.link || null,
     });
-    const japSources = Array.isArray(json?.sources?.jap)
-        ? json.sources.jap.map((source) => normalizeSource(source, false))
+    const groupedSources = [
+        ...(Array.isArray(json?.sources?.jap)
+            ? json.sources.jap.map((source) => normalizeSource(source, false))
+            : []),
+        ...(Array.isArray(json?.sources?.eng)
+            ? json.sources.eng.map((source) => normalizeSource(source, true))
+            : []),
+    ];
+    const flatSources = Array.isArray(json?.allSources)
+        ? json.allSources.map((source) => normalizeSource(source, source?.isDub === true))
         : [];
-    const engSources = Array.isArray(json?.sources?.eng)
-        ? json.sources.eng.map((source) => normalizeSource(source, true))
-        : [];
-    const allSources = [...japSources, ...engSources]
+    const allSources = (flatSources.length > 0 ? flatSources : groupedSources)
         .filter((source) => source.embed || source.download)
         .sort((a, b) => (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0));
-    const normalizeDownload = (download, isDub) => ({
+    const normalizeDownload = (download, forcedDub = null) => {
+        const isDub = forcedDub === null ? download?.isDub === true : forcedDub;
+        return {
         name: download?.name || null,
         quality: download?.quality || null,
         resolution: download?.resolution || null,
@@ -216,15 +225,22 @@ function normalizeAnimePahePrefetchPayload(json) {
         download: download?.download || download?.link || null,
         link: download?.download || download?.link || null,
         embed: download?.embed || null,
-    });
-    const japDownloads = Array.isArray(json?.downloads?.jap)
-        ? json.downloads.jap.map((download) => normalizeDownload(download, false))
+        };
+    };
+    const groupedDownloads = [
+        ...(Array.isArray(json?.downloads?.jap)
+            ? json.downloads.jap.map((download) => normalizeDownload(download, false))
+            : []),
+        ...(Array.isArray(json?.downloads?.eng)
+            ? json.downloads.eng.map((download) => normalizeDownload(download, true))
+            : []),
+    ];
+    const flatDownloadsInput = Array.isArray(json?.downloads)
+        ? json.downloads.map((download) => normalizeDownload(download, download?.isDub === true))
         : [];
-    const engDownloads = Array.isArray(json?.downloads?.eng)
-        ? json.downloads.eng.map((download) => normalizeDownload(download, true))
-        : [];
-    const flatDownloads = [...japDownloads, ...engDownloads].length > 0
-        ? [...japDownloads, ...engDownloads].sort((a, b) => (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0))
+    const normalizedDownloads = flatDownloadsInput.length > 0 ? flatDownloadsInput : groupedDownloads;
+    const flatDownloads = normalizedDownloads.length > 0
+        ? normalizedDownloads.sort((a, b) => (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0))
         : allSources
             .filter((source) => source?.download)
             .map((source) => ({
@@ -242,12 +258,12 @@ function normalizeAnimePahePrefetchPayload(json) {
     const best = bestSub || bestDub || null;
 
     return {
-        available: json?.available === true || allSources.length > 0,
+        available: json?.available === true || allSources.length > 0 || flatDownloads.length > 0,
         link: json?.link || null,
-        embed: best?.embed || null,
-        downloadUrl: best?.download || flatDownloads[0]?.download || null,
-        resolution: best?.resolution || '720',
-        isDub: best?.isDub === true,
+        embed: json?.embed || best?.embed || null,
+        downloadUrl: json?.downloadUrl || best?.download || flatDownloads[0]?.download || null,
+        resolution: json?.resolution || best?.resolution || '720',
+        isDub: json?.isDub === true || best?.isDub === true,
         allSources,
         downloads: flatDownloads,
     };
@@ -381,12 +397,17 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
     return promise;
 }
 
+/*
 function prefetchAnimePahe(_titles, epNum, animeId, anilistId = null, sourceHint = null) {
+    const titles = [...new Set((_titles || []).filter(Boolean))];
     const links = Array.isArray(sourceHint?.links)
         ? [...new Set(sourceHint.links.filter(Boolean))]
         : [];
     if (links.length > 0) {
         return fetchAnimePaheFromSourceApi(epNum, animeId, anilistId, links);
+    }
+    if (titles.length === 0) {
+        return Promise.resolve(null);
     }
 
     const key = getPrefetchKey(animeId, epNum);
@@ -396,24 +417,16 @@ function prefetchAnimePahe(_titles, epNum, animeId, anilistId = null, sourceHint
     }
 
     const params = new URLSearchParams();
-    params.set('episode', String(epNum));
+    params.set('ep', String(epNum));
     if (anilistId) params.set('anilistId', String(anilistId));
-    links.forEach((link) => params.append('animepaheLink[]', link));
+    titles.forEach((title) => params.append('titles[]', title));
 
-    const promise = fetch(`/api/anime/sources?${params.toString()}`)
+    const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
         .then((response) => response.ok ? response.json() : null)
-        .then(json => {
-            if (json?.available && json?.src) {
-                _animePaheBuffer[key] = {
-                    available: true,
-                    src: json.src,
-                    embed: json.embed || null,
-                    downloadUrl: json.downloadUrl || null,
-                    resolution: json.resolution || '720',
-                    isDub: json.isDub ?? false,
-                    allSources: json.allSources || [],
-                    downloads: json.downloads || [],
-                };
+        .then((json) => {
+            const normalized = normalizeAnimePahePrefetchPayload(json);
+            const bufferEntry = buildAnimePaheBufferEntry(normalized);
+            _animePaheBuffer[key] = bufferEntry;
                 console.log(`[PlayerComponent][AnimePahe] âœ“ ep${epNum} available â†’ ${json.src.slice(0, 60)}...`);
             } else {
                 _animePaheBuffer[key] = { available: false };
@@ -430,6 +443,49 @@ function prefetchAnimePahe(_titles, epNum, animeId, anilistId = null, sourceHint
     _animePahePrefetchPromises[key] = promise;
     return promise;
 }
+*/
+
+function prefetchAnimePaheViaLibrary(_titles, epNum, animeId, anilistId = null) {
+    const titles = [...new Set((_titles || []).filter(Boolean))];
+    if (titles.length === 0) {
+        return Promise.resolve(null);
+    }
+
+    const key = getPrefetchKey(animeId, epNum);
+    if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
+    const buffered = _animePaheBuffer[key] || null;
+    if (buffered?.available) {
+        return Promise.resolve(buffered);
+    }
+    if (buffered?.checkedAt && (Date.now() - buffered.checkedAt) < ANIMEPAHE_RETRY_COOLDOWN_MS) {
+        return Promise.resolve(buffered);
+    }
+
+    const params = new URLSearchParams();
+    params.set('ep', String(epNum));
+    if (anilistId) params.set('anilistId', String(anilistId));
+    titles.forEach((title) => params.append('titles[]', title));
+
+    const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
+        .then((response) => response.ok ? response.json() : null)
+        .then((json) => {
+            const normalized = normalizeAnimePahePrefetchPayload(json);
+            const bufferEntry = buildAnimePaheBufferEntry(normalized);
+            _animePaheBuffer[key] = bufferEntry;
+            return bufferEntry.available ? bufferEntry : normalized;
+        })
+        .catch((error) => {
+            console.error('[PlayerComponent][AnimePahe] library prefetch error:', error);
+            _animePaheBuffer[key] = { available: false, checkedAt: Date.now() };
+            return null;
+        })
+        .finally(() => {
+            delete _animePahePrefetchPromises[key];
+        });
+
+    _animePahePrefetchPromises[key] = promise;
+    return promise;
+}
 
 function prefetchAnimePaheOnDemand(titles, epNum, animeId, anilistId = null, sourceHint = null) {
     const links = Array.isArray(sourceHint?.links)
@@ -439,7 +495,7 @@ function prefetchAnimePaheOnDemand(titles, epNum, animeId, anilistId = null, sou
         return fetchAnimePaheFromSourceApi(epNum, animeId, anilistId, links);
     }
 
-    return prefetchAnimePahe(titles, epNum, animeId, anilistId, sourceHint);
+    return prefetchAnimePaheViaLibrary(titles, epNum, animeId, anilistId);
 }
 
 function getBufferedAnimePahe(animeId, epNum) {
