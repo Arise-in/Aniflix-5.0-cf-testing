@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { redis } from "@/lib/rediscache";
-import { getAnimePaheSources, inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
+import { inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
 
 const SOURCE_CACHE_TTL = 60 * 15; // 15 minutes
 
@@ -71,17 +71,17 @@ function mapDownloadEntry(download) {
   };
 }
 
-function buildAnimePahePayload(link, result) {
+function buildAnimePahePayload(link, data) {
   const sources = dedupeAnimePaheEntries(
     sortByResolution(
-      (result?.allSources || [])
+      (data?.sources || [])
         .map(mapSourceEntry)
         .filter(Boolean),
     ),
   );
   const downloads = dedupeAnimePaheEntries(
     sortByResolution(
-      (result?.downloads || [])
+      (data?.downloads || [])
         .map(mapDownloadEntry)
         .filter(Boolean),
     ),
@@ -103,8 +103,20 @@ function buildAnimePahePayload(link, result) {
   };
 }
 
+async function fetchAnimePaheEpisodePayload(link) {
+  if (!link) return null;
+  try {
+    const response = await fetch(link, { cache: "no-store" });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 function isAuthorizedRequest(req) {
   const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
+  if (!secret) return true;
   const headerSecret = req.headers.get("x-aniflix-secret") || "";
   if (secret && headerSecret && secret === headerSecret) return true;
 
@@ -201,9 +213,9 @@ export async function GET(req) {
 
   for (const item of parsedLinks) {
     try {
-      const result = await getAnimePaheSources(item.animeSession, item.episodeSession);
-      if (!result?.allSources?.length) continue;
-      payload = buildAnimePahePayload(item.link, result);
+      const data = await fetchAnimePaheEpisodePayload(item.link);
+      if (!data?.sources?.length && !data?.downloads?.length) continue;
+      payload = buildAnimePahePayload(item.link, data);
       if (payload.available) break;
     } catch {
       // Try the next direct link.

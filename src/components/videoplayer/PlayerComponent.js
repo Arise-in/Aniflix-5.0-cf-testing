@@ -25,6 +25,7 @@ const PLAYER_TIPS = [
 ];
 
 const MAX_ZORO_RETRIES = 3;
+const ANIMEPAHE_RETRY_COOLDOWN_MS = 15000;
 
 // â”€â”€ Server buffer: holds prefetched embed URLs per server â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Shape: { Filemoon: { available: true, embedUrl: '...' }, Cloudio: { available: false }, ... }
@@ -324,11 +325,12 @@ function getBufferedEmbed(animeId, epNum, serverName) {
  */
 function buildAnimePaheBufferEntry(normalized) {
     if (!normalized?.available || (!normalized.embed && normalized.allSources.length === 0)) {
-        return { available: false };
+        return { available: false, checkedAt: Date.now() };
     }
 
     return {
         available: true,
+        checkedAt: Date.now(),
         link: normalized.link || null,
         embed: normalized.embed || null,
         downloadUrl: normalized.downloadUrl || null,
@@ -345,8 +347,12 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
 
     const key = getPrefetchKey(animeId, epNum);
     if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
-    if (_animePaheBuffer[key]?.available) {
+    const buffered = _animePaheBuffer[key] || null;
+    if (buffered?.available) {
         return Promise.resolve(_animePaheBuffer[key]);
+    }
+    if (buffered?.checkedAt && (Date.now() - buffered.checkedAt) < ANIMEPAHE_RETRY_COOLDOWN_MS) {
+        return Promise.resolve(buffered);
     }
 
     const params = new URLSearchParams();
@@ -364,7 +370,7 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
         })
         .catch((error) => {
             console.error('[PlayerComponent][AnimePahe] source fetch error:', error);
-            _animePaheBuffer[key] = { available: false };
+            _animePaheBuffer[key] = { available: false, checkedAt: Date.now() };
             return null;
         })
         .finally(() => {
