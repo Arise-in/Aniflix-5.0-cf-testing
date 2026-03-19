@@ -12,11 +12,13 @@ import { getAuthSessionEdge } from '@/lib/auth-edge'
 import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
-import { getRandomServer } from '@/utils/serverConfig'
+import { getRandomServer, isZoroEnabled } from '@/utils/serverConfig'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
 
 async function resolveAnilistId(slug) {
-  const baseUrl = getRandomServer().url;
+  if (!isZoroEnabled()) return null;
+  const baseUrl = getRandomServer()?.url;
+  if (!baseUrl) return null;
   const url = `${baseUrl}/api/v2/hianime/anime/${slug}`;
   try {
     const resp = await fetch(url);
@@ -36,6 +38,13 @@ async function getInfo(id) {
       const resolvedId = await resolveAnilistId(id);
       if (resolvedId) {
         finalId = resolvedId;
+      } else {
+        const fallbackId = await resolveAnilistIdFromTitle(String(id).replace(/[-_]+/g, ' '));
+        if (fallbackId) {
+          finalId = fallbackId;
+        } else {
+          return null;
+        }
       }
     }
 

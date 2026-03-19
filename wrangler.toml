@@ -84,11 +84,11 @@ MAX_FETCH_PAGES        = "3"
 # ZORO_URI / NEXT_PUBLIC_SERVER_*_URL are legacy fallbacks (still read if
 # ZORO_KEY_* are absent).
 # ============================================================================
-ZORO_URI               = "https://arise-api-zoro.arise22k.workers.dev"
+# ZORO_URI             = "https://arise-api-zoro.arise22k.workers.dev"
 
-ZORO_KEY_1_URL         = "https://arise-api-zoro.arise22k.workers.dev"
-ZORO_KEY_2_URL         = "https://arise-api-zoro.vercel.app"
-ZORO_KEY_3_URL         = "https://arise-api-cf.ankitexperiment03.workers.dev"
+# ZORO_KEY_1_URL       = "https://arise-api-zoro.arise22k.workers.dev"
+# ZORO_KEY_2_URL       = "https://arise-api-zoro.vercel.app"
+# ZORO_KEY_3_URL       = "https://arise-api-cf.ankitexperiment03.workers.dev"
 # ZORO_KEY_4_URL       = ""
 # ZORO_KEY_5_URL       = ""
 
@@ -173,4 +173,5 @@ SERVER_IGRIS_ENABLED = "true"
 SERVER_TUSK_ENABLED  = "true"
 SERVER_TANK_ENABLED  = "true"
 SERVER_BERU_ENABLED  = "true"
-SERVER_ZORO_ENABLED  = "true"
+SERVER_ZORO_ENABLED  = "false"
+NEXT_PUBLIC_SERVER_ZORO_ENABLED = "false"

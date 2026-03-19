@@ -1,5 +1,5 @@
 import { redis } from '@/lib/rediscache';
-import { getRandomServer } from '@/utils/serverConfig';
+import { getRandomServer, isZoroEnabled } from '@/utils/serverConfig';
 import { GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions';
 import { fetchAnilistJson } from '@/lib/anilistFetch';
 
@@ -72,6 +72,8 @@ async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 7000) {
 
 async function resolveAnilistIdBySlug(slug) {
   if (!slug) return null;
+  if (!isZoroEnabled()) return null;
+
   const cacheKey = `recent:slug2aid:${slug}`;
 
   try {

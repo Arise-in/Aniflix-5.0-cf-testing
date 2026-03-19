@@ -12,6 +12,9 @@ import { normalizeServerName } from "@/utils/watchUrl";
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
 const ZORO_TIMEOUT = 6500;
+const ZORO_SEARCH_TIMEOUT = 3000;
+const ZORO_EPISODES_TIMEOUT = 5000;
+const MAX_ZORO_SEARCH_TITLES = 4;
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -256,7 +259,7 @@ function getZoroBases() {
       process.env.NEXT_PUBLIC_ZORO_URI;
     if (fallback) bases.push(fallback.trim().replace(/\/$/, ""));
   }
-  return bases;
+  return [...new Set(bases)];
 }
 
 async function fetchJsonWithTimeout(url, timeoutMs = ZORO_TIMEOUT) {
@@ -303,16 +306,20 @@ function scoreTitle(query, candidate) {
 }
 
 async function searchZoroSlugOnBase(baseUrl, titles, anilistId) {
-  for (const title of titles) {
-    if (!title) continue;
+  const uniqueTitles = [...new Set((titles || []).map(normalizeTitleText).filter(Boolean))];
+  if (!uniqueTitles.length) return null;
+
+  const lookups = uniqueTitles.map(async (title) => {
     const url = `${baseUrl}/api/v2/hianime/search?q=${encodeURIComponent(title)}&page=1`;
-    const json = await fetchJsonWithTimeout(url);
+    const json = await fetchJsonWithTimeout(url, ZORO_SEARCH_TIMEOUT);
     const list =
       json?.data?.animes ||
       json?.data?.mostPopularAnimes ||
       json?.data?.results ||
       [];
-    if (!Array.isArray(list) || !list.length) continue;
+    if (!Array.isArray(list) || !list.length) {
+      throw new Error("no results");
+    }
 
     let best = null;
     let bestScore = 0;
@@ -339,20 +346,28 @@ async function searchZoroSlugOnBase(baseUrl, titles, anilistId) {
     if (best && bestScore >= 250 && best?.id) {
       return best.id;
     }
+
+    throw new Error("no slug");
+  });
+
+  try {
+    return await Promise.any(lookups);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = []) {
   const bases = getZoroBases();
   if (!bases.length) return [];
 
-  const titles = [animeTitle, ...titleVariants].filter(Boolean).slice(0, 3);
+  const titles = [...new Set([animeTitle, ...titleVariants].map(normalizeTitleText).filter(Boolean))]
+    .slice(0, MAX_ZORO_SEARCH_TITLES);
   const lookups = bases.map(async (base) => {
     const slug = await searchZoroSlugOnBase(base, titles, anilistId);
     if (!slug) throw new Error("no slug");
     const episodesUrl = `${base}/api/v2/hianime/anime/${slug}/episodes`;
-    const json = await fetchJsonWithTimeout(episodesUrl);
+    const json = await fetchJsonWithTimeout(episodesUrl, ZORO_EPISODES_TIMEOUT);
     const episodes = json?.data?.episodes;
     if (!Array.isArray(episodes) || !episodes.length) {
       throw new Error("no episodes");

@@ -19,6 +19,10 @@ function isServerEnabled(envName, fallback = true) {
   return envBool(raw, fallback);
 }
 
+export function isZoroEnabled() {
+  return isServerEnabled('SERVER_ZORO_ENABLED', true);
+}
+
 // ---------------------------------------------------------------------------
 // Aniflix server configuration
 // Each entry maps a UI name to env-driven API/embed config
@@ -34,7 +38,7 @@ export const ANIFLIX_SERVER_CONFIGS = {
     priority: 1, // lowest number = highest priority in Hindi fallback
     mode: 'iframe',
   },
-  Cloudio: {
+  RpmShare: {
     name: 'RpmShare',
     apiUrlTemplate: process.env.ANIFLIX_RPMSHARE_AURL ||
       'https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}',
@@ -107,6 +111,7 @@ let _cachedZoroKeys = null;
  * Returns the array of configured Zoro API base URLs (1-5).
  */
 export function getZoroKeys() {
+  if (!isZoroEnabled()) return [];
   if (_cachedZoroKeys) return _cachedZoroKeys;
 
   const keys = [];
@@ -135,6 +140,7 @@ export function getZoroKeys() {
  * This is used instead of load-balancing — truly random per call.
  */
 export function getRandomZoroKey() {
+  if (!isZoroEnabled()) return null;
   const keys = getZoroKeys();
   if (keys.length === 0) {
     return (
@@ -319,7 +325,9 @@ export function getAnimePaheServer() {
  * Now always returns a random Zoro key.
  */
 export const getRandomServer = () => {
-  return { name: 'Zoro', url: getRandomZoroKey() };
+  const url = getRandomZoroKey();
+  if (!url) return null;
+  return { name: 'Zoro', url };
 };
 
 /**

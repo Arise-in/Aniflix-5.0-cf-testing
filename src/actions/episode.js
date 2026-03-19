@@ -1,7 +1,7 @@
 "use server";
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
-import { getLoadBalancedServer, recordServerRequest, getServers } from "@/utils/serverConfig";
+import { getLoadBalancedServer, isZoroEnabled, recordServerRequest, getServers } from "@/utils/serverConfig";
 import { findAniflixMatchByAnilistId, findAniflixMatchByName, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 
@@ -56,6 +56,8 @@ export async function fetchAnizipData(anilistId) {
  * Searches for Zoro slug using anime title and additional parameters for better matching
  */
 export async function searchZoroSlug(title, extraParams = {}, apiServerUrl) {
+  if (!isZoroEnabled()) return null;
+
   let selectedServer;
   let baseUrl;
   
@@ -188,6 +190,8 @@ export async function searchZoroSlug(title, extraParams = {}, apiServerUrl) {
  * Fetches episode list from Zoro API
  */
 export async function fetchEpisodes(id, title = "", extraParams = {}, apiServerUrl) {
+  if (!isZoroEnabled()) return [];
+
   let finalId = id;
   let selectedServer;
   let baseUrl;
@@ -336,19 +340,22 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
       } catch {}
     }
 
-    let selectedServer;
-    let baseUrl;
-    
-    if (apiServerUrl) {
-      baseUrl = apiServerUrl;
-      const servers = getServers();
-      selectedServer = servers.find(s => s.url === apiServerUrl) || { name: 'custom', url: apiServerUrl };
-    } else {
-      selectedServer = getLoadBalancedServer();
-      baseUrl = selectedServer.url;
+    const canUseZoro = isZoroEnabled();
+    let selectedServer = null;
+    let baseUrl = null;
+
+    if (canUseZoro) {
+      if (apiServerUrl) {
+        baseUrl = apiServerUrl;
+        const servers = getServers();
+        selectedServer = servers.find(s => s.url === apiServerUrl) || { name: 'custom', url: apiServerUrl };
+      } else {
+        selectedServer = getLoadBalancedServer();
+        baseUrl = selectedServer?.url || null;
+      }
+
+      if (!baseUrl) throw new Error("No API server URL available");
     }
-    
-    if (!baseUrl) throw new Error("No API server URL available");
 
       let finalId = id;
       let aniflixMatch = null;
@@ -369,7 +376,7 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
           // Non-critical — fall back to AniList title
         }
       }
-      if (!isNaN(id) && searchTitle) {
+      if (canUseZoro && !isNaN(id) && searchTitle) {
         const slug = await searchZoroSlug(searchTitle, extraParams, baseUrl);
         if (slug) finalId = slug;
       }
@@ -382,7 +389,7 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
       }
 
     const [zoroEpisodes, anizipData] = await Promise.all([
-      fetchEpisodes(finalId, "", extraParams, baseUrl),
+      canUseZoro && baseUrl ? fetchEpisodes(finalId, "", extraParams, baseUrl) : Promise.resolve([]),
       fetchAnizipData(id)
     ]);
 

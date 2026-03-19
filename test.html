@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aniflix Player</title>
+    <script src="https://ssl.p.jwpcdn.com/player/v/8.33.2/jwplayer.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap');
+
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow: hidden;
+            background: #050505;
+            font-family: "Montserrat", sans-serif;
+            font-weight: 500
+        }
+
+        #player {
+            width: 100%;
+            height: 100%
+        }
+
+        /* ========== CUSTOM SETTINGS PANEL ========== */
+        .sp {
+            position: absolute;
+            bottom: 62px;
+            right: 10px;
+            width: 310px;
+            max-height: calc(100% - 80px);
+            background: rgba(16, 16, 16, .96);
+            backdrop-filter: blur(32px) saturate(1.1);
+            -webkit-backdrop-filter: blur(32px) saturate(1.1);
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, .07);
+            box-shadow: 0 14px 50px rgba(0, 0, 0, .75);
+            z-index: 100;
+            color: #fff;
+            overflow: hidden;
+            overflow-y: auto;
+            scrollbar-width: none
+        }
+
+        .sp::-webkit-scrollbar {
+            width: 0
+        }
+
+        .sp.hide {
+            display: none
+        }
+
+        .sp-back {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 18px;
+            cursor: pointer;
+            font-size: 14.5px;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, .06);
+            transition: background .12s
+        }
+
+        .sp-back:hover {
+            background: rgba(255, 255, 255, .04)
+        }
+
+        .sp-back img {
+            width: 15px;
+            height: 15px;
+            filter: brightness(0) invert(1);
+            opacity: .65
+        }
+
+        .sp-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 20px;
+            cursor: pointer;
+            transition: background .12s;
+            user-select: none
+        }
+
+        .sp-row:hover {
+            background: rgba(255, 255, 255, .055)
+        }
+
+        .sp-row:active {
+            background: rgba(255, 255, 255, .1)
+        }
+
+        .sp-row.on {
+            background: rgba(255, 255, 255, .07)
+        }
+
+        .sp-row.on .sp-val {
+            opacity: 1;
+            font-weight: 600
+        }
+
+        .sp-ico {
+            width: 21px;
+            height: 21px;
+            filter: brightness(0) invert(1);
+            opacity: .82;
+            flex-shrink: 0
+        }
+
+        .sp-lbl {
+            flex: 1;
+            font-size: 14.5px;
+            font-weight: 500;
+            white-space: nowrap
+        }
+
+        .sp-val {
+            font-size: 13px;
+            opacity: .42;
+            font-weight: 400;
+            white-space: nowrap
+        }
+
+        .sp-chv {
+            width: 13px;
+            height: 13px;
+            filter: brightness(0) invert(1);
+            opacity: .3;
+            flex-shrink: 0;
+            margin-left: 2px
+        }
+
+        .sp-ck {
+            font-size: 13px;
+            opacity: .85;
+            margin-left: 6px;
+            flex-shrink: 0
+        }
+
+        .sp-tog {
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, .13);
+            border-radius: 12px;
+            position: relative;
+            cursor: pointer;
+            transition: background .28s cubic-bezier(.4, 0, .2, 1);
+            flex-shrink: 0
+        }
+
+        .sp-tog.on {
+            background: rgba(255, 255, 255, .48)
+        }
+
+        .sp-tog::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: #fff;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform .28s cubic-bezier(.4, 0, .2, 1);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, .32)
+        }
+
+        .sp-tog.on::after {
+            transform: translateX(20px)
+        }
+
+        .sp-div {
+            height: 1px;
+            background: rgba(255, 255, 255, .055);
+            margin: 3px 0
+        }
+
+        .sp-boost {
+            padding: 8px 20px 20px
+        }
+
+        .sp-boost-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px
+        }
+
+        .sp-boost-top span {
+            font-size: 14.5px;
+            font-weight: 500
+        }
+
+        .sp-boost-top .bv {
+            font-size: 13px;
+            opacity: .42;
+            font-weight: 400
+        }
+
+        .sp-boost input[type=range] {
+            width: 100%;
+            height: 4px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, .18);
+            border-radius: 2px;
+            outline: none;
+            margin: 0
+        }
+
+        .sp-boost input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, .35)
+        }
+
+        .sp-boost input[type=range]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            border: none
+        }
+
+        /* ========== HIDE JW SETTINGS ========== */
+        .jw-settings-menu {
+            display: none !important
+        }
+
+        /* ========== JW UI ========== */
+        .jw-slider-container .jw-timesegment-background {
+            background-color: #c4dfdf54 !important;
+            border-radius: 3px
+        }
+
+        .jw-slider-container .jw-timesegment-buffered {
+            background-color: #c5dfe12e !important;
+            border-radius: 3px
+        }
+
+        .jw-slider-container .jw-timesegment-progress {
+            background-color: #FFF !important;
+            border-radius: 3px
+        }
+
+        .jw-knob {
+            height: 10px;
+            width: 10px;
+            background-color: #fff;
+            box-shadow: 0 0 0 4px rgba(255, 255, 255, .4)
+        }
+
+        .jw-text-elapsed,
+        .jw-text-duration {
+            font-size: 14px
+        }
+
+        .jw-slider-horizontal .jw-slider-container {
+            height: 10px
+        }
+
+        .jw-text-track-display {
+            top: 80% !important;
+            bottom: 0 !important
+        }
+
+        .jwplayer .jw-controls .jw-controlbar {
+            background: linear-gradient(0deg, rgba(0, 0, 0, .78) 0%, rgba(0, 0, 0, .32) 55%, transparent 100%) !important;
+            padding-bottom: 4px
+        }
+
+        .jwplayer .jw-controls .jw-display {
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, .22) 0%, transparent 70%) !important
+        }
+
+        .jw-controlbar .jw-tooltip,
+        .jw-time-tip {
+            background-color: transparent !important
+        }
+
+        .jw-controlbar .jw-tooltip .jw-text,
+        .jw-time-tip .jw-text {
+            background: rgba(10, 10, 10, .88);
+            backdrop-filter: blur(12px);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 11px;
+            padding: 4px 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, .3)
+        }
+
+        .jw-controlbar .jw-tooltip::after,
+        .jw-time-tip::after {
+            display: none
+        }
+
+        .jwplayer .jw-icon-settings {
+            transition: transform .26s ease-in-out;
+            transform-origin: center
+        }
+
+        .jwplayer .jw-icon-settings.open {
+            transform: rotate(90deg)
+        }
+
+        .jwplayer .jw-icon-settings:hover {
+            transform: scale(1.1)
+        }
+
+        .jw-svg-icon-cc-on path,
+        .jw-svg-icon-cc-off path,
+        .jw-svg-icon-settings path,
+        .jw-svg-icon-volume-0 path,
+        .jw-svg-icon-volume-50 path,
+        .jw-svg-icon-volume-100 path,
+        .jw-svg-icon-playback-rate path,
+        .jw-svg-icon-fullscreen-on path,
+        .jw-svg-icon-fullscreen-off path,
+        .jw-svg-icon-pause path,
+        .jw-svg-icon-play path,
+        .jw-svg-icon-pip-on path,
+        .jw-svg-icon-pip-off path,
+        .jw-icon-rewind path {
+            display: none
+        }
+
+        .jw-svg-icon-cc-on,
+        .jw-svg-icon-cc-off,
+        .jw-svg-icon-settings,
+        .jw-svg-icon-volume-0,
+        .jw-svg-icon-volume-50,
+        .jw-svg-icon-volume-100,
+        .jw-svg-icon-playback-rate,
+        .jw-svg-icon-fullscreen-on,
+        .jw-svg-icon-fullscreen-off,
+        .jw-svg-icon-pause,
+        .jw-svg-icon-play,
+        .jw-svg-icon-pip-on,
+        .jw-svg-icon-pip-off,
+        .jw-icon-rewind {
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: brightness(0) invert(1)
+        }
+
+        .jw-svg-icon-cc-on,
+        .jw-svg-icon-cc-off {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/subtitles.svg");
+            opacity: .9
+        }
+
+        .jw-svg-icon-settings {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/settings.svg")
+        }
+
+        .jw-svg-icon-volume-0 {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/volume-x.svg")
+        }
+
+        .jw-svg-icon-volume-50 {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/volume-1.svg")
+        }
+
+        .jw-svg-icon-volume-100 {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/volume-2.svg")
+        }
+
+        .jw-svg-icon-fullscreen-on {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/maximize.svg")
+        }
+
+        .jw-svg-icon-fullscreen-off {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/minimize.svg")
+        }
+
+        .jw-svg-icon-pause {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/pause.svg")
+        }
+
+        .jw-state-idle .jw-svg-icon-play,
+        .jw-state-paused .jw-svg-icon-play {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/play.svg")
+        }
+
+        .jw-svg-icon-pip-on,
+        .jw-svg-icon-pip-off {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 10h6V4'/%3E%3Cpath d='m2 4 6 6'/%3E%3Cpath d='M21 10V7a2 2 0 0 0-2-2h-7'/%3E%3Cpath d='M3 14v2a2 2 0 0 0 2 2h3'/%3E%3Crect x='12' y='14' width='10' height='7' rx='1'/%3E%3C/svg%3E")
+        }
+
+        .jw-icon-rewind {
+            background-image: url("https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/undo-2.svg") !important;
+            width: 28px !important;
+            height: 28px !important;
+            background-size: contain;
+            background-repeat: no-repeat
+        }
+
+        .jw-controlbar .jw-button-container .jw-icon {
+            opacity: .8;
+            transition: all .1s
+        }
+
+        .jw-controlbar .jw-button-container .jw-icon:hover {
+            opacity: 1
+        }
+
+        .jw-controlbar .jw-button-container .jw-icon:active {
+            opacity: .7
+        }
+    </style>
+</head>
+
+<body>
+    <div id="player"></div>
+    <script>
+        /* ==================== MOCK DATA ==================== */
+        const DATA = {
+            eng: [
+                { resolution: "1080", isDub: true, language: "eng", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/e482e991c047690a884fcf4f21b28752a85caa364c7972a75f933f19be7cdacd?file=Aniflix_Jujutsu_Kaisen_Eng_Dub_-_01_BD.mp4" },
+                { resolution: "720", isDub: true, language: "eng", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/4db873cff0bfb1f0dabccbd7334664817f2766e2f08bacb5e5dd670a7dd4db8a?file=Aniflix_Jujutsu_Kaisen_Eng_Dub_-_01_BD.mp4" },
+                { resolution: "360", isDub: true, language: "eng", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/110ecb4d24895dd5242110fcf15ebb97b9925c63d697e628640efb151d73ce7b?file=Aniflix_Jujutsu_Kaisen_Eng_Dub_-_01_BD.mp4" }
+            ],
+            jap: [
+                { resolution: "1080", isDub: false, language: "jap", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/0d80dc9d372d88d4acd2de04f45af0b0598c9f303c7230cf34cb11e544ef2329?file=Aniflix_Jujutsu_Kaisen_-_01_BD.mp4" },
+                { resolution: "720", isDub: false, language: "jap", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/90cf14b57418e07c799941fb57e20a8cf2e78c1cf3b85f21c58118e4f15ff81c?file=Aniflix_Jujutsu_Kaisen_-_01_BD.mp4" },
+                { resolution: "360", isDub: false, language: "jap", fanSub: "Vodes", mp4: "https://vault-14.kwik.cx/mp4/14/02/bdc98a2744f87894f503fcce8bc0a3c8c8747d0135d264190eb30325a87d2bde?file=Aniflix_Jujutsu_Kaisen_-_01_BD.mp4" }
+            ]
+        };
+
+        /* ==================== STATE ==================== */
+        const S = {
+            view: 'main', isDub: false, quality: 'auto', speed: 1, sub: 'off',
+            aspect: 'fit', autoPlay: true, autoNext: false, autoSkip: false,
+            ambient: false, pip: false, boost: 100, open: false
+        };
+
+        /* ==================== HELPERS ==================== */
+        const I = n => `https://cdn.jsdelivr.net/npm/lucide-static@0.469.0/icons/${n}.svg`;
+        const sources = () => S.isDub ? DATA.eng : DATA.jap;
+        const url = () => { const s = sources(); return S.quality === 'auto' ? s[0].mp4 : (s.find(x => x.resolution === S.quality) || s[0]).mp4; };
+        const qTxt = () => { const t = sources()[0]?.resolution || '1080'; return S.quality === 'auto' ? `Auto(${t}p)` : S.quality + 'p'; };
+        const sTxt = () => S.speed === 1 ? '1x' : S.speed + 'x';
+        const subTxt = () => ({ off: 'Off', eng: 'English', jap: 'Japanese' })[S.sub] || 'Off';
+        const aTxt = () => ({ fit: 'Fit', fill: 'Fill', stretch: 'Stretch' })[S.aspect] || 'Fit';
+
+        /* ==================== RELOAD SOURCE ==================== */
+        function reload() {
+            const pos = pw.getPosition(), playing = pw.getState() === 'playing';
+            pw.load([{ file: url(), type: 'video/mp4' }]);
+            pw.once('firstFrame', () => { pw.seek(pos); if (!playing) pw.pause(); });
+        }
+
+        /* ==================== ASPECT ==================== */
+        function setAspect() {
+            const v = document.querySelector('.jwplayer video');
+            if (v) v.style.objectFit = ({ fit: 'contain', fill: 'cover', stretch: 'fill' })[S.aspect] || 'contain';
+        }
+
+        /* ==================== AUDIO BOOST ==================== */
+        let actx, gn, binit = false;
+        function initBoost() {
+            if (binit) return; const v = document.querySelector('.jwplayer video'); if (!v) return;
+            try { actx = new (window.AudioContext || window.webkitAudioContext)(); const src = actx.createMediaElementSource(v); gn = actx.createGain(); src.connect(gn); gn.connect(actx.destination); binit = true; } catch (e) { }
+        }
+        function setBoost() { if (!binit) initBoost(); if (gn) gn.gain.value = S.boost / 100; }
+
+        /* ==================== PIP ==================== */
+        function togglePip() {
+            const v = document.querySelector('.jwplayer video'); if (!v) return;
+            if (document.pictureInPictureElement) { document.exitPictureInPicture(); S.pip = false; }
+            else { v.requestPictureInPicture().then(() => { S.pip = true }).catch(() => { }); }
+        }
+        document.addEventListener('leavepictureinpicture', () => { S.pip = false });
+
+        /* ==================== SUBTITLES ==================== */
+        function applySub() {
+            const t = pw.getCaptionsList(); if (S.sub === 'off') { pw.setCurrentCaptions(0); return; }
+            const lbl = S.sub === 'eng' ? 'English' : 'Japanese';
+            const i = t.findIndex(x => x.label === lbl); if (i >= 0) pw.setCurrentCaptions(i);
+        }
+
+        /* ==================== RENDER ==================== */
+        const ic = n => `<img class="sp-ico" src="${I(n)}"/>`;
+        const tg = v => `<div class="sp-tog${v ? ' on' : ''}"></div>`;
+        const ch = () => `<img class="sp-chv" src="${I('chevron-right')}"/>`;
+
+        function draw() {
+            const el = document.getElementById('sp'); let h = '';
+            switch (S.view) {
+
+                case 'main':
+                    h += `<div class="sp-row" data-a="dub">${ic('mic')}<span class="sp-lbl">Dub</span>${tg(S.isDub)}</div>`;
+                    h += `<div class="sp-row" data-a="v-speed">${ic('rotate-cw')}<span class="sp-lbl">Playback speed</span><span class="sp-val">${sTxt()}</span>${ch()}</div>`;
+                    h += `<div class="sp-row" data-a="v-sub">${ic('subtitles')}<span class="sp-lbl">Subtitles/CC</span><span class="sp-val">${subTxt()}</span>${ch()}</div>`;
+                    h += `<div class="sp-row" data-a="v-qual">${ic('monitor')}<span class="sp-lbl">Quality</span><span class="sp-val">${qTxt()}</span>${ch()}</div>`;
+                    h += `<div class="sp-div"></div>`;
+                    h += `<div class="sp-row" data-a="more">${ic('sliders-horizontal')}<span class="sp-lbl">More</span>${ch()}</div>`;
+                    break;
+
+                case 'speed':
+                    h += `<div class="sp-back" data-a="back"><img src="${I('chevron-left')}"/> Playback speed</div>`;
+                    [0.25, .5, .75, 1, 1.25, 1.5, 2].forEach(v => {
+                        const on = S.speed === v;
+                        h += `<div class="sp-row${on ? ' on' : ''}" data-a="speed" data-v="${v}"><span class="sp-lbl">${v === 1 ? 'Normal' : v + 'x'}</span>${on ? '<span class="sp-ck">✓</span>' : ''}</div>`;
+                    });
+                    break;
+
+                case 'qual':
+                    h += `<div class="sp-back" data-a="back"><img src="${I('chevron-left')}"/> Quality</div>`;
+                    const ss = sources(), ao = S.quality === 'auto';
+                    h += `<div class="sp-row${ao ? ' on' : ''}" data-a="qual" data-v="auto"><span class="sp-lbl">Auto (${ss[0]?.resolution}p)</span>${ao ? '<span class="sp-ck">✓</span>' : ''}</div>`;
+                    ss.forEach(s => {
+                        const on = S.quality === s.resolution;
+                        h += `<div class="sp-row${on ? ' on' : ''}" data-a="qual" data-v="${s.resolution}"><span class="sp-lbl">${s.resolution}p</span><span class="sp-val" style="opacity:.28">${s.fanSub}</span>${on ? '<span class="sp-ck">✓</span>' : ''}</div>`;
+                    });
+                    break;
+
+                case 'sub':
+                    h += `<div class="sp-back" data-a="back"><img src="${I('chevron-left')}"/> Subtitles / CC</div>`;
+                    ['off', 'eng', 'jap'].forEach(v => {
+                        const lbl = { off: 'Off', eng: 'English', jap: 'Japanese' }[v], on = S.sub === v;
+                        h += `<div class="sp-row${on ? ' on' : ''}" data-a="sub" data-v="${v}"><span class="sp-lbl">${lbl}</span>${on ? '<span class="sp-ck">✓</span>' : ''}</div>`;
+                    });
+                    break;
+
+                case 'aspect':
+                    h += `<div class="sp-back" data-a="back-more"><img src="${I('chevron-left')}"/> Aspect Ratio</div>`;
+                    ['fit', 'fill', 'stretch'].forEach(v => {
+                        const lbl = { fit: 'Fit (Default)', fill: 'Fill (Crop)', stretch: 'Stretch' }[v], on = S.aspect === v;
+                        h += `<div class="sp-row${on ? ' on' : ''}" data-a="aspect" data-v="${v}"><span class="sp-lbl">${lbl}</span>${on ? '<span class="sp-ck">✓</span>' : ''}</div>`;
+                    });
+                    break;
+
+                case 'more':
+                    h += `<div class="sp-back" data-a="back"><img src="${I('chevron-left')}"/> More</div>`;
+                    h += `<div class="sp-row" data-a="t-ap">${ic('play')}<span class="sp-lbl">Auto Play</span>${tg(S.autoPlay)}</div>`;
+                    h += `<div class="sp-row" data-a="t-an">${ic('chevrons-right')}<span class="sp-lbl">Auto Next</span>${tg(S.autoNext)}</div>`;
+                    h += `<div class="sp-row" data-a="t-as">${ic('redo')}<span class="sp-lbl">Auto Skip</span>${tg(S.autoSkip)}</div>`;
+                    h += `<div class="sp-row" data-a="t-am">${ic('sparkles')}<span class="sp-lbl">Ambient mode</span>${tg(S.ambient)}</div>`;
+                    h += `<div class="sp-row" data-a="t-pip">${ic('picture-in-picture-2')}<span class="sp-lbl">Miniplayer</span>${tg(S.pip)}</div>`;
+                    h += `<div class="sp-div"></div>`;
+                    h += `<div class="sp-row" data-a="v-aspect">${ic('scan')}<span class="sp-lbl">Aspect Ratio</span><span class="sp-val">${aTxt()}</span>${ch()}</div>`;
+                    h += `<div class="sp-row" data-a="dl">${ic('download')}<span class="sp-lbl">Download</span><span class="sp-val">${S.quality === 'auto' ? sources()[0]?.resolution + 'p' : S.quality + 'p'}</span></div>`;
+                    h += `<div class="sp-div"></div>`;
+                    h += `<div class="sp-boost"><div class="sp-boost-top"><span>Audio Boost</span><span class="bv">${S.boost}%</span></div>`;
+                    h += `<input type="range" min="50" max="500" step="1" value="${S.boost}" id="bsl"/></div>`;
+                    break;
+            }
+
+            el.innerHTML = h;
+            const sl = document.getElementById('bsl');
+            if (sl) sl.addEventListener('input', e => {
+                S.boost = parseInt(e.target.value); setBoost();
+                const bv = el.querySelector('.bv'); if (bv) bv.textContent = S.boost + '%';
+            });
+        }
+
+        /* ==================== ACTIONS ==================== */
+        function act(a, v) {
+            switch (a) {
+                case 'dub': S.isDub = !S.isDub; reload(); draw(); break;
+                case 'v-speed': S.view = 'speed'; draw(); break;
+                case 'v-sub': S.view = 'sub'; draw(); break;
+                case 'v-qual': S.view = 'qual'; draw(); break;
+                case 'v-aspect': S.view = 'aspect'; draw(); break;
+                case 'more': S.view = 'more'; draw(); break;
+                case 'back': S.view = 'main'; draw(); break;
+                case 'back-more': S.view = 'more'; draw(); break;
+                case 'speed': S.speed = parseFloat(v); pw.setPlaybackRate(S.speed); S.view = 'main'; draw(); break;
+                case 'qual': S.quality = v; reload(); S.view = 'main'; draw(); break;
+                case 'sub': S.sub = v; applySub(); S.view = 'main'; draw(); break;
+                case 'aspect': S.aspect = v; setAspect(); S.view = 'more'; draw(); break;
+                case 'dl': window.open(url(), '_blank'); break;
+                case 't-ap': S.autoPlay = !S.autoPlay; draw(); break;
+                case 't-an': S.autoNext = !S.autoNext; draw(); break;
+                case 't-as': S.autoSkip = !S.autoSkip; draw(); break;
+                case 't-am': S.ambient = !S.ambient; draw(); break;
+                case 't-pip': togglePip(); draw(); break;
+            }
+        }
+
+        /* ==================== PANEL OPEN/CLOSE ==================== */
+        function openSP() { S.open = true; S.view = 'main'; draw(); document.getElementById('sp').classList.remove('hide'); document.querySelector('.jw-icon-settings')?.classList.add('open'); }
+        function closeSP() { if (!S.open) return; S.open = false; document.getElementById('sp').classList.add('hide'); document.querySelector('.jw-icon-settings')?.classList.remove('open'); }
+        function toggleSP() { S.open ? closeSP() : openSP(); }
+
+        /* ==================== JWPLAYER ==================== */
+        jwplayer.key = "cLGMn8T20tGvW+0eXPhq4NNmLB57TrscPjd1IyJF84o=";
+
+        const pw = jwplayer("player").setup({
+            sources: [{ file: DATA.jap[0].mp4, type: "video/mp4" }],
+            title: "Jujutsu Kaisen - Episode 01",
+            image: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx113415-bbBWj4pEFseh.jpg",
+            width: "100%", height: "100%", stretching: "fit",
+            autostart: true, sharing: false,
+            skin: { name: "netflix" },
+            playbackRateControls: false,
+            tracks: [
+                { file: "data:text/vtt;charset=utf-8,WEBVTT%0A%0A00%3A00%3A01.000%20--%3E%2000%3A00%3A04.000%0AEnglish%20subtitles%20will%20appear%20here%0A%0A00%3A00%3A05.000%20--%3E%2000%3A00%3A08.000%0AConnect%20real%20VTT%20files%20for%20full%20subs", label: "English", kind: "captions", "default": false },
+                { file: "data:text/vtt;charset=utf-8,WEBVTT%0A%0A00%3A00%3A01.000%20--%3E%2000%3A00%3A04.000%0A%E6%97%A5%E6%9C%AC%E8%AA%9E%E5%AD%97%E5%B9%95%E3%81%AF%E3%81%93%E3%81%93%E3%81%AB%E8%A1%A8%E7%A4%BA%E3%81%95%E3%82%8C%E3%81%BE%E3%81%99%0A%0A00%3A00%3A05.000%20--%3E%2000%3A00%3A08.000%0A%E5%AE%9F%E9%9A%9B%E3%81%AEVTT%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%E3%82%92%E6%8E%A5%E7%B6%9A", label: "Japanese", kind: "captions", "default": false }
+            ]
+        });
+
+        /* Create panel */
+        const spEl = document.createElement('div'); spEl.id = 'sp'; spEl.className = 'sp hide'; document.body.appendChild(spEl);
+        spEl.addEventListener('click', e => { const r = e.target.closest('[data-a]'); if (r) act(r.dataset.a, r.dataset.v); });
+        document.addEventListener('click', e => { if (!S.open) return; if (!spEl.contains(e.target) && !e.target.closest('.jw-icon-settings')) closeSP(); });
+
+        pw.on("ready", function () {
+            const c = document.querySelector('.jwplayer');
+            c.appendChild(spEl);
+
+            /* Forward +10s display */
+            const rc = c.querySelector('.jw-display-icon-rewind');
+            if (rc) {
+                const fc = rc.cloneNode(true), fb = fc.querySelector('.jw-icon-rewind');
+                fb.style.transform = 'scaleX(-1)'; fb.ariaLabel = 'Forward 10s';
+                const nc = c.querySelector('.jw-display-icon-next');
+                if (nc?.parentNode) { nc.parentNode.insertBefore(fc, nc); nc.style.display = 'none'; }
+                fb.onclick = () => pw.seek(pw.getPosition() + 10);
+            }
+
+            /* Forward +10s controlbar */
+            const cr = c.querySelector('.jw-controlbar .jw-icon-rewind');
+            if (cr) {
+                const cf = cr.cloneNode(true); cf.style.transform = 'scaleX(-1)'; cf.ariaLabel = 'Forward 10s'; cf.style.marginLeft = '20px';
+                cr.parentNode.insertBefore(cf, cr.nextElementSibling);
+                cf.onclick = () => pw.seek(pw.getPosition() + 10);
+            }
+
+            /* Hijack settings button */
+            const sb = c.querySelector('.jw-icon-settings');
+            if (sb) sb.addEventListener('click', e => { e.stopImmediatePropagation(); toggleSP(); }, true);
+
+            /* Cast button (dummy) */
+            pw.addButton(I('cast'), 'Cast', () => { console.log('Cast clicked — add your casting logic') }, 'cast-btn');
+            const castEl = c.querySelector('.jw-icon-cast-btn');
+            if (castEl) { castEl.style.filter = 'brightness(0) invert(1)'; castEl.style.opacity = '.8'; }
+
+            /* Close panel when controls hide */
+            pw.on('controls', e => { if (!e.controls) closeSP(); });
+        });
+
+        pw.on('complete', () => { if (S.autoPlay) { pw.seek(0); pw.play(); } });
+        pw.on('error', e => console.error('Player Error:', e));
+    </script>
+</body>
+
+</html>

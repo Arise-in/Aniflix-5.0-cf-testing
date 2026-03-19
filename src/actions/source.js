@@ -1,6 +1,6 @@
 "use server";
 
-import { getRandomZoroKey, getZoroKeys, getAniflixServers, resolveAniflixServerConfig } from "@/utils/serverConfig";
+import { getRandomZoroKey, getZoroKeys, getAniflixServers, isZoroEnabled, resolveAniflixServerConfig } from "@/utils/serverConfig";
 import { getAniflixEpisodeEmbed } from "@/utils/aniflixFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 
@@ -99,6 +99,8 @@ export async function getZoroSources(
   specificKey = null,
   excludeKeys = [],
 ) {
+  if (!isZoroEnabled()) return null;
+
   // Cache hit
   const cached = getCachedSource(episodeId, category, preferredQuality, excludeKeys);
   if (cached) {
@@ -107,6 +109,7 @@ export async function getZoroSources(
   }
 
   const allKeys = getZoroKeys();
+  if (!allKeys.length) return null;
   const filteredKeys = excludeKeys?.length
     ? allKeys.filter((key) => !excludeKeys.includes(key))
     : allKeys;

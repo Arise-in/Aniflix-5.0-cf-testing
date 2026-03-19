@@ -189,7 +189,7 @@ export function PlayerComponentWithCache({
     setCurrentProvider(parsed.provider || propProvider);
     setCurrentSubdub(parsed.type || propSubdub);
     setCurrentEpId(parsed.episodeId || propEpId);
-  }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
+  }, [currentRoute, id, propEpId, propEpNum, propProvider, propSubdub, clientRouter]);
 
   /**
    * Handle episode change with partial rendering

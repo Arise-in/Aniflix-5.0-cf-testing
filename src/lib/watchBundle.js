@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redis } from "@/lib/rediscache";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
-import { getRandomServer } from "@/utils/serverConfig";
+import { getRandomServer, isZoroEnabled } from "@/utils/serverConfig";
 import {
   findAniflixMatchByTitles,
   findAniflixMatchByAnilistId,
@@ -155,7 +155,9 @@ export async function getAniflixInfo(aid) {
 export async function resolveAnilistId(rawId) {
   if (!rawId) return null;
   if (!isNaN(rawId)) return String(rawId);
-  const baseUrl = getRandomServer().url;
+  if (!isZoroEnabled()) return null;
+  const baseUrl = getRandomServer()?.url;
+  if (!baseUrl) return null;
   const url = `${baseUrl}/api/v2/hianime/anime/${rawId}`;
   try {
     const resp = await fetch(url);

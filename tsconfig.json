@@ -34,7 +34,6 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     "src/app/error.js",
-    "src/lib/stringSimilarity.js",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [

@@ -1,7 +1,7 @@
 "use server"
 import { fetchPaheAiringPage } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
-import { getRandomServer, getServers } from "@/utils/serverConfig";
+import { getRandomServer, getServers, isZoroEnabled } from "@/utils/serverConfig";
 
 async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
     const controller = new AbortController();
@@ -30,6 +30,8 @@ async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 6500) {
 }
 
 export async function getHomeData() {
+    if (!isZoroEnabled()) return null;
+
     const servers = getServers();
     const shuffledServers = [...servers].sort(() => Math.random() - 0.5);
     
@@ -53,6 +55,7 @@ export async function getHomeData() {
     
     // Fallback to default if all configured servers fail
     const defaultServer = getRandomServer();
+    if (!defaultServer?.url) return null;
     try {
         const res = await fetchWithTimeout(`${defaultServer.url}/api/v2/hianime/home`, {}, 7000);
         const jsonResponse = await res.json();
@@ -187,6 +190,8 @@ export async function getRecentEpisodesByPage(page = 1) {
         if (mapped.length > 0) return mapped;
     }
 
+    if (!isZoroEnabled()) return [];
+
     // Use a prioritized list of bases for Cloudflare stability
     const zoroBases = Array.from(new Set([
         normalizeBase(process.env.API_ZORO),
@@ -245,6 +250,8 @@ export async function getRecentEpisodesByPage(page = 1) {
 }
 
 export async function getSchedule(date) {
+    if (!isZoroEnabled()) return null;
+
     const servers = getServers();
     // Prioritize only the top 2 servers for schedule to reduce subrequests on Cloudflare
     const prioritizedServers = servers.slice(0, 2);

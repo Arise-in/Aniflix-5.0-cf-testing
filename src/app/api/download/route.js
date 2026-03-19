@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRandomServer } from "@/utils/serverConfig";
+import { getRandomServer, isZoroEnabled } from "@/utils/serverConfig";
 
 export const runtime = 'edge';
 
@@ -15,8 +15,15 @@ export async function GET(request) {
         return NextResponse.json({ success: false, message: "Episode ID is required" }, { status: 400 });
     }
 
+    if (!isZoroEnabled()) {
+        return NextResponse.json({ success: false, message: "Zoro is currently disabled" }, { status: 503 });
+    }
+
     try {
-        const baseUrl = getRandomServer().url;
+        const baseUrl = getRandomServer()?.url;
+        if (!baseUrl) {
+            return NextResponse.json({ success: false, message: "Zoro is currently disabled" }, { status: 503 });
+        }
         const url = `${baseUrl}/api/v2/hianime/episode/sources?animeEpisodeId=${encodeURIComponent(episodeId)}&server=${server}&category=${category}`;
         
         const resp = await fetch(url, { 
