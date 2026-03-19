@@ -20,6 +20,32 @@ import {
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from './firebase';
 
+const VIEW_STATS_POLL_MS = 30 * 1000;
+
+async function fetchAnimeViewStats(animeId, fallbackViews = 0) {
+  if (!animeId || typeof fetch !== 'function') return fallbackViews;
+
+  try {
+    const params = new URLSearchParams({ animeId: String(animeId) });
+    const safeFallback = Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0;
+    if (safeFallback > 0) {
+      params.set('fallbackViews', String(safeFallback));
+    }
+
+    const response = await fetch(`/api/anime/stats?${params.toString()}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+
+    if (!response.ok) return safeFallback;
+    const json = await response.json();
+    const views = Number.parseInt(String(json?.views ?? safeFallback), 10);
+    return Number.isFinite(views) && views >= 0 ? views : safeFallback;
+  } catch {
+    return Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0;
+  }
+}
+
 export const firestoreService = {
   async getUserProfile(id) {
     if (!id) return null;
@@ -861,25 +887,75 @@ export const firestoreService = {
 
   subscribeToAnimeStats(animeId, callback) {
     const animeRef = doc(db, 'anime', String(animeId));
-    return onSnapshot(animeRef, (snap) => {
+    let disposed = false;
+    let state = { views: 0, likes: 0, collections: 0 };
+
+    const emit = () => {
+      if (!disposed) {
+        callback({ ...state });
+      }
+    };
+
+    const refreshViews = async () => {
+      state.views = await fetchAnimeViewStats(animeId, state.views);
+      emit();
+    };
+
+    const unsubscribeSnapshot = onSnapshot(animeRef, (snap) => {
       if (snap.exists()) {
         const d = snap.data();
-        callback({ views: d.viewCount || 0, likes: d.likeCount || 0, collections: d.collectionCount || 0 });
+        state = {
+          views: Math.max(state.views, d.viewCount || 0),
+          likes: d.likeCount || 0,
+          collections: d.collectionCount || 0,
+        };
       } else {
-        callback({ views: 0, likes: 0, collections: 0 });
+        state = { ...state, likes: 0, collections: 0 };
       }
-    }, () => callback({ views: 0, likes: 0, collections: 0 }));
+      emit();
+    }, () => {
+      state = { ...state, likes: 0, collections: 0 };
+      emit();
+    });
+
+    refreshViews();
+    const intervalId = typeof window !== 'undefined'
+      ? window.setInterval(refreshViews, VIEW_STATS_POLL_MS)
+      : null;
+
+    return () => {
+      disposed = true;
+      unsubscribeSnapshot();
+      if (intervalId) window.clearInterval(intervalId);
+    };
   },
 
-  async trackEpisodeView(animeId, epNum, uid) {
+  async trackEpisodeView(animeId, epNum, uid, fallbackViews = 0) {
     try {
-      const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
-      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-      const MAX_VIEWS_PER_DAY = 4;
-      const now = Date.now();
+      const response = await fetch('/api/anime/stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          animeId,
+          epNum,
+          uid: uid || null,
+          fallbackViews,
+        }),
+      });
+
+      if (!response.ok) {
+        return { counted: false, views: fallbackViews };
+      }
+
+      const json = await response.json();
+      return {
+        counted: Boolean(json?.counted),
+        views: Number.parseInt(String(json?.views ?? fallbackViews), 10) || 0,
+      };
 
       // ── Per-user rate limiting via localStorage ──────────────────────────────
       // Key: "viewLog_<uid|anon>_<animeId>"  Value: JSON array of timestamps (last 4 of today)
+      /*
       const storageKey = `viewLog_${uid || 'anon'}_${animeId}`;
       let log = [];
       try {
@@ -912,8 +988,12 @@ export const firestoreService = {
         const viewRef = doc(db, 'anime', String(animeId), 'episodeViews', `${uid}_${epNum}`);
         await setDoc(viewRef, { uid, epNum, viewedAt: serverTimestamp() }, { merge: true });
       }
+      */
     } catch (e) {
-      // non-blocking
+      return {
+        counted: false,
+        views: Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0,
+      };
     }
   },
 
