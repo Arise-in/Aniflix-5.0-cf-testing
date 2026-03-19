@@ -4,8 +4,8 @@ import { Inter, Space_Grotesk } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
 import Search from '@/components/search/Search'
-import GoToTop from '@/components/GoToTop';
-import Footer from '@/components/Footer';
+import GoToTop from '@/components/GoToTop'
+import Footer from '@/components/Footer'
 import Script from "next/script";
 import { Toaster } from 'sonner'
 import FloatingButton from '@/components/FloatingButton';
@@ -18,6 +18,7 @@ import HeroPlayerTransitionOverlay from '@/components/providers/HeroPlayerTransi
 import RouteSettleListener from '@/components/providers/RouteSettleListener';
 import ClientInitializer from '@/components/providers/ClientInitializer';
 import { PartialRenderProvider } from '@/lib/partialRender';
+import LenisScroll from '@/components/LenisScroll';
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({
@@ -134,6 +135,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               gtag('config', 'G-W661D2QCV3');
             `}
         </Script>
+        <LenisScroll />
         <ClientInitializer>
           <PartialRenderProvider>
             <TransitionProvider>

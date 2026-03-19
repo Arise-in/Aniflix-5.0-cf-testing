@@ -7,7 +7,13 @@
  */
 
 import { NextResponse } from 'next/server';
-import { findAnimePaheMatch, getAnimePaheEpisodeSession, getAnimePaheSources } from '@/utils/animePaheFetcher';
+import {
+  findAnimePaheMatch,
+  getAnimePaheEpisodeSession,
+  getAnimePaheSources,
+  inferAnimePaheIsDub,
+  resolveAnimePaheEpisodeNumber,
+} from '@/utils/animePaheFetcher';
 
 export const runtime = 'edge';
 const ANIMEPAHE_EPISODE_BASE = (
@@ -31,8 +37,19 @@ function proxyM3u8(rawUrl, embedUrl) {
 }
 
 function pickBestSource(data) {
-  const sources = Array.isArray(data?.sources) ? data.sources : [];
+  const sources = Array.isArray(data?.sources)
+    ? data.sources.map((source) => ({
+        ...source,
+        isDub: inferAnimePaheIsDub(source),
+      }))
+    : [];
   if (!sources.length) return null;
+  const downloads = Array.isArray(data?.downloads)
+    ? data.downloads.map((download) => ({
+        ...download,
+        isDub: inferAnimePaheIsDub(download),
+      }))
+    : [];
   const dubSources = sources.filter(s => s.isDub === true);
   const subSources = sources.filter(s => s.isDub !== true);
   const sortByRes = (arr) =>
@@ -41,15 +58,15 @@ function pickBestSource(data) {
   const best = sorted[0];
   if (!best) return null;
   const downloadEntry =
-    data.downloads?.find(d => d.download && parseInt(d.resolution) >= 720) ||
-    data.downloads?.find(d => d.download) ||
+    downloads.find(d => d.download && parseInt(d.resolution) >= 720) ||
+    downloads.find(d => d.download) ||
     sources.find(s => s.download);
   const downloadUrl = downloadEntry?.download || best.download || null;
   return {
     best,
     sorted,
     downloadUrl,
-    downloads: data.downloads || [],
+    downloads,
     anilistId: data.ids?.anilist_id || data.ids?.anilist || null,
     ids: data.ids || null,
   };
@@ -194,7 +211,8 @@ export async function GET(req) {
   // Step 2: Get episode session
   let episodeSession = null;
   try {
-    const epResult = await getAnimePaheEpisodeSession(match.session, epNum);
+    const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(epNum, anilistId);
+    const epResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
     episodeSession = epResult?.episodeSession || null;
   } catch (e) {
     console.error('[animepahe/prefetch] episode session error:', e.message);

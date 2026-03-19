@@ -82,7 +82,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                 >
                                         <div className={movieStyles.movieImgContainer}>
                                             {hindiSet.has(String(item.id)) && (
-                                                <div className={styles.hindiBadge} style={{ top: '8px', right: '8px', fontSize: '9px', padding: '2px 6px' }}>
+                                                <div className={`${styles.hindiBadge} ${movieStyles.movieHindiBadge}`}>
                                                     Hindi
                                                 </div>
                                             )}

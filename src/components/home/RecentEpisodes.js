@@ -246,7 +246,17 @@ function formatEpisodeDuration(value) {
 
 function normalizeImageSource(value) {
   if (!value) return null;
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = new URL(value);
+      if (parsed.hostname === 'i.animepahe.si') {
+        return `/api/imgproxy?url=${encodeURIComponent(value)}`;
+      }
+    } catch {
+      return value;
+    }
+    return value;
+  }
   if (Array.isArray(value)) return normalizeImageSource(value[0]);
   if (typeof value === 'object') {
     return (
@@ -1012,7 +1022,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     holdTimerRef.current = setTimeout(() => {
       longPressedIdRef.current = previewId;
       setActivePreviewId(previewId);
-    }, 380);
+    }, 280);
   };
 
   const clearHold = () => {
@@ -1046,20 +1056,14 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     setActivePreviewId((prev) => (prev === previewId ? null : prev));
   };
 
-  const handleTileClick = (e, previewId) => {
-    // If we click on the progress bar or mute button, don't navigate
-    if (e.target.closest(`.${styles.progressTrack}`) || e.target.closest(`.${styles.controlRight}`)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-
+  const preventLongPressNavigation = (e, previewId) => {
     if (longPressedIdRef.current === previewId) {
       e.preventDefault();
       e.stopPropagation();
       longPressedIdRef.current = null;
-      return;
+      return true;
     }
+    return false;
   };
 
   return (
@@ -1074,15 +1078,14 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
             whileTap={{ scale: 0.96 }}
             className={styles.tileWrapper}
           >
-            <Link
-              href={item.watchUrl}
+            <div
               className={styles.tile}
               onMouseEnter={() => startHoverPreview(item.previewId, !!item.trailerId)}
               onMouseLeave={() => clearHoverPreview(item.previewId)}
               onTouchStart={() => startHoldPreview(item.previewId)}
+              onTouchMove={clearHold}
               onTouchEnd={clearHold}
               onTouchCancel={clearHold}
-              onClick={(e) => handleTileClick(e, item.previewId)}
               style={{ '--tile-tint': item.tint }}
             >
               <div className={styles.mediaBox}>
@@ -1099,6 +1102,14 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   title={item.displayTitle}
                   isActive={activePreviewId === item.previewId}
                 />
+                <Link
+                  href={item.watchUrl}
+                  className={styles.mediaLink}
+                  aria-label={`Watch ${item.displayTitle} episode ${item.currentEpisode}`}
+                  onClick={(e) => {
+                    preventLongPressNavigation(e, item.previewId);
+                  }}
+                />
 
                 <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
                 {item.durationLabel && <span className={styles.durationBadge}>{item.durationLabel}</span>}
@@ -1114,11 +1125,19 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   {item.episodeTitle ? (
                     <p className={styles.episodeTitleLine}>{item.episodeTitle}</p>
                   ) : null}
-                  <p className={styles.titleLine}>{item.displayTitle}</p>
+                  <Link
+                    href={item.watchUrl}
+                    className={styles.titleLink}
+                    onClick={(e) => {
+                      preventLongPressNavigation(e, item.previewId);
+                    }}
+                  >
+                    {item.displayTitle}
+                  </Link>
                   <p className={styles.timeLine}>{item.type ? `${item.type} | ` : ''}{item.relativeTime}</p>
                 </div>
               </div>
-            </Link>
+            </div>
           </motion.div>
         ))}
 

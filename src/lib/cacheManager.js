@@ -366,12 +366,12 @@ async function getEpisodeDataCache(animeId) {
  * Episode bundle cache (aggregated API payload)
  */
 async function cacheEpisodeBundle(anilistId, bundle) {
-  const key = `${CACHE_KEYS.EPISODE_BUNDLE}${anilistId}`;
+  const key = `${CACHE_KEYS.EPISODE_BUNDLE}v5:${anilistId}`;
   return setCacheItem(key, bundle, CACHE_TTL.EPISODE_BUNDLE, 'episode_bundle');
 }
 
 async function getEpisodeBundleCache(anilistId) {
-  const key = `${CACHE_KEYS.EPISODE_BUNDLE}${anilistId}`;
+  const key = `${CACHE_KEYS.EPISODE_BUNDLE}v5:${anilistId}`;
   return getCacheItem(key);
 }
 

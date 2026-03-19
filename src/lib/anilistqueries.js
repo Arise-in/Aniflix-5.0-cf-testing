@@ -1181,6 +1181,7 @@ query($ids: [Int]) {
   Page(page: 1, perPage: 50) {
     media(id_in: $ids, type: ANIME) {
       id
+      episodes
       title {
         romaji
         english
@@ -1208,6 +1209,50 @@ query($ids: [Int]) {
         id
         site
         thumbnail
+      }
+      relations {
+        edges {
+          relationType(version: 2)
+          node {
+            id
+            type
+            format
+            episodes
+            relations {
+              edges {
+                relationType(version: 2)
+                node {
+                  id
+                  type
+                  format
+                  episodes
+                  relations {
+                    edges {
+                      relationType(version: 2)
+                      node {
+                        id
+                        type
+                        format
+                        episodes
+                        relations {
+                          edges {
+                            relationType(version: 2)
+                            node {
+                              id
+                              type
+                              format
+                              episodes
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
       characters(page: 1, perPage: 1, sort: [ROLE, RELEVANCE]) {
         nodes {

@@ -13,6 +13,7 @@ const ALLOWED_HOSTS = [
   "lh3.googleusercontent.com",
   "firebasestorage.googleapis.com",
   "cdn.myanimelist.net",
+  "i.animepahe.si",
 ];
 
 export async function GET(request) {
@@ -27,7 +28,16 @@ export async function GET(request) {
       return new NextResponse("Forbidden host", { status: 403 });
     }
 
-    const res = await fetch(url, { next: { revalidate: 86400 } });
+    const upstreamHeaders = {};
+    if (parsed.hostname === "i.animepahe.si") {
+      upstreamHeaders.Referer = "https://animepahe.si/";
+      upstreamHeaders.Origin = "https://animepahe.si";
+    }
+
+    const res = await fetch(url, {
+      headers: upstreamHeaders,
+      next: { revalidate: 86400 },
+    });
     if (!res.ok) return new NextResponse("Upstream error", { status: res.status });
 
     const buffer = await res.arrayBuffer();

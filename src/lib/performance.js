@@ -53,7 +53,7 @@ export function detectPerformanceProfile() {
   const allowAutoSlide = tier !== "low" && !prefersReducedMotion;
   const allowCarouselMotion = tier !== "low";
   const heroProgressMs = allowAutoSlide ? (tier === "high" ? 35000 : 45000) : 0;
-  const smoothScroll = !prefersReducedMotion;
+  const smoothScroll = tier !== "low" && !prefersReducedMotion;
 
   return {
     tier,

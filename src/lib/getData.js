@@ -71,6 +71,19 @@ function normalizeBase(url) {
     return url.trim().replace(/\/+$/, '');
 }
 
+function buildImageProxyUrl(url) {
+    if (!url || typeof url !== 'string') return null;
+    try {
+        const parsed = new URL(url);
+        if (parsed.hostname === 'i.animepahe.si') {
+            return `/api/imgproxy?url=${encodeURIComponent(url)}`;
+        }
+    } catch {
+        return url;
+    }
+    return url;
+}
+
 function buildAnimePaheAiringUrl(base, page) {
     const clean = normalizeBase(base);
     if (!clean) return null;
@@ -157,6 +170,7 @@ function mapAnimePaheAiringItem(item) {
     const episodeNumber = parseInt(item.episode ?? item.episode2 ?? item.ep ?? item.episodeNumber, 10) || 0;
     const title = item.anime_title || item.animeTitle || item.title || item.name || '';
     const snapshot = item.snapshot || item.image || item.thumbnail || null;
+    const proxiedSnapshot = buildImageProxyUrl(snapshot);
     const createdAt = item.created_at || item.createdAt || null;
 
     return {
@@ -169,10 +183,12 @@ function mapAnimePaheAiringItem(item) {
         name: title,
         currentEpisode: episodeNumber || 0,
         episodes: { sub: episodeNumber || 0, dub: 0 },
-        coverImage: snapshot,
-        poster: snapshot,
-        bannerImage: snapshot,
-        animePaheEpisodeImage: snapshot,
+        coverImage: proxiedSnapshot,
+        poster: proxiedSnapshot,
+        bannerImage: proxiedSnapshot,
+        animePaheEpisodeImage: proxiedSnapshot,
+        animePaheEpisodeImageRaw: snapshot,
+        animePaheAbsoluteEpisode: episodeNumber || 0,
         createdAt,
         animePaheAnimeId: item.anime_id ?? item.animeId ?? null,
         animePaheEpisodeId: item.id ?? null,

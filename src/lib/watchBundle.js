@@ -12,6 +12,7 @@ import {
   findAnimePaheMatch,
   getAnimePaheEpisodeSession,
   getAnimePaheSources,
+  resolveAnimePaheEpisodeNumber,
 } from "@/utils/animePaheFetcher";
 
 const ONE_HOUR = 60 * 60;
@@ -303,7 +304,8 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
 
   let episodeSession = null;
   try {
-    const epResult = await getAnimePaheEpisodeSession(match.session, epNum);
+    const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(epNum, anilistId);
+    const epResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
     episodeSession = epResult?.episodeSession || null;
   } catch (e) {
     console.error("[watch bundle] animepahe episode session error:", e.message);

@@ -49,12 +49,16 @@ export function getBundleEpisode(bundle, epNum) {
 
 export function buildServerAvailability(bundleEpisode) {
   const availability = {};
-  if (!bundleEpisode?.servers) return availability;
-  for (const list of Object.values(bundleEpisode.servers)) {
-    for (const entry of list || []) {
-      const canonical = normalizeServerName(entry.server_name || entry.server_alias || entry.name);
-      if (canonical) availability[canonical] = true;
+  if (bundleEpisode?.servers) {
+    for (const list of Object.values(bundleEpisode.servers)) {
+      for (const entry of list || []) {
+        const canonical = normalizeServerName(entry.server_name || entry.server_alias || entry.name);
+        if (canonical) availability[canonical] = true;
+      }
     }
+  }
+  if (Array.isArray(bundleEpisode?.animepahe_links) && bundleEpisode.animepahe_links.length > 0) {
+    availability.AnimePahe = true;
   }
   return availability;
 }
@@ -121,18 +125,14 @@ export function buildLegacyEpisodeProviders(bundle) {
       });
     }
 
-    const beruEntry = (ep.servers?.jap || []).find(
-      (s) => normalizeServerName(s.server_name || s.server_alias) === "AnimePahe",
-    ) || (ep.servers?.eng || []).find(
-      (s) => normalizeServerName(s.server_name || s.server_alias) === "AnimePahe",
-    );
+    const beruLink = ep?.animepahe_links?.[0] || null;
 
-    if (beruEntry?.link) {
+    if (beruLink) {
       beruEpisodes.push({
         ...base,
         id: null,
         episodeId: null,
-        animePaheSession: beruEntry.link,
+        animePaheSession: beruLink,
       });
     }
   }
@@ -164,4 +164,3 @@ export function buildLegacyEpisodeProviders(bundle) {
 
   return { providers, episodes };
 }
-

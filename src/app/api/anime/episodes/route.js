@@ -33,6 +33,31 @@ const SERVER_ALIASES = {
   AnimePahe: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
 };
 
+function nowMs() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function logTimedResult(label, startedAt, extra = "") {
+  const elapsed = Math.round(nowMs() - startedAt);
+  const suffix = extra ? ` ${extra}` : "";
+  console.log(`[api/anime/episodes] ${label} ${elapsed}ms${suffix}`);
+}
+
+async function withTiming(label, task) {
+  const startedAt = nowMs();
+  try {
+    const result = await task();
+    logTimedResult(label, startedAt);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error || "unknown error");
+    logTimedResult(label, startedAt, `failed=${message}`);
+    throw error;
+  }
+}
+
 function envBool(value, fallback = true) {
   if (value === undefined || value === null || value === "") return fallback;
   const v = String(value).trim().toLowerCase();
@@ -131,22 +156,26 @@ function getAniZipMeta(ep) {
 async function fetchAniZipEpisodes(anilistId) {
   if (!anilistId) return [];
   const url = `https://api.ani.zip/mappings?anilist_id=${encodeURIComponent(anilistId)}`;
+  const startedAt = nowMs();
   try {
     const resp = await fetch(url, { next: { revalidate: ANIZIP_TTL } });
+    logTimedResult("AniZip mappings", startedAt, `status=${resp.status}`);
     if (!resp.ok) return [];
     const json = await resp.json();
     return json?.episodes ? Object.values(json.episodes) : [];
   } catch {
+    logTimedResult("AniZip mappings", startedAt, "failed=request");
     return [];
   }
 }
 
-function mapServerEntry(name, link, m3u8) {
+function mapServerEntry(name, link, m3u8, extra = null) {
   return {
     server_name: name,
     server_alias: SERVER_ALIASES[name] || name,
     link,
     m3u8: Boolean(m3u8),
+    ...(extra && typeof extra === "object" ? extra : {}),
   };
 }
 
@@ -155,6 +184,21 @@ function buildAnimePaheEpisodeLink(animeSession, episodeSession) {
   const session = encodeURIComponent(animeSession);
   const ep = encodeURIComponent(episodeSession);
   return `${ANIMEPAHE_EPISODE_BASE}/?method=episode&session=${session}&ep=${ep}`;
+}
+
+function isHttpUrl(value) {
+  return /^https?:\/\//i.test(String(value || ""));
+}
+
+function countAvailableServers(servers) {
+  const names = new Set();
+  for (const list of Object.values(servers || {})) {
+    for (const entry of list || []) {
+      const canonical = normalizeServerName(entry?.server_name || entry?.server_alias || entry?.name);
+      if (canonical) names.add(canonical);
+    }
+  }
+  return names.size;
 }
 
 function resolveAniflixFolder(match, canonicalName) {
@@ -175,10 +219,24 @@ function resolveAniflixFolder(match, canonicalName) {
   return null;
 }
 
-function normalizeAudioToLang(audio) {
-  const text = String(audio || "").toLowerCase();
-  if (text.includes("eng") || text.includes("dub")) return "eng";
-  return "jap";
+function buildAnimePaheLinks(animeSession, entries) {
+  if (!animeSession || !Array.isArray(entries) || entries.length === 0) return null;
+
+  const seen = new Set();
+  const links = [];
+
+  for (const entry of entries) {
+    const episodeSession = entry?.episodeSession || entry?.session || null;
+    if (!episodeSession || seen.has(episodeSession)) continue;
+    seen.add(episodeSession);
+
+    const episodeUrl =
+      buildAnimePaheEpisodeLink(animeSession, episodeSession) ||
+      (isHttpUrl(episodeSession) ? episodeSession : null);
+    if (episodeUrl) links.push(episodeUrl);
+  }
+
+  return links.length > 0 ? links : null;
 }
 
 function collectEpisodeNumbers(arr, getter) {
@@ -211,11 +269,14 @@ function getZoroBases() {
 async function fetchJsonWithTimeout(url, timeoutMs = ZORO_TIMEOUT) {
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = nowMs();
   try {
     const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
+    logTimedResult("JSON fetch", startedAt, `status=${resp.status} url=${url}`);
     if (!resp.ok) return null;
     return await resp.json();
   } catch {
+    logTimedResult("JSON fetch", startedAt, `failed url=${url}`);
     return null;
   } finally {
     clearTimeout(tid);
@@ -294,23 +355,29 @@ async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = []) {
   if (!bases.length) return [];
 
   const titles = [animeTitle, ...titleVariants].filter(Boolean).slice(0, 3);
-
-  for (const base of bases) {
+  const lookups = bases.map(async (base) => {
     const slug = await searchZoroSlugOnBase(base, titles, anilistId);
-    if (!slug) continue;
+    if (!slug) throw new Error("no slug");
     const episodesUrl = `${base}/api/v2/hianime/anime/${slug}/episodes`;
     const json = await fetchJsonWithTimeout(episodesUrl);
     const episodes = json?.data?.episodes;
-    if (!Array.isArray(episodes)) continue;
+    if (!Array.isArray(episodes) || !episodes.length) {
+      throw new Error("no episodes");
+    }
+    return episodes;
+  });
+
+  try {
+    const episodes = await Promise.any(lookups);
     return episodes.map((ep) => ({
       number: ep.number,
       id: ep.episodeId,
       title: ep.title,
       isFiller: ep.isFiller,
     }));
+  } catch {
+    return [];
   }
-
-  return [];
 }
 
 function isAuthorizedRequest(req) {
@@ -362,7 +429,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:${anilistId}`;
+  const cacheKey = `anime:bundle:v5:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -382,21 +449,24 @@ export async function GET(req) {
 
   const anizipPromise = fetchAniZipEpisodes(anilistId);
 
-  const aniflixMatchPromise = (async () => {
+  const aniflixMatchPromise = withTiming("Aniflix match", async () => {
     const matchById = await findAniflixMatchByAnilistId(anilistId);
     if (matchById) return matchById;
     if (titleVariants.length > 0) {
       return findAniflixMatchByTitles(titleVariants);
     }
     return null;
-  })();
+  });
 
   const zoroPromise = toggles.zoro
-    ? fetchZoroEpisodes(anilistId, animeTitle, titleVariants)
+    ? withTiming("Zoro episodes", () => fetchZoroEpisodes(anilistId, animeTitle, titleVariants))
     : Promise.resolve([]);
 
   const beruPromise = toggles.beru
-    ? fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null)
+    ? withTiming(
+      "AnimePahe episode list",
+      () => fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null),
+    )
     : Promise.resolve(null);
 
   const [anizipEpisodes, aniflixMatch, zoroEpisodes, beruResult] = await Promise.all([
@@ -420,21 +490,21 @@ export async function GET(req) {
     const serverPromises = [];
     if (toggles.igris && igrisFolder?.cid) {
       serverPromises.push(
-        fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid).then((eps) => {
+        withTiming("Aniflix Filemoon episodes", () => fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid)).then((eps) => {
           aniflixEpisodesByServer.Filemoon = eps || [];
         }),
       );
     }
     if (toggles.tusk && tuskFolder?.cid) {
       serverPromises.push(
-        fetchAniflixEpisodes(tuskFolder.cname, tuskFolder.cid).then((eps) => {
+        withTiming("Aniflix RpmShare episodes", () => fetchAniflixEpisodes(tuskFolder.cname, tuskFolder.cid)).then((eps) => {
           aniflixEpisodesByServer.RpmShare = eps || [];
         }),
       );
     }
     if (toggles.tank && tankFolder?.cid) {
       serverPromises.push(
-        fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid).then((eps) => {
+        withTiming("Aniflix Cloudio episodes", () => fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid)).then((eps) => {
           aniflixEpisodesByServer.Cloudio = eps || [];
         }),
       );
@@ -477,7 +547,10 @@ export async function GET(req) {
   let metaSource = "anizip";
   if (!anizipEpisodes || anizipEpisodes.length === 0) {
     metaSource = "tmdb";
-    tmdbMeta = await fetchTMDBMetadataForRange(animeTitle, episodeNumbers, { episodes: episodeNumbers });
+    tmdbMeta = await withTiming(
+      "TMDB metadata fallback",
+      () => fetchTMDBMetadataForRange(animeTitle, episodeNumbers, { episodes: episodeNumbers }),
+    );
   }
 
   const anizipByNumber = new Map();
@@ -546,42 +619,15 @@ export async function GET(req) {
       servers.jap.push(mapServerEntry("Zoro", zoro.id, true));
       servers.eng.push(mapServerEntry("Zoro", zoro.id, true));
     }
+    const beruEntries = beruByNumber.get(num) || [];
+    const animePaheLinks = buildAnimePaheLinks(beruAnimeSession, beruEntries) || [];
 
-    if (toggles.beru) {
-      const beruEntries = beruByNumber.get(num) || [];
-      // Determine language availability for this episode across Beru entries
-      const langsForBeru = new Set((beruEntries || []).map((e) => normalizeAudioToLang(e?.audio)));
-      // If Jap is available for this episode, prefer Jap over Eng for Beru
-      const hasJap = langsForBeru.has('jap');
-      for (const entry of beruEntries) {
-        const lang = normalizeAudioToLang(entry?.audio);
-        const episodeSession = entry?.episodeSession || entry?.session || null;
-        const link =
-          buildAnimePaheEpisodeLink(beruAnimeSession, episodeSession) ||
-          (episodeSession && /^https?:\/\//i.test(String(episodeSession)) ? episodeSession : null);
-        if (!link) continue;
-        // If Jap exists for this episode, skip Eng entries to prefer Jap
-        if (lang === 'eng' && hasJap) continue;
-        if (lang === "eng") {
-          servers.eng.push(mapServerEntry("AnimePahe", link, false));
-        } else {
-          servers.jap.push(mapServerEntry("AnimePahe", link, false));
-        }
-      }
-    }
+    const availableCount = countAvailableServers(servers) + (animePaheLinks.length > 0 ? 1 : 0);
 
-    const availableCount =
-      (servers.hindi?.length || 0) + (servers.eng?.length || 0) + (servers.jap?.length || 0);
-
-    const isHttp = (value) => /^https?:\/\//i.test(String(value || ""));
     const downloads = {
       hindi: servers.hindi.map((s) => ({ link: s.link.replace('/e/', '/download/') })),
-      eng: servers.eng
-        .filter((s) => normalizeServerName(s.server_name) === "AnimePahe" && isHttp(s.link))
-        .map((s) => ({ link: s.link })),
-      jap: servers.jap
-        .filter((s) => normalizeServerName(s.server_name) === "AnimePahe" && isHttp(s.link))
-        .map((s) => ({ link: s.link })),
+      eng: [],
+      jap: [],
     };
 
     return {
@@ -596,6 +642,7 @@ export async function GET(req) {
       available_in_servers: availableCount,
       servers,
       downloads,
+      animepahe_links: animePaheLinks,
       zoro_episode_id: zoro?.id || null,
     };
   });

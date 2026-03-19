@@ -14,6 +14,7 @@
  */
 
 import { getAnimePaheKeys } from './serverConfig';
+import { AnimeInfoAnilist } from '@/lib/Anilistfunctions';
 
 const MAX_ANIMEPAHE_PAGES = parseInt(process.env.ANIMEPAHE_MAX_PAGES || '30', 10);
 const ANIMEPAHE_API_BASE = 'https://pahe.aniflix-00.workers.dev';
@@ -26,6 +27,8 @@ const ANIMEPAHE_EPISODE_BASE = (
   process.env.ANIMEPAHE_EPISODE_URL ||
   'https://pahe.aniflix-00.workers.dev'
 ).replace(/\/$/, '');
+const NON_EPISODIC_FORMATS = new Set(['MOVIE', 'SPECIAL', 'MUSIC']);
+const animePaheOffsetCache = new Map();
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -146,6 +149,108 @@ async function fetchWithFallback(path, timeout = 10000) {
 function parseEpisodeNumber(value) {
   const n = parseInt(value, 10);
   return Number.isFinite(n) ? n : null;
+}
+
+export function inferAnimePaheIsDub(entry) {
+  const text = [
+    entry?.download,
+    entry?.quality,
+    entry?.file,
+    entry?.filename,
+    entry?.title,
+    entry?.audio,
+    entry?.language,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  if (!text) return entry?.isDub === true;
+
+  return /eng(?:lish)?[\W_]*dub|dub[\W_]*eng(?:lish)?|(?:^|[\W_])eng(?:lish)?(?:[\W_]|$)/i.test(text);
+}
+
+function normalizeAnimePahePayload(data) {
+  if (!data) return data;
+
+  const sources = Array.isArray(data?.sources)
+    ? data.sources.map((source) => ({
+        ...source,
+        isDub: inferAnimePaheIsDub(source),
+      }))
+    : [];
+
+  const downloads = Array.isArray(data?.downloads)
+    ? data.downloads.map((download) => ({
+        ...download,
+        isDub: inferAnimePaheIsDub(download),
+      }))
+    : [];
+
+  return {
+    ...data,
+    sources,
+    downloads,
+  };
+}
+
+function countChronologyEpisodes(node) {
+  const episodes = parseEpisodeNumber(node?.episodes);
+  if (!episodes || episodes <= 0) return 0;
+
+  const format = String(node?.format || '').toUpperCase();
+  if (NON_EPISODIC_FORMATS.has(format)) return 0;
+
+  return episodes;
+}
+
+async function getAnimePaheEpisodeOffset(anilistId, visited = new Set()) {
+  const numericId = parseEpisodeNumber(anilistId);
+  if (!numericId) return 0;
+  if (visited.has(numericId)) return 0;
+  if (animePaheOffsetCache.has(numericId)) {
+    return animePaheOffsetCache.get(numericId) || 0;
+  }
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(numericId);
+
+  let media = null;
+  try {
+    media = await AnimeInfoAnilist(numericId);
+  } catch {
+    media = null;
+  }
+
+  const edges = Array.isArray(media?.relations?.edges) ? media.relations.edges : [];
+  let bestOffset = 0;
+
+  for (const edge of edges) {
+    if (String(edge?.relationType || '').toUpperCase() !== 'PREQUEL') continue;
+    const node = edge?.node;
+    if (!node) continue;
+
+    const branchOffset =
+      countChronologyEpisodes(node) +
+      (node?.id ? await getAnimePaheEpisodeOffset(node.id, nextVisited) : 0);
+    if (branchOffset > bestOffset) {
+      bestOffset = branchOffset;
+    }
+  }
+
+  animePaheOffsetCache.set(numericId, bestOffset);
+  return bestOffset;
+}
+
+export async function resolveAnimePaheEpisodeNumber(episodeNumber, anilistId = null) {
+  const requestedEpisode = parseEpisodeNumber(episodeNumber);
+  if (!requestedEpisode) return null;
+
+  const offset = await getAnimePaheEpisodeOffset(anilistId);
+  if (offset > 0) {
+    return requestedEpisode + offset;
+  }
+
+  return requestedEpisode;
 }
 
 function mapReleaseEpisode(item) {
@@ -315,6 +420,7 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
     data = await fetchAnimePaheApi(`?m=play&id=${session}&episodeId=${ep}`);
   }
   if (!data?.sources?.length) return null;
+  data = normalizeAnimePahePayload(data);
 
   const dubSources = data.sources.filter(s => s.isDub === true);
   const subSources = data.sources.filter(s => s.isDub !== true);
@@ -345,6 +451,10 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
     resolution: best.resolution || '720',
     isDub: best.isDub ?? false,
     downloadUrl,
+    provider: data.provider || null,
+    session: data.session || episodeSession,
+    episode: data.episode || null,
+    animeTitle: data.anime_title || null,
     allSources: data.sources,   // all quality/dub variants
     downloads: data.downloads || [], // structured download list
     anilistId: anilistId ? parseInt(anilistId) : null,
@@ -419,7 +529,19 @@ export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
   const episodes = await fetchAnimePaheEpisodeList(match.session);
   if (!episodes.length) return null;
 
-  return { match, episodes };
+  const offset = await getAnimePaheEpisodeOffset(anilistId);
+  const normalizedEpisodes = offset > 0
+    ? episodes.map((episode) => {
+        const relativeNumber = episode.number - offset;
+        return {
+          ...episode,
+          absoluteNumber: episode.number,
+          number: relativeNumber > 0 ? relativeNumber : episode.number,
+        };
+      })
+    : episodes;
+
+  return { match, episodes: normalizedEpisodes };
 }
 
 // ---------------------------------------------------------------------------
@@ -434,7 +556,8 @@ export async function resolveAnimePaheSource(titles, episodeNumber, anilistId = 
   const match = await findAnimePaheMatch(titles, anilistId);
   if (!match) return null;
 
-  const epResult = await getAnimePaheEpisodeSession(match.session, episodeNumber);
+  const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(episodeNumber, anilistId);
+  const epResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
   if (!epResult) return null;
 
   const sources = await getAnimePaheSources(match.session, epResult.episodeSession);

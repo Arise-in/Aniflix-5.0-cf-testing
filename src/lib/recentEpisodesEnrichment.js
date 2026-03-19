@@ -19,6 +19,7 @@ query ($search: String) {
 `;
 
 const ONE_DAY = 60 * 60 * 24;
+const NON_EPISODIC_FORMATS = new Set(['MOVIE', 'SPECIAL', 'MUSIC']);
 
 function normalizeEpisodeNumber(item) {
   const raw = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub || 0;
@@ -192,6 +193,65 @@ function buildAnizipImageIndex(episodes = []) {
   return index;
 }
 
+function countChronologyEpisodes(node) {
+  const episodes = Number(node?.episodes);
+  if (!Number.isFinite(episodes) || episodes <= 0) return 0;
+
+  const format = String(node?.format || '').toUpperCase();
+  if (NON_EPISODIC_FORMATS.has(format)) return 0;
+
+  return episodes;
+}
+
+function getPrequelOffset(media, visited = new Set()) {
+  const mediaId = Number(media?.id);
+  if (mediaId && visited.has(mediaId)) return 0;
+
+  const nextVisited = new Set(visited);
+  if (mediaId) nextVisited.add(mediaId);
+
+  const edges = Array.isArray(media?.relations?.edges) ? media.relations.edges : [];
+  let bestOffset = 0;
+
+  for (const edge of edges) {
+    if (String(edge?.relationType || '').toUpperCase() !== 'PREQUEL') continue;
+
+    const node = edge?.node;
+    if (!node) continue;
+
+    const branchOffset = countChronologyEpisodes(node) + getPrequelOffset(node, nextVisited);
+    if (branchOffset > bestOffset) {
+      bestOffset = branchOffset;
+    }
+  }
+
+  return bestOffset;
+}
+
+function resolveRecentEpisodeNumber(episode, extra) {
+  const absoluteEpisode = normalizeEpisodeNumber(episode);
+  if (!absoluteEpisode) {
+    return { currentEpisode: null, absoluteEpisode: null, offset: 0 };
+  }
+
+  if (episode?.source !== 'animepahe') {
+    return { currentEpisode: absoluteEpisode, absoluteEpisode, offset: 0 };
+  }
+
+  const offset = getPrequelOffset(extra);
+  if (offset <= 0 || absoluteEpisode <= offset) {
+    return { currentEpisode: absoluteEpisode, absoluteEpisode, offset: 0 };
+  }
+
+  const relativeEpisode = absoluteEpisode - offset;
+  const totalEpisodes = Number(extra?.episodes);
+  if (Number.isFinite(totalEpisodes) && totalEpisodes > 0 && relativeEpisode > totalEpisodes + 3) {
+    return { currentEpisode: absoluteEpisode, absoluteEpisode, offset: 0 };
+  }
+
+  return { currentEpisode: relativeEpisode, absoluteEpisode, offset };
+}
+
 function getYoutubeThumbnailFromTrailer(trailer) {
   const id = trailer?.site?.toLowerCase() === 'youtube' ? trailer?.id : null;
   if (!id) return null;
@@ -286,7 +346,8 @@ export async function enrichRecentEpisodes(
       null;
     const extra = anilistId ? extrasMap.get(anilistId) || episode?.anilistExtra || null : episode?.anilistExtra || null;
     const trailer = episode?.trailer || extra?.trailer || null;
-    const epNumber = normalizeEpisodeNumber(episode);
+    const { currentEpisode, absoluteEpisode, offset } = resolveRecentEpisodeNumber(episode, extra);
+    const epNumber = currentEpisode || normalizeEpisodeNumber(episode);
 
     let anizipEpisodeImage = episode?.anizipEpisodeImage || null;
     let anizipEpisodeTitle = null;
@@ -304,6 +365,17 @@ export async function enrichRecentEpisodes(
     return {
       ...episode,
       anilistId,
+      currentEpisode: currentEpisode || episode?.currentEpisode || null,
+      episodes: episode?.episodes
+        ? {
+            ...episode.episodes,
+            sub: currentEpisode || episode?.episodes?.sub || 0,
+          }
+        : episode?.episodes,
+      animePaheAbsoluteEpisode:
+        episode?.animePaheAbsoluteEpisode ||
+        (episode?.source === 'animepahe' ? absoluteEpisode : null),
+      animePaheEpisodeOffset: episode?.animePaheEpisodeOffset || offset || 0,
       anilistExtra: extra || null,
       characterAvatar: episode?.characterAvatar || extra?.characters?.nodes?.[0]?.image?.large || null,
       trailer,

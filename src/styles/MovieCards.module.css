@@ -94,6 +94,17 @@
     letter-spacing: 0.05em;
 }
 
+.movieHindiBadge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: auto;
+    z-index: 11;
+    font-size: 9px;
+    padding: 2px 6px;
+    line-height: 1.1;
+}
+
 .movieOverlay {
     position: absolute;
     bottom: 0;
@@ -178,6 +189,10 @@
     .movieBadge {
         font-size: 10px;
         padding: 4px 8px;
+    }
+    .movieHindiBadge {
+        top: 10px;
+        left: 10px;
     }
     .movieOverlay {
         padding: 20px 10px 8px 10px;
