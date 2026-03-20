@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Download,
   Maximize2,
@@ -16,6 +16,13 @@ import {
 import { useStore } from "zustand";
 import { AmbientIcon } from "@/components/AmbientIcon";
 import { useSettings } from "@/lib/store";
+import {
+  getActiveSkipWindow,
+  getSkipLabel,
+  getSkipSegments,
+  getSkipStateKey,
+  getSkipWindowKey,
+} from "@/utils/playerSkipUtils";
 import BeruFramePlayer from "./BeruFramePlayer";
 
 const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
@@ -104,26 +111,6 @@ function openDownload(url) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-function getActiveSkipWindow(skiptimes = [], currentTime = 0) {
-  return (
-    (skiptimes || []).find(
-      (entry) => currentTime >= Number(entry?.startTime) && currentTime <= Number(entry?.endTime),
-    ) || null
-  );
-}
-
-function getSkipWindowKey(skip) {
-  if (!skip) return null;
-  return `${skip?.text || ""}:${Number(skip?.startTime) || 0}:${Number(skip?.endTime) || 0}`;
-}
-
-function getSkipLabel(skip) {
-  if (!skip?.text) return "Skip";
-  if (skip.text === "Opening") return "Skip Intro";
-  if (skip.text === "Ending") return "Skip Outro";
-  return `Skip ${skip.text}`;
-}
-
 function SkipActionButton({ skip, onClick }) {
   if (!skip) return null;
 
@@ -135,6 +122,33 @@ function SkipActionButton({ skip, onClick }) {
     >
       {getSkipLabel(skip)}
     </button>
+  );
+}
+
+function SkipRangeMarkers({ segments = [], className = "" }) {
+  if (!segments.length) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-full ${className}`}
+    >
+      {segments.map((segment) => (
+        <span
+          key={segment.key}
+          title={getSkipLabel(segment)}
+          className={`absolute inset-y-0 rounded-full border ${
+            segment.kind === "outro"
+              ? "border-rose-300/45 bg-rose-300/20"
+              : "border-amber-300/50 bg-amber-300/24"
+          }`}
+          style={{
+            left: `${segment.left}%`,
+            width: `${segment.width}%`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -412,12 +426,15 @@ function JwPlayerS1({
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentResolution, setCurrentResolution] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [dismissedSkipKeys, setDismissedSkipKeys] = useState({});
   const lastAutoSkipRef = useRef(null);
 
   const hasSub = sources.some((entry) => entry?.isDub !== true);
   const hasDub = sources.some((entry) => entry?.isDub === true);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const skipStateKey = useMemo(() => getSkipStateKey(title, skiptimes), [skiptimes, title]);
   const currentSource = useMemo(
     () => pickSourceByResolution(trackSources, currentResolution),
     [currentResolution, trackSources],
@@ -426,10 +443,31 @@ function JwPlayerS1({
     () => getActiveSkipWindow(skiptimes, currentTime),
     [currentTime, skiptimes],
   );
+  const visibleSkip = useMemo(() => {
+    const skipKey = getSkipWindowKey(activeSkip);
+    if (!skipKey || dismissedSkipKeys[skipKey]) return null;
+    return activeSkip;
+  }, [activeSkip, dismissedSkipKeys]);
+  const skipSegments = useMemo(
+    () => getSkipSegments(skiptimes, duration),
+    [duration, skiptimes],
+  );
   const seedSource = useMemo(
     () => sortByResolution(sources.filter((entry) => entry?.streamUrl))[0] || currentSource || null,
     [currentSource, sources],
   );
+
+  const dismissSkipWindow = useCallback((skip) => {
+    const skipKey = getSkipWindowKey(skip);
+    if (!skipKey) return null;
+
+    setDismissedSkipKeys((current) => {
+      if (current[skipKey]) return current;
+      return { ...current, [skipKey]: true };
+    });
+
+    return skipKey;
+  }, []);
 
   useEffect(() => {
     autoplaySettingRef.current = Boolean(settings?.autoplay);
@@ -444,6 +482,11 @@ function JwPlayerS1({
       setCurrentResolution(trackSources[0]?.resolution || null);
     }
   }, [currentResolution, trackSources]);
+
+  useEffect(() => {
+    setDismissedSkipKeys({});
+    lastAutoSkipRef.current = null;
+  }, [skipStateKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -471,6 +514,7 @@ function JwPlayerS1({
     readyRef.current = false;
     lastLoadedSourceRef.current = seedSource.streamUrl;
     setCurrentTime(0);
+    setDuration(0);
 
     mount.setup({
       sources: [
@@ -495,6 +539,9 @@ function JwPlayerS1({
       readyRef.current = true;
       if (typeof mount.setMute === "function") mount.setMute(audioSettingRef.current);
       if (!audioSettingRef.current && typeof mount.setVolume === "function") mount.setVolume(90);
+      if (typeof mount.getDuration === "function") {
+        setDuration(Number(mount.getDuration()) || 0);
+      }
       if (onReady) onReady();
     });
     mount.on("error", () => {
@@ -505,11 +552,16 @@ function JwPlayerS1({
     });
     mount.on("time", (event) => {
       setCurrentTime(Number(event?.position) || 0);
+      setDuration(
+        Number(event?.duration) ||
+          (typeof mount.getDuration === "function" ? Number(mount.getDuration()) || 0 : 0),
+      );
     });
     mount.on("complete", () => {
       const finalTime =
         typeof mount.getDuration === "function" ? Number(mount.getDuration()) || 0 : 0;
       setCurrentTime(finalTime);
+      setDuration(finalTime);
       if (onEnded) onEnded();
     });
 
@@ -572,24 +624,107 @@ function JwPlayerS1({
   }, [settings?.audio]);
 
   useEffect(() => {
-    if (!activeSkip) {
-      lastAutoSkipRef.current = null;
+    if (!visibleSkip) {
+      if (!activeSkip) {
+        lastAutoSkipRef.current = null;
+      }
       return;
     }
 
     const player = playerRef.current;
     if (!player || !readyRef.current || !settings?.autoskip) return;
 
-    const skipKey = getSkipWindowKey(activeSkip);
+    const skipKey = getSkipWindowKey(visibleSkip);
     if (!skipKey || lastAutoSkipRef.current === skipKey) return;
 
-    lastAutoSkipRef.current = skipKey;
-    const nextTime = Number(activeSkip.endTime) || currentTime;
+    lastAutoSkipRef.current = dismissSkipWindow(visibleSkip) || skipKey;
+    const nextTime = Number(visibleSkip.endTime) || currentTime;
     if (typeof player.seek === "function") {
       player.seek(nextTime);
     }
     setCurrentTime(nextTime);
-  }, [activeSkip, currentTime, settings?.autoskip]);
+  }, [activeSkip, currentTime, dismissSkipWindow, settings?.autoskip, visibleSkip]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer = null;
+
+    const renderSkipMarkers = () => {
+      const slider =
+        shellRef.current?.querySelector(".jw-slider-time") ||
+        shellRef.current?.querySelector(".jw-slider-container");
+
+      if (!slider) return false;
+
+      if (window.getComputedStyle(slider).position === "static") {
+        slider.style.position = "relative";
+      }
+
+      let layer = slider.querySelector(".beru-jw-skip-ranges");
+      if (!layer) {
+        layer = document.createElement("div");
+        layer.className = "beru-jw-skip-ranges";
+        Object.assign(layer.style, {
+          position: "absolute",
+          left: "0",
+          right: "0",
+          top: "-2px",
+          bottom: "-2px",
+          zIndex: "1",
+          overflow: "hidden",
+          borderRadius: "9999px",
+          pointerEvents: "none",
+        });
+        slider.appendChild(layer);
+      }
+
+      layer.replaceChildren();
+      if (!skipSegments.length) {
+        layer.style.display = "none";
+        return true;
+      }
+
+      layer.style.display = "block";
+      skipSegments.forEach((segment) => {
+        const marker = document.createElement("span");
+        Object.assign(marker.style, {
+          position: "absolute",
+          left: `${segment.left}%`,
+          width: `${segment.width}%`,
+          top: "0",
+          bottom: "0",
+          borderRadius: "9999px",
+          border:
+            segment.kind === "outro"
+              ? "1px solid rgba(253, 164, 175, 0.55)"
+              : "1px solid rgba(252, 211, 77, 0.55)",
+          background:
+            segment.kind === "outro"
+              ? "rgba(251, 113, 133, 0.18)"
+              : "rgba(251, 191, 36, 0.22)",
+        });
+        marker.title = getSkipLabel(segment);
+        layer.appendChild(marker);
+      });
+
+      return true;
+    };
+
+    const scheduleRender = (attempt = 0) => {
+      if (cancelled) return;
+      if (renderSkipMarkers() || attempt >= 14) return;
+      retryTimer = window.setTimeout(() => scheduleRender(attempt + 1), 140);
+    };
+
+    scheduleRender();
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+      }
+    };
+  }, [currentSource?.streamUrl, scriptReady, skipSegments]);
 
   return (
     <div ref={shellRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
@@ -605,14 +740,15 @@ function JwPlayerS1({
         currentResolution={currentSource?.resolution || null}
       />
 
-      {!settings?.autoskip && activeSkip ? (
+      {!settings?.autoskip && visibleSkip ? (
         <SkipActionButton
-          skip={activeSkip}
+          skip={visibleSkip}
           onClick={() => {
             const player = playerRef.current;
             if (!player || typeof player.seek !== "function") return;
 
-            const nextTime = Number(activeSkip.endTime) || currentTime;
+            dismissSkipWindow(visibleSkip);
+            const nextTime = Number(visibleSkip.endTime) || currentTime;
             player.seek(nextTime);
             setCurrentTime(nextTime);
           }}
@@ -659,11 +795,13 @@ function S2Player({
   const [volume, setVolume] = useState(settings?.audio ? 0 : 1);
   const [isMuted, setIsMuted] = useState(Boolean(settings?.audio));
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [dismissedSkipKeys, setDismissedSkipKeys] = useState({});
 
   const hasSub = sources.some((entry) => entry?.isDub !== true);
   const hasDub = sources.some((entry) => entry?.isDub === true);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const skipStateKey = useMemo(() => getSkipStateKey(title, skiptimes), [skiptimes, title]);
   const currentSource = useMemo(
     () => pickSourceByResolution(trackSources, currentResolution),
     [currentResolution, trackSources],
@@ -672,6 +810,27 @@ function S2Player({
     () => getActiveSkipWindow(skiptimes, currentTime),
     [currentTime, skiptimes],
   );
+  const visibleSkip = useMemo(() => {
+    const skipKey = getSkipWindowKey(activeSkip);
+    if (!skipKey || dismissedSkipKeys[skipKey]) return null;
+    return activeSkip;
+  }, [activeSkip, dismissedSkipKeys]);
+  const skipSegments = useMemo(
+    () => getSkipSegments(skiptimes, duration),
+    [duration, skiptimes],
+  );
+
+  const dismissSkipWindow = useCallback((skip) => {
+    const skipKey = getSkipWindowKey(skip);
+    if (!skipKey) return null;
+
+    setDismissedSkipKeys((current) => {
+      if (current[skipKey]) return current;
+      return { ...current, [skipKey]: true };
+    });
+
+    return skipKey;
+  }, []);
 
   useEffect(() => {
     if (
@@ -681,6 +840,10 @@ function S2Player({
       setCurrentResolution(trackSources[0]?.resolution || null);
     }
   }, [currentResolution, trackSources]);
+
+  useEffect(() => {
+    setDismissedSkipKeys({});
+  }, [skipStateKey]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -731,9 +894,13 @@ function S2Player({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !activeSkip || !settings?.autoskip) return;
-    video.currentTime = Number(activeSkip.endTime) || video.currentTime;
-  }, [activeSkip, settings?.autoskip]);
+    if (!video || !visibleSkip || !settings?.autoskip) return;
+
+    dismissSkipWindow(visibleSkip);
+    const nextTime = Number(visibleSkip.endTime) || video.currentTime;
+    video.currentTime = nextTime;
+    setCurrentTime(nextTime);
+  }, [dismissSkipWindow, settings?.autoskip, visibleSkip]);
 
   useEffect(() => {
     const handleFullscreen = () => {
@@ -823,12 +990,15 @@ function S2Player({
         </div>
       )}
 
-      {!settings?.autoskip && activeSkip ? (
+      {!settings?.autoskip && visibleSkip ? (
         <SkipActionButton
-          skip={activeSkip}
+          skip={visibleSkip}
           onClick={() => {
             if (videoRef.current) {
-              videoRef.current.currentTime = Number(activeSkip.endTime) || videoRef.current.currentTime;
+              dismissSkipWindow(visibleSkip);
+              const nextTime = Number(visibleSkip.endTime) || videoRef.current.currentTime;
+              videoRef.current.currentTime = nextTime;
+              setCurrentTime(nextTime);
             }
           }}
         />
@@ -846,21 +1016,32 @@ function S2Player({
 
       <div className="absolute bottom-0 left-0 right-0 z-30 p-3">
         <div className="rounded-[28px] border border-white/10 bg-black/45 p-3 backdrop-blur-2xl">
-          <input
-            type="range"
-            min="0"
-            max={duration || 0}
-            step="0.1"
-            value={Math.min(currentTime, duration || 0)}
-            onChange={(event) => {
-              const next = Number.parseFloat(event.target.value);
-              if (!videoRef.current || !Number.isFinite(next)) return;
+          <div className="relative mb-3 h-4">
+            <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/15" />
+            <SkipRangeMarkers segments={skipSegments} className="h-2.5" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white"
+              style={{
+                width: `${duration > 0 ? (Math.min(currentTime, duration) / duration) * 100 : 0}%`,
+              }}
+            />
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              step="0.1"
+              value={Math.min(currentTime, duration || 0)}
+              onChange={(event) => {
+                const next = Number.parseFloat(event.target.value);
+                if (!videoRef.current || !Number.isFinite(next)) return;
 
-              videoRef.current.currentTime = next;
-              setCurrentTime(next);
-            }}
-            className="mb-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
-          />
+                videoRef.current.currentTime = next;
+                setCurrentTime(next);
+              }}
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+            />
+          </div>
 
           <div className="flex flex-wrap items-center gap-2 text-white md:flex-nowrap">
             <button

@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useSettings } from "@/lib/store";
+import {
+  getActiveSkipWindow,
+  getSkipLabel,
+  getSkipStateKey,
+  getSkipWindowKey,
+  serializeSkipWindows,
+} from "@/utils/playerSkipUtils";
 
 function buildSerializableSources(sources = []) {
   return sources.map((entry) => ({
@@ -42,26 +49,6 @@ function pickAmbientSource(sources = [], downloads = [], track = "sub") {
   return getDirectUrl(preferred);
 }
 
-function getActiveSkipWindow(skiptimes = [], currentTime = 0) {
-  return (
-    (skiptimes || []).find(
-      (entry) => currentTime >= Number(entry?.startTime) && currentTime <= Number(entry?.endTime),
-    ) || null
-  );
-}
-
-function getSkipWindowKey(skip) {
-  if (!skip) return null;
-  return `${skip?.text || ""}:${Number(skip?.startTime) || 0}:${Number(skip?.endTime) || 0}`;
-}
-
-function getSkipLabel(skip) {
-  if (!skip?.text) return "Skip";
-  if (skip.text === "Opening") return "Skip Intro";
-  if (skip.text === "Ending") return "Skip Outro";
-  return `Skip ${skip.text}`;
-}
-
 export default function BeruFramePlayer({
   variant = "s1",
   title,
@@ -96,6 +83,7 @@ export default function BeruFramePlayer({
     settings?.autoskip === true,
   );
   const [ambientReady, setAmbientReady] = useState(false);
+  const [dismissedSkipKeys, setDismissedSkipKeys] = useState({});
   const [ambientSource, setAmbientSource] = useState(() =>
     pickAmbientSource(sources, downloads, track),
   );
@@ -111,10 +99,28 @@ export default function BeruFramePlayer({
   });
   const ambientEnabled = Boolean(settings?.ambilight) && playerAmbientEnabled;
   const autoSkipEnabled = playerAutoSkipEnabled === true;
+  const skipStateKey = useMemo(() => getSkipStateKey(title, skiptimes), [skiptimes, title]);
   const activeSkip = useMemo(
     () => getActiveSkipWindow(skiptimes, playbackState.currentTime),
     [playbackState.currentTime, skiptimes],
   );
+  const visibleSkip = useMemo(() => {
+    const skipKey = getSkipWindowKey(activeSkip);
+    if (!skipKey || dismissedSkipKeys[skipKey]) return null;
+    return activeSkip;
+  }, [activeSkip, dismissedSkipKeys]);
+
+  const dismissSkipWindow = useCallback((skip) => {
+    const skipKey = getSkipWindowKey(skip);
+    if (!skipKey) return null;
+
+    setDismissedSkipKeys((current) => {
+      if (current[skipKey]) return current;
+      return { ...current, [skipKey]: true };
+    });
+
+    return skipKey;
+  }, []);
 
   const payload = useMemo(
     () => ({
@@ -129,8 +135,20 @@ export default function BeruFramePlayer({
       },
       sources: buildSerializableSources(sources),
       downloads: buildSerializableSources(downloads),
+      skiptimes: serializeSkipWindows(skiptimes),
     }),
-    [downloads, poster, settings?.ambilight, settings?.audio, settings?.autoplay, settings?.autoskip, sources, title, variant],
+    [
+      downloads,
+      poster,
+      settings?.ambilight,
+      settings?.audio,
+      settings?.autoplay,
+      settings?.autoskip,
+      skiptimes,
+      sources,
+      title,
+      variant,
+    ],
   );
 
   useEffect(() => {
@@ -144,6 +162,11 @@ export default function BeruFramePlayer({
   useEffect(() => {
     setPlayerAutoSkipEnabled(settings?.autoskip === true);
   }, [settings?.autoskip]);
+
+  useEffect(() => {
+    setDismissedSkipKeys({});
+    lastAutoSkipRef.current = null;
+  }, [skipStateKey]);
 
   useEffect(() => {
     if (inferredAmbientSource) {
@@ -293,20 +316,22 @@ export default function BeruFramePlayer({
   }, [track, srcDoc]);
 
   useEffect(() => {
-    if (!activeSkip) {
-      lastAutoSkipRef.current = null;
+    if (!visibleSkip) {
+      if (!activeSkip) {
+        lastAutoSkipRef.current = null;
+      }
       return;
     }
     if (!autoSkipEnabled) return;
 
-    const skipKey = getSkipWindowKey(activeSkip);
+    const skipKey = getSkipWindowKey(visibleSkip);
     if (!skipKey || lastAutoSkipRef.current === skipKey) return;
 
     const frameWindow = iframeRef.current?.contentWindow;
     if (!frameWindow) return;
 
-    lastAutoSkipRef.current = skipKey;
-    const nextTime = Number(activeSkip.endTime) || playbackState.currentTime;
+    lastAutoSkipRef.current = dismissSkipWindow(visibleSkip) || skipKey;
+    const nextTime = Number(visibleSkip.endTime) || playbackState.currentTime;
     frameWindow.postMessage(
       {
         source: "beru-host",
@@ -319,7 +344,7 @@ export default function BeruFramePlayer({
       ...current,
       currentTime: nextTime,
     }));
-  }, [activeSkip, autoSkipEnabled, playbackState.currentTime]);
+  }, [activeSkip, autoSkipEnabled, dismissSkipWindow, playbackState.currentTime, visibleSkip]);
 
   useEffect(() => {
     const ambientVideo = ambientVideoRef.current;
@@ -488,14 +513,15 @@ export default function BeruFramePlayer({
           </div>
         )}
       </div>
-      {!autoSkipEnabled && activeSkip ? (
+      {!autoSkipEnabled && visibleSkip ? (
         <button
           type="button"
           onClick={() => {
             const frameWindow = iframeRef.current?.contentWindow;
             if (!frameWindow) return;
 
-            const nextTime = Number(activeSkip.endTime) || playbackState.currentTime;
+            dismissSkipWindow(visibleSkip);
+            const nextTime = Number(visibleSkip.endTime) || playbackState.currentTime;
             frameWindow.postMessage(
               {
                 source: "beru-host",
@@ -511,7 +537,7 @@ export default function BeruFramePlayer({
           }}
           className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/15"
         >
-          {getSkipLabel(activeSkip)}
+          {getSkipLabel(visibleSkip)}
         </button>
       ) : null}
     </div>

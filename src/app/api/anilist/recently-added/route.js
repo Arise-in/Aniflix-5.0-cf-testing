@@ -1,7 +1,23 @@
 import { NextResponse } from 'next/server';
-import { recentlyAdded } from '@/lib/anilistqueries';
 
 const ANILIST_API = 'https://graphql.anilist.co';
+
+const recentlyAdded = `
+  query($page: Int = 1, $perPage: Int = 50) {
+    Page(page: $page, perPage: $perPage) {
+      media(sort: UPDATED_TIME_DESC, type: ANIME) {
+        id
+        title {
+          romaji
+          english
+        }
+        coverImage {
+          large
+        }
+      }
+    }
+  }
+`;
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);

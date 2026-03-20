@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAniflixData } from '@/utils/aniflixFetcher';
 
+export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
+
 /**
  * GET /api/aniflix/new?limit=20&offset=0
  * Returns the most recently added Aniflix anime entries.

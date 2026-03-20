@@ -1,8 +1,9 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { NextResponse } from "next/server";
+import { serializeSkipWindows } from "@/utils/playerSkipUtils";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const AMBIENT_ICON_DATA_URI = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
@@ -88,6 +89,7 @@ function injectBridge(template, bridgeScript) {
 
 function transformS1Template(template, payload) {
   const mock = buildMockPayload(payload?.sources, payload?.downloads);
+  const skipWindows = serializeSkipWindows(payload?.skiptimes);
   const title = payload?.title || "Episode";
   const initialTrack = payload?.track === "dub" ? "dub" : "sub";
   const initialResolution =
@@ -126,6 +128,28 @@ function transformS1Template(template, payload) {
   }
   #afAmbientCanvas.on { opacity: 0.42; }
   #afAmbientVideo { display: none; }
+  .beru-skip-ranges {
+    position: absolute;
+    inset: -2px 0;
+    z-index: 1;
+    overflow: hidden;
+    border-radius: 9999px;
+    pointer-events: none;
+  }
+  .beru-skip-range {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 9999px;
+  }
+  .beru-skip-range.intro {
+    border: 1px solid rgba(252, 211, 77, 0.55);
+    background: rgba(251, 191, 36, 0.22);
+  }
+  .beru-skip-range.outro {
+    border: 1px solid rgba(253, 164, 175, 0.55);
+    background: rgba(251, 113, 133, 0.18);
+  }
 </style>`,
     )
     .replace(
@@ -154,8 +178,85 @@ function transformS1Template(template, payload) {
       const autoSkipToggle = document.getElementById("togAutoSkip");
       const ambientCanvas = document.getElementById("afAmbientCanvas");
       const ambientVideo = document.getElementById("afAmbientVideo");
+      const skipWindows = ${JSON.stringify(skipWindows)};
       let ambientTimer = null;
       let ambientSource = "";
+      let skipMarkerTimer = null;
+
+      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+      const getSkipSegments = (duration) => {
+        if (!Number.isFinite(duration) || duration <= 0) return [];
+
+        return skipWindows
+          .map((skip) => {
+            const startTime = clamp(Number(skip?.startTime) || 0, 0, duration);
+            const endTime = clamp(Number(skip?.endTime) || 0, 0, duration);
+            if (endTime <= startTime) return null;
+
+            const label = /ending|outro/i.test(skip?.text || "")
+              ? "Skip Outro"
+              : /opening|intro/i.test(skip?.text || "")
+                ? "Skip Intro"
+                : "Skip";
+
+            return {
+              kind: /ending|outro/i.test(skip?.text || "") ? "outro" : "intro",
+              left: (startTime / duration) * 100,
+              width: ((endTime - startTime) / duration) * 100,
+              label,
+            };
+          })
+          .filter(Boolean);
+      };
+      const renderSkipMarkers = () => {
+        const slider =
+          document.querySelector(".jw-slider-time") ||
+          document.querySelector(".jw-slider-container");
+
+        if (!slider) return false;
+
+        if (window.getComputedStyle(slider).position === "static") {
+          slider.style.position = "relative";
+        }
+
+        let layer = slider.querySelector(".beru-skip-ranges");
+        if (!layer) {
+          layer = document.createElement("div");
+          layer.className = "beru-skip-ranges";
+          slider.appendChild(layer);
+        }
+
+        layer.replaceChildren();
+
+        const duration =
+          typeof playerInstance !== "undefined" && typeof playerInstance.getDuration === "function"
+            ? Number(playerInstance.getDuration()) || 0
+            : 0;
+        const segments = getSkipSegments(duration);
+        if (!segments.length) {
+          layer.style.display = "none";
+          return true;
+        }
+
+        layer.style.display = "block";
+        segments.forEach((segment) => {
+          const marker = document.createElement("span");
+          marker.className = "beru-skip-range " + segment.kind;
+          marker.style.left = segment.left + "%";
+          marker.style.width = segment.width + "%";
+          marker.title = segment.label;
+          layer.appendChild(marker);
+        });
+
+        return true;
+      };
+      const queueSkipMarkerRender = (attempt = 0) => {
+        window.clearTimeout(skipMarkerTimer);
+        skipMarkerTimer = window.setTimeout(() => {
+          if (renderSkipMarkers() || attempt >= 14) return;
+          queueSkipMarkerRender(attempt + 1);
+        }, attempt === 0 ? 0 : 140);
+      };
 
       const getAmbientContext = () => ambientCanvas?.getContext?.("2d") || null;
       const getCurrentSource = () => {
@@ -308,6 +409,7 @@ function transformS1Template(template, payload) {
           window.setTimeout(() => {
             syncAmbientSource();
             pushAmbientState();
+            queueSkipMarkerRender();
           }, 0);
           return result;
         };
@@ -318,6 +420,7 @@ function transformS1Template(template, payload) {
           notify("ready");
           pushAmbientState();
           pushPlaybackState();
+          queueSkipMarkerRender();
         });
         playerInstance.on("error", () => notify("error"));
         playerInstance.on("setupError", () => notify("error"));
@@ -347,6 +450,7 @@ function transformS1Template(template, payload) {
           }
           pushAmbientState();
           pushPlaybackState();
+          queueSkipMarkerRender();
         });
         playerInstance.on("complete", () => {
           pushAmbientState();
@@ -381,8 +485,14 @@ function transformS1Template(template, payload) {
       window.setInterval(() => {
         pushAmbientState();
         pushPlaybackState();
+        if (skipWindows.length > 0 && !document.querySelector(".beru-skip-range")) {
+          queueSkipMarkerRender();
+        }
       }, 250);
-      window.setTimeout(syncAmbientState, 0);
+      window.setTimeout(() => {
+        syncAmbientState();
+        queueSkipMarkerRender();
+      }, 0);
     })();
   `;
 
@@ -392,6 +502,7 @@ function transformS1Template(template, payload) {
 
 function transformS2Template(template, payload) {
   const mock = buildMockPayload(payload?.sources, payload?.downloads);
+  const skipWindows = serializeSkipWindows(payload?.skiptimes);
   const title = payload?.title || "Episode";
   const initialTrack = payload?.track === "dub" ? "dub" : "sub";
   const initialResolution =
@@ -405,6 +516,35 @@ function transformS2Template(template, payload) {
   const autoskip = payload?.settings?.autoskip === true;
 
   let html = replaceMockBlock(template, mock)
+    .replace(
+      "</style>",
+      `
+  #seekbar { overflow: visible; }
+  #buf-fill, #prog-fill { z-index: 2; }
+  .beru-skip-ranges {
+    position: absolute;
+    inset: -2px 0;
+    z-index: 1;
+    overflow: hidden;
+    border-radius: 9999px;
+    pointer-events: none;
+  }
+  .beru-skip-range {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 9999px;
+  }
+  .beru-skip-range.intro {
+    border: 1px solid rgba(252, 211, 77, 0.55);
+    background: rgba(251, 191, 36, 0.22);
+  }
+  .beru-skip-range.outro {
+    border: 1px solid rgba(253, 164, 175, 0.55);
+    background: rgba(251, 113, 133, 0.18);
+  }
+</style>`,
+    )
     .replace(
       /<span id="ep-title">[^<]+<\/span>/,
       `<span id="ep-title">${title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`,
@@ -426,6 +566,66 @@ function transformS2Template(template, payload) {
       const ambientToggle = document.getElementById("tog-amb");
       const autoSkipToggle = document.getElementById("tog-as");
       const video = document.getElementById("vid");
+      const seekbar = document.getElementById("seekbar");
+      const skipWindows = ${JSON.stringify(skipWindows)};
+      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+      const getSkipSegments = (duration) => {
+        if (!Number.isFinite(duration) || duration <= 0) return [];
+
+        return skipWindows
+          .map((skip) => {
+            const startTime = clamp(Number(skip?.startTime) || 0, 0, duration);
+            const endTime = clamp(Number(skip?.endTime) || 0, 0, duration);
+            if (endTime <= startTime) return null;
+
+            const label = /ending|outro/i.test(skip?.text || "")
+              ? "Skip Outro"
+              : /opening|intro/i.test(skip?.text || "")
+                ? "Skip Intro"
+                : "Skip";
+
+            return {
+              kind: /ending|outro/i.test(skip?.text || "") ? "outro" : "intro",
+              left: (startTime / duration) * 100,
+              width: ((endTime - startTime) / duration) * 100,
+              label,
+            };
+          })
+          .filter(Boolean);
+      };
+      const renderSkipMarkers = () => {
+        if (!seekbar) return;
+
+        let layer = seekbar.querySelector(".beru-skip-ranges");
+        if (!layer) {
+          layer = document.createElement("div");
+          layer.className = "beru-skip-ranges";
+          const tip = document.getElementById("s-tip");
+          if (tip) {
+            seekbar.insertBefore(layer, tip);
+          } else {
+            seekbar.appendChild(layer);
+          }
+        }
+
+        layer.replaceChildren();
+
+        const segments = getSkipSegments(Number(video?.duration) || 0);
+        if (!segments.length) {
+          layer.style.display = "none";
+          return;
+        }
+
+        layer.style.display = "block";
+        segments.forEach((segment) => {
+          const marker = document.createElement("span");
+          marker.className = "beru-skip-range " + segment.kind;
+          marker.style.left = segment.left + "%";
+          marker.style.width = segment.width + "%";
+          marker.title = segment.label;
+          layer.appendChild(marker);
+        });
+      };
       const pushAmbientState = () => {
         notify("ambient-state", {
           enabled: ambientToggle?.checked === true,
@@ -471,12 +671,16 @@ function transformS2Template(template, payload) {
           notify("ready");
           pushAmbientState();
           pushPlaybackState();
+          renderSkipMarkers();
         });
         video.addEventListener("error", () => notify("error"));
-        ["play", "pause", "seeked", "loadedmetadata", "timeupdate"].forEach((eventName) => {
+        ["play", "pause", "seeked", "loadedmetadata", "durationchange", "timeupdate"].forEach((eventName) => {
           video.addEventListener(eventName, () => {
             pushAmbientState();
             pushPlaybackState();
+            if (eventName === "loadedmetadata" || eventName === "durationchange") {
+              renderSkipMarkers();
+            }
           });
         });
         video.addEventListener("ended", () => {
@@ -489,7 +693,10 @@ function transformS2Template(template, payload) {
         const originalLoadVideo = loadVideo;
         window.loadVideo = function (...args) {
           const result = originalLoadVideo.apply(this, args);
-          window.setTimeout(pushAmbientState, 0);
+          window.setTimeout(() => {
+            pushAmbientState();
+            renderSkipMarkers();
+          }, 0);
           return result;
         };
       }
@@ -513,6 +720,7 @@ function transformS2Template(template, payload) {
             window.setTimeout(() => {
               pushAmbientState();
               pushPlaybackState();
+              renderSkipMarkers();
             }, 0);
           }
         }
@@ -521,6 +729,9 @@ function transformS2Template(template, payload) {
       window.setInterval(() => {
         pushAmbientState();
         pushPlaybackState();
+        if (skipWindows.length > 0 && !seekbar?.querySelector(".beru-skip-range")) {
+          renderSkipMarkers();
+        }
       }, 250);
       window.setTimeout(() => {
         if (ambientToggle) {
@@ -528,6 +739,7 @@ function transformS2Template(template, payload) {
         }
         pushAmbientState();
         pushPlaybackState();
+        renderSkipMarkers();
       }, 0);
     })();
   `;
