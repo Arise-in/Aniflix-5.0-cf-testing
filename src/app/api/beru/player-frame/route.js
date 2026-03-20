@@ -1,9 +1,7 @@
-import path from "path";
-import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import { serializeSkipWindows } from "@/utils/playerSkipUtils";
 
-export const runtime = "nodejs";
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const AMBIENT_ICON_DATA_URI = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
@@ -759,11 +757,20 @@ export async function POST(req) {
 
   const variant = payload?.variant === "s2" ? "s2" : "s1";
   const fileName = variant === "s2" ? "s2.html" : "s1.html";
-  const templatePath = path.join(process.cwd(), fileName);
+  const templateUrl = new URL(`/beru-templates/${fileName}`, req.url);
 
   let template = "";
   try {
-    template = await readFile(templatePath, "utf8");
+    const response = await fetch(templateUrl, {
+      cache: "no-store",
+      headers: {
+        accept: "text/html",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Template request failed with ${response.status}`);
+    }
+    template = await response.text();
   } catch {
     return new NextResponse("Template not found", { status: 404 });
   }
