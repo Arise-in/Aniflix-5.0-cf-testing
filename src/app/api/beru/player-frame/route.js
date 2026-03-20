@@ -1,9 +1,9 @@
-import path from "node:path";
-import { readFile } from "node:fs/promises";
+import path from "path";
+import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
 import { serializeSkipWindows } from "@/utils/playerSkipUtils";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const AMBIENT_ICON_DATA_URI = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
