@@ -20,7 +20,7 @@ function isServerEnabled(envName, fallback = true) {
 }
 
 export function isZoroEnabled() {
-  return isServerEnabled('SERVER_ZORO_ENABLED', true);
+  return isServerEnabled('SERVER_ZORO_ENABLED', false);
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +249,7 @@ export const getServers = () => {
   }
 
   // ── Zoro — single logical server (backed by random key selection) ──────────
-  if (isServerEnabled('SERVER_ZORO_ENABLED', true)) {
+  if (isZoroEnabled()) {
     const zoroTheme = (
       process.env.NEXT_PUBLIC_SERVER_4_THEME ||
       process.env.NEXT_PUBLIC_ZORO_THEME ||

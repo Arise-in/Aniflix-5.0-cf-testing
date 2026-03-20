@@ -19,6 +19,24 @@ const themes = [
     { id: 'minimal', name: 'Minimalist White', color: '#ffffff', description: 'Pure and Simple' },
 ];
 
+const playerUIs = [
+    {
+        value: 'jwplayer-s1',
+        label: 'JWPlayer S1',
+        description: 'Default Beru player with the S1 skin.',
+    },
+    {
+        value: 'jwplayer-s2',
+        label: 'JWPlayer S2',
+        description: 'Compact Beru player with the S2 control layout.',
+    },
+    {
+        value: 'vidstack',
+        label: 'Vidstack',
+        description: 'Use the native Vidstack player for Beru streams.',
+    },
+];
+
 const SwitchSetting = ({ value, onValueChange }) => {
     return (
         <Switch
@@ -219,6 +237,33 @@ function SettingsPage() {
                                             value={settings.collapseLanguageUI}
                                             onValueChange={(value) => useSettings.setState({ settings: { ...useSettings.getState().settings, collapseLanguageUI: value } })}
                                         />
+                                    </div>
+                                    <div className='flex flex-col w-full gap-3'>
+                                        <div className='mr-4 w-full'>
+                                            <p className='text-[16px] md:text-[18px] font-medium text-white'>Beru Player UI</p>
+                                            <p className='text-[11px] text-[#bfc6d0]'>Choose which player UI AnimePahe uses. Default is S1.</p>
+                                        </div>
+                                        <div className='grid grid-cols-1 md:grid-cols-3 gap-2'>
+                                            {playerUIs.map((option) => {
+                                                const isActive = (settings.playerUI || 'jwplayer-s1') === option.value;
+                                                return (
+                                                    <button
+                                                        key={option.value}
+                                                        type="button"
+                                                        onClick={() => useSettings.setState({ settings: { ...useSettings.getState().settings, playerUI: option.value } })}
+                                                        className={cn(
+                                                            "rounded-2xl border px-4 py-3 text-left transition-colors",
+                                                            isActive
+                                                                ? "border-primary/50 bg-primary/15 text-white"
+                                                                : "border-white/10 bg-white/5 text-white/75 hover:bg-white/10"
+                                                        )}
+                                                    >
+                                                        <p className='text-[13px] md:text-[14px] font-semibold'>{option.label}</p>
+                                                        <p className='text-[10px] md:text-[11px] text-white/50 mt-1 leading-relaxed'>{option.description}</p>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

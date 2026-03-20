@@ -2,12 +2,14 @@ import {
   fetchPaheReleasePage,
   fetchPaheEpisodeData,
   searchPahe,
+  getPaheExternalIds,
 } from "@/lib/pahe";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 
 const MAX_ANIMEPAHE_PAGES = Number.parseInt(process.env.ANIMEPAHE_MAX_PAGES || "30", 10);
 const NON_EPISODIC_FORMATS = new Set(["MOVIE", "SPECIAL", "MUSIC"]);
 const animePaheOffsetCache = new Map();
+const animePaheMediaHintCache = new Map();
 
 function normalize(str) {
   return String(str || "")
@@ -78,6 +80,175 @@ function titleScore(query, candidate) {
 function parseEpisodeNumber(value) {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractOrdinalNumber(value) {
+  const text = String(value || "");
+  if (!text) return null;
+
+  const seasonMatch =
+    text.match(/\bseason\s*(\d+)\b/i) ||
+    text.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b/i) ||
+    text.match(/\bs(?:eason)?\s*(\d+)\b/i);
+  if (seasonMatch?.[1]) {
+    const parsed = Number.parseInt(seasonMatch[1], 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function collectMediaTitles(media) {
+  const titles = new Set();
+  const push = (value) => {
+    const text = String(value || "").trim();
+    if (text) titles.add(text);
+  };
+
+  push(media?.title?.romaji);
+  push(media?.title?.english);
+  push(media?.title?.native);
+
+  for (const synonym of media?.synonyms || []) {
+    push(synonym);
+  }
+
+  return [...titles];
+}
+
+async function getAnimePaheMediaHints(anilistId, titles = []) {
+  const numericId = parseEpisodeNumber(anilistId);
+  const cacheKey = numericId || `titles:${titles.join("|")}`;
+  if (animePaheMediaHintCache.has(cacheKey)) {
+    return animePaheMediaHintCache.get(cacheKey) || null;
+  }
+
+  let media = null;
+  if (numericId) {
+    try {
+      media = await AnimeInfoAnilist(numericId);
+    } catch {
+      media = null;
+    }
+  }
+
+  const candidateTitles = media ? collectMediaTitles(media) : (titles || []).filter(Boolean);
+  const seasonNumber =
+    candidateTitles
+      .map((title) => extractOrdinalNumber(title))
+      .find((value) => Number.isFinite(value) && value > 0) || null;
+  const hints = {
+    anilistId: parseEpisodeNumber(media?.id) || numericId || null,
+    malId: parseEpisodeNumber(media?.idMal),
+    season: String(media?.season || "").toLowerCase() || null,
+    seasonYear: parseEpisodeNumber(media?.seasonYear),
+    format: String(media?.format || "").toUpperCase() || null,
+    episodes: parseEpisodeNumber(media?.episodes),
+    seasonNumber,
+    titles: candidateTitles,
+  };
+
+  animePaheMediaHintCache.set(cacheKey, hints);
+  return hints;
+}
+
+function buildResolvedAnimePaheIds(match = null, scrapedIds = null, mediaHints = null, anilistId = null) {
+  const animePaheId =
+    parseEpisodeNumber(scrapedIds?.animepahe_id) ||
+    parseEpisodeNumber(match?.animeId) ||
+    null;
+  const resolvedMalId =
+    parseEpisodeNumber(scrapedIds?.mal_id) ||
+    parseEpisodeNumber(mediaHints?.malId) ||
+    null;
+  const resolvedAnilistId =
+    parseEpisodeNumber(scrapedIds?.anilist_id) ||
+    parseEpisodeNumber(mediaHints?.anilistId) ||
+    parseEpisodeNumber(anilistId) ||
+    null;
+  const resolvedAnnId = parseEpisodeNumber(scrapedIds?.ann_id) || null;
+  const resolvedAnimePlanet =
+    scrapedIds?.anime_planet ||
+    scrapedIds?.anime_planet_id ||
+    null;
+
+  return {
+    animepahe_id: animePaheId,
+    mal_id: resolvedMalId,
+    anilist_id: resolvedAnilistId,
+    anime_planet_id: resolvedAnimePlanet,
+    ann_id: resolvedAnnId,
+    anilist: scrapedIds?.anilist || (resolvedAnilistId ? String(resolvedAnilistId) : null),
+    anime_planet: resolvedAnimePlanet,
+    ann: scrapedIds?.ann || (resolvedAnnId ? String(resolvedAnnId) : null),
+    kitsu: scrapedIds?.kitsu || null,
+    myanimelist: scrapedIds?.myanimelist || (resolvedMalId ? String(resolvedMalId) : null),
+  };
+}
+
+function shouldApplyAnimePaheOffset(episodes = [], offset = 0, mediaHints = null) {
+  if (!Array.isArray(episodes) || episodes.length === 0 || offset <= 0) {
+    return false;
+  }
+
+  const firstEpisodeNumber = parseEpisodeNumber(episodes[0]?.number);
+  if (!firstEpisodeNumber) {
+    return false;
+  }
+
+  const expectedEpisodes = parseEpisodeNumber(mediaHints?.episodes);
+  const looksSeasonScoped =
+    firstEpisodeNumber === 1 &&
+    Number.isFinite(expectedEpisodes) &&
+    expectedEpisodes > 0 &&
+    episodes.length <= expectedEpisodes + 2;
+
+  return !looksSeasonScoped;
+}
+
+function scoreAnimePaheCandidate(item, queries, hints = null) {
+  const title = item?.title || "";
+  let score = Math.max(...queries.map((query) => titleScore(query, title)), 0);
+
+  if (!hints) return score;
+
+  const candidateSeasonNumber = extractOrdinalNumber(title);
+  const candidateYear = parseEpisodeNumber(item?.year);
+  const candidateEpisodes = parseEpisodeNumber(item?.episodes);
+  const candidateSeason = String(item?.season || "").toLowerCase() || null;
+  const candidateFormat = String(item?.type || "").toUpperCase() || null;
+
+  if (hints.seasonNumber && candidateSeasonNumber) {
+    if (candidateSeasonNumber === hints.seasonNumber) {
+      score += 360;
+    } else {
+      score -= Math.min(320, Math.abs(candidateSeasonNumber - hints.seasonNumber) * 220);
+    }
+  }
+
+  if (hints.seasonYear && candidateYear) {
+    const diff = Math.abs(candidateYear - hints.seasonYear);
+    if (diff === 0) score += 220;
+    else if (diff === 1) score += 60;
+    else score -= Math.min(220, diff * 60);
+  }
+
+  if (hints.season && candidateSeason) {
+    score += candidateSeason === hints.season ? 110 : -70;
+  }
+
+  if (hints.episodes && candidateEpisodes) {
+    const diff = Math.abs(candidateEpisodes - hints.episodes);
+    if (diff === 0) score += 90;
+    else if (diff <= 2) score += 35;
+    else if (diff >= 8) score -= 55;
+  }
+
+  if (hints.format && candidateFormat) {
+    score += hints.format === candidateFormat ? 35 : -45;
+  }
+
+  return score;
 }
 
 export function inferAnimePaheIsDub(entry) {
@@ -206,6 +377,7 @@ async function fetchReleasePage(animeSession, page, episodeSession = null) {
 export async function findAnimePaheMatch(titles, anilistId = null) {
   const queries = (titles || []).filter(Boolean);
   if (!queries.length) return null;
+  const mediaHints = await getAnimePaheMediaHints(anilistId, queries);
 
   const seen = new Map();
 
@@ -229,7 +401,7 @@ export async function findAnimePaheMatch(titles, anilistId = null) {
   let bestScore = 0;
 
   for (const item of seen.values()) {
-    const score = Math.max(...queries.map((title) => titleScore(title, item.title)));
+    const score = scoreAnimePaheCandidate(item, queries, mediaHints);
     if (score > bestScore) {
       bestScore = score;
       best = item;
@@ -388,23 +560,43 @@ export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
   const match = await findAnimePaheMatch(titles, anilistId);
   if (!match?.session) return null;
 
+  const mediaHints = await getAnimePaheMediaHints(anilistId, titles);
+  const scrapedIds = await getPaheExternalIds(match.session).catch(() => null);
+  const ids = buildResolvedAnimePaheIds(match, scrapedIds, mediaHints, anilistId);
   const episodes = await fetchAnimePaheEpisodeList(match.session);
   if (!episodes.length) return null;
 
   const offset = await getAnimePaheEpisodeOffset(anilistId);
-  const normalizedEpisodes =
-    offset > 0
-      ? episodes.map((episode) => {
-          const relativeNumber = episode.number - offset;
-          return {
-            ...episode,
-            absoluteNumber: episode.number,
-            number: relativeNumber > 0 ? relativeNumber : episode.number,
-          };
-        })
-      : episodes;
+  const sortedEpisodes = [...episodes].sort((a, b) => a.number - b.number);
+  const shouldApplyOffset = shouldApplyAnimePaheOffset(sortedEpisodes, offset, mediaHints);
+  const offsetEpisodes = shouldApplyOffset
+    ? sortedEpisodes.filter((episode) => episode.number > offset)
+    : sortedEpisodes;
+  const effectiveOffset = shouldApplyOffset && offsetEpisodes.length > 0 ? offset : 0;
+  const seasonEpisodes = offsetEpisodes.length > 0 ? offsetEpisodes : sortedEpisodes;
+  const firstSeasonNumber = seasonEpisodes[0]?.number || 1;
+  const shouldRenumber =
+    seasonEpisodes.length > 0 && (effectiveOffset > 0 || firstSeasonNumber > 1);
+  const normalizedEpisodes = shouldRenumber
+    ? seasonEpisodes.map((episode, index) => ({
+        ...episode,
+        absoluteNumber: episode.number,
+        number: index + 1,
+      }))
+    : seasonEpisodes.map((episode) => ({
+        ...episode,
+        absoluteNumber: episode.number,
+      }));
 
-  return { match, episodes: normalizedEpisodes };
+  return {
+    match: {
+      ...match,
+      ids,
+    },
+    ids,
+    seasonOffset: effectiveOffset > 0 ? effectiveOffset : Math.max(firstSeasonNumber - 1, 0),
+    episodes: normalizedEpisodes,
+  };
 }
 
 export async function resolveAnimePaheSource(titles, episodeNumber, anilistId = null) {

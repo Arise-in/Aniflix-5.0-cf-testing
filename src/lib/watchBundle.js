@@ -357,6 +357,7 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
     isDub: sources.isDub,
     allSources: proxiedAllSources,
     downloads: sources.downloads || [],
+    ids: sources.ids || null,
     anilistId: sources.anilistId || null,
     episodeSession,
   };

@@ -1,0 +1,1202 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  Download,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  Settings2,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useStore } from "zustand";
+import { AmbientIcon } from "@/components/AmbientIcon";
+import { useSettings } from "@/lib/store";
+import BeruFramePlayer from "./BeruFramePlayer";
+
+const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center text-xs font-medium text-white/50">
+      Loading Vidstack...
+    </div>
+  ),
+});
+
+const JWPLAYER_SCRIPT = "https://ssl.p.jwpcdn.com/player/v/8.33.2/jwplayer.js";
+const JWPLAYER_KEY = "cLGMn8T20tGvW+0eXPhq4NNmLB57TrscPjd1IyJF84o=";
+
+let jwScriptPromise = null;
+
+function loadJwPlayer() {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (window.jwplayer) return Promise.resolve(true);
+  if (jwScriptPromise) return jwScriptPromise;
+
+  jwScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = JWPLAYER_SCRIPT;
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+
+  return jwScriptPromise;
+}
+
+function guessMediaType(url) {
+  if (!url) return "video/mp4";
+  return /\.m3u8($|\?)/i.test(url) ? "application/x-mpegurl" : "video/mp4";
+}
+
+function toResolutionNumber(value) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function sortByResolution(items = []) {
+  return [...items].sort(
+    (left, right) => toResolutionNumber(right?.resolution) - toResolutionNumber(left?.resolution),
+  );
+}
+
+function buildTrackSources(sources = [], track = "sub") {
+  const wantsDub = track === "dub";
+  const preferred = sortByResolution(
+    sources.filter((source) => (source?.isDub === true) === wantsDub),
+  );
+  if (preferred.length > 0) return preferred;
+  return sortByResolution(sources.filter(Boolean));
+}
+
+function buildTrackDownloads(downloads = [], track = "sub") {
+  const wantsDub = track === "dub";
+  const preferred = sortByResolution(
+    downloads.filter((entry) => (entry?.isDub === true) === wantsDub),
+  );
+  if (preferred.length > 0) return preferred;
+  return sortByResolution(downloads.filter(Boolean));
+}
+
+function pickSourceByResolution(trackSources, resolution = null) {
+  if (!Array.isArray(trackSources) || trackSources.length === 0) return null;
+  if (!resolution) return trackSources[0];
+  return (
+    trackSources.find((entry) => String(entry?.resolution) === String(resolution)) ||
+    trackSources[0]
+  );
+}
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+function openDownload(url) {
+  if (!url || typeof window === "undefined") return;
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+function getActiveSkipWindow(skiptimes = [], currentTime = 0) {
+  return (
+    (skiptimes || []).find(
+      (entry) => currentTime >= Number(entry?.startTime) && currentTime <= Number(entry?.endTime),
+    ) || null
+  );
+}
+
+function getSkipWindowKey(skip) {
+  if (!skip) return null;
+  return `${skip?.text || ""}:${Number(skip?.startTime) || 0}:${Number(skip?.endTime) || 0}`;
+}
+
+function getSkipLabel(skip) {
+  if (!skip?.text) return "Skip";
+  if (skip.text === "Opening") return "Skip Intro";
+  if (skip.text === "Ending") return "Skip Outro";
+  return `Skip ${skip.text}`;
+}
+
+function SkipActionButton({ skip, onClick }) {
+  if (!skip) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/15"
+    >
+      {getSkipLabel(skip)}
+    </button>
+  );
+}
+
+function AmbientCanvas({ containerRef, videoRef }) {
+  const settings = useStore(useSettings, (state) => state.settings);
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    if (!settings?.ambilight) return undefined;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+
+    const tick = () => {
+      const video =
+        videoRef?.current ||
+        containerRef?.current?.querySelector?.("video") ||
+        containerRef?.current?.querySelector?.(".jw-video");
+
+      if (!video || video.readyState < 2) return;
+
+      const width = canvas.clientWidth || 640;
+      const height = canvas.clientHeight || 360;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+
+      try {
+        ctx.drawImage(video, 0, 0, width, height);
+      } catch {
+        // Drawing cross-origin video frames can fail. Playback should continue.
+      }
+    };
+
+    const interval = window.setInterval(tick, 120);
+    return () => window.clearInterval(interval);
+  }, [containerRef, settings?.ambilight, videoRef]);
+
+  if (!settings?.ambilight) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-[-48px] z-0 h-[calc(100%+96px)] w-[calc(100%+96px)] scale-[1.05] opacity-45 blur-[72px] saturate-[1.9]"
+    />
+  );
+}
+
+function TrackToggle({ track, hasSub, hasDub, onTrackChange, compact = false }) {
+  if (!hasSub && !hasDub) return null;
+
+  if (hasSub && !hasDub) {
+    return (
+      <div
+        className={`rounded-full border border-white/10 bg-black/45 px-3 py-1 text-white/70 backdrop-blur-xl ${
+          compact ? "text-[10px]" : "text-[11px] font-semibold"
+        }`}
+      >
+        Sub only
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`flex items-center rounded-full border border-white/10 bg-black/45 p-1 backdrop-blur-xl ${
+        compact ? "gap-1" : "gap-1.5"
+      }`}
+    >
+      {hasSub && (
+        <button
+          type="button"
+          onClick={() => onTrackChange("sub")}
+          className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+            track === "sub" ? "bg-white text-black" : "text-white/70 hover:text-white"
+          }`}
+        >
+          Sub
+        </button>
+      )}
+      {hasDub && (
+        <button
+          type="button"
+          onClick={() => onTrackChange("dub")}
+          className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+            track === "dub" ? "bg-white text-black" : "text-white/70 hover:text-white"
+          }`}
+        >
+          Dub
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SettingsMenu({
+  open,
+  onClose,
+  track,
+  trackSources,
+  downloads,
+  currentResolution,
+  onResolutionChange,
+}) {
+  const settings = useStore(useSettings, (state) => state.settings);
+
+  if (!open) return null;
+
+  return (
+    <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#09090dcc] shadow-[0_16px_60px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+      <div className="border-b border-white/8 px-4 py-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/35">
+          Beru Settings
+        </p>
+      </div>
+      <div className="space-y-3 p-4">
+        <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3">
+          <div className="mb-2 flex items-center gap-3">
+            <AmbientIcon className="h-9 w-9 text-white" />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-white">Ambient mode</p>
+              <p className="text-[10px] text-white/45">Consumes more internet</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                useSettings.setState({
+                  settings: {
+                    ...useSettings.getState().settings,
+                    ambilight: !settings?.ambilight,
+                  },
+                });
+              }}
+              className={`ml-auto rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                settings?.ambilight ? "bg-white text-black" : "bg-white/10 text-white/70"
+              }`}
+            >
+              {settings?.ambilight ? "On" : "Off"}
+            </button>
+          </div>
+        </div>
+
+        {trackSources.length > 0 && (
+          <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+              Quality - {track === "dub" ? "Dub" : "Sub"}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {trackSources.map((entry) => {
+                const active = String(entry?.resolution) === String(currentResolution);
+                return (
+                  <button
+                    key={`${track}-${entry?.resolution}`}
+                    type="button"
+                    onClick={() => onResolutionChange(entry?.resolution)}
+                    className={`rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors ${
+                      active
+                        ? "bg-white text-black"
+                        : "bg-white/6 text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {entry?.resolution ? `${entry.resolution}p` : "Auto"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {downloads.length > 0 && (
+          <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+              Download
+            </p>
+            <div className="space-y-2">
+              {downloads.map((entry) => (
+                <button
+                  key={`${track}-${entry?.resolution}-${entry?.download}`}
+                  type="button"
+                  onClick={() => openDownload(entry?.download || entry?.link || entry?.mp4)}
+                  className="flex w-full items-center justify-between rounded-xl bg-white/6 px-3 py-2 text-left transition-colors hover:bg-white/10"
+                >
+                  <span className="text-[12px] font-semibold text-white">
+                    {entry?.resolution ? `${entry.resolution}p` : "Download"}
+                  </span>
+                  <Download className="h-4 w-4 text-white/50" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="block w-full border-t border-white/8 px-4 py-3 text-[12px] font-semibold text-white/60 transition-colors hover:bg-white/5 hover:text-white"
+      >
+        Close
+      </button>
+    </div>
+  );
+}
+
+function SurfaceHeader({
+  track,
+  hasSub,
+  hasDub,
+  onTrackChange,
+  onToggleMenu,
+  serverLabel = "Beru",
+  compact = false,
+  currentResolution = null,
+  showSettings = true,
+  rightSlot = null,
+}) {
+  return (
+    <div className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-start justify-between p-3">
+      <div className="pointer-events-auto flex items-center gap-2">
+        <div className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 backdrop-blur-xl">
+          {serverLabel}
+          {currentResolution ? ` - ${currentResolution}p` : ""}
+        </div>
+        <TrackToggle
+          track={track}
+          hasSub={hasSub}
+          hasDub={hasDub}
+          onTrackChange={onTrackChange}
+          compact={compact}
+        />
+      </div>
+      <div className="pointer-events-auto flex items-center gap-2">
+        {rightSlot}
+        {showSettings && (
+          <button
+            type="button"
+            onClick={onToggleMenu}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/75 backdrop-blur-xl transition-colors hover:text-white"
+          >
+            <Settings2 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function JwPlayerS1({
+  title,
+  poster,
+  track,
+  sources,
+  downloads,
+  skiptimes,
+  onTrackChange,
+  onReady,
+  onEnded,
+  onPlaybackError,
+}) {
+  const settings = useStore(useSettings, (state) => state.settings);
+  const shellRef = useRef(null);
+  const playerRef = useRef(null);
+  const readyRef = useRef(false);
+  const lastLoadedSourceRef = useRef(null);
+  const autoplaySettingRef = useRef(Boolean(settings?.autoplay));
+  const audioSettingRef = useRef(Boolean(settings?.audio));
+  const hostId = useId().replace(/:/g, "");
+  const [scriptReady, setScriptReady] = useState(
+    Boolean(typeof window !== "undefined" && window.jwplayer),
+  );
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [currentResolution, setCurrentResolution] = useState(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const lastAutoSkipRef = useRef(null);
+
+  const hasSub = sources.some((entry) => entry?.isDub !== true);
+  const hasDub = sources.some((entry) => entry?.isDub === true);
+  const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
+  const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const currentSource = useMemo(
+    () => pickSourceByResolution(trackSources, currentResolution),
+    [currentResolution, trackSources],
+  );
+  const activeSkip = useMemo(
+    () => getActiveSkipWindow(skiptimes, currentTime),
+    [currentTime, skiptimes],
+  );
+  const seedSource = useMemo(
+    () => sortByResolution(sources.filter((entry) => entry?.streamUrl))[0] || currentSource || null,
+    [currentSource, sources],
+  );
+
+  useEffect(() => {
+    autoplaySettingRef.current = Boolean(settings?.autoplay);
+    audioSettingRef.current = Boolean(settings?.audio);
+  }, [settings?.audio, settings?.autoplay]);
+
+  useEffect(() => {
+    if (
+      !currentResolution ||
+      !trackSources.some((entry) => String(entry?.resolution) === String(currentResolution))
+    ) {
+      setCurrentResolution(trackSources[0]?.resolution || null);
+    }
+  }, [currentResolution, trackSources]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    loadJwPlayer()
+      .then(() => {
+        if (cancelled) return;
+        window.jwplayer.key = JWPLAYER_KEY;
+        setScriptReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setScriptReady(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!scriptReady || typeof window === "undefined" || !seedSource?.streamUrl) return undefined;
+
+    const mount = window.jwplayer(hostId);
+    playerRef.current = mount;
+    readyRef.current = false;
+    lastLoadedSourceRef.current = seedSource.streamUrl;
+    setCurrentTime(0);
+
+    mount.setup({
+      sources: [
+        {
+          file: seedSource.streamUrl,
+          type: seedSource.type || guessMediaType(seedSource.streamUrl),
+        },
+      ],
+      title: title || "Beru Player",
+      image: poster || undefined,
+      width: "100%",
+      height: "100%",
+      stretching: "fit",
+      autostart: autoplaySettingRef.current,
+      mute: audioSettingRef.current,
+      volume: audioSettingRef.current ? 0 : 90,
+      playbackRateControls: true,
+      skin: { name: "netflix" },
+    });
+
+    mount.on("ready", () => {
+      readyRef.current = true;
+      if (typeof mount.setMute === "function") mount.setMute(audioSettingRef.current);
+      if (!audioSettingRef.current && typeof mount.setVolume === "function") mount.setVolume(90);
+      if (onReady) onReady();
+    });
+    mount.on("error", () => {
+      if (onPlaybackError) onPlaybackError();
+    });
+    mount.on("setupError", () => {
+      if (onPlaybackError) onPlaybackError();
+    });
+    mount.on("time", (event) => {
+      setCurrentTime(Number(event?.position) || 0);
+    });
+    mount.on("complete", () => {
+      const finalTime =
+        typeof mount.getDuration === "function" ? Number(mount.getDuration()) || 0 : 0;
+      setCurrentTime(finalTime);
+      if (onEnded) onEnded();
+    });
+
+    return () => {
+      readyRef.current = false;
+      lastLoadedSourceRef.current = null;
+      try {
+        mount.remove();
+      } catch {
+        // Ignore cleanup failures from stale instances.
+      }
+    };
+  }, [
+    hostId,
+    onEnded,
+    onPlaybackError,
+    onReady,
+    poster,
+    scriptReady,
+    seedSource?.streamUrl,
+    seedSource?.type,
+    title,
+  ]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !readyRef.current) return;
+    if (!currentSource?.streamUrl) return;
+    if (lastLoadedSourceRef.current === currentSource.streamUrl) return;
+
+    const position =
+      typeof player.getPosition === "function" ? Number(player.getPosition()) || 0 : 0;
+    lastLoadedSourceRef.current = currentSource.streamUrl;
+
+    player.load([
+      {
+        file: currentSource.streamUrl,
+        type: currentSource.type || guessMediaType(currentSource.streamUrl),
+      },
+    ]);
+
+    player.once("firstFrame", () => {
+      if (position > 1 && typeof player.seek === "function") {
+        player.seek(position);
+      }
+      if (settings?.autoplay && typeof player.play === "function") {
+        player.play();
+      }
+    });
+  }, [currentSource?.streamUrl, currentSource?.type, settings?.autoplay]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !readyRef.current || typeof player.setMute !== "function") return;
+
+    player.setMute(Boolean(settings?.audio));
+    if (!settings?.audio && typeof player.setVolume === "function") {
+      player.setVolume(90);
+    }
+  }, [settings?.audio]);
+
+  useEffect(() => {
+    if (!activeSkip) {
+      lastAutoSkipRef.current = null;
+      return;
+    }
+
+    const player = playerRef.current;
+    if (!player || !readyRef.current || !settings?.autoskip) return;
+
+    const skipKey = getSkipWindowKey(activeSkip);
+    if (!skipKey || lastAutoSkipRef.current === skipKey) return;
+
+    lastAutoSkipRef.current = skipKey;
+    const nextTime = Number(activeSkip.endTime) || currentTime;
+    if (typeof player.seek === "function") {
+      player.seek(nextTime);
+    }
+    setCurrentTime(nextTime);
+  }, [activeSkip, currentTime, settings?.autoskip]);
+
+  return (
+    <div ref={shellRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
+      <AmbientCanvas containerRef={shellRef} />
+      <div id={hostId} className="relative z-10 h-full w-full" />
+
+      <SurfaceHeader
+        track={track}
+        hasSub={hasSub}
+        hasDub={hasDub}
+        onTrackChange={onTrackChange}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        currentResolution={currentSource?.resolution || null}
+      />
+
+      {!settings?.autoskip && activeSkip ? (
+        <SkipActionButton
+          skip={activeSkip}
+          onClick={() => {
+            const player = playerRef.current;
+            if (!player || typeof player.seek !== "function") return;
+
+            const nextTime = Number(activeSkip.endTime) || currentTime;
+            player.seek(nextTime);
+            setCurrentTime(nextTime);
+          }}
+        />
+      ) : null}
+
+      <div className="pointer-events-none absolute right-3 top-14 z-30">
+        <div className="pointer-events-auto">
+          <SettingsMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            track={track}
+            trackSources={trackSources}
+            downloads={trackDownloads}
+            currentResolution={currentSource?.resolution || null}
+            onResolutionChange={setCurrentResolution}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function S2Player({
+  title,
+  poster,
+  track,
+  sources,
+  downloads,
+  skiptimes,
+  onTrackChange,
+  onReady,
+  onEnded,
+  onPlaybackError,
+}) {
+  const settings = useStore(useSettings, (state) => state.settings);
+  const shellRef = useRef(null);
+  const videoRef = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [currentResolution, setCurrentResolution] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(settings?.audio ? 0 : 1);
+  const [isMuted, setIsMuted] = useState(Boolean(settings?.audio));
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const hasSub = sources.some((entry) => entry?.isDub !== true);
+  const hasDub = sources.some((entry) => entry?.isDub === true);
+  const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
+  const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const currentSource = useMemo(
+    () => pickSourceByResolution(trackSources, currentResolution),
+    [currentResolution, trackSources],
+  );
+  const activeSkip = useMemo(
+    () => getActiveSkipWindow(skiptimes, currentTime),
+    [currentTime, skiptimes],
+  );
+
+  useEffect(() => {
+    if (
+      !currentResolution ||
+      !trackSources.some((entry) => String(entry?.resolution) === String(currentResolution))
+    ) {
+      setCurrentResolution(trackSources[0]?.resolution || null);
+    }
+  }, [currentResolution, trackSources]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = Boolean(settings?.audio);
+    if (settings?.audio) {
+      setIsMuted(true);
+      setVolume(0);
+      return;
+    }
+
+    if (video.volume === 0) {
+      video.volume = 1;
+    }
+    setIsMuted(false);
+    setVolume(video.volume);
+  }, [settings?.audio]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !currentSource?.streamUrl) return undefined;
+
+    const resumeAt = Number(video.currentTime) || 0;
+    const shouldResumePlaying = !video.paused;
+    const nextUrl = currentSource.streamUrl;
+
+    const handleCanPlay = () => {
+      if (resumeAt > 1) {
+        video.currentTime = resumeAt;
+      }
+      if (shouldResumePlaying || settings?.autoplay) {
+        video.play().catch(() => {});
+      }
+      if (onReady) onReady();
+    };
+
+    if (video.src !== nextUrl) {
+      video.src = nextUrl;
+      video.load();
+      video.addEventListener("canplay", handleCanPlay, { once: true });
+      return () => video.removeEventListener("canplay", handleCanPlay);
+    }
+
+    if (onReady) onReady();
+    return undefined;
+  }, [currentSource?.streamUrl, onReady, settings?.autoplay]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !activeSkip || !settings?.autoskip) return;
+    video.currentTime = Number(activeSkip.endTime) || video.currentTime;
+  }, [activeSkip, settings?.autoskip]);
+
+  useEffect(() => {
+    const handleFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreen);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreen);
+  }, []);
+
+  const togglePlayback = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    if (video.paused) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  };
+
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = !video.muted;
+    setIsMuted(video.muted);
+    setVolume(video.muted ? 0 : video.volume);
+  };
+
+  const toggleFullscreen = async () => {
+    if (!shellRef.current) return;
+
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+
+    await shellRef.current.requestFullscreen?.().catch(() => {});
+  };
+
+  return (
+    <div ref={shellRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
+      <AmbientCanvas containerRef={shellRef} videoRef={videoRef} />
+
+      <video
+        ref={videoRef}
+        className="relative z-10 h-full w-full object-contain"
+        playsInline
+        crossOrigin="anonymous"
+        poster={poster || undefined}
+        preload="metadata"
+        muted={Boolean(settings?.audio)}
+        onCanPlay={() => {
+          if (onReady) onReady();
+        }}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false);
+          if (onEnded) onEnded();
+        }}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)}
+        onVolumeChange={(event) => {
+          setVolume(event.currentTarget.volume);
+          setIsMuted(event.currentTarget.muted);
+        }}
+        onError={() => {
+          if (onPlaybackError) onPlaybackError();
+        }}
+      />
+
+      <SurfaceHeader
+        track={track}
+        hasSub={hasSub}
+        hasDub={hasDub}
+        onTrackChange={onTrackChange}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        currentResolution={currentSource?.resolution || null}
+        compact
+      />
+
+      {title && (
+        <div className="pointer-events-none absolute left-4 top-14 z-20 max-w-[70%] rounded-full bg-black/35 px-3 py-1 text-[11px] font-medium text-white/75 backdrop-blur-xl">
+          {title}
+        </div>
+      )}
+
+      {!settings?.autoskip && activeSkip ? (
+        <SkipActionButton
+          skip={activeSkip}
+          onClick={() => {
+            if (videoRef.current) {
+              videoRef.current.currentTime = Number(activeSkip.endTime) || videoRef.current.currentTime;
+            }
+          }}
+        />
+      ) : null}
+
+      {!isPlaying && (
+        <button
+          type="button"
+          onClick={togglePlayback}
+          className="absolute left-1/2 top-1/2 z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-2xl transition-transform hover:scale-105"
+        >
+          <Play className="ml-1 h-7 w-7" />
+        </button>
+      )}
+
+      <div className="absolute bottom-0 left-0 right-0 z-30 p-3">
+        <div className="rounded-[28px] border border-white/10 bg-black/45 p-3 backdrop-blur-2xl">
+          <input
+            type="range"
+            min="0"
+            max={duration || 0}
+            step="0.1"
+            value={Math.min(currentTime, duration || 0)}
+            onChange={(event) => {
+              const next = Number.parseFloat(event.target.value);
+              if (!videoRef.current || !Number.isFinite(next)) return;
+
+              videoRef.current.currentTime = next;
+              setCurrentTime(next);
+            }}
+            className="mb-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+          />
+
+          <div className="flex flex-wrap items-center gap-2 text-white md:flex-nowrap">
+            <button
+              type="button"
+              onClick={togglePlayback}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+            >
+              {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+            >
+              {isMuted || volume === 0 ? (
+                <VolumeX className="h-4 w-4" />
+              ) : volume < 0.5 ? (
+                <Volume1 className="h-4 w-4" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={isMuted ? 0 : volume}
+              onChange={(event) => {
+                const next = Number.parseFloat(event.target.value);
+                if (!videoRef.current || !Number.isFinite(next)) return;
+
+                videoRef.current.volume = next;
+                videoRef.current.muted = next === 0;
+                setVolume(next);
+                setIsMuted(next === 0);
+              }}
+              className="hidden h-1.5 min-w-[90px] flex-1 cursor-pointer appearance-none rounded-full bg-white/15 md:block [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+            />
+            <div className="rounded-full bg-white/8 px-3 py-2 text-[12px] font-semibold text-white/80">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              {trackDownloads[0]?.download && (
+                <button
+                  type="button"
+                  onClick={() => openDownload(trackDownloads[0]?.download)}
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+              >
+                <Settings2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute right-3 top-14 z-30">
+        <div className="pointer-events-auto">
+          <SettingsMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            track={track}
+            trackSources={trackSources}
+            downloads={trackDownloads}
+            currentResolution={currentSource?.resolution || null}
+            onResolutionChange={setCurrentResolution}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VidstackSurface({
+  id,
+  dataInfo,
+  title,
+  poster,
+  groupedEp,
+  session,
+  savedep,
+  track,
+  sources,
+  downloads,
+  skiptimes,
+  onTrackChange,
+  onReady,
+  onPlaybackError,
+}) {
+  const hasSub = sources.some((entry) => entry?.isDub !== true);
+  const hasDub = sources.some((entry) => entry?.isDub === true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [currentResolution, setCurrentResolution] = useState(null);
+  const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
+  const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const playableEntries = useMemo(() => {
+    const seen = new Set();
+    return [...trackSources, ...trackDownloads].filter((entry) => {
+      const directUrl = entry?.streamUrl || entry?.mp4 || entry?.download || entry?.link || null;
+      if (!directUrl) return false;
+
+      const key = `${directUrl}|${entry?.resolution || ""}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [trackDownloads, trackSources]);
+
+  useEffect(() => {
+    if (
+      !currentResolution ||
+      !playableEntries.some((entry) => String(entry?.resolution) === String(currentResolution))
+    ) {
+      setCurrentResolution(playableEntries[0]?.resolution || null);
+    }
+  }, [currentResolution, playableEntries]);
+
+  const currentSource = useMemo(
+    () => pickSourceByResolution(playableEntries, currentResolution),
+    [currentResolution, playableEntries],
+  );
+  const directUrl =
+    currentSource?.streamUrl ||
+    currentSource?.mp4 ||
+    currentSource?.download ||
+    currentSource?.link ||
+    null;
+  const vidstackSrc = useMemo(() => {
+    if (!directUrl) return null;
+    return {
+      src: directUrl,
+      type: currentSource?.type || guessMediaType(directUrl),
+    };
+  }, [currentSource?.type, directUrl]);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
+      <VidstackPlayerSurface
+        key={directUrl || "beru-vidstack-empty"}
+        dataInfo={dataInfo}
+        id={id}
+        groupedEp={groupedEp}
+        session={session}
+        savedep={savedep}
+        src={vidstackSrc}
+        subtitles={[]}
+        thumbnails=""
+        skiptimes={skiptimes}
+        poster={poster}
+        onReady={onReady}
+        onPlaybackError={onPlaybackError}
+        loadStrategy="eager"
+        crossOrigin={null}
+      />
+
+      <SurfaceHeader
+        track={track}
+        hasSub={hasSub}
+        hasDub={hasDub}
+        onTrackChange={onTrackChange}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        serverLabel="Beru - Vidstack"
+        currentResolution={currentSource?.resolution || null}
+        showSettings={playableEntries.length > 0 || trackDownloads.length > 0}
+        rightSlot={
+          (trackDownloads[0]?.download || trackDownloads[0]?.link || trackDownloads[0]?.mp4) ? (
+            <button
+              type="button"
+              onClick={() =>
+                openDownload(trackDownloads[0]?.download || trackDownloads[0]?.link || trackDownloads[0]?.mp4)
+              }
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/75 backdrop-blur-xl transition-colors hover:text-white"
+            >
+              <Download className="h-4 w-4" />
+            </button>
+          ) : null
+        }
+      />
+
+      <div className="pointer-events-none absolute right-3 top-14 z-30">
+        <div className="pointer-events-auto">
+          <SettingsMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            track={track}
+            trackSources={playableEntries}
+            downloads={trackDownloads}
+            currentResolution={currentSource?.resolution || null}
+            onResolutionChange={setCurrentResolution}
+          />
+        </div>
+      </div>
+
+      {title && (
+        <div className="pointer-events-none absolute left-4 top-14 z-30 max-w-[70%] rounded-full bg-black/35 px-3 py-1 text-[11px] font-medium text-white/75 backdrop-blur-xl">
+          {title}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function BeruPlayer({
+  variant = "jwplayer-s1",
+  id,
+  dataInfo,
+  title,
+  poster,
+  groupedEp,
+  session,
+  savedep,
+  track = "sub",
+  sources = [],
+  downloads = [],
+  skiptimes = [],
+  onTrackChange,
+  onReady,
+  onEnded,
+  onPlaybackError,
+}) {
+  if (variant === "jwplayer-s1") {
+    return (
+      <BeruFramePlayer
+        variant="s1"
+        title={title}
+        poster={poster}
+        track={track}
+        sources={sources}
+        downloads={downloads}
+        skiptimes={skiptimes}
+        onTrackChange={onTrackChange}
+        onReady={onReady}
+        onEnded={onEnded}
+        onPlaybackError={onPlaybackError}
+        fallback={
+          <JwPlayerS1
+            title={title}
+            poster={poster}
+            track={track}
+            sources={sources}
+            downloads={downloads}
+            skiptimes={skiptimes}
+            onTrackChange={onTrackChange}
+            onReady={onReady}
+            onEnded={onEnded}
+            onPlaybackError={onPlaybackError}
+          />
+        }
+      />
+    );
+  }
+
+  if (variant === "jwplayer-s2") {
+    return (
+      <BeruFramePlayer
+        variant="s2"
+        title={title}
+        poster={poster}
+        track={track}
+        sources={sources}
+        downloads={downloads}
+        skiptimes={skiptimes}
+        onTrackChange={onTrackChange}
+        onReady={onReady}
+        onEnded={onEnded}
+        onPlaybackError={onPlaybackError}
+        fallback={
+          <S2Player
+            title={title}
+            poster={poster}
+            track={track}
+            sources={sources}
+            downloads={downloads}
+            skiptimes={skiptimes}
+            onTrackChange={onTrackChange}
+            onReady={onReady}
+            onEnded={onEnded}
+            onPlaybackError={onPlaybackError}
+          />
+        }
+      />
+    );
+  }
+
+  if (variant === "vidstack") {
+    return (
+      <VidstackSurface
+        id={id}
+        dataInfo={dataInfo}
+        title={title}
+        poster={poster}
+        groupedEp={groupedEp}
+        session={session}
+        savedep={savedep}
+        track={track}
+        sources={sources}
+      downloads={downloads}
+      skiptimes={skiptimes}
+      onTrackChange={onTrackChange}
+      onReady={onReady}
+      onPlaybackError={onPlaybackError}
+      />
+    );
+  }
+
+  return (
+    <JwPlayerS1
+      title={title}
+      poster={poster}
+      track={track}
+      sources={sources}
+      downloads={downloads}
+      skiptimes={skiptimes}
+      onTrackChange={onTrackChange}
+      onReady={onReady}
+      onEnded={onEnded}
+      onPlaybackError={onPlaybackError}
+    />
+  );
+}

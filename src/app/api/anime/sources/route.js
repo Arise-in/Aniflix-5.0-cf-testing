@@ -123,6 +123,9 @@ function buildAnimePahePayload(link, data) {
   return {
     available: sources.length > 0 || downloads.length > 0,
     link: link || null,
+    animeTitle: data?.anime_title || null,
+    episode: data?.episode || null,
+    ids: data?.ids || null,
     sources: grouped,
     downloads: groupedDownloads,
     mp4: groupedMp4,

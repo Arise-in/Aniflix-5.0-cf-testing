@@ -337,7 +337,14 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-    const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "zoro"), ...servers.filter(s => s.type === "animepahe")];
+  const allServers = useMemo(
+    () => [
+      ...servers.filter((s) => s.type === "aniflix"),
+      ...servers.filter((s) => s.type === "zoro"),
+      ...servers.filter((s) => s.type === "animepahe"),
+    ],
+    [servers],
+  );
   const grouped = useMemo(() => {
     const out = { hindi: [], eng: [], sub: [] };
     for (const s of allServers) {
@@ -1038,7 +1045,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       type: "hindi",
       server: server.name,
     });
-  }, [activeDubLang, animeId, currentEpId, currentEpNum, setDubLanguage, setSelectedServer, setWatchRoute, setManualHindiServer]);
+  }, [activeDubLang, animeId, currentEpId, currentEpNum, setDubLanguage, setSelectedServer, setSubtype, setWatchRoute, setManualHindiServer]);
 
   // Handle language selection from the Dub picker
   const handleDubSelect = useCallback((lang) => {
@@ -1064,8 +1071,9 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     } else {
       const keepAnimePahe = selectedServer?.type === "animepahe";
       const nextType = lang === "english" ? "dub" : "sub";
+      const zoroServer = visibleServers.find((server) => server.type === "zoro") || null;
       if (!keepAnimePahe) {
-        setSelectedServer({ name: 'Zoro', type: 'zoro' });
+        setSelectedServer(zoroServer ? { name: zoroServer.name, type: "zoro" } : null);
       }
       setDubLanguage(lang); // 'english' or 'sub'
       setWatchRoute({
@@ -1073,7 +1081,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
         epNum: String(currentEpNum || 1),
         epId: currentEpId || null,
         type: nextType,
-        server: keepAnimePahe ? selectedServer?.name || "AnimePahe" : null,
+        server: keepAnimePahe ? selectedServer?.name || "AnimePahe" : zoroServer?.name || null,
       });
     }
   }, [animeId, currentEpId, currentEpNum, hindiAvailable, selectedServer, visibleServers, setDubLanguage, setSelectedServer, setWatchRoute, preferredHindiServer, setManualHindiServer]);

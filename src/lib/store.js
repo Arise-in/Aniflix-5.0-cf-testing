@@ -28,6 +28,7 @@ export const useSettings = create(
                 audio: false,
                 herotrailer: true,
                 ambilight: true,
+                playerUI: 'jwplayer-s1',
                 nextDelay: 5,
                 continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
                 playbackPriority: 'hindi-english-sub',

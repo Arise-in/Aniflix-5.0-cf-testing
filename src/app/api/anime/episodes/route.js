@@ -71,7 +71,7 @@ function getServerToggles() {
     tusk: envBool(process.env.SERVER_TUSK_ENABLED, true),
     tank: envBool(process.env.SERVER_TANK_ENABLED, true),
     beru: envBool(process.env.SERVER_BERU_ENABLED, true),
-    zoro: envBool(process.env.SERVER_ZORO_ENABLED, true),
+    zoro: envBool(process.env.SERVER_ZORO_ENABLED, false),
   };
 }
 
@@ -437,7 +437,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v6:${anilistId}`;
+  const cacheKey = `anime:bundle:v8:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -532,6 +532,10 @@ export async function GET(req) {
 
   const beruEpisodes = beruResult?.episodes || [];
   const beruAnimeSession = beruResult?.match?.session || null;
+  const beruIds = beruResult?.ids || beruResult?.match?.ids || null;
+  const beruSeasonOffset = Number.isFinite(Number(beruResult?.seasonOffset))
+    ? Number(beruResult.seasonOffset)
+    : null;
   const beruByNumber = new Map();
   for (const ep of beruEpisodes) {
     const num = Number.parseInt(ep?.number, 10);
@@ -651,6 +655,17 @@ export async function GET(req) {
       servers,
       downloads,
       animepahe_links: animePaheLinks,
+      animepahe_ids: beruIds,
+      animepahe_mal_id: beruIds?.mal_id || null,
+      animepahe_absolute_number: beruEntries[0]?.absoluteNumber || null,
+      animepahe_season_offset: beruSeasonOffset,
+      animepahe_skip_lookup: beruIds?.mal_id
+        ? {
+            mal_id: beruIds.mal_id,
+            episode: num,
+            url: `https://api.aniskip.com/v2/skip-times/${beruIds.mal_id}/${num}?types=op&types=ed&episodeLength=0`,
+          }
+        : null,
       zoro_episode_id: zoro?.id || null,
     };
   });

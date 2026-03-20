@@ -4,6 +4,11 @@ import { useSettings, useNowPlaying } from "@/lib/store";
 import { useStore } from "zustand";
 import Hls from "hls.js";
 
+function isHlsSource(url?: string | null) {
+  if (!url) return false;
+  return /\.m3u8($|\?)/i.test(url);
+}
+
 // Exclusive Visual Processing Engine
 // Unauthorized copying or reproduction of this technology is strictly prohibited.
 export function VisualEngine({ pR, vU }: { pR?: React.RefObject<any>; vU?: string }) {
@@ -40,7 +45,7 @@ export function VisualEngine({ pR, vU }: { pR?: React.RefObject<any>; vU?: strin
 
     let _h: Hls | null = null;
 
-    if (Hls.isSupported()) {
+    if (isHlsSource(_eVU) && Hls.isSupported()) {
       if (_hr.current) {
         _hr.current.destroy();
       }
@@ -54,7 +59,9 @@ export function VisualEngine({ pR, vU }: { pR?: React.RefObject<any>; vU?: strin
       _hr.current = _h;
       _h.loadSource(_eVU);
       _h.attachMedia(_v);
-    } else if (_v.canPlayType("application/vnd.apple.mpegurl")) {
+    } else if (isHlsSource(_eVU) && _v.canPlayType("application/vnd.apple.mpegurl")) {
+      _v.src = _eVU;
+    } else {
       _v.src = _eVU;
     }
 
@@ -90,6 +97,9 @@ export function VisualEngine({ pR, vU }: { pR?: React.RefObject<any>; vU?: strin
           _mV = document.querySelector(`.player ${_s}`);
         }
         if (_mV) break;
+      }
+      if (!_mV && pR?.current?.querySelector) {
+        _mV = pR.current.querySelector("video");
       }
       return _mV;
     };

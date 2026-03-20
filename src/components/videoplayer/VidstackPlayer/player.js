@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import "@vidstack/react/player/styles/base.css";
 import styles from "./player.module.css";
 import {
@@ -24,6 +24,72 @@ import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 import { VisualEngine } from './components/AmbientCanvas';
+
+function guessMediaType(url) {
+  if (!url) return "video/mp4";
+  return /\.m3u8($|\?)/i.test(url) ? "application/x-mpegurl" : "video/mp4";
+}
+
+function normalizeMediaSources(value) {
+  if (!value) return null;
+
+  if (Array.isArray(value)) {
+    const normalized = value
+      .map((entry) => {
+        if (!entry) return null;
+        if (typeof entry === "string") {
+          return { src: entry, type: guessMediaType(entry) };
+        }
+
+        const src =
+          entry.src ||
+          entry.file ||
+          entry.url ||
+          entry.streamUrl ||
+          entry.mp4 ||
+          entry.download ||
+          entry.link ||
+          null;
+        if (!src) return null;
+
+        return {
+          ...entry,
+          src,
+          type: entry.type || guessMediaType(src),
+        };
+      })
+      .filter(Boolean);
+
+    return normalized.length > 0 ? normalized : null;
+  }
+
+  if (typeof value === "object") {
+    const src =
+      value.src ||
+      value.file ||
+      value.url ||
+      value.streamUrl ||
+      value.mp4 ||
+      value.download ||
+      value.link ||
+      null;
+    if (!src) return null;
+    return {
+      ...value,
+      src,
+      type: value.type || guessMediaType(src),
+    };
+  }
+
+  if (typeof value === "string") {
+    return {
+      src: value,
+      type: guessMediaType(value),
+    };
+  }
+
+  return null;
+}
 
 function resolveEpisodeTitle(title) {
   if (!title) return null;
@@ -59,7 +125,22 @@ function resolveEpisodeTitle(title) {
   return null;
 }
 
-function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thumbnails, skiptimes, poster, onReady, onPlaybackError }) {
+function Player({
+  dataInfo,
+  id,
+  groupedEp,
+  src,
+  session,
+  savedep,
+  subtitles,
+  thumbnails,
+  skiptimes,
+  poster,
+  onReady,
+  onPlaybackError,
+  loadStrategy = null,
+  crossOrigin = "anonymous",
+}) {
   const settings = useStore(useSettings, (state) => state.settings);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
@@ -72,6 +153,19 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
   const playerRef = useRef(null);
   const { duration, fullscreen } = useMediaStore(playerRef);
   const remote = useMediaRemote(playerRef);
+  const normalizedSources = useMemo(() => normalizeMediaSources(src), [src]);
+  const ambientSource = useMemo(() => {
+    if (!normalizedSources) return null;
+    if (Array.isArray(normalizedSources)) return normalizedSources[0]?.src || null;
+    return normalizedSources.src || null;
+  }, [normalizedSources]);
+  const mediaKey = useMemo(() => {
+    if (!normalizedSources) return "empty";
+    if (Array.isArray(normalizedSources)) {
+      return normalizedSources.map((entry) => `${entry.src}|${entry.type || ""}`).join("::");
+    }
+    return `${normalizedSources.src}|${normalizedSources.type || ""}`;
+  }, [normalizedSources]);
 
   const [opbutton, setopbutton] = useState(false);
   const [edbutton, setedbutton] = useState(false);
@@ -331,33 +425,30 @@ function Player({ dataInfo, id, groupedEp, src, session, savedep, subtitles, thu
           overflow: 'visible',
         }}
       >
-        <VisualEngine pR={playerRef} vU={src} />
+        <VisualEngine pR={playerRef} vU={ambientSource} />
       </div>
 
       {/* Player Layer */}
       <div className="relative" style={{ zIndex: 10 }}>
         <MediaPlayer
-          key={src}
+          key={mediaKey}
           ref={playerRef}
           playsInline
           aspectRatio={16 / 9}
-          load={settings?.load || 'idle'}
+          load={loadStrategy || settings?.load || 'idle'}
           muted={settings?.audio || false}
           autoPlay={settings?.autoplay || false}
           title={safeEpisodeTitle || 'Loading...'}
           className={`${styles.player} player relative`}
           style={{ '--media-brand': serverTheme }}
-          crossOrigin="anonymous"
+          crossOrigin={crossOrigin || undefined}
           streamType="on-demand"
           keyTarget={playerRef}
           onEnd={onEnd}
           onEnded={onEnded}
           onCanPlay={onCanPlay}
           onError={onPlayerError}
-          src={{
-            src: src,
-            type: "application/x-mpegurl",
-          }}
+          src={normalizedSources}
           onPlay={onPlay}
           onStarted={() => setStarted(true)}
           onPause={onPause}

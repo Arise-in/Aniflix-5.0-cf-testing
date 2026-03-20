@@ -13,6 +13,7 @@ import { useClientRouter } from '@/lib/clientRouter';
 import { useStore } from 'zustand';
 import { fetchEpisodeBundle, buildLegacyEpisodeProviders, getBundleEpisode } from '@/lib/episodeBundleClient';
 import { toast } from 'sonner';
+import { getServers } from '@/utils/serverConfig';
 import { buildWatchUrl, normalizeServerName } from '@/utils/watchUrl';
 
 /**
@@ -153,6 +154,10 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const bundleHasAnimePahe = useMemo(() => {
     return Boolean(bundleEpisode?.animepahe_links?.length);
   }, [bundleEpisode]);
+  const enabledServerNames = useMemo(
+    () => new Set(getServers().map((server) => server.name)),
+    [],
+  );
 
   // Language/server UI state
   // For aniflix-only, always start in Hindi dub mode
@@ -160,12 +165,15 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   // langMode: 'sub' | 'dub-english' | 'dub-hindi'
   const [langMode, setLangMode] = useState(isAniflixOnlyInit ? LANG_DUB_HI : LANG_SUB);
   // activeServer: one of UI_SERVERS.name, or null (auto)
-  const [activeUIServer, setActiveUIServer] = useState(isAniflixOnlyInit ? 'Filemoon' : 'Zoro');
+  const [activeUIServer, setActiveUIServer] = useState(
+    isAniflixOnlyInit ? 'Filemoon' : (enabledServerNames.has('Zoro') ? 'Zoro' : 'AnimePahe'),
+  );
   // Whether the Dub dropdown is expanded to show English/Hindi choice
   const [dubExpanded, setDubExpanded] = useState(false);
 
   // Derive which servers are available based on language mode
   const availableServers = UI_SERVERS.filter((s) => {
+    if (!enabledServerNames.has(s.name)) return false;
     if (s.type === 'zoro') {
       return bundleEpisode ? bundleHasZoro : true;
     }
@@ -182,10 +190,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   });
   const getAvailableRouteServers = useCallback((type) => {
     return UI_SERVERS.filter((server) => {
+      if (!enabledServerNames.has(server.name)) return false;
       if (type === 'hindi') return server.type === 'aniflix';
       return server.type === 'zoro' || server.type === 'animepahe';
     }).map((server) => server.name);
-  }, []);
+  }, [enabledServerNames]);
   const getPreferredHindiServer = useCallback((candidate = null) => {
     const resolvedCandidate =
       candidate && candidate !== 'Zoro' && candidate !== 'AnimePahe'

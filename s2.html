@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Aniflix Player</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+
+:root{
+  --g-bg:  rgba(255,255,255,0.10);
+  --g-bgh: rgba(255,255,255,0.18);
+  --g-f:   blur(24px) saturate(2) brightness(1.1);
+  --pill-h: clamp(38px,5.5vw,48px);
+  --ico: clamp(15px,2.1vw,19px);
+  --muted: rgba(255,255,255,0.38);
+}
+
+#wrap{position:relative;width:100%;height:100%;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#vid{width:100%;height:100%;object-fit:contain;display:block;position:relative;z-index:1}
+
+#ambient{position:absolute;inset:-80px;z-index:0;filter:blur(90px) saturate(3);opacity:0;transition:opacity 1.4s;pointer-events:none;transform:scale(1.1)}
+#ambient.on{opacity:.32}
+
+#g-top{position:absolute;top:0;left:0;right:0;height:140px;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);pointer-events:none;z-index:9}
+#g-bot{position:absolute;bottom:0;left:0;right:0;height:180px;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);pointer-events:none;z-index:9}
+
+#spinner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;display:none;pointer-events:none}
+#spinner svg circle{stroke:rgba(255,255,255,.85);stroke-width:2.5;fill:none;stroke-dasharray:50;stroke-dashoffset:0;animation:_spin .9s linear infinite;transform-origin:center}
+@keyframes _spin{to{stroke-dashoffset:-100}}
+
+#center-btn{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:clamp(54px,8vw,70px);height:clamp(54px,8vw,70px);border-radius:50%;
+  background:var(--g-bg);
+  backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  z-index:11;transition:transform .13s,background .15s;color:#fff;
+}
+#center-btn:hover{background:var(--g-bgh)}
+#center-btn:active{transform:translate(-50%,-50%) scale(.88)}
+#center-btn svg{width:clamp(20px,3vw,28px);height:clamp(20px,3vw,28px);margin-left:2px}
+
+.ripple{position:absolute;top:50%;left:50%;width:72px;height:72px;border-radius:50%;transform:translate(-50%,-50%) scale(0);background:rgba(255,255,255,.08);animation:_rpl .5s ease-out forwards;pointer-events:none;z-index:12}
+@keyframes _rpl{to{transform:translate(-50%,-50%) scale(3.5);opacity:0}}
+
+#skip-btn{
+  position:absolute;top:clamp(10px,2vw,18px);right:clamp(10px,2vw,18px);z-index:9999;
+  background:var(--g-bg);backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  border:none;color:#fff;font-family:'Outfit',sans-serif;
+  font-size:clamp(10px,1.4vw,13px);font-weight:600;
+  padding:clamp(7px,1.2vw,10px) clamp(14px,2vw,22px);border-radius:100px;
+  cursor:pointer;display:none;align-items:center;gap:6px;transition:background .15s;white-space:nowrap;
+}
+#skip-btn:hover{background:var(--g-bgh)}
+
+#cast-msg{position:absolute;top:clamp(12px,2vw,20px);left:50%;transform:translateX(-50%);z-index:9999;background:rgba(10,10,10,.88);backdrop-filter:blur(18px);border-radius:12px;padding:9px 16px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s}
+#cast-msg.show{opacity:1}
+
+#title-bar{position:absolute;top:0;left:0;right:0;z-index:11;padding:clamp(12px,2.5vw,20px) clamp(14px,2.5vw,24px);pointer-events:none}
+#ep-title{color:#fff;font-size:clamp(11px,1.6vw,14px);font-weight:600;text-shadow:0 1px 10px rgba(0,0,0,.95);letter-spacing:.01em}
+
+#overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;opacity:1;transition:opacity .3s}
+#overlay.hidden{opacity:0;pointer-events:none}
+#bottom{padding:0 clamp(8px,2vw,18px) clamp(10px,2.5vw,16px);position:relative;z-index:12}
+
+/* seekbar */
+#seek-wrap{padding:0 2px clamp(8px,1.6vw,13px);position:relative}
+#seekbar{width:100%;height:4px;background:rgba(255,255,255,.2);border-radius:4px;position:relative;cursor:pointer;transition:height .18s cubic-bezier(.22,1,.36,1)}
+#seekbar:hover,#seekbar.drag{height:6px}
+#buf-fill{position:absolute;left:0;top:0;height:100%;background:rgba(255,255,255,.22);border-radius:4px;pointer-events:none}
+#prog-fill{position:absolute;left:0;top:0;height:100%;background:#fff;border-radius:4px;pointer-events:none;transition:width .18s cubic-bezier(.22,1,.36,1)}
+#prog-fill.instant{transition:none}
+#s-thumb{position:absolute;top:50%;right:-7px;transform:translateY(-50%) scale(0);width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18),0 2px 8px rgba(0,0,0,.5);pointer-events:none;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+#seekbar:hover #s-thumb,#seekbar.drag #s-thumb{transform:translateY(-50%) scale(1)}
+#s-tip{position:absolute;bottom:18px;background:rgba(0,0,0,.88);backdrop-filter:blur(10px);color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:7px;display:none;white-space:nowrap;z-index:99;transform:translateX(-50%);pointer-events:none}
+
+/* control bar */
+#cbar{display:flex;align-items:center;gap:clamp(4px,0.8vw,8px);flex-wrap:nowrap}
+
+/* individual icon pills */
+.cb{
+  height:var(--pill-h);width:var(--pill-h);
+  border:none;outline:none;
+  background:var(--g-bg);
+  backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:100px;flex-shrink:0;
+  transition:background .15s,transform .12s;
+}
+.cb:hover{background:var(--g-bgh)}
+.cb:active{transform:scale(.88)}
+.cb svg{width:var(--ico);height:var(--ico);flex-shrink:0}
+
+/* volume pill */
+#vol-pill{
+  height:var(--pill-h);padding:0 clamp(10px,1.5vw,15px);
+  border:none;outline:none;
+  background:var(--g-bg);
+  backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  border-radius:100px;
+  display:flex;align-items:center;gap:0;flex-shrink:0;
+  transition:background .15s;
+  overflow:hidden;cursor:pointer;
+}
+#vol-pill:hover{background:var(--g-bgh)}
+#vol-ico-wrap{display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff}
+#vol-ico-wrap svg{width:var(--ico);height:var(--ico)}
+#vol-slider-wrap{width:0;overflow:hidden;transition:width .25s cubic-bezier(.22,1,.36,1),margin-left .25s;display:flex;align-items:center;margin-left:0}
+#vol-pill:hover #vol-slider-wrap,#vol-pill:focus-within #vol-slider-wrap{width:clamp(55px,7vw,80px);margin-left:9px}
+#vol-range{width:clamp(55px,7vw,80px);height:3px;appearance:none;-webkit-appearance:none;border-radius:3px;background:rgba(255,255,255,.3);outline:none;cursor:pointer;flex-shrink:0}
+#vol-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;cursor:pointer;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
+#vol-range:hover::-webkit-slider-thumb,#vol-range:active::-webkit-slider-thumb{transform:scale(1.3)}
+
+/* time pill */
+#time-pill{
+  height:var(--pill-h);padding:0 clamp(10px,1.5vw,16px);
+  border:none;outline:none;
+  background:var(--g-bg);
+  backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  border-radius:100px;
+  display:flex;align-items:center;
+  color:#fff;font-size:clamp(10px,1.4vw,13px);font-weight:700;
+  white-space:nowrap;flex-shrink:0;letter-spacing:.01em;cursor:default;
+}
+#t-cur{color:rgba(255,255,255,.95)}
+#t-sep{color:rgba(255,255,255,.28);margin:0 3px;font-weight:400}
+#t-dur{color:rgba(255,255,255,.38)}
+
+#sp{flex:1;min-width:0}
+
+/* right unified pill */
+#right-pill{
+  height:var(--pill-h);
+  padding:0 clamp(4px,0.8vw,9px);
+  border:none;outline:none;
+  background:var(--g-bg);
+  backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
+  border-radius:100px;
+  display:flex;align-items:center;
+  gap:clamp(0px,0.2vw,2px);
+  flex-shrink:0;
+}
+#right-pill .ib{
+  width:clamp(30px,4.2vw,40px);height:clamp(30px,4.2vw,40px);
+  border:none;outline:none;background:transparent;
+  color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:100px;flex-shrink:0;
+  transition:background .13s,transform .1s;
+}
+#right-pill .ib:hover{background:rgba(255,255,255,.12)}
+#right-pill .ib:active{transform:scale(.85)}
+#right-pill .ib svg{width:clamp(14px,2vw,19px);height:clamp(14px,2vw,19px);flex-shrink:0;display:block}
+
+/* panels */
+.pan{
+  position:absolute;z-index:9000;
+  background:rgba(10,10,10,0.80);
+  backdrop-filter:blur(48px) saturate(1.6);
+  -webkit-backdrop-filter:blur(48px) saturate(1.6);
+  border-radius:clamp(14px,2vw,20px);
+  border:none;
+  box-shadow:0 20px 60px rgba(0,0,0,.7),0 4px 16px rgba(0,0,0,.4);
+  overflow:hidden;
+  transform:translateY(12px) scale(.97);
+  opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .18s ease;
+}
+.pan.show{transform:translateY(0) scale(1);opacity:1;pointer-events:all}
+
+#sp-settings{bottom:calc(var(--pill-h) + clamp(10px,2.5vw,20px) + 10px);right:clamp(8px,2vw,18px);width:clamp(240px,30vw,295px)}
+#sp-ar{bottom:calc(var(--pill-h) + clamp(10px,2.5vw,20px) + 10px);right:clamp(8px,2vw,18px);width:clamp(160px,18vw,192px);padding:8px 6px 10px}
+#sp-dl{bottom:calc(var(--pill-h) + clamp(10px,2.5vw,20px) + 10px);right:clamp(8px,2vw,18px);width:clamp(210px,26vw,255px);padding:10px 8px 12px}
+#sp-spd{bottom:calc(var(--pill-h) + clamp(10px,2.5vw,20px) + 10px);right:clamp(8px,2vw,18px);width:clamp(148px,17vw,182px);padding:8px 6px 10px}
+#sp-ql{bottom:calc(var(--pill-h) + clamp(10px,2.5vw,20px) + 10px);right:clamp(8px,2vw,18px);width:clamp(148px,17vw,182px);padding:8px 6px 10px}
+
+.sp-body{padding:5px 0 8px}
+.sr{display:flex;align-items:center;gap:12px;padding:clamp(10px,1.5vw,13px) clamp(14px,2vw,18px);cursor:pointer;transition:background .12s}
+.sr:hover{background:rgba(255,255,255,.05)}
+.si{width:20px;height:20px;flex-shrink:0;display:flex;align-items:center;justify-content:center;opacity:.6;color:#fff}
+.si svg{width:16px;height:16px}
+.sl{flex:1;color:#fff;font-size:clamp(12px,1.6vw,14px);font-weight:500}
+.sv{color:var(--muted);font-size:clamp(11px,1.3vw,13px);font-weight:500;white-space:nowrap}
+.schev{color:rgba(255,255,255,.28);display:flex;align-items:center}
+.schev svg{width:12px;height:12px}
+.sdiv{height:1px;background:rgba(255,255,255,.07);margin:3px 0}
+
+.tog{position:relative;width:42px;height:24px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tt{position:absolute;inset:0;border-radius:24px;background:rgba(255,255,255,.2);cursor:pointer;transition:background .22s}
+.th{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transition:transform .22s cubic-bezier(.34,1.3,.64,1)}
+.tog input:checked~.tt{background:rgba(255,255,255,.88)}
+.tog input:checked~.tt .th{transform:translateX(18px);background:#111}
+
+#main-menu.hide{display:none}
+#more-sub{display:none}
+#more-sub.on{display:block}
+.sub-hdr{display:flex;align-items:center;gap:9px;padding:12px 16px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sub-back{width:28px;height:28px;border-radius:8px;border:none;background:rgba(255,255,255,.08);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .12s}
+.sub-back svg{width:13px;height:13px}
+.sub-back:hover{background:rgba(255,255,255,.16)}
+.sub-ttl{color:#fff;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+
+.boost-wrap{padding:10px 18px 14px}
+.boost-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.boost-top span{color:#fff;font-size:13px;font-weight:500}
+.boost-top .bv{color:var(--muted);font-size:12px}
+input[type=range].bsl{width:100%;height:3px;appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.2);border-radius:3px;outline:none;cursor:pointer}
+input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 0 0 3px rgba(255,255,255,.1)}
+
+.p-ttl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:rgba(255,255,255,.28);padding:4px 14px 8px}
+.p-item{padding:10px 14px;border-radius:10px;cursor:pointer;color:#fff;font-size:clamp(12px,1.5vw,13.5px);font-weight:500;transition:background .12s;display:flex;align-items:center;justify-content:space-between}
+.p-item:hover{background:rgba(255,255,255,.06)}
+.p-item.active{background:rgba(255,255,255,.1);font-weight:700}
+.p-ck{width:14px;height:14px;opacity:0;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.p-item.active .p-ck{opacity:1}
+
+.dl-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#fff;text-decoration:none;transition:background .12s}
+.dl-item:hover{background:rgba(255,255,255,.06)}
+.dl-res{font-size:14px;font-weight:700}
+.dl-meta{font-size:11px;color:var(--muted);flex:1}
+.dl-arr{width:13px;height:13px;flex-shrink:0;stroke:rgba(255,255,255,.28);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+@media(max-width:520px){.hide-sm{display:none!important}}
+@media(max-width:400px){#time-pill{display:none}}
+@media(max-width:360px){#vol-pill{display:none}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="ambient"></canvas>
+  <video id="vid" preload="metadata" playsinline></video>
+  <div id="g-top"></div><div id="g-bot"></div>
+
+  <div id="spinner"><svg width="46" height="46" viewBox="0 0 52 52"><circle cx="26" cy="26" r="21"/></svg></div>
+
+  <button id="center-btn">
+    <svg id="c-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"/></svg>
+  </button>
+
+  <button id="skip-btn">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+    Skip Intro
+  </button>
+
+  <div id="cast-msg">Cast not available on this device</div>
+
+  <div id="overlay">
+    <div id="title-bar"><span id="ep-title">Jujutsu Kaisen — Episode 01</span></div>
+    <div id="bottom">
+      <div id="seek-wrap">
+        <div id="seekbar">
+          <div id="buf-fill" style="width:0%"></div>
+          <div id="prog-fill" style="width:0%"><div id="s-thumb"></div></div>
+          <div id="s-tip">0:00</div>
+        </div>
+      </div>
+      <div id="cbar">
+
+        <button class="cb" id="b-play">
+          <svg id="play-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"/></svg>
+        </button>
+
+        <!-- skip back -->
+        <button class="cb" id="b-prev">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15,18 9,12 15,6"/><line x1="9" y1="6" x2="9" y2="18"/>
+          </svg>
+        </button>
+
+        <!-- skip forward -->
+        <button class="cb" id="b-next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9,18 15,12 9,6"/><line x1="15" y1="6" x2="15" y2="18"/>
+          </svg>
+        </button>
+
+        <div id="vol-pill">
+          <div id="vol-ico-wrap" onclick="toggleMute()">
+            <svg id="vol-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon id="vc" points="11,5 6,9 2,9 2,15 6,15 11,19" fill="currentColor" stroke="none"/>
+              <path id="vw1" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path id="vw2" d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+          </div>
+          <div id="vol-slider-wrap">
+            <input type="range" id="vol-range" min="0" max="100" value="100"/>
+          </div>
+        </div>
+
+        <div id="time-pill">
+          <span id="t-cur">0:00</span><span id="t-sep">/</span><span id="t-dur">0:00</span>
+        </div>
+
+        <div id="sp"></div>
+
+        <div id="right-pill">
+
+          <!-- settings gear -->
+          <button class="ib" id="ib-set">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+
+          <!-- cast — wifi-style waves -->
+          <button class="ib" id="ib-cast">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 8.5C7 4.5 17 4.5 22 8.5"/>
+              <path d="M5 12c3.9-3 10.1-3 14 0"/>
+              <path d="M8 15.5c2-1.5 6-1.5 8 0"/>
+              <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+
+          <!-- pip — mini screen -->
+          <button class="ib" id="ib-pip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <rect x="12.5" y="12.5" width="7" height="5" rx="1"/>
+            </svg>
+          </button>
+
+          <!-- aspect ratio — expand arrows -->
+          <button class="ib hide-sm" id="ib-ar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"/>
+              <polyline points="9 21 3 21 3 15"/>
+              <line x1="21" y1="3" x2="14" y2="10"/>
+              <line x1="3" y1="21" x2="10" y2="14"/>
+            </svg>
+          </button>
+
+          <!-- download -->
+          <button class="ib hide-sm" id="ib-dl">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </button>
+
+          <!-- fullscreen -->
+          <button class="ib" id="ib-fs">
+            <svg id="fs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"/>
+              <polyline points="9 21 3 21 3 15"/>
+              <line x1="21" y1="3" x2="14" y2="10"/>
+              <line x1="3" y1="21" x2="10" y2="14"/>
+            </svg>
+          </button>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS PANEL -->
+  <div class="pan" id="sp-settings">
+    <div id="main-menu"><div class="sp-body">
+      <div class="sr" id="r-dub">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg></div>
+        <span class="sl">Dub</span>
+        <label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-dub"/><div class="tt"><div class="th"></div></div></label>
+      </div>
+      <div class="sr" id="r-spd">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <span class="sl">Playback speed</span><span class="sv" id="v-spd">1x</span>
+      </div>
+      <div class="sr" id="r-cc">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M7 15h4m4 0h2M7 11h2m4 0h4"/></svg></div>
+        <span class="sl">Subtitles/CC</span><span class="sv" id="v-cc">Off</span>
+      </div>
+      <div class="sr" id="r-ql">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <span class="sl">Quality</span><span class="sv" id="v-ql">Auto(1080p)</span>
+      </div>
+      <div class="sr">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <span class="sl">Server</span><span class="sv">Default</span>
+      </div>
+      <div class="sdiv"></div>
+      <div class="sr" id="r-more">
+        <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></div>
+        <span class="sl">More</span>
+        <span class="schev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
+      </div>
+    </div></div>
+    <div id="more-sub">
+      <div class="sub-hdr">
+        <button class="sub-back" id="btn-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <span class="sub-ttl">More</span>
+      </div>
+      <div class="sp-body">
+        <div class="sr"><div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21"/></svg></div><span class="sl">Auto Play</span><label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-ap" checked/><div class="tt"><div class="th"></div></div></label></div>
+        <div class="sr"><div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20"/><line x1="19" y1="5" x2="19" y2="19"/></svg></div><span class="sl">Auto Next</span><label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-an" checked/><div class="tt"><div class="th"></div></div></label></div>
+        <div class="sr"><div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 18 7-7 7 7"/><path d="m5 12 7-7 7 7"/></svg></div><span class="sl">Auto Skip</span><label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-as"/><div class="tt"><div class="th"></div></div></label></div>
+        <div class="sr"><div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.22 4.22l2.12 2.12m11.32 11.32 2.12 2.12M2 12h3m14 0h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg></div><span class="sl">Ambient mode</span><label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-amb"/><div class="tt"><div class="th"></div></div></label></div>
+        <div class="sr"><div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1"/></svg></div><span class="sl">Miniplayer</span><label class="tog" onclick="event.stopPropagation()"><input type="checkbox" id="tog-pip"/><div class="tt"><div class="th"></div></div></label></div>
+        <div class="sdiv"></div>
+        <div class="boost-wrap">
+          <div class="boost-top"><span>Audio Boost</span><span class="bv" id="boost-val">100%</span></div>
+          <input type="range" class="bsl" id="boost-rng" min="100" max="300" value="100"/>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pan" id="sp-spd"><div class="p-ttl">Playback Speed</div></div>
+  <div class="pan" id="sp-ql"><div class="p-ttl">Quality</div></div>
+  <div class="pan" id="sp-ar">
+    <div class="p-ttl">Aspect Ratio</div>
+    <div class="p-item active" data-ar="contain"><span>Best Fit</span><svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div>
+    <div class="p-item" data-ar="cover"><span>Fill</span><svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div>
+    <div class="p-item" data-ar="fill"><span>Stretch</span><svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div>
+    <div class="p-item" data-ar="none"><span>Original</span><svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg></div>
+  </div>
+  <div class="pan" id="sp-dl"><div class="p-ttl">Download Episode</div><div id="dl-links"></div></div>
+
+</div>
+
+<script>
+const MOCK={
+  eng:[
+    {res:"1080",mp4:"https://vault-14.kwik.cx/mp4/14/02/e482e991c047690a884fcf4f21b28752a85caa364c7972a75f933f19be7cdacd?file=JJK_Eng_01.mp4"},
+    {res:"720",mp4:"https://vault-14.kwik.cx/mp4/14/02/4db873cff0bfb1f0dabccbd7334664817f2766e2f08bacb5e5dd670a7dd4db8a?file=JJK_Eng_01.mp4"},
+    {res:"360",mp4:"https://vault-14.kwik.cx/mp4/14/02/110ecb4d24895dd5242110fcf15ebb97b9925c63d697e628640efb151d73ce7b?file=JJK_Eng_01.mp4"}
+  ],
+  jap:[
+    {res:"1080",mp4:"https://vault-14.kwik.cx/mp4/14/02/0d80dc9d372d88d4acd2de04f45af0b0598c9f303c7230cf34cb11e544ef2329?file=JJK_01.mp4"},
+    {res:"720",mp4:"https://vault-14.kwik.cx/mp4/14/02/90cf14b57418e07c799941fb57e20a8cf2e78c1cf3b85f21c58118e4f15ff81c?file=JJK_01.mp4"},
+    {res:"360",mp4:"https://vault-14.kwik.cx/mp4/14/02/bdc98a2744f87894f503fcce8bc0a3c8c8747d0135d264190eb30325a87d2bde?file=JJK_01.mp4"}
+  ]
+};
+
+let isDub=false,curRes="1080",curSpd=1,ccOn=false;
+let openPanel=null,overlayTimer=null,ambTimer=null,lastVol=1;
+let audioCtx=null,gainNode=null,boostVal=1;
+
+function ensureAudioCtx(){
+  if(audioCtx)return;
+  try{
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const src=audioCtx.createMediaElementSource(vid);
+    gainNode=audioCtx.createGain();
+    gainNode.gain.value=boostVal;
+    src.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+  }catch(e){audioCtx=null;}
+}
+
+const vid=document.getElementById("vid");
+const overlay=document.getElementById("overlay");
+const ambient=document.getElementById("ambient");
+const seekbar=document.getElementById("seekbar");
+const progFill=document.getElementById("prog-fill");
+const bufFill=document.getElementById("buf-fill");
+const sTip=document.getElementById("s-tip");
+const tCur=document.getElementById("t-cur");
+const tDur=document.getElementById("t-dur");
+const volR=document.getElementById("vol-range");
+const skipBtn=document.getElementById("skip-btn");
+
+function getUrl(){return(MOCK[isDub?"eng":"jap"].find(x=>x.res===curRes)||MOCK[isDub?"eng":"jap"][0]).mp4}
+function loadVideo(pos=0){
+  vid.src=getUrl();vid.load();
+  vid.addEventListener("canplay",function h(){
+    vid.removeEventListener("canplay",h);
+    if(pos>2)vid.currentTime=pos;
+    if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();
+    vid.play();
+  });
+}
+loadVideo();
+
+document.getElementById("wrap").addEventListener("click",()=>{if(!audioCtx)ensureAudioCtx();},{once:true});
+
+function setPlayIco(p){
+  const play='<polygon points="6,3 20,12 6,21"/>';
+  const pause='<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+  document.getElementById("play-ico").innerHTML=p?play:pause;
+  document.getElementById("c-ico").innerHTML=p?play:pause;
+}
+function togglePlay(){
+  ensureAudioCtx();
+  if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();
+  vid.paused?vid.play():vid.pause();
+}
+vid.addEventListener("play",()=>setPlayIco(false));
+vid.addEventListener("pause",()=>{setPlayIco(true);showUI()});
+document.getElementById("b-play").addEventListener("click",togglePlay);
+document.getElementById("center-btn").addEventListener("click",function(){
+  togglePlay();
+  const r=document.createElement("div");r.className="ripple";
+  document.getElementById("wrap").appendChild(r);setTimeout(()=>r.remove(),500);
+});
+document.getElementById("b-prev").addEventListener("click",()=>vid.currentTime=Math.max(0,vid.currentTime-10));
+document.getElementById("b-next").addEventListener("click",()=>vid.currentTime=Math.min(vid.duration||0,vid.currentTime+10));
+
+let isSeeking=false;
+function fmt(s){if(!s||isNaN(s))return"0:00";return Math.floor(s/60)+":"+(("0"+Math.floor(s%60)).slice(-2))}
+function updateProgress(){
+  if(isSeeking)return;
+  const d=vid.duration||0,c=vid.currentTime;
+  progFill.style.width=(d?c/d*100:0)+"%";
+  tCur.textContent=fmt(c);tDur.textContent=fmt(d);
+  if(vid.buffered.length)bufFill.style.width=(d?vid.buffered.end(vid.buffered.length-1)/d*100:0)+"%";
+}
+vid.addEventListener("timeupdate",updateProgress);
+function seekFrom(e){
+  const r=seekbar.getBoundingClientRect(),pct=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  vid.currentTime=pct*(vid.duration||0);progFill.style.width=(pct*100)+"%";tCur.textContent=fmt(pct*(vid.duration||0));
+}
+seekbar.addEventListener("mousedown",e=>{isSeeking=true;seekbar.classList.add("drag");progFill.classList.add("instant");seekFrom(e);e.preventDefault()});
+document.addEventListener("mousemove",e=>{
+  if(isSeeking)seekFrom(e);
+  const r=seekbar.getBoundingClientRect();
+  if(e.clientY>=r.top-20&&e.clientY<=r.bottom+20&&e.clientX>=r.left&&e.clientX<=r.right){
+    const pct=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+    sTip.style.display="block";sTip.style.left=(pct*100)+"%";sTip.textContent=fmt(pct*(vid.duration||0));
+  }else sTip.style.display="none";
+});
+document.addEventListener("mouseup",e=>{if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");seekFrom(e);requestAnimationFrame(()=>progFill.classList.remove("instant"))}});
+seekbar.addEventListener("mouseleave",()=>{if(!isSeeking)sTip.style.display="none"});
+seekbar.addEventListener("touchstart",e=>{isSeeking=true;seekbar.classList.add("drag");progFill.classList.add("instant");seekFrom(e.touches[0]);e.preventDefault()},{passive:false});
+document.addEventListener("touchmove",e=>{if(isSeeking)seekFrom(e.touches[0])});
+document.addEventListener("touchend",()=>{if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");requestAnimationFrame(()=>progFill.classList.remove("instant"))}});
+
+function syncVol(){
+  const m=vid.muted||vid.volume===0,v=m?0:vid.volume;
+  volR.value=v*100;
+  const w1=document.getElementById("vw1"),w2=document.getElementById("vw2");
+  document.querySelectorAll(".vx").forEach(el=>el.remove());
+  if(m){
+    w1.style.display="none";w2.style.display="none";
+    const ns="http://www.w3.org/2000/svg";
+    [["22","9","16","15"],["16","9","22","15"]].forEach(([x1,y1,x2,y2])=>{
+      const l=document.createElementNS(ns,"line");l.className.baseVal="vx";
+      l.setAttribute("x1",x1);l.setAttribute("y1",y1);l.setAttribute("x2",x2);l.setAttribute("y2",y2);
+      l.setAttribute("stroke","currentColor");l.setAttribute("stroke-width","2");l.setAttribute("stroke-linecap","round");
+      document.getElementById("vol-ico").appendChild(l);
+    });
+  }else{
+    w1.style.display=v<0.5?"none":"";
+    w2.style.display=v<0.5?"none":"";
+    if(v>0&&v<0.5)w1.style.display="";
+  }
+}
+function toggleMute(){
+  if(vid.muted||vid.volume===0){vid.muted=false;vid.volume=lastVol||1}else{lastVol=vid.volume;vid.muted=true}
+  syncVol();
+}
+volR.addEventListener("input",()=>{vid.volume=volR.value/100;vid.muted=false;syncVol()});
+syncVol();
+
+function showUI(){
+  overlay.classList.remove("hidden");clearTimeout(overlayTimer);
+  if(!vid.paused&&!openPanel)overlayTimer=setTimeout(()=>overlay.classList.add("hidden"),3500);
+}
+document.getElementById("wrap").addEventListener("mousemove",showUI);
+document.getElementById("wrap").addEventListener("touchstart",showUI,{passive:true});
+document.getElementById("wrap").addEventListener("mouseleave",()=>{if(!vid.paused&&!openPanel)overlay.classList.add("hidden")});
+vid.addEventListener("waiting",()=>document.getElementById("spinner").style.display="flex");
+vid.addEventListener("playing",()=>document.getElementById("spinner").style.display="none");
+vid.addEventListener("canplay",()=>document.getElementById("spinner").style.display="none");
+
+document.addEventListener("keydown",e=>{
+  if(document.activeElement.tagName==="INPUT")return;
+  if(e.code==="Space"){e.preventDefault();togglePlay()}
+  if(e.code==="ArrowRight")vid.currentTime=Math.min(vid.duration||0,vid.currentTime+10);
+  if(e.code==="ArrowLeft")vid.currentTime=Math.max(0,vid.currentTime-10);
+  if(e.code==="ArrowUp"){vid.volume=Math.min(1,vid.volume+.1);syncVol()}
+  if(e.code==="ArrowDown"){vid.volume=Math.max(0,vid.volume-.1);syncVol()}
+  if(e.code==="KeyF")toggleFS();
+  if(e.code==="KeyM")toggleMute();
+});
+
+function toggleFS(){document.fullscreenElement?document.exitFullscreen():document.getElementById("wrap").requestFullscreen?.()}
+document.getElementById("wrap").addEventListener("dblclick",e=>{if(e.target.closest(".pan")||e.target.closest("#cbar"))return;toggleFS()});
+document.getElementById("ib-fs").addEventListener("click",e=>{e.stopPropagation();toggleFS()});
+document.addEventListener("fullscreenchange",()=>{
+  const fs=!!document.fullscreenElement;
+  document.getElementById("fs-ico").innerHTML=fs
+    ?'<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>'
+    :'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+});
+
+const PANELS={settings:"sp-settings",ar:"sp-ar",dl:"sp-dl",spd:"sp-spd",ql:"sp-ql"};
+function closeAll(){Object.values(PANELS).forEach(id=>document.getElementById(id).classList.remove("show"));openPanel=null;showUI()}
+function togglePan(key){
+  const el=document.getElementById(PANELS[key]),was=el.classList.contains("show");
+  closeAll();if(!was){el.classList.add("show");openPanel=key;showUI()}
+}
+document.addEventListener("click",e=>{if(!e.target.closest(".pan")&&!e.target.closest("#right-pill"))closeAll()});
+
+document.getElementById("ib-set").addEventListener("click",e=>{
+  e.stopPropagation();
+  document.getElementById("main-menu").classList.remove("hide");
+  document.getElementById("more-sub").classList.remove("on");
+  togglePan("settings");
+});
+document.getElementById("ib-ar").addEventListener("click",e=>{e.stopPropagation();togglePan("ar")});
+document.getElementById("ib-dl").addEventListener("click",e=>{e.stopPropagation();buildDL();togglePan("dl")});
+document.getElementById("ib-pip").addEventListener("click",async()=>{
+  try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await vid.requestPictureInPicture()}catch(e){}
+});
+document.getElementById("ib-cast").addEventListener("click",()=>{
+  const t=document.getElementById("cast-msg");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2500);
+});
+document.getElementById("r-cc").addEventListener("click",()=>{ccOn=!ccOn;document.getElementById("v-cc").textContent=ccOn?"On":"Off"});
+document.getElementById("tog-dub").addEventListener("change",function(){isDub=this.checked;const p=vid.currentTime;loadVideo(p);buildDL();buildQuality()});
+
+const SPEEDS=[0.25,0.5,0.75,1,1.25,1.5,2];
+function buildSpeed(){
+  const el=document.getElementById("sp-spd");el.innerHTML='<div class="p-ttl">Playback Speed</div>';
+  SPEEDS.forEach(s=>{
+    const d=document.createElement("div");d.className="p-item"+(curSpd===s?" active":"");
+    d.innerHTML=`<span>${s}x</span>${curSpd===s?'<svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>':""}`;
+    d.onclick=()=>{curSpd=s;vid.playbackRate=s;document.getElementById("v-spd").textContent=s+"x";buildSpeed();closeAll()};
+    el.appendChild(d);
+  });
+}
+buildSpeed();
+document.getElementById("r-spd").addEventListener("click",()=>{buildSpeed();togglePan("spd")});
+
+function buildQuality(){
+  const el=document.getElementById("sp-ql");el.innerHTML='<div class="p-ttl">Quality</div>';
+  [{label:"Auto(1080p)",res:"1080"},{label:"720p",res:"720"},{label:"360p",res:"360"}].forEach(({label,res})=>{
+    const d=document.createElement("div");d.className="p-item"+(curRes===res?" active":"");
+    d.innerHTML=`<span>${label}</span>${curRes===res?'<svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>':""}`;
+    d.onclick=()=>{const p=vid.currentTime;curRes=res;document.getElementById("v-ql").textContent=label;loadVideo(p);buildQuality();closeAll()};
+    el.appendChild(d);
+  });
+}
+buildQuality();
+document.getElementById("r-ql").addEventListener("click",()=>{buildQuality();togglePan("ql")});
+
+document.querySelectorAll("#sp-ar .p-item").forEach(item=>{
+  item.addEventListener("click",()=>{
+    document.querySelectorAll("#sp-ar .p-item").forEach(i=>i.classList.remove("active"));
+    item.classList.add("active");vid.style.objectFit=item.dataset.ar;closeAll();
+  });
+});
+
+function buildDL(){
+  const c=document.getElementById("dl-links");c.innerHTML="";
+  MOCK[isDub?"eng":"jap"].forEach(e=>{
+    const a=document.createElement("a");a.className="dl-item";a.href=e.mp4;a.target="_blank";a.rel="noopener noreferrer";
+    a.innerHTML=`<span class="dl-res">${e.res}p</span><span class="dl-meta">${isDub?"Dub":"Sub"} — MP4</span><svg class="dl-arr" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+    c.appendChild(a);
+  });
+}
+buildDL();
+
+document.getElementById("r-more").addEventListener("click",()=>{document.getElementById("main-menu").classList.add("hide");document.getElementById("more-sub").classList.add("on")});
+document.getElementById("btn-back").addEventListener("click",()=>{document.getElementById("more-sub").classList.remove("on");document.getElementById("main-menu").classList.remove("hide")});
+
+document.getElementById("tog-amb").addEventListener("change",function(){
+  if(this.checked){
+    ambient.classList.add("on");
+    ambTimer=setInterval(()=>{
+      ambient.width=ambient.offsetWidth||400;ambient.height=ambient.offsetHeight||300;
+      try{ambient.getContext("2d").drawImage(vid,0,0,ambient.width,ambient.height)}catch(e){}
+    },120);
+  }else{ambient.classList.remove("on");clearInterval(ambTimer);try{ambient.getContext("2d").clearRect(0,0,ambient.width,ambient.height)}catch(e){}}
+});
+document.getElementById("tog-pip").addEventListener("change",function(){
+  if(this.checked)vid.requestPictureInPicture?.().catch(()=>{});
+  else document.exitPictureInPicture?.().catch(()=>{});
+});
+
+document.getElementById("boost-rng").addEventListener("input",function(){
+  document.getElementById("boost-val").textContent=this.value+"%";
+  boostVal=this.value/100;
+  ensureAudioCtx();
+  if(gainNode)gainNode.gain.value=boostVal;
+});
+
+skipBtn.style.display="none";
+skipBtn.addEventListener("click",(event)=>event.preventDefault());
+
+showUI();
+</script>
+</body>
+</html>
