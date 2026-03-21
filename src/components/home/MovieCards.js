@@ -69,9 +69,10 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                     <svg onClick={scrollRight} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m9 18 6-6-6-6"></path></svg>
                 </span>
                 <div className={movieStyles.movieCardContainer} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
-                    {data && data?.map((item) => {
+                    {data && data?.map((item, index) => {
                         const title = containsEngChar(item.title?.[animetitle]) ? item.title?.[animetitle] : item.title?.romaji;
                         const trailerId = item.trailer?.site === 'youtube' ? item.trailer.id : null;
+                        const shouldPrioritize = index < 2;
                         
                         return (
                             <Link href={`/anime/info/${item.id}`} key={item.id}>
@@ -133,9 +134,9 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                                 alt={title || 'Movie'}
                                                 width={350}
                                                 height={149}
-                                                placeholder="blur"
-                                                loading="eager"
-                                                blurDataURL={item?.coverImage?.extraLarge || 'https://wallpapercave.com/wp/wp11913677.jpg'}
+                                                sizes="(max-width: 640px) 280px, (max-width: 1024px) 320px, 350px"
+                                                loading={shouldPrioritize ? 'eager' : 'lazy'}
+                                                fetchPriority={shouldPrioritize ? 'high' : 'auto'}
                                                 className={`${movieStyles.movieImage} opacity-0 transition-all duration-500`}
                                                 onLoad={(e) => e.target.classList.remove('opacity-0')}
                                             />

@@ -32,6 +32,7 @@ function Herosection({ data, hindiIds = [] }) {
     const touchEndX = useRef(0);
     const slideTimerRef = useRef(null);
     const playerInitialized = useRef(false);
+    const logoCacheRef = useRef(new Map());
     const [isVideoReady, setIsVideoReady] = useState(false);
 
     const populardata = filteredData[currentIndex] || null;
@@ -50,34 +51,53 @@ function Herosection({ data, hindiIds = [] }) {
             setLogoUrl(null);
             return;
         }
+        if (!populardata?.id) {
+            setLogoUrl(null);
+            return;
+        }
+
+        const cachedLogo = logoCacheRef.current.get(populardata.id);
+        if (logoCacheRef.current.has(populardata.id)) {
+            setLogoUrl(cachedLogo || null);
+            return;
+        }
+
+        let cancelled = false;
         const fetchLogo = async () => {
-            if (!populardata?.id) return;
             try {
                 const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${populardata.id}`);
                 const data = await res.json();
                 const clearLogo = data?.images?.find(img => img.coverType === 'Clearlogo');
-                if (clearLogo?.url) {
-                    setLogoUrl(clearLogo.url);
-                } else {
-                    setLogoUrl(null);
+                const nextLogo = clearLogo?.url || null;
+                logoCacheRef.current.set(populardata.id, nextLogo);
+                if (!cancelled) {
+                    setLogoUrl(nextLogo);
                 }
             } catch (error) {
                 console.error("Error fetching logo:", error);
-                setLogoUrl(null);
+                logoCacheRef.current.set(populardata.id, null);
+                if (!cancelled) {
+                    setLogoUrl(null);
+                }
             }
         };
         fetchLogo();
+
+        return () => {
+            cancelled = true;
+        };
     }, [populardata?.id, perf.saveData, perf.tier]);
 
     useEffect(() => {
-        if (!perf.allowHeroTrailer) return;
+        const allowHeroTrailer = settings.herotrailer !== false && perf.allowHeroTrailer && !perf.saveData;
+        if (!isVisible || !allowHeroTrailer) return;
         if (!window.YT) {
             const tag = document.createElement('script');
             tag.src = "https://www.youtube.com/iframe_api";
             const firstScriptTag = document.getElementsByTagName('script')[0];
             firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
         }
-    }, [perf.allowHeroTrailer]);
+    }, [perf.allowHeroTrailer, perf.saveData, settings.herotrailer, isVisible]);
 
     useEffect(() => {
         if (data && Array.isArray(data) && data.length > 0) {

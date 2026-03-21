@@ -49,6 +49,8 @@ export default function NewOnAniflix() {
                   }
                   alt={item.name}
                   fill
+                  sizes="(max-width: 768px) 280px, 320px"
+                  loading="lazy"
                   className="object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               ) : (

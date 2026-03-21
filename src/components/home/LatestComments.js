@@ -36,13 +36,14 @@ export function LatestComments({
       try {
         const recent = await firestoreService.getRecentComments(maxCount);
         setComments(recent);
-        const uids = [...new Set(recent.map(c => c.uid))];
-        const profiles = {};
-        for (const uid of uids) {
-          const profile = await firestoreService.getUserProfile(uid);
-          if (profile) profiles[uid] = profile;
-        }
-        setUserProfiles(profiles);
+        const uids = [...new Set(recent.map(c => c.uid).filter(Boolean))];
+        const profiles = await Promise.all(
+          uids.map(async (uid) => {
+            const profile = await firestoreService.getUserProfile(uid);
+            return profile ? [uid, profile] : null;
+          })
+        );
+        setUserProfiles(Object.fromEntries(profiles.filter(Boolean)));
       } catch (err) {
         console.error('Error fetching latest comments:', err);
       } finally {
@@ -50,7 +51,7 @@ export function LatestComments({
       }
     };
     fetchRecentComments();
-  }, []);
+  }, [maxCount]);
 
   const formatTime = (timestamp) => {
     if (!timestamp) return '';

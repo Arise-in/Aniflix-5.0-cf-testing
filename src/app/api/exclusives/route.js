@@ -25,11 +25,29 @@ function firstOrNull(value) {
   return value || null;
 }
 
+function normalizeKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
 function producerMatch(record, filterProducer) {
   const producers = toList(record?.producers).map((producer) => producer.toLowerCase());
   if (!filterProducer) return producers.includes('aniflix');
   const needle = filterProducer.toLowerCase();
   return producers.some((producer) => producer.includes(needle));
+}
+
+function studioMatch(record, filterStudio) {
+  const needle = normalizeKey(filterStudio);
+  if (!needle) return false;
+
+  const studioValues = toList(record?.studio);
+  if (studioValues.length === 0 && record?.studio) {
+    studioValues.push(String(record.studio));
+  }
+
+  return studioValues.some((studio) => normalizeKey(studio) === needle);
 }
 
 function releaseTimestamp(record) {
@@ -71,16 +89,23 @@ export async function GET(req) {
   const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || `${DEFAULT_LIMIT}`, 10), 1), MAX_LIMIT);
   const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
   const filterRaw = searchParams.get('filter') || 'producers:Aniflix';
+  const studioParam = searchParams.get('studio') || '';
   const sort = (searchParams.get('sort') || 'imdb_rating').toLowerCase();
 
   let producerFilter = 'aniflix';
+  let studioFilter = studioParam.trim();
   if (filterRaw.toLowerCase().startsWith('producers:')) {
     producerFilter = filterRaw.slice('producers:'.length).trim() || 'aniflix';
+  } else if (filterRaw.toLowerCase().startsWith('studio:')) {
+    studioFilter = filterRaw.slice('studio:'.length).trim() || studioFilter;
   }
 
   try {
     const data = await getAniflixData();
-    const exclusives = data.filter((record) => producerMatch(record, producerFilter));
+    const exclusives = data.filter((record) => {
+      if (studioFilter) return studioMatch(record, studioFilter);
+      return producerMatch(record, producerFilter);
+    });
 
     exclusives.sort((a, b) => {
       if (sort === 'release_date') {

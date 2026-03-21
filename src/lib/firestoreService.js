@@ -308,55 +308,12 @@ export const firestoreService = {
     return null;
   },
 
-  async listCreatorContent(uid) {
-    if (!uid) return [];
-    const contentRef = collection(db, 'users', uid, 'creatorContent');
-    const q = query(contentRef, orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    return snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
-  },
-
-  async addCreatorContent(uid, content = {}) {
-    if (!uid) throw new Error('Missing creator uid');
-    const contentRef = collection(db, 'users', uid, 'creatorContent');
-    const payload = {
-      title: String(content.title || '').trim(),
-      description: String(content.description || '').trim(),
-      linkUrl: String(content.linkUrl || '').trim() || null,
-      imageUrl: content.imageUrl || null,
-      createdByUid: content.createdByUid || null,
-      createdByUsername: content.createdByUsername || null,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      status: content.status || 'published',
-    };
-    const refDoc = await addDoc(contentRef, payload);
-    return { id: refDoc.id, ...payload };
-  },
-
   async listCrewMembers(uid) {
     if (!uid) return [];
     const crewRef = collection(db, 'users', uid, 'crewMembers');
     const q = query(crewRef, orderBy('createdAt', 'desc'));
     const snap = await getDocs(q);
     return snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
-  },
-
-  async addCrewMember(uid, member = {}) {
-    if (!uid) throw new Error('Missing creator uid');
-    const crewRef = collection(db, 'users', uid, 'crewMembers');
-    const payload = {
-      name: String(member.name || '').trim(),
-      role: String(member.role || '').trim(),
-      registeredId: String(member.registeredId || '').trim(),
-      linkedUid: member.linkedUid || null,
-      avatarURL: member.avatarURL || null,
-      imageSource: member.imageSource || 'manual',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    const refDoc = await addDoc(crewRef, payload);
-    return { id: refDoc.id, ...payload };
   },
 
   async updateManagedUser(actorProfile, targetUid, updates = {}) {

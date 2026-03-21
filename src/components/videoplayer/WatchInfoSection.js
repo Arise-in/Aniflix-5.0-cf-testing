@@ -1,11 +1,10 @@
 "use client";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Captions } from 'lucide-react';
 
 import Image from "next/image";
 import Link from "next/link";
-import PlayerEpisodeList from "./PlayerEpisodeList";
-import { CommentsSection } from "@/components/comments/CommentsSection";
 import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWatchRoute, useSubtype, useEpisodeBundleStore } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
@@ -16,6 +15,16 @@ import { normalizeServerName } from "@/utils/watchUrl";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
+
+const CommentsSection = dynamic(() => import("@/components/comments/CommentsSection").then((mod) => mod.CommentsSection), {
+  ssr: false,
+  loading: () => <div className="h-[420px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+});
+
+const PlayerEpisodeList = dynamic(() => import("./PlayerEpisodeList"), {
+  ssr: false,
+  loading: () => <div className="h-[520px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+});
 
 // ── Download Modal ─────────────────────────────────────────────────────────────
 function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {

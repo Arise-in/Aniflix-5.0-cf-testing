@@ -1,20 +1,67 @@
 "use client"
 
 import React, { useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import HomePersistence, { useHomeData } from './HomePersistence'
 import Herosection from '@/components/home/Herosection'
-import NewOnAniflix from '@/components/home/NewOnAniflix'
-import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
-import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
-import ContinueWatching from '@/components/home/ContinueWatching'
 import SocialPrompt from '@/components/SocialPrompt'
-import CommunityScheduleSection from '@/components/home/CommunityScheduleSection'
-import MovieCards from '@/components/home/MovieCards'
-import RecentEpisodes from '@/components/home/RecentEpisodes'
-import BentoGrid from '@/components/home/BentoGrid'
-import MobileContinueWatchingToast from '@/components/home/MobileContinueWatchingToast'
 import { useSettings } from '@/lib/store'
 import { useStore } from 'zustand'
+
+const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] animate-pulse'
+
+const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
+    ssr: false,
+    loading: () => (
+        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8">
+            <div className="h-[320px] rounded-2xl border border-white/5 bg-white/[0.03] animate-pulse" />
+        </div>
+    ),
+})
+
+const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/AniflixExclusivesCarousel'), {
+    ssr: false,
+    loading: () => (
+        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-6">
+            <div className="h-[560px] rounded-[32px] border border-white/5 bg-white/[0.03] animate-pulse" />
+        </div>
+    ),
+})
+
+const SegmentedAnimeSection = dynamic(() => import('@/components/home/SegmentedAnimeSection'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[560px]`} />,
+})
+
+const ContinueWatching = dynamic(() => import('@/components/home/ContinueWatching'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[360px]`} />,
+})
+
+const CommunityScheduleSection = dynamic(() => import('@/components/home/CommunityScheduleSection'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[620px]`} />,
+})
+
+const MovieCards = dynamic(() => import('@/components/home/MovieCards'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[320px]`} />,
+})
+
+const RecentEpisodes = dynamic(() => import('@/components/home/RecentEpisodes'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[360px]`} />,
+})
+
+const BentoGrid = dynamic(() => import('@/components/home/BentoGrid'), {
+    ssr: false,
+    loading: () => <div className={`${sectionShellClass} h-[920px]`} />,
+})
+
+const MobileContinueWatchingToast = dynamic(() => import('@/components/home/MobileContinueWatchingToast'), {
+    ssr: false,
+    loading: () => null,
+})
 
 function HomeContent({ hindiIds, todayName }) {
     const data = useHomeData();
@@ -42,7 +89,7 @@ function HomeContent({ hindiIds, todayName }) {
             <div className="perf-section">
                 <AniflixExclusivesCarousel />
             </div>
-        <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-8 sm:gap-6 gap-4 mt-6'>
+            <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-8 sm:gap-6 gap-4 mt-6'>
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
                     <ContinueWatching />
                 </div>

@@ -4,20 +4,53 @@ import { getAniflixInfo, getAnilistInfo, buildSyntheticData, resolveAnilistId } 
 
 export const runtime = 'edge';
 
-import NextAiringDate from "@/components/videoplayer/NextAiringDate";
-import PlayerAnimeCard from "@/components/videoplayer/PlayerAnimeCard";
 import Navbarcomponent from "@/components/navbar/Navbar";
 import { getAuthSessionEdge } from "@/lib/auth-edge";
 import { headers } from "next/headers";
-import WatchInfoSection from "@/components/videoplayer/WatchInfoSection"
-import SeasonsSection from "@/components/videoplayer/SeasonsSection"
-import DesktopEpisodeList from "@/components/videoplayer/DesktopEpisodeList"
-import AniflixRelatedCards from "@/components/AniflixRelatedCards"
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
 
 import { Suspense } from "react";
 import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
+
+const panelSkeleton = (className, height = 240) => (
+  <div className={className}>
+    <div
+      className="w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse"
+      style={{ minHeight: height }}
+    />
+  </div>
+);
+
+const WatchInfoSection = dynamic(() => import("@/components/videoplayer/WatchInfoSection"), {
+  ssr: false,
+  loading: () => panelSkeleton("lg:px-0 mt-0", 280),
+});
+
+const DesktopEpisodeList = dynamic(() => import("@/components/videoplayer/DesktopEpisodeList"), {
+  ssr: false,
+  loading: () => panelSkeleton("lg:w-[320px] xl:w-[420px]", 720),
+});
+
+const SeasonsSection = dynamic(() => import("@/components/videoplayer/SeasonsSection"), {
+  ssr: false,
+  loading: () => <div className="h-24 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+});
+
+const PlayerAnimeCard = dynamic(() => import("@/components/videoplayer/PlayerAnimeCard"), {
+  ssr: false,
+  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse mt-4" />,
+});
+
+const AniflixRelatedCards = dynamic(() => import("@/components/AniflixRelatedCards"), {
+  ssr: false,
+  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+});
+
+const NextAiringDate = dynamic(() => import("@/components/videoplayer/NextAiringDate"), {
+  ssr: false,
+  loading: () => null,
+});
 
 const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/PlayerComponentWithCache"), {
   ssr: false,

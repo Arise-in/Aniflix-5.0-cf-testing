@@ -1,406 +1,361 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Loader2, Plus, Users, Sparkles, ImagePlus } from 'lucide-react';
-import { toast } from 'sonner';
-import { firestoreService } from '@/lib/firestoreService';
+import { ArrowUpRight, Film, Play, Sparkles, Users } from 'lucide-react';
+import { buildWatchUrl } from '@/utils/watchUrl';
 
-async function uploadImageSource(file, sourceUrl) {
-  if (file) {
-    const formData = new FormData();
-    formData.append('source', file);
-    const response = await fetch('/api/uploads/image', {
-      method: 'POST',
-      body: formData,
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data?.url) {
-      throw new Error(data?.error || 'Image upload failed');
-    }
-    return data.url;
-  }
-
-  const trimmed = String(sourceUrl || '').trim();
-  return trimmed || null;
+function getStudioName(targetProfile, fallback = 'Studio') {
+  return String(targetProfile?.studioName || targetProfile?.username || targetProfile?.name || fallback).trim() || fallback;
 }
 
-function CreatorCard({ item }) {
+function getStudioImage(item) {
+  return item?.banner || item?.poster || '/default-avatar.svg';
+}
+
+function getInfoHref(item) {
+  if (!item?.aid) return '#';
+  return `/anime/info/a${item.aid}`;
+}
+
+function getWatchHref(item) {
+  if (!item?.aid) return '#';
+  return buildWatchUrl({ animeId: `a${item.aid}`, episodeNumber: 1 });
+}
+
+function formatList(value, limit = 3) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(Boolean).slice(0, limit);
+}
+
+function StudioReleaseCard({ item }) {
+  const imageSrc = getStudioImage(item);
+  const genres = formatList(item?.genre, 3);
+  const subtitle = item?.jname || item?.synopsis || '';
+
   return (
-    <div className="group overflow-hidden rounded-3xl border border-white/10 bg-black/25">
-      <div className="relative aspect-[16/10] bg-white/[0.03]">
+    <article className="group overflow-hidden rounded-[28px] border border-white/10 bg-black/30 shadow-[0_18px_60px_rgba(0,0,0,0.35)] transition-transform duration-300 hover:-translate-y-1">
+      <div className="relative aspect-[16/10] overflow-hidden">
         <Image
-          src={item.imageUrl || item.avatarURL || '/default-avatar.svg'}
-          alt={item.title || item.name || 'Creator item'}
+          src={imageSrc}
+          alt={item?.name || 'Studio release'}
           fill
           unoptimized
-          className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
         />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.3)_34%,rgba(0,0,0,0.92)_100%)]" />
+        <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-cyan-100/80 backdrop-blur-md">
+          Exclusive
+        </div>
       </div>
-      <div className="p-4">
-        <p className="text-sm font-bold text-white line-clamp-1">{item.title || item.name}</p>
-        <p className="mt-1 text-xs text-white/45 line-clamp-2">{item.description || item.role || 'No description'}</p>
-        {item.linkUrl ? (
-          <Link href={item.linkUrl} target="_blank" className="mt-3 inline-flex text-xs font-semibold text-sky-200 hover:text-sky-100">
-            Open link
+
+      <div className="space-y-4 p-5">
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="truncate text-lg font-black text-white">{item?.name || 'Untitled release'}</h3>
+              {item?.jname ? (
+                <p className="mt-1 text-sm text-white/45 line-clamp-1">{item.jname}</p>
+              ) : null}
+            </div>
+            <div className="shrink-0 rounded-full border border-emerald-400/15 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-100">
+              {item?.status || 'Studio'}
+            </div>
+          </div>
+
+          {subtitle ? (
+            <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-white/60">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {genres.map((genre) => (
+            <span
+              key={`${item?.aid}-${genre}`}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/70"
+            >
+              {genre}
+            </span>
+          ))}
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/60">
+            {item?.type || 'Series'}
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-white/60">
+            {item?.total_episodes || 0} eps
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={getInfoHref(item)}
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+          >
+            <Film className="h-4 w-4" />
+            Details
           </Link>
-        ) : null}
+          <Link
+            href={getWatchHref(item)}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2 text-sm font-semibold text-black transition-transform hover:scale-[1.01]"
+          >
+            <Play className="h-4 w-4" />
+            Watch
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function CrewCard({ member }) {
+  return (
+    <div className="group rounded-[24px] border border-white/10 bg-white/[0.04] p-4 transition-transform duration-300 hover:-translate-y-1">
+      <div className="flex items-start gap-3">
+        <div className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+          <Image
+            src={member.avatarURL || '/default-avatar.svg'}
+            alt={member.name || 'Crew member'}
+            fill
+            unoptimized
+            className="object-cover"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3">
+            <p className="truncate text-sm font-bold text-white">{member.name || 'Crew member'}</p>
+            <span className="rounded-full border border-sky-400/15 bg-sky-400/10 px-2 py-1 text-[10px] font-semibold text-sky-100">
+              Crew
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-emerald-200">{member.role || 'Role'}</p>
+          <p className="mt-1 text-[11px] text-white/40">Registered ID: {member.registeredId || 'Unknown'}</p>
+          {member.linkedUid ? (
+            <Link href={`/profile/${member.linkedUid}`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-cyan-200 hover:text-cyan-100">
+              View profile
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
 export default function CreatorStudioPanel({
-  currentUser,
   creatorContent = [],
   crewMembers = [],
-  onRefresh,
+  loading = false,
   targetProfile,
-  viewerPermissions,
+  studioLabel,
 }) {
-  const canEditStudio = Boolean(
-    targetProfile?.role === 'creator' &&
-    currentUser &&
-    (currentUser.uid === targetProfile.uid || viewerPermissions.canEditAnyUser)
-  );
-
-  const [contentTitle, setContentTitle] = useState('');
-  const [contentDescription, setContentDescription] = useState('');
-  const [contentLinkUrl, setContentLinkUrl] = useState('');
-  const [contentImageUrl, setContentImageUrl] = useState('');
-  const [contentFile, setContentFile] = useState(null);
-  const [savingContent, setSavingContent] = useState(false);
-
-  const [crewName, setCrewName] = useState('');
-  const [crewRole, setCrewRole] = useState('');
-  const [crewRegisteredId, setCrewRegisteredId] = useState('');
-  const [crewImageUrl, setCrewImageUrl] = useState('');
-  const [crewFile, setCrewFile] = useState(null);
-  const [savingCrew, setSavingCrew] = useState(false);
-
-  const creatorCounts = useMemo(() => ({
-    published: creatorContent.length,
-    crew: crewMembers.length,
-  }), [creatorContent.length, crewMembers.length]);
-
-  const handleAddContent = async () => {
-    if (!canEditStudio) return;
-    if (!contentTitle.trim()) {
-      toast.error('Add a title first');
-      return;
-    }
-
-    setSavingContent(true);
-    try {
-      let imageUrl = null;
-      if (contentFile) {
-        imageUrl = await uploadImageSource(contentFile, null);
-      } else {
-        imageUrl = await uploadImageSource(null, contentImageUrl);
-      }
-
-      await firestoreService.addCreatorContent(targetProfile.uid, {
-        title: contentTitle.trim(),
-        description: contentDescription.trim(),
-        linkUrl: contentLinkUrl.trim(),
-        imageUrl: imageUrl || targetProfile.avatarURL || '/default-avatar.svg',
-        createdByUid: currentUser.uid,
-        createdByUsername: currentUser.username || currentUser.name || 'creator',
-      });
-
-      setContentTitle('');
-      setContentDescription('');
-      setContentLinkUrl('');
-      setContentImageUrl('');
-      setContentFile(null);
-      toast.success('Creator content added');
-      await onRefresh?.();
-    } catch (error) {
-      toast.error(error.message || 'Failed to add content');
-    } finally {
-      setSavingContent(false);
-    }
-  };
-
-  const handleAddCrew = async () => {
-    if (!canEditStudio) return;
-    if (!crewName.trim() || !crewRole.trim() || !crewRegisteredId.trim()) {
-      toast.error('Add name, role, and registered ID');
-      return;
-    }
-
-    setSavingCrew(true);
-    try {
-      const registeredUser = await firestoreService.findUserByRegisteredId(crewRegisteredId.trim());
-      if (!registeredUser) {
-        throw new Error('Registered ID not found in the database');
-      }
-
-      let imageUrl = null;
-      if (crewFile) {
-        imageUrl = await uploadImageSource(crewFile, null);
-      } else {
-        imageUrl = await uploadImageSource(null, crewImageUrl);
-      }
-
-      await firestoreService.addCrewMember(targetProfile.uid, {
-        name: crewName.trim(),
-        role: crewRole.trim(),
-        registeredId: crewRegisteredId.trim(),
-        linkedUid: registeredUser.uid,
-        avatarURL: imageUrl || registeredUser.avatarURL || '/default-avatar.svg',
-        imageSource: imageUrl ? 'uploaded' : (crewImageUrl.trim() ? 'public-url' : 'profile'),
-      });
-
-      setCrewName('');
-      setCrewRole('');
-      setCrewRegisteredId('');
-      setCrewImageUrl('');
-      setCrewFile(null);
-      toast.success('Crew member added');
-      await onRefresh?.();
-    } catch (error) {
-      toast.error(error.message || 'Failed to add crew member');
-    } finally {
-      setSavingCrew(false);
-    }
-  };
-
-  if (targetProfile?.role !== 'creator') return null;
+  const studioName = getStudioName(targetProfile, studioLabel);
+  const featuredItem = creatorContent[0] || null;
+  const secondaryItems = useMemo(() => creatorContent.slice(1, 4), [creatorContent]);
 
   return (
-    <div className="mb-6 overflow-hidden rounded-[32px] border border-emerald-400/15 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.12),_transparent_30%),linear-gradient(180deg,rgba(255,255,255,0.04),rgba(0,0,0,0.1))] p-4 sm:p-6 shadow-[0_24px_120px_rgba(16,185,129,0.08)]">
+    <section className="mb-6 overflow-hidden rounded-[36px] border border-white/10 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(14,165,233,0.14),_transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] p-4 sm:p-6 shadow-[0_30px_120px_rgba(0,0,0,0.45)]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-[11px] uppercase tracking-[0.35em] text-emerald-300/70">Creator profile</p>
-          <h2 className="mt-2 text-2xl font-black text-white">
-            Creator studio for {targetProfile?.name || targetProfile?.username || 'profile'}
-          </h2>
-          <p className="mt-2 text-sm text-white/60">
-            This profile prioritizes published work and crew instead of watchlist-first behavior.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <div className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
-              {creatorCounts.published} published
-            </div>
-            <div className="rounded-full border border-sky-400/20 bg-sky-400/10 px-4 py-2 text-sm text-sky-100">
-              {creatorCounts.crew} crew members
-            </div>
-            <div className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70">
-              Registered ID required
-            </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-100/80">
+            <Sparkles className="h-4 w-4" />
+            Creator studio archive
           </div>
+          <h2 className="mt-4 text-2xl font-black text-white sm:text-3xl">
+            {studioName} releases and crew
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/60">
+            This profile shows the studio archive first. There is no publish form here, only the public work and the team behind it.
+          </p>
         </div>
 
-        {canEditStudio && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => document.getElementById('creator-content-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-400/20"
-            >
-              <Sparkles className="h-4 w-4" />
-              Add content
-            </button>
-            <button
-              type="button"
-              onClick={() => document.getElementById('creator-crew-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-sky-400/20 bg-sky-400/10 px-4 py-2.5 text-sm font-semibold text-sky-100 hover:bg-sky-400/20"
-            >
-              <Users className="h-4 w-4" />
-              Add crew
-            </button>
+        <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[340px]">
+          <div className="rounded-[22px] border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-200/70">Releases</p>
+            <p className="mt-1 text-2xl font-black text-white">{creatorContent.length}</p>
           </div>
-        )}
+          <div className="rounded-[22px] border border-sky-400/20 bg-sky-400/10 px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-sky-200/70">Crew</p>
+            <p className="mt-1 text-2xl font-black text-white">{crewMembers.length}</p>
+          </div>
+          <div className="rounded-[22px] border border-white/10 bg-white/5 px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Mode</p>
+            <p className="mt-1 text-sm font-semibold text-white">Read only</p>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
-        <div className="space-y-6">
-          <section className="rounded-[28px] border border-white/10 bg-black/25 p-4 sm:p-5">
+      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)]">
+        <div className="space-y-5">
+          <div className="relative overflow-hidden rounded-[32px] border border-white/10 bg-black/35">
+            <div className="relative min-h-[420px]">
+              {featuredItem ? (
+                <>
+                  <Image
+                    src={getStudioImage(featuredItem)}
+                    alt={featuredItem?.name || 'Featured release'}
+                    fill
+                    unoptimized
+                    priority
+                    sizes="(max-width: 1200px) 100vw, 70vw"
+                    className="object-cover transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.08)_0%,rgba(0,0,0,0.34)_36%,rgba(0,0,0,0.95)_100%)]" />
+                  <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-cyan-100/80 backdrop-blur-md">
+                      Featured release
+                    </div>
+                    <h3 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
+                      {featuredItem?.name || 'Untitled release'}
+                    </h3>
+                    {featuredItem?.jname ? (
+                      <p className="mt-2 text-sm text-white/45">{featuredItem.jname}</p>
+                    ) : null}
+                    {featuredItem?.synopsis ? (
+                      <p className="mt-4 max-w-3xl text-sm leading-relaxed text-white/70 line-clamp-4">
+                        {featuredItem.synopsis}
+                      </p>
+                    ) : null}
+
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      {formatList(featuredItem?.genre, 4).map((genre) => (
+                        <span
+                          key={`featured-${featuredItem?.aid}-${genre}`}
+                          className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-white/75"
+                        >
+                          {genre}
+                        </span>
+                      ))}
+                      <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-white/60">
+                        {featuredItem?.type || 'Series'}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-white/60">
+                        {featuredItem?.status || 'Unknown'}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-white/60">
+                        {featuredItem?.total_episodes || 0} eps
+                      </span>
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <Link
+                        href={getInfoHref(featuredItem)}
+                        className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black transition-transform hover:scale-[1.01]"
+                      >
+                        View details
+                        <ArrowUpRight className="h-4 w-4" />
+                      </Link>
+                      <Link
+                        href={getWatchHref(featuredItem)}
+                        className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-5 py-3 text-sm font-bold text-cyan-100 transition-colors hover:bg-cyan-400/20"
+                      >
+                        <Play className="h-4 w-4" />
+                        Watch now
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex min-h-[420px] items-center justify-center px-6 py-12 text-center">
+                  <div>
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-white/5">
+                      <Film className="h-7 w-7 text-white/70" />
+                    </div>
+                    <p className="mt-4 text-lg font-bold text-white">
+                      {loading ? 'Loading studio archive...' : 'No releases matched this studio yet.'}
+                    </p>
+                    <p className="mt-2 max-w-md text-sm text-white/50">
+                      The studio profile still shows crew and metadata, but there are no Aniflix entries for this account name right now.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {creatorContent.length > 4 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {creatorContent.slice(4).map((item) => (
+                <StudioReleaseCard key={item.id || item.aid} item={item} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="space-y-5">
+          <div className="rounded-[30px] border border-white/10 bg-black/25 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs uppercase tracking-[0.25em] text-white/35">Published work</p>
-                <h3 className="mt-1 text-lg font-bold text-white">Creator content</h3>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-white/35">Studio highlights</p>
+                <h3 className="mt-1 text-lg font-bold text-white">Up next</h3>
               </div>
               <Sparkles className="h-5 w-5 text-emerald-300" />
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {creatorContent.length > 0 ? (
-                creatorContent.map((item) => <CreatorCard key={item.id} item={item} />)
-              ) : (
-                <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.03] p-8 text-sm text-white/45 sm:col-span-2">
-                  No creator content yet.
-                </div>
-              )}
-            </div>
-          </section>
 
-          <section className="rounded-[28px] border border-white/10 bg-black/25 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-[0.25em] text-white/35">Crew</p>
-                <h3 className="mt-1 text-lg font-bold text-white">Registered members</h3>
-              </div>
-              <Users className="h-5 w-5 text-sky-300" />
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {crewMembers.length > 0 ? crewMembers.map((member) => (
-                <div key={member.id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="relative h-14 w-14 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+            <div className="mt-4 space-y-3">
+              {secondaryItems.length > 0 ? (
+                secondaryItems.map((item) => (
+                  <Link
+                    key={item.id || item.aid}
+                    href={getInfoHref(item)}
+                    className="group flex gap-3 rounded-[22px] border border-white/10 bg-white/[0.04] p-3 transition-colors hover:bg-white/[0.06]"
+                  >
+                    <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
                       <Image
-                        src={member.avatarURL || '/default-avatar.svg'}
-                        alt={member.name || 'Crew member'}
+                        src={getStudioImage(item)}
+                        alt={item?.name || 'Studio release'}
                         fill
                         unoptimized
-                        className="object-cover"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-white">{member.name}</p>
-                      <p className="mt-0.5 text-xs text-emerald-200">{member.role}</p>
-                      <p className="mt-1 text-[11px] text-white/40">ID: {member.registeredId}</p>
-                      {member.linkedUid ? (
-                        <Link href={`/profile/${member.linkedUid}`} className="mt-2 inline-flex text-xs font-semibold text-sky-200 hover:text-sky-100">
-                          View linked profile
-                        </Link>
-                      ) : null}
+                      <p className="truncate text-sm font-bold text-white">{item?.name || 'Untitled release'}</p>
+                      <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-white/50">
+                        {item?.synopsis || item?.jname || 'No description available.'}
+                      </p>
+                      <div className="mt-2 flex items-center gap-2 text-[11px] text-white/40">
+                        <span>{item?.type || 'Series'}</span>
+                        <span className="h-1 w-1 rounded-full bg-white/30" />
+                        <span>{item?.total_episodes || 0} eps</span>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              )) : (
-                <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.03] p-8 text-sm text-white/45 sm:col-span-2">
-                  No crew members added yet.
+                  </Link>
+                ))
+              ) : (
+                <div className="rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-8 text-center text-sm text-white/45">
+                  The archive list will appear here once more studio entries are available.
                 </div>
               )}
             </div>
-          </section>
-        </div>
-
-        {canEditStudio && (
-          <div className="space-y-4">
-            <section id="creator-content-form" className="rounded-[28px] border border-emerald-400/20 bg-emerald-400/10 p-4 sm:p-5">
-              <div className="flex items-center gap-3">
-                <div className="rounded-2xl border border-emerald-400/20 bg-black/25 p-2 text-emerald-100">
-                  <Plus className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-emerald-200/70">Add content</p>
-                  <h3 className="text-lg font-bold text-white">Publish work</h3>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                <input
-                  value={contentTitle}
-                  onChange={(e) => setContentTitle(e.target.value)}
-                  placeholder="Title"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <textarea
-                  value={contentDescription}
-                  onChange={(e) => setContentDescription(e.target.value)}
-                  rows={4}
-                  placeholder="Description"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <input
-                  value={contentLinkUrl}
-                  onChange={(e) => setContentLinkUrl(e.target.value)}
-                  placeholder="Public link"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <input
-                  value={contentImageUrl}
-                  onChange={(e) => setContentImageUrl(e.target.value)}
-                  placeholder="Image URL"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <label className="flex cursor-pointer items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-black/20 px-4 py-3 text-sm text-white/65">
-                  <ImagePlus className="h-4 w-4" />
-                  <span>{contentFile ? contentFile.name : 'Upload image'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => setContentFile(e.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddContent}
-                disabled={savingContent}
-                className="mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-3 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {savingContent ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Publish
-              </button>
-            </section>
-
-            <section id="creator-crew-form" className="rounded-[28px] border border-sky-400/20 bg-sky-400/10 p-4 sm:p-5">
-              <div className="flex items-center gap-3">
-                <div className="rounded-2xl border border-sky-400/20 bg-black/25 p-2 text-sky-100">
-                  <Users className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs uppercase tracking-[0.25em] text-sky-200/70">Add crew</p>
-                  <h3 className="text-lg font-bold text-white">Verified member</h3>
-                </div>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                <input
-                  value={crewName}
-                  onChange={(e) => setCrewName(e.target.value)}
-                  placeholder="Name"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <input
-                  value={crewRole}
-                  onChange={(e) => setCrewRole(e.target.value)}
-                  placeholder="Role"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <input
-                  value={crewRegisteredId}
-                  onChange={(e) => setCrewRegisteredId(e.target.value)}
-                  placeholder="Registered ID"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <input
-                  value={crewImageUrl}
-                  onChange={(e) => setCrewImageUrl(e.target.value)}
-                  placeholder="Image URL"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
-                />
-                <label className="flex cursor-pointer items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-black/20 px-4 py-3 text-sm text-white/65">
-                  <ImagePlus className="h-4 w-4" />
-                  <span>{crewFile ? crewFile.name : 'Upload crew image'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => setCrewFile(e.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddCrew}
-                disabled={savingCrew}
-                className="mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-3 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {savingCrew ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Add crew member
-              </button>
-            </section>
           </div>
-        )}
+
+          <div className="rounded-[30px] border border-white/10 bg-black/25 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl border border-sky-400/20 bg-sky-400/10 p-2 text-sky-100">
+                <Users className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-sky-200/70">Crew roster</p>
+                <h3 className="text-lg font-bold text-white">Who is in the studio</h3>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {crewMembers.length > 0 ? (
+                crewMembers.map((member) => <CrewCard key={member.id || member.linkedUid || member.registeredId} member={member} />)
+              ) : (
+                <div className="rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-8 text-center text-sm text-white/45">
+                  No crew members linked yet.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

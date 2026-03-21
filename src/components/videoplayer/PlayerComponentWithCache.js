@@ -112,19 +112,45 @@ export function PlayerComponentWithCache({
    */
   useEffect(() => {
     const currentEpNum = parseInt(propEpNum) || 1;
+    if (typeof window !== 'undefined') {
+      const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (connection?.saveData) return undefined;
+    }
 
-    (async () => {
+    let cancelled = false;
+    const runPrefetch = async () => {
       try {
         setIsPrefetching(true);
-
-        // Prefetch surrounding episodes for instant switching
-        await prefetchAdjacentEpisodes(id, currentEpNum, 3);
+        // Prefetch a narrower window so weaker devices do less work up front.
+        await prefetchAdjacentEpisodes(id, currentEpNum, 2);
       } catch (err) {
         console.warn('[PlayerCache] Prefetch error:', err);
       } finally {
-        setIsPrefetching(false);
+        if (!cancelled) {
+          setIsPrefetching(false);
+        }
       }
-    })();
+    };
+
+    let idleId = null;
+    let timeoutId = null;
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(runPrefetch, { timeout: 1800 });
+    } else if (typeof window !== 'undefined') {
+      timeoutId = window.setTimeout(runPrefetch, 250);
+    } else {
+      runPrefetch();
+    }
+
+    return () => {
+      cancelled = true;
+      if (typeof window !== 'undefined' && idleId !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+    };
   }, [id, propEpNum]);
 
   /**

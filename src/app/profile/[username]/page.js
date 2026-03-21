@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { db } from '@/lib/firebase';
-import { doc, collection, onSnapshot, query, where } from 'firebase/firestore';
+import { doc, collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { firestoreService } from '@/lib/firestoreService';
 import { calculateLocalStats } from '@/utils/statsCalculator';
 import Navbarcomponent from '@/components/navbar/Navbar';
@@ -27,6 +27,16 @@ const AVATAR_CATEGORIES = {
   notionists: Array.from({ length: 12 }, (_, i) => `https://api.dicebear.com/9.x/notionists/svg?seed=${i + 20}`),
 };
 
+function normalizeStudioKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function resolveCreatorStudioName(profile) {
+  return String(profile?.studioName || profile?.username || profile?.name || '').trim();
+}
+
 
 export default function UserProfilePage() {
   const router = useRouter();
@@ -43,6 +53,7 @@ export default function UserProfilePage() {
   const [referrals, setReferrals] = useState([]);
   const [creatorContent, setCreatorContent] = useState([]);
   const [crewMembers, setCrewMembers] = useState([]);
+  const [creatorStudioLoading, setCreatorStudioLoading] = useState(false);
   const [watchHistory, setWatchHistory] = useState([]);
   const [watchingList, setWatchingList] = useState([]);
   const [plannedList, setPlannedList] = useState([]);
@@ -137,7 +148,7 @@ export default function UserProfilePage() {
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [editUsername, targetProfile?.username, currentUser?.uid]);
+  }, [editUsername, targetProfile, currentUser?.uid]);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -221,24 +232,6 @@ export default function UserProfilePage() {
           setPausedList(paused);
         });
 
-        const unsubscribeWatchlist = onSnapshot(collection(db, 'users', userId, 'watchlist'), (snap) => {
-          setWatchlist(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-        });
-        const unsubscribeFavorites = onSnapshot(collection(db, 'users', userId, 'favorites'), (snap) => {
-          setFavorites(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-        });
-
-        const unsubscribeFollowers = onSnapshot(collection(db, 'users', userId, 'followers'), async (snap) => {
-          const ids = snap.docs.map(doc => doc.id);
-          const profiles = await Promise.all(ids.map(id => firestoreService.getUserProfile(id)));
-          setFollowers(profiles.filter(p => p));
-        });
-        const unsubscribeFollowing = onSnapshot(collection(db, 'users', userId, 'following'), async (snap) => {
-          const ids = snap.docs.map(doc => doc.id);
-          const profiles = await Promise.all(ids.map(id => firestoreService.getUserProfile(id)));
-          setFollowing(profiles.filter(p => p));
-        });
-
           let unsubscribeIsFollowing = () => {};
           if (currentUser) {
             unsubscribeIsFollowing = onSnapshot(doc(db, 'users', currentUser.uid, 'following', userId), (doc) => {
@@ -272,10 +265,6 @@ export default function UserProfilePage() {
         return () => {
           unsubscribeProfile();
           unsubscribeStatus();
-          unsubscribeWatchlist();
-          unsubscribeFavorites();
-          unsubscribeFollowers();
-          unsubscribeFollowing();
           unsubscribeIsFollowing();
         };
       } else {
@@ -291,6 +280,12 @@ export default function UserProfilePage() {
     const fetchMisc = async () => {
       if (!targetProfile?.uid) return;
       const userId = targetProfile.uid;
+      if (isCreatorProfile) {
+        const referralsData = isOwner ? await firestoreService.getUserReferrals(userId) : [];
+        setWatchHistory([]);
+        setReferrals(referralsData);
+        return;
+      }
       const [historyData, referralsData] = await Promise.all([
         firestoreService.getWatchHistory(userId),
         isOwner ? firestoreService.getUserReferrals(userId) : Promise.resolve([])
@@ -299,40 +294,72 @@ export default function UserProfilePage() {
       setReferrals(referralsData);
     };
     fetchMisc();
-  }, [targetProfile?.uid, isOwner]);
+  }, [targetProfile?.uid, isOwner, isCreatorProfile]);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchCreatorData = async () => {
       if (!targetProfile?.uid || normalizeRole(targetProfile?.role) !== 'creator') {
         setCreatorContent([]);
         setCrewMembers([]);
+        setCreatorStudioLoading(false);
         return;
       }
 
-      try {
-        const [content, crew] = await Promise.all([
-          firestoreService.listCreatorContent(targetProfile.uid),
-          firestoreService.listCrewMembers(targetProfile.uid),
-        ]);
-        setCreatorContent(content);
-        setCrewMembers(crew);
-      } catch (error) {
-        console.error('Failed to load creator studio data:', error);
+      const studioName = resolveCreatorStudioName(targetProfile);
+      const studioKey = normalizeStudioKey(studioName);
+      if (!studioKey) {
         setCreatorContent([]);
         setCrewMembers([]);
+        setCreatorStudioLoading(false);
+        return;
+      }
+
+      setCreatorStudioLoading(true);
+
+      try {
+        const params = new URLSearchParams({
+          studio: studioName,
+          limit: '24',
+          sort: 'release_date',
+        });
+
+        const [contentResponse, crew] = await Promise.all([
+          fetch(`/api/exclusives?${params.toString()}`, { signal: controller.signal }),
+          firestoreService.listCrewMembers(targetProfile.uid),
+        ]);
+
+        const payload = await contentResponse.json().catch(() => ({}));
+        if (!contentResponse.ok) {
+          throw new Error(payload?.error || 'Failed to load creator studio data');
+        }
+
+        if (!controller.signal.aborted) {
+          setCreatorContent(Array.isArray(payload?.items) ? payload.items : []);
+          setCrewMembers(crew);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('Failed to load creator studio data:', error);
+          setCreatorContent([]);
+          setCrewMembers([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCreatorStudioLoading(false);
+        }
       }
     };
 
     fetchCreatorData();
-  }, [targetProfile?.uid, targetProfile?.role]);
+    return () => controller.abort();
+  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.username, targetProfile?.name, targetProfile?.studioName]);
 
   useEffect(() => {
-    if (isCreatorProfile && !['published', 'crew', 'history', 'referrals'].includes(activeTab)) {
-      setActiveTab('published');
-    }
-  }, [isCreatorProfile, activeTab]);
+    if (!isEditing || selectedAvatarCategory !== 'anime' || animeAvatars.length > 0) return;
 
-  useEffect(() => {
+    let cancelled = false;
     const fetchAnimeAvatars = async () => {
       try {
         const query = `
@@ -351,13 +378,14 @@ export default function UserProfilePage() {
         });
         const data = await response.json();
         const urls = data.data?.Page?.characters?.map(c => c.image.large).filter(Boolean) || [];
-        setAnimeAvatars(urls);
+        if (!cancelled) setAnimeAvatars(urls);
       } catch (error) {
         console.error('Error fetching anime avatars:', error);
       }
     };
     fetchAnimeAvatars();
-  }, []);
+    return () => { cancelled = true; };
+  }, [isEditing, selectedAvatarCategory, animeAvatars.length]);
 
   useEffect(() => {
     if (isOwner) {
@@ -365,6 +393,110 @@ export default function UserProfilePage() {
       setLocalStats(stats);
     }
   }, [isOwner, watchingList.length, watchHistory.length]);
+
+  useEffect(() => {
+    if (isCreatorProfile || !targetProfile?.uid || activeTab !== 'watchlist') {
+      if (activeTab !== 'watchlist') setWatchlist([]);
+      return;
+    }
+
+    const unsubscribe = onSnapshot(collection(db, 'users', targetProfile.uid, 'watchlist'), (snap) => {
+      setWatchlist(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    return () => unsubscribe();
+  }, [activeTab, targetProfile?.uid, isCreatorProfile]);
+
+  useEffect(() => {
+    if (isCreatorProfile || !targetProfile?.uid || activeTab !== 'favorites') {
+      if (activeTab !== 'favorites') setFavorites([]);
+      return;
+    }
+
+    const unsubscribe = onSnapshot(collection(db, 'users', targetProfile.uid, 'favorites'), (snap) => {
+      setFavorites(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    return () => unsubscribe();
+  }, [activeTab, targetProfile?.uid, isCreatorProfile]);
+
+  useEffect(() => {
+    if (isCreatorProfile || !targetProfile?.uid || activeTab !== 'history') {
+      if (activeTab !== 'history') setWatchHistory([]);
+      return;
+    }
+
+    const unsubscribe = onSnapshot(collection(db, 'users', targetProfile.uid, 'watchHistory'), (snap) => {
+      setWatchHistory(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    return () => unsubscribe();
+  }, [activeTab, targetProfile?.uid, isCreatorProfile]);
+
+  useEffect(() => {
+    if (!targetProfile?.uid || !isOwner || activeTab !== 'referrals') {
+      if (activeTab !== 'referrals') setReferrals([]);
+      return;
+    }
+
+    const loadReferrals = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'users', targetProfile.uid, 'referrals'));
+        setReferrals(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      } catch (error) {
+        console.error('Failed to load referrals:', error);
+        setReferrals([]);
+      }
+    };
+
+    loadReferrals();
+  }, [activeTab, isOwner, targetProfile?.uid]);
+
+  useEffect(() => {
+    if (!showFollowersModal || !targetProfile?.uid) {
+      if (!showFollowersModal) setFollowers([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadFollowers = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'users', targetProfile.uid, 'followers'));
+        const ids = snap.docs.slice(0, 24).map((docSnap) => docSnap.id);
+        const profiles = await Promise.all(ids.map((id) => firestoreService.getUserProfile(id)));
+        if (!cancelled) setFollowers(profiles.filter(Boolean));
+      } catch (error) {
+        console.error('Failed to load followers:', error);
+        if (!cancelled) setFollowers([]);
+      }
+    };
+
+    loadFollowers();
+    return () => { cancelled = true; };
+  }, [showFollowersModal, targetProfile?.uid]);
+
+  useEffect(() => {
+    if (!showFollowingModal || !targetProfile?.uid) {
+      if (!showFollowingModal) setFollowing([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadFollowing = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'users', targetProfile.uid, 'following'));
+        const ids = snap.docs.slice(0, 24).map((docSnap) => docSnap.id);
+        const profiles = await Promise.all(ids.map((id) => firestoreService.getUserProfile(id)));
+        if (!cancelled) setFollowing(profiles.filter(Boolean));
+      } catch (error) {
+        console.error('Failed to load following:', error);
+        if (!cancelled) setFollowing([]);
+      }
+    };
+
+    loadFollowing();
+    return () => { cancelled = true; };
+  }, [showFollowingModal, targetProfile?.uid]);
 
   const handleFollow = async () => {
     if (!currentUser) {
@@ -696,11 +828,7 @@ export default function UserProfilePage() {
   };
 
   const TABS = isCreatorProfile
-    ? [
-        { id: 'published', label: 'Published', count: creatorContent.length },
-        { id: 'crew', label: 'Crew', count: crewMembers.length },
-        { id: 'history', label: 'History', count: watchHistory.length },
-      ]
+    ? []
     : [
         { id: 'watching', label: 'Watching', count: watchingList.length },
         { id: 'planned', label: 'Plan to Watch', count: plannedList.length },
@@ -1065,24 +1193,15 @@ export default function UserProfilePage() {
           </div>
         )}
 
-        {isCreatorProfile && (
+        {isCreatorProfile ? (
           <CreatorStudioPanel
-            currentUser={currentUser}
             creatorContent={creatorContent}
             crewMembers={crewMembers}
-            onRefresh={async () => {
-              if (!targetProfile?.uid) return;
-              const [content, crew] = await Promise.all([
-                firestoreService.listCreatorContent(targetProfile.uid),
-                firestoreService.listCrewMembers(targetProfile.uid),
-              ]);
-              setCreatorContent(content);
-              setCrewMembers(crew);
-            }}
+            loading={creatorStudioLoading}
             targetProfile={targetProfile}
-            viewerPermissions={viewerPermissions}
+            studioLabel={resolveCreatorStudioName(targetProfile)}
           />
-        )}
+        ) : null}
 
         {canUseAdminTools && (
           <ProfileAdminSurface
@@ -1236,7 +1355,7 @@ export default function UserProfilePage() {
           )}
         </div>
 
-        <div className="flex gap-1 mb-4 border-b border-[#2a2a2a] overflow-x-auto no-scrollbar">
+        <div className={isCreatorProfile ? 'hidden' : 'flex gap-1 mb-4 border-b border-[#2a2a2a] overflow-x-auto no-scrollbar'}>
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -1263,7 +1382,7 @@ export default function UserProfilePage() {
           <div className="text-center py-12">
             <Loader2 className="animate-spin text-purple-500 mx-auto w-8 h-8" />
           </div>
-        ) : (
+        ) : !isCreatorProfile ? (
           <div className="pb-12">
             {activeTab === 'published' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -1434,7 +1553,7 @@ export default function UserProfilePage() {
               </div>
             )}
           </div>
-        )}
+        ) : null}
       </div>
 
         {showFollowersModal && (

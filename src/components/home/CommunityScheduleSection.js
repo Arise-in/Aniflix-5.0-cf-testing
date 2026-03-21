@@ -1,12 +1,26 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LatestComments } from './LatestComments';
 import EstimatedSchedule from './EstimatedSchedule';
 import SectionHeading from './SectionHeading';
 import BrowseGenresStrip from './BrowseGenresStrip';
 import styles from '../../styles/SegmentedControl.module.css';
+
+const LatestComments = dynamic(() => import('./LatestComments').then((mod) => mod.LatestComments), {
+    ssr: false,
+    loading: () => (
+        <div className="space-y-2 mt-0">
+            {Array.from({ length: 3 }).map((_, index) => (
+                <div
+                    key={index}
+                    className="h-[92px] rounded-2xl border border-white/5 bg-white/[0.03] animate-pulse"
+                />
+            ))}
+        </div>
+    ),
+});
 
 const TABS = [
     { id: 'comments', label: 'Recent Comments' },
