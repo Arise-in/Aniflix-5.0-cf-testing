@@ -84,6 +84,7 @@ service cloud.firestore {
         && request.resource.data.isVerified == resource.data.isVerified
         && request.resource.data.isBanned == resource.data.isBanned
         && request.resource.data.isSuspended == resource.data.isSuspended
+        && request.resource.data.points == resource.data.points
         && request.resource.data.tokens == resource.data.tokens
         && request.resource.data.crewId == resource.data.crewId
         && request.resource.data.createdAt == resource.data.createdAt;

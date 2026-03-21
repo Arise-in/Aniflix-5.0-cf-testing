@@ -152,12 +152,12 @@ export default function UserProfilePage() {
   useEffect(() => {
     if (!targetProfile) return;
     setManagementRole(normalizeRole(targetProfile.role));
-    setManagementTokens(String(targetProfile.tokens || 0));
+    setManagementTokens(String(targetProfile.points ?? targetProfile.tokens ?? 0));
     setManagementCrewId(targetProfile.crewId || '');
     setManagementVerified(Boolean(targetProfile.isVerified));
     setManagementBanned(Boolean(targetProfile.isBanned));
     setManagementSuspended(Boolean(targetProfile.isSuspended));
-  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.tokens, targetProfile?.crewId, targetProfile?.isVerified, targetProfile?.isBanned, targetProfile?.isSuspended]);
+  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.points, targetProfile?.tokens, targetProfile?.crewId, targetProfile?.isVerified, targetProfile?.isBanned, targetProfile?.isSuspended]);
 
 
   useEffect(() => {
@@ -490,7 +490,7 @@ export default function UserProfilePage() {
         result = await firestoreService.updateManagedUser(currentUser, targetProfile.uid, {
           ...payload,
           role: managementRole,
-          tokens: Number(managementTokens || 0),
+          points: Number(managementTokens || 0),
           crewId: managementCrewId.trim() || null,
           isVerified: managementVerified,
           isBanned: managementBanned,
@@ -506,6 +506,7 @@ export default function UserProfilePage() {
           ...prev,
           ...payload,
           role: canManageTargetProfile ? managementRole : prev?.role,
+          points: canManageTargetProfile ? Number(managementTokens || 0) : prev?.points,
           tokens: canManageTargetProfile ? Number(managementTokens || 0) : prev?.tokens,
           crewId: canManageTargetProfile ? (managementCrewId.trim() || null) : prev?.crewId,
           isVerified: canManageTargetProfile ? managementVerified : prev?.isVerified,
@@ -573,8 +574,19 @@ export default function UserProfilePage() {
       setTargetProfile((prev) => ({
         ...prev,
         ...updates,
+        points: Object.prototype.hasOwnProperty.call(updates, 'points')
+          ? Number(updates.points || 0)
+          : Object.prototype.hasOwnProperty.call(updates, 'tokens')
+            ? Number(updates.tokens || 0)
+            : prev?.points,
+        tokens: Object.prototype.hasOwnProperty.call(updates, 'points')
+          ? Number(updates.points || 0)
+          : Object.prototype.hasOwnProperty.call(updates, 'tokens')
+            ? Number(updates.tokens || 0)
+            : prev?.tokens,
       }));
       if (Object.prototype.hasOwnProperty.call(updates, 'role')) setManagementRole(normalizeRole(updates.role));
+      if (Object.prototype.hasOwnProperty.call(updates, 'points')) setManagementTokens(String(updates.points || 0));
       if (Object.prototype.hasOwnProperty.call(updates, 'tokens')) setManagementTokens(String(updates.tokens || 0));
       if (Object.prototype.hasOwnProperty.call(updates, 'crewId')) setManagementCrewId(updates.crewId || '');
       if (Object.prototype.hasOwnProperty.call(updates, 'isVerified')) setManagementVerified(Boolean(updates.isVerified));
@@ -640,6 +652,7 @@ export default function UserProfilePage() {
 
   const stats = {
     ...(targetProfile?.stats || {}),
+    points: targetProfile?.points ?? targetProfile?.tokens ?? 0,
     ...(isOwner ? {
       totalWatchTimeSeconds: Math.max(targetProfile?.stats?.totalWatchTimeSeconds || 0, localStats.totalWatchTimeSeconds),
       episodesWatched: Math.max(targetProfile?.stats?.episodesWatched || 0, localStats.episodesWatched),
@@ -1343,7 +1356,7 @@ export default function UserProfilePage() {
                         )}
                         {viewerPermissions.canEditAnyUser && (
                           <label className="block space-y-2">
-                            <span className="text-xs text-white/45">Tokens</span>
+                            <span className="text-xs text-white/45">Points</span>
                             <input
                               type="number"
                               value={managementTokens}

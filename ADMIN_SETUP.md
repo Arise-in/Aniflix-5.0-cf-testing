@@ -9,7 +9,7 @@ Create the first staff account manually in Firestore:
   - `isVerified: true`
   - `isBanned: false`
   - `isSuspended: false`
-  - `tokens: 0`
+  - `points: 0`
   - `permissions: {}`
   - `notificationPreferences: { inApp: true, push: true, email: false }`
 
@@ -32,4 +32,3 @@ Role order used by the app:
 6. `user`
 
 The admin dashboard lives at `/admin`.
-

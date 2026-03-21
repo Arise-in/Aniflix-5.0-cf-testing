@@ -42,7 +42,7 @@ export default function ProfileAdminSurface({
             {isOwner ? 'Your account is elevated' : `Manage ${targetProfile?.username || 'this profile'}`}
           </h2>
           <p className="mt-1 text-sm text-white/55">
-            Staff can change profile data, status flags, tokens, and role access directly from this page.
+            Staff can change profile data, status flags, points, and role access directly from this page.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <RoleBadge
@@ -108,7 +108,7 @@ export default function ProfileAdminSurface({
                   value={managementTokens}
                   onChange={(e) => setManagementTokens(e.target.value)}
                   className="w-28 rounded-full border border-white/10 bg-black/40 px-4 py-2 text-sm text-white outline-none"
-                  placeholder="Tokens"
+                  placeholder="Points"
                 />
               )}
               {viewerPermissions.canEditAnyUser && (
@@ -162,10 +162,10 @@ export default function ProfileAdminSurface({
               {viewerPermissions.canEditAnyUser && (
                 <button
                   type="button"
-                  onClick={() => handleQuickManage({ tokens: Number(managementTokens || 0) }, 'Tokens updated')}
+                  onClick={() => handleQuickManage({ points: Number(managementTokens || 0) }, 'Points updated')}
                   className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/20"
                 >
-                  Save tokens
+                  Save points
                 </button>
               )}
             </div>

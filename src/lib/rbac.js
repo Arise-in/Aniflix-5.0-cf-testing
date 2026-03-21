@@ -163,6 +163,7 @@ export function canViewProfile(viewerRole, viewerUid, targetProfile = {}) {
 export function normalizeUserProfile(profile = {}, uid = null) {
   const role = normalizeRole(profile.role);
   const permissions = getRolePermissions(role, profile.permissions || {});
+  const points = Number(profile.points ?? profile.tokens ?? 0);
 
   return {
     ...profile,
@@ -172,7 +173,8 @@ export function normalizeUserProfile(profile = {}, uid = null) {
     isVerified: Boolean(profile.isVerified),
     isBanned: Boolean(profile.isBanned),
     isSuspended: Boolean(profile.isSuspended),
-    tokens: Number(profile.tokens || 0),
+    points,
+    tokens: points,
     crewId: profile.crewId || null,
     notificationPreferences: {
       inApp: profile.notificationPreferences?.inApp !== false,

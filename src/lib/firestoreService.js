@@ -330,8 +330,10 @@ export const firestoreService = {
       mergeUpdate.isSuspended = Boolean(updates.isSuspended);
     }
 
-    if (updates.tokens !== undefined && hasAtLeastRole(actorRole, 'editor')) {
-      mergeUpdate.tokens = Number(updates.tokens || 0);
+    if ((updates.points !== undefined || updates.tokens !== undefined) && hasAtLeastRole(actorRole, 'editor')) {
+      const nextPoints = Number(updates.points ?? updates.tokens ?? 0);
+      mergeUpdate.points = nextPoints;
+      mergeUpdate.tokens = nextPoints;
     }
 
     if (updates.crewId !== undefined && hasAtLeastRole(actorRole, 'creator')) {

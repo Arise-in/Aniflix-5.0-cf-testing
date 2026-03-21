@@ -67,6 +67,7 @@ export function AuthProvider({ children }) {
     
     if (!userSnap.exists()) {
       const shortId = firestoreService.generateShortId();
+      const initialPoints = Number(data.points ?? data.tokens ?? 0);
       // Default username to shortId if not provided, or clean the display name
       const baseUsername = (data.username || data.displayName || 'user').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
       const username = baseUsername || `user_${shortId}`;
@@ -84,7 +85,8 @@ export function AuthProvider({ children }) {
         isVerified: data.isVerified || false,
         isBanned: data.isBanned || false,
         isSuspended: data.isSuspended || false,
-        tokens: data.tokens || 0,
+        points: initialPoints,
+        tokens: initialPoints,
         crewId: data.crewId || null,
         permissions: data.permissions || {},
         notificationPreferences: data.notificationPreferences || {
@@ -128,12 +130,18 @@ export function AuthProvider({ children }) {
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
       const data = normalizeUserProfile(userSnap.data(), uid);
-      if (!userSnap.data().role || userSnap.data().isVerified === undefined || userSnap.data().tokens === undefined) {
+      if (
+        !userSnap.data().role ||
+        userSnap.data().isVerified === undefined ||
+        userSnap.data().points === undefined ||
+        userSnap.data().tokens === undefined
+      ) {
         await setDoc(userRef, {
           role: data.role,
           isVerified: data.isVerified,
           isBanned: data.isBanned,
           isSuspended: data.isSuspended,
+          points: data.points,
           tokens: data.tokens,
           permissions: data.permissions,
           notificationPreferences: data.notificationPreferences,
@@ -404,6 +412,7 @@ export function AuthProvider({ children }) {
       delete sanitized.isVerified;
       delete sanitized.isBanned;
       delete sanitized.isSuspended;
+      delete sanitized.points;
       delete sanitized.tokens;
       delete sanitized.crewId;
       delete sanitized.createdAt;
