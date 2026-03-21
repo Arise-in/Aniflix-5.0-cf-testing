@@ -6,9 +6,7 @@ import styles from '../../styles/video-layout.module.css';
 
 import { Captions, ChapterTitle, Controls, Gesture, Spinner } from '@vidstack/react';
 import * as Buttons from '../buttons';
-import * as Menus from '../menus';
 import * as Sliders from '../sliders';
-import { Titleb } from '../title';
 import { TimeGroup } from '../time-group';
 
 export interface VideoLayoutProps {
@@ -27,23 +25,6 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
       <Controls.Root hideDelay={1000}
         className={`${styles.controls} media-paused:bg-black/10 duration-200 media-controls:opacity-100 absolute inset-0 z-10 flex h-full w-full flex-col bg-gradient-to-t from-black/30 via-transparent to-black/30 opacity-0 transition-opacity`}
       >
-        <Controls.Group className="flex justify-between items-center w-full px-1 pt-1">
-          <div className='flex sm:hidden items-center justify-between w-full'>
-          {/* <Buttons.ChromeCast tooltipPlacement='top'/> */}
-          <div className='flex-1'></div>
-          <div className="flex sm:hidden items-center">
-            {subtitles?.length>0 && (
-              <Buttons.Caption tooltipPlacement="top" />
-              )}
-            <Menus.Settings
-              placement="left start"
-              tooltipPlacement="left start"
-              subtitles={subtitles}
-              />
-            <Buttons.Mute offset={10} tooltipPlacement="bottom" />
-          </div>
-              </div>
-        </Controls.Group>
        {/* Mobile Display */}
         <Controls.Group
           className={`duration-200 ease-out flex sm:hidden gap-5 items-center absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20`}
@@ -74,42 +55,17 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
           </Spinner.Root>
         </div>
 
-        <Controls.Group className="flex px-2">
-          <div className="flex-1" />
-          <>
-            <Buttons.PlayNextButton
-              groupedEp={groupedEp}
-              tooltipPlacement="top end"
-            />
-          </>
-        </Controls.Group>
-
         {/* Desktop Display */}
         <div className={styles.spacer} />
         <Controls.Group className={`${styles.controlsGroup} mb-[2px]`}>
           <Sliders.Time thumbnails={thumbnails} />
         </Controls.Group>
         <Controls.Group className={`${styles.controlsGroup} pb-[6px]`}>
-          <Buttons.PreviousEpisode
-            offset={0}
-            groupedEp={groupedEp}
-            tooltipPlacement="top start"
-          />
           <Buttons.Play tooltipPlacement="top start" />
-          <Buttons.NextEpisode
-            offset={0}
-            groupedEp={groupedEp}
-            tooltipPlacement="top"
-          />
           <Buttons.Mute tooltipPlacement="top" />
           <Sliders.Volume />
           <TimeGroup />
-          <Titleb />
           <div className={styles.spacer} />
-            <Buttons.Caption tooltipPlacement="top"/>
-            <Menus.Settings placement="top end" tooltipPlacement="top end" subtitles={subtitles}/>
-          {/* <Buttons.ChromeCast tooltipPlacement='top'/> */}
-          <Buttons.PIP tooltipPlacement="top" />
           <Buttons.Fullscreen tooltipPlacement="top end" />
         </Controls.Group>
 

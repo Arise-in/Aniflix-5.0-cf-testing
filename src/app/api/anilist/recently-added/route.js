@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fetchAnilistJson } from '@/lib/anilistFetch';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,13 @@ const recentlyAdded = `
           large
         }
       }
+      pageInfo {
+        total
+        perPage
+        currentPage
+        lastPage
+        hasNextPage
+      }
     }
   }
 `;
@@ -28,18 +36,13 @@ export async function GET(req) {
   const perPage = Math.min(parseInt(searchParams.get('perPage') || '50', 10), 50);
 
   try {
-    const res = await fetch(ANILIST_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query: recentlyAdded, variables: { page, perPage } }),
-      next: { revalidate: 1800 },
+    const json = await fetchAnilistJson({
+      query: recentlyAdded,
+      variables: { page, perPage },
+      cacheKey: `anilist:recently-added:${page}:${perPage}`,
+      ttlSeconds: 1800,
+      revalidateSeconds: 1800,
     });
-
-    if (!res.ok) {
-      return NextResponse.json({ media: [], pageInfo: null }, { status: 502 });
-    }
-
-    const json = await res.json();
     const pageData = json?.data?.Page;
 
     return NextResponse.json(

@@ -1,8 +1,9 @@
 /**
  * GET /api/hlsproxy?url=<encoded-m3u8-url>
  *
- * Server-side proxy for HLS m3u8 playlists and .ts segments from AnimePahe
- * (uwucdn.top / vault-*.uwucdn.top). Rewrites relative/absolute segment URLs
+ * Server-side proxy for AnimePahe media requests.
+ * Supports HLS playlists/segments and direct MP4 files from
+ * kwik.cx / uwucdn.top / owocdn.top style CDNs. Rewrites relative/absolute segment URLs
  * so all sub-requests also flow through this proxy, avoiding CORS issues.
  */
 
@@ -24,11 +25,13 @@ function buildProxyUrl(target, referer) {
   return referer ? `${base}&referer=${encodeURIComponent(referer)}` : base;
 }
 
-// Allow any vault-*.uwucdn.top or vault-*.owocdn.top subdomain (AnimePahe CDNs)
+// Allow AnimePahe/Kwik CDNs used for direct MP4 and HLS playback.
 function isAllowed(hostname) {
   if (/^vault-[\w]+\.uwucdn\.top$/.test(hostname)) return true;
   if (/^vault-[\w]+\.owocdn\.top$/.test(hostname)) return true;
+  if (/^vault-[\w-]+\.kwik\.cx$/i.test(hostname)) return true;
   if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
+  if (hostname === 'kwik.cx') return true;
   return false;
 }
 
@@ -61,6 +64,7 @@ export async function GET(request) {
   const originHeader = (() => {
     try { return new URL(refererHeader).origin; } catch { return 'https://kwik.cx'; }
   })();
+  const rangeHeader = request.headers.get('range');
 
   try {
     const upstream = await fetch(targetUrl, {
@@ -69,6 +73,7 @@ export async function GET(request) {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Referer': refererHeader,
         'Origin': originHeader,
+        ...(rangeHeader ? { 'Range': rangeHeader } : {}),
       },
     });
 
@@ -114,15 +119,23 @@ export async function GET(request) {
       });
     }
 
-    // For .ts segments and other binary content — stream through
-    const buffer = await upstream.arrayBuffer();
-    return new NextResponse(buffer, {
-      status: 200,
-      headers: {
-        'Content-Type': contentType || 'video/mp2t',
-        'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, s-maxage=3600',
-      },
+    const responseHeaders = new Headers();
+    responseHeaders.set('Content-Type', contentType || 'application/octet-stream');
+    responseHeaders.set('Access-Control-Allow-Origin', '*');
+    responseHeaders.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+    responseHeaders.set('Cache-Control', 'public, s-maxage=3600');
+
+    const contentLength = upstream.headers.get('content-length');
+    const contentRange = upstream.headers.get('content-range');
+    const acceptRanges = upstream.headers.get('accept-ranges');
+
+    if (contentLength) responseHeaders.set('Content-Length', contentLength);
+    if (contentRange) responseHeaders.set('Content-Range', contentRange);
+    if (acceptRanges) responseHeaders.set('Accept-Ranges', acceptRanges);
+
+    return new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers: responseHeaders,
     });
   } catch (err) {
     console.error('[hlsproxy] error:', err);

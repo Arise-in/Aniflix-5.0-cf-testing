@@ -10,6 +10,10 @@ import {
   getSkipWindowKey,
   serializeSkipWindows,
 } from "@/utils/playerSkipUtils";
+import JwAmbientCanvas from "./JwAmbientCanvas";
+
+const frameDocCache = new Map();
+const frameDocPromises = new Map();
 
 function buildSerializableSources(sources = []) {
   return sources.map((entry) => ({
@@ -38,7 +42,7 @@ function pickAmbientSource(sources = [], downloads = [], track = "sub") {
     .filter((entry) => Boolean(getDirectUrl(entry)))
     .sort(
       (left, right) =>
-        toResolutionNumber(right?.resolution) - toResolutionNumber(left?.resolution),
+        toResolutionNumber(left?.resolution) - toResolutionNumber(right?.resolution),
     );
 
   const preferred =
@@ -47,6 +51,19 @@ function pickAmbientSource(sources = [], downloads = [], track = "sub") {
     null;
 
   return getDirectUrl(preferred);
+}
+
+function buildFrameDocKey(payload, track) {
+  return JSON.stringify({
+    variant: payload?.variant || "s1",
+    title: payload?.title || "",
+    poster: payload?.poster || null,
+    settings: payload?.settings || {},
+    sources: payload?.sources || [],
+    downloads: payload?.downloads || [],
+    skiptimes: payload?.skiptimes || [],
+    track,
+  });
 }
 
 export default function BeruFramePlayer({
@@ -64,13 +81,6 @@ export default function BeruFramePlayer({
   fallback = null,
 }) {
   const iframeRef = useRef(null);
-  const ambientCanvasRef = useRef(null);
-  const ambientVideoRef = useRef(null);
-  const ambientSyncRef = useRef({
-    currentTime: 0,
-    paused: true,
-    enabled: true,
-  });
   const lastAutoSkipRef = useRef(null);
   const completedSourceRef = useRef(null);
   const settings = useStore(useSettings, (state) => state.settings);
@@ -82,7 +92,6 @@ export default function BeruFramePlayer({
   const [playerAutoSkipEnabled, setPlayerAutoSkipEnabled] = useState(
     settings?.autoskip === true,
   );
-  const [ambientReady, setAmbientReady] = useState(false);
   const [dismissedSkipKeys, setDismissedSkipKeys] = useState({});
   const [ambientSource, setAmbientSource] = useState(() =>
     pickAmbientSource(sources, downloads, track),
@@ -150,10 +159,14 @@ export default function BeruFramePlayer({
       variant,
     ],
   );
+  const frameDocKey = useMemo(
+    () => buildFrameDocKey(payload, track),
+    [payload, track],
+  );
 
   useEffect(() => {
     initialTrackRef.current = track === "dub" ? "dub" : "sub";
-  }, [payload, track]);
+  }, [track]);
 
   useEffect(() => {
     setPlayerAmbientEnabled(settings?.ambilight !== false);
@@ -170,7 +183,6 @@ export default function BeruFramePlayer({
 
   useEffect(() => {
     if (inferredAmbientSource) {
-      setAmbientReady(false);
       setAmbientSource(inferredAmbientSource);
     }
   }, [inferredAmbientSource]);
@@ -186,10 +198,53 @@ export default function BeruFramePlayer({
   }, [ambientSource, srcDoc, track]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    window.dispatchEvent(
+      new CustomEvent("arise-player-state", {
+        detail: {
+          source: ambientSource || null,
+          track,
+          currentTime: playbackState.currentTime,
+          duration: playbackState.duration,
+          paused: playbackState.paused,
+          variant,
+        },
+      }),
+    );
+
+    return undefined;
+  }, [ambientSource, playbackState.currentTime, playbackState.duration, playbackState.paused, track, variant]);
+
+  useEffect(() => {
     let cancelled = false;
     setLoadFailed(false);
 
-    fetch("/api/beru/player-frame", {
+    const cachedDoc = frameDocCache.get(frameDocKey);
+    if (cachedDoc) {
+      setSrcDoc(cachedDoc);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const pendingDoc = frameDocPromises.get(frameDocKey);
+    if (pendingDoc) {
+      pendingDoc
+        .then((html) => {
+          if (cancelled || typeof html !== "string") return;
+          setSrcDoc(html);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setLoadFailed(true);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const request = fetch("/api/beru/player-frame", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -201,18 +256,27 @@ export default function BeruFramePlayer({
     })
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .then((html) => {
-        if (cancelled) return;
+        frameDocCache.set(frameDocKey, html);
+        if (cancelled) return html;
         setSrcDoc(html);
+        return html;
       })
-      .catch(() => {
-        if (cancelled) return;
-        setLoadFailed(true);
+      .catch((error) => {
+        if (!cancelled) {
+          setLoadFailed(true);
+        }
+        return null;
+      })
+      .finally(() => {
+        frameDocPromises.delete(frameDocKey);
       });
+
+    frameDocPromises.set(frameDocKey, request);
 
     return () => {
       cancelled = true;
     };
-  }, [payload]);
+  }, [frameDocKey, payload]);
 
   useEffect(() => {
     const handleMessage = (event) => {
@@ -234,16 +298,7 @@ export default function BeruFramePlayer({
 
       if (data.type === "ambient-state") {
         if (typeof data.enabled === "boolean") {
-          ambientSyncRef.current.enabled = data.enabled;
           setPlayerAmbientEnabled(data.enabled);
-        }
-
-        if (Number.isFinite(Number(data.currentTime))) {
-          ambientSyncRef.current.currentTime = Number(data.currentTime) || 0;
-        }
-
-        if (typeof data.paused === "boolean") {
-          ambientSyncRef.current.paused = data.paused;
         }
 
         if (data.source) {
@@ -346,131 +401,6 @@ export default function BeruFramePlayer({
     }));
   }, [activeSkip, autoSkipEnabled, dismissSkipWindow, playbackState.currentTime, visibleSkip]);
 
-  useEffect(() => {
-    const ambientVideo = ambientVideoRef.current;
-    if (!ambientVideo || !ambientSource) return;
-
-    if (ambientVideo.src !== ambientSource) {
-      setAmbientReady(false);
-    }
-    if (ambientVideo.src !== ambientSource) {
-      ambientVideo.src = ambientSource;
-      ambientVideo.load();
-    }
-
-    if (ambientEnabled) {
-      ambientVideo.play().catch(() => {});
-    } else {
-      ambientVideo.pause();
-    }
-  }, [ambientEnabled, ambientSource]);
-
-  useEffect(() => {
-    const ambientVideo = ambientVideoRef.current;
-    if (!ambientVideo || !ambientEnabled) return undefined;
-
-    const syncPlayback = () => {
-      const { currentTime, paused, enabled } = ambientSyncRef.current;
-      if (!enabled) {
-        ambientVideo.pause();
-        return;
-      }
-
-      if (Number.isFinite(currentTime) && Math.abs((ambientVideo.currentTime || 0) - currentTime) > 1.1) {
-        try {
-          ambientVideo.currentTime = currentTime;
-        } catch {
-          // Ignore sync failures from unloaded media.
-        }
-      }
-
-      if (paused) {
-        ambientVideo.pause();
-      } else {
-        ambientVideo.play().catch(() => {});
-      }
-    };
-
-    syncPlayback();
-    const interval = window.setInterval(syncPlayback, 450);
-    return () => window.clearInterval(interval);
-  }, [ambientEnabled, ambientSource]);
-
-  useEffect(() => {
-    const canvas = ambientCanvasRef.current;
-    const ambientVideo = ambientVideoRef.current;
-    if (!canvas || !ambientVideo || !ambientEnabled) {
-      const ctx = canvas?.getContext?.("2d");
-      if (ctx && canvas) {
-        ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
-      }
-      return undefined;
-    }
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return undefined;
-
-    let rafId = null;
-
-    const draw = () => {
-      const width = canvas.clientWidth || 640;
-      const height = canvas.clientHeight || 360;
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-
-      if (ambientVideo.readyState >= 2) {
-        try {
-          ctx.drawImage(ambientVideo, 0, 0, width, height);
-        } catch {
-          // Ignore cross-origin frame draw failures.
-        }
-      }
-
-      rafId = window.requestAnimationFrame(draw);
-    };
-
-    rafId = window.requestAnimationFrame(draw);
-    return () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-      }
-    };
-  }, [ambientEnabled, ambientSource]);
-
-  useEffect(() => {
-    const ambientVideo = ambientVideoRef.current;
-    if (!ambientVideo) return undefined;
-
-    const handleReady = () => {
-      const syncTime = ambientSyncRef.current.currentTime;
-      if (Number.isFinite(syncTime) && syncTime > 0) {
-        try {
-          ambientVideo.currentTime = syncTime;
-        } catch {
-          // Ignore sync failures before the duplicate stream is seekable.
-        }
-      }
-      setAmbientReady(true);
-      if (ambientEnabled && ambientSyncRef.current.paused === false) {
-        ambientVideo.play().catch(() => {});
-      }
-    };
-    const handleError = () => {
-      setAmbientReady(false);
-    };
-
-    ambientVideo.addEventListener("loadeddata", handleReady);
-    ambientVideo.addEventListener("canplay", handleReady);
-    ambientVideo.addEventListener("error", handleError);
-    return () => {
-      ambientVideo.removeEventListener("loadeddata", handleReady);
-      ambientVideo.removeEventListener("canplay", handleReady);
-      ambientVideo.removeEventListener("error", handleError);
-    };
-  }, [ambientEnabled, ambientSource]);
-
   if (loadFailed && fallback) {
     return fallback;
   }
@@ -478,24 +408,16 @@ export default function BeruFramePlayer({
   return (
     <div className="relative h-full w-full overflow-visible rounded-[8px]">
       {ambientEnabled ? (
-        <>
-          <video
-            ref={ambientVideoRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute h-px w-px opacity-0"
-            muted
-            playsInline
-            preload="auto"
-            crossOrigin="anonymous"
-          />
-          <canvas
-            ref={ambientCanvasRef}
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-[-88px] z-0 h-[calc(100%+176px)] w-[calc(100%+176px)] scale-[1.16] blur-[92px] saturate-[2.15] brightness-[1.08] transition-opacity duration-300 ${
-              ambientReady ? "opacity-[0.82]" : "opacity-0"
-            }`}
-          />
-        </>
+        <JwAmbientCanvas
+          enabled={ambientEnabled}
+          source={ambientSource}
+          currentTime={playbackState.currentTime}
+          paused={playbackState.paused}
+          anchorRef={iframeRef}
+          className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
+          readyClassName="opacity-[0.55] md:opacity-[0.6]"
+          inactiveClassName="opacity-0"
+        />
       ) : null}
       <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
         {srcDoc ? (

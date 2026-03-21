@@ -3,6 +3,44 @@
 import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 
 const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const ANILIST_TIMEOUT_MS = 8000;
+const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isAbortError(error) {
+  return error?.name === "AbortError";
+}
+
+function getGraphQLError(json) {
+  const firstError = Array.isArray(json?.errors) ? json.errors[0] : null;
+  if (!firstError) return null;
+
+  const message =
+    firstError?.message ||
+    firstError?.status ||
+    firstError?.extensions?.code ||
+    "Unknown GraphQL error";
+  const status =
+    Number(firstError?.status) ||
+    Number(firstError?.extensions?.status) ||
+    null;
+
+  return { message: String(message), status };
+}
+
+async function fetchAniListResponse(url, init, timeoutMs) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 function getKvContext() {
   if (typeof getOptionalRequestContext !== "function") return null;
@@ -44,24 +82,62 @@ export async function fetchAnilistJson({
     }
   }
 
-  const res = await fetch(ANILIST_API, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-    ...(revalidateSeconds ? { next: { revalidate: revalidateSeconds } } : {}),
-  });
+  let json = null;
+  let lastError = null;
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(
-      `[AniList] HTTP ${res.status}${text ? ` - ${text.slice(0, 120)}` : ""}`
-    );
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const res = await fetchAniListResponse(
+        ANILIST_API,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ query, variables }),
+          ...(revalidateSeconds ? { next: { revalidate: revalidateSeconds } } : {}),
+        },
+        ANILIST_TIMEOUT_MS,
+      );
+
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        const error = new Error(
+          `[AniList] HTTP ${res.status}${text ? ` - ${text.slice(0, 120)}` : ""}`,
+        );
+        error.status = res.status;
+        throw error;
+      }
+
+      json = await res.json();
+      const graphQLError = getGraphQLError(json);
+      if (graphQLError) {
+        const error = new Error(`[AniList] GraphQL ${graphQLError.message}`);
+        error.status = graphQLError.status;
+        throw error;
+      }
+
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      const status = Number(error?.status) || null;
+      const shouldRetry =
+        attempt < 2 && (isAbortError(error) || (status && RETRYABLE_STATUSES.has(status)));
+
+      if (!shouldRetry) {
+        throw error;
+      }
+
+      await delay(350 * attempt);
+    }
   }
 
-  const json = await res.json();
+  if (!json) {
+    throw lastError || new Error("[AniList] Empty response");
+  }
+
   const ttl = coerceTtl(ttlSeconds ?? revalidateSeconds);
 
   if (cacheKey && kvContext?.kv && ttl && json?.data) {

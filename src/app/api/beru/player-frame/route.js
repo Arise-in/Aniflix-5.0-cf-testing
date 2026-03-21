@@ -88,7 +88,6 @@ function injectBridge(template, bridgeScript) {
 function transformS1Template(template, payload) {
   const mock = buildMockPayload(payload?.sources, payload?.downloads);
   const skipWindows = serializeSkipWindows(payload?.skiptimes);
-  const title = payload?.title || "Episode";
   const initialTrack = payload?.track === "dub" ? "dub" : "sub";
   const initialResolution =
     normalizeResolution(
@@ -103,13 +102,14 @@ function transformS1Template(template, payload) {
   const autoskip = payload?.settings?.autoskip === true;
 
   let html = replaceMockBlock(template, mock)
-    .replace(/title:\s*"[^"]+"/, `title: ${JSON.stringify(title)}`)
+    .replace(/title:\s*"[^"]+"/, `title: ""`)
     .replace(/autostart:\s*true,/, `autostart: ${autoplay},`)
     .replace(/mute:\s*false,/, `mute: ${muted},`)
     .replace(/volume:\s*90,/, `volume: ${muted ? 0 : 90},`)
+    .replace(/sharing:\s*false,/, `sharing: false,\n  displaytitle: false,\n  displaydescription: false,`)
     .replace(/let isDub = false;/, `let isDub = ${initialTrack === "dub"};`)
     .replace(/let currentResolution = "1080";/, `let currentResolution = ${JSON.stringify(initialResolution)};`)
-    .replace(/title:\s*"Jujutsu Kaisen[^"]*"/, `title: ${JSON.stringify(title)}`)
+    .replace(/title:\s*"Jujutsu Kaisen[^"]*"/, `title: ""`)
     .replace(
       "</style>",
       `
@@ -501,7 +501,6 @@ function transformS1Template(template, payload) {
 function transformS2Template(template, payload) {
   const mock = buildMockPayload(payload?.sources, payload?.downloads);
   const skipWindows = serializeSkipWindows(payload?.skiptimes);
-  const title = payload?.title || "Episode";
   const initialTrack = payload?.track === "dub" ? "dub" : "sub";
   const initialResolution =
     normalizeResolution(
@@ -517,6 +516,7 @@ function transformS2Template(template, payload) {
     .replace(
       "</style>",
       `
+  #title-bar { display: none !important; }
   #seekbar { overflow: visible; }
   #buf-fill, #prog-fill { z-index: 2; }
   .beru-skip-ranges {
@@ -542,10 +542,6 @@ function transformS2Template(template, payload) {
     background: rgba(251, 113, 133, 0.18);
   }
 </style>`,
-    )
-    .replace(
-      /<span id="ep-title">[^<]+<\/span>/,
-      `<span id="ep-title">${title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`,
     )
     .replace(
       /let isDub=false,curRes="1080",curSpd=1,ccOn=false;/,

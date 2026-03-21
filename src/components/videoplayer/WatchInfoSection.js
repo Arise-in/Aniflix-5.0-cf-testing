@@ -663,6 +663,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [animeStats, setAnimeStats] = useState({ views: 0, likes: 0, collections: 0 });
+  const animeStatsRef = useRef(animeStats);
   const [openlist, setOpenlist] = useState(false);
   const [list, setList] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
@@ -682,12 +683,16 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const [commentsCount, setCommentsCount] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)');
+    const mq = window.matchMedia('(min-width: 1024px)');
     setIsDesktop(mq.matches);
     const h = (e) => setIsDesktop(e.matches);
     mq.addEventListener('change', h);
     return () => mq.removeEventListener('change', h);
   }, []);
+
+  useEffect(() => {
+    animeStatsRef.current = animeStats;
+  }, [animeStats]);
   const viewTrackedRef = useRef(false);
   const playerClickedRef = useRef(false);
   const viewTimerRef = useRef(null);
@@ -883,6 +888,9 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   useEffect(() => {
     if (!data?.id || !currentEpNum) return;
 
+    let cancelled = false;
+    const viewQualificationMs = 5 * 1000;
+
     // Reset state when episode changes
     viewTrackedRef.current = false;
     playerClickedRef.current = false;
@@ -891,14 +899,50 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
     const startTimer = () => {
       if (viewTrackedRef.current || viewTimerRef.current) return;
       viewTimerRef.current = setTimeout(() => {
-        if (!viewTrackedRef.current) {
-          viewTrackedRef.current = true;
-          firestoreService.trackEpisodeView(data.id, currentEpNum, user?.uid || null);
-        }
-      }, 60 * 1000); // 1 minute
+        if (viewTrackedRef.current) return;
+        viewTrackedRef.current = true;
+        Promise.resolve(
+          firestoreService.trackEpisodeView(
+            data.id,
+            currentEpNum,
+            user?.uid || null,
+            animeStatsRef.current.views || 0,
+          ),
+        ).then((result) => {
+          if (cancelled || !result) return;
+          const nextViews = Number.isFinite(Number(result.views)) ? Number(result.views) : 0;
+          if (nextViews > 0) {
+            setAnimeStats((prev) => (
+              nextViews > (prev?.views || 0)
+                ? { ...prev, views: nextViews }
+                : prev
+            ));
+          }
+        });
+      }, viewQualificationMs);
     };
 
-    // Listen for clicks inside the player iframe container
+    const clearTimer = () => {
+      if (viewTimerRef.current) {
+        clearTimeout(viewTimerRef.current);
+        viewTimerRef.current = null;
+      }
+    };
+
+    const handlePlaybackState = (event) => {
+      const detail = event?.detail || {};
+      if (detail.paused === false) {
+        playerClickedRef.current = true;
+        startTimer();
+        return;
+      }
+
+      if (detail.paused === true) {
+        clearTimer();
+      }
+    };
+
+    // Listen for playback state, with click fallback for older surfaces.
     const playerContainer = document.getElementById('player-container');
     const handlePlayerClick = () => {
       playerClickedRef.current = true;
@@ -908,13 +952,17 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
       playerContainer?.removeEventListener('touchstart', handlePlayerClick);
     };
 
+    window.addEventListener('arise-player-state', handlePlaybackState);
+
     if (playerContainer) {
       playerContainer.addEventListener('click', handlePlayerClick);
       playerContainer.addEventListener('touchstart', handlePlayerClick);
     }
 
     return () => {
-      if (viewTimerRef.current) { clearTimeout(viewTimerRef.current); viewTimerRef.current = null; }
+      cancelled = true;
+      clearTimer();
+      window.removeEventListener('arise-player-state', handlePlaybackState);
       playerContainer?.removeEventListener('click', handlePlayerClick);
       playerContainer?.removeEventListener('touchstart', handlePlayerClick);
     };
@@ -1165,7 +1213,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
   const pill = "flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white flex-shrink-0";
 
   return (
-    <div className="w-full">
+    <div className="relative z-10 w-full">
       {/* ── Top action area (transparent, no bg) ── */}
       <div className="px-4 pt-5 pb-0">
 

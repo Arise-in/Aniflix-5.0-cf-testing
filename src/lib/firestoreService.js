@@ -1,4 +1,4 @@
-import { 
+import {
   collection, 
   doc, 
   getDoc, 
@@ -17,33 +17,144 @@ import {
   arrayUnion,
   arrayRemove
 } from 'firebase/firestore';
+import { onValue, ref as rtdbRef, runTransaction } from 'firebase/database';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from './firebase';
+import { db, rtdb, storage } from './firebase';
 
-const VIEW_STATS_POLL_MS = 30 * 1000;
+const ANIME_VIEW_DEDUPE_MS = 6 * 60 * 60 * 1000;
+const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
 
-async function fetchAnimeViewStats(animeId, fallbackViews = 0) {
-  if (!animeId || typeof fetch !== 'function') return fallbackViews;
+const animeStatsFeeds = new Map();
+const animeViewBootstrapCache = new Map();
+const animeViewSubmissionPromises = new Map();
+
+function getAnonymousViewerId() {
+  if (typeof window === 'undefined') return 'server';
 
   try {
-    const params = new URLSearchParams({ animeId: String(animeId) });
-    const safeFallback = Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0;
-    if (safeFallback > 0) {
-      params.set('fallbackViews', String(safeFallback));
-    }
+    const storageKey = 'arise:viewer-id';
+    const existing = window.localStorage.getItem(storageKey);
+    if (existing) return existing;
 
-    const response = await fetch(`/api/anime/stats?${params.toString()}`, {
-      method: 'GET',
-      cache: 'no-store',
-    });
-
-    if (!response.ok) return safeFallback;
-    const json = await response.json();
-    const views = Number.parseInt(String(json?.views ?? safeFallback), 10);
-    return Number.isFinite(views) && views >= 0 ? views : safeFallback;
+    const generated =
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(storageKey, generated);
+    return generated;
   } catch {
-    return Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0;
+    return `anon-${Date.now()}`;
   }
+}
+
+function getEpisodeViewLockKey(animeId, epNum, uid) {
+  const viewerKey = uid ? `user:${uid}` : `anon:${getAnonymousViewerId()}`;
+  return `anime:view-lock:${animeId}:${epNum}:${viewerKey}`;
+}
+
+function readLocalTimestamp(key) {
+  if (typeof window === 'undefined') return 0;
+
+  try {
+    const value = window.localStorage.getItem(key);
+    const timestamp = Number.parseInt(String(value || ''), 10);
+    return Number.isFinite(timestamp) ? timestamp : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLocalTimestamp(key, value = Date.now()) {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function parsePositiveInteger(value, fallback = 0) {
+  const num = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(num) && num >= 0 ? num : fallback;
+}
+
+function shouldSkipEpisodeView(animeId, epNum, uid) {
+  const key = getEpisodeViewLockKey(animeId, epNum, uid);
+  const lastSeen = readLocalTimestamp(key);
+  return lastSeen > 0 && (Date.now() - lastSeen) < ANIME_VIEW_DEDUPE_MS;
+}
+
+function markEpisodeView(animeId, epNum, uid) {
+  writeLocalTimestamp(getEpisodeViewLockKey(animeId, epNum, uid));
+}
+
+function createAnimeStatsFeed(animeId) {
+  const key = String(animeId);
+  const state = { views: 0, likes: 0, collections: 0 };
+  const listeners = new Set();
+  let disposed = false;
+
+  const emit = () => {
+    if (disposed) return;
+    const snapshot = { ...state };
+    listeners.forEach((listener) => {
+      try {
+        listener(snapshot);
+      } catch {
+        // Ignore subscriber failures.
+      }
+    });
+  };
+
+  const animeRef = doc(db, 'anime', key);
+  const viewsRef = rtdbRef(rtdb, `animeStats/views/${key}`);
+
+  const unsubscribeAnime = onSnapshot(
+    animeRef,
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        state.likes = data.likeCount || 0;
+        state.collections = data.collectionCount || 0;
+        state.views = Math.max(state.views, data.viewCount || 0);
+      } else {
+        state.likes = 0;
+        state.collections = 0;
+      }
+      emit();
+    },
+    () => {
+      state.likes = 0;
+      state.collections = 0;
+      emit();
+    },
+  );
+
+  const unsubscribeViews = onValue(
+    viewsRef,
+    (snapshot) => {
+      const views = parsePositiveInteger(snapshot.val(), 0);
+      state.views = Math.max(state.views, views);
+      animeViewBootstrapCache.set(key, { views: state.views, ts: Date.now() });
+      emit();
+    },
+    () => {
+      emit();
+    },
+  );
+
+  return {
+    state,
+    listeners,
+    notify: emit,
+    dispose() {
+      disposed = true;
+      unsubscribeAnime();
+      unsubscribeViews();
+      listeners.clear();
+    },
+  };
 }
 
 export const firestoreService = {
@@ -886,117 +997,114 @@ export const firestoreService = {
   // ── Anime stats (views, likes, collections) realtime ──────────────────────
 
   subscribeToAnimeStats(animeId, callback) {
-    const animeRef = doc(db, 'anime', String(animeId));
-    let disposed = false;
-    let state = { views: 0, likes: 0, collections: 0 };
+    if (!animeId || typeof callback !== 'function') return () => {};
 
-    const emit = () => {
-      if (!disposed) {
-        callback({ ...state });
+    const key = String(animeId);
+    let feed = animeStatsFeeds.get(key);
+
+    if (!feed) {
+      feed = createAnimeStatsFeed(key);
+      const cached = animeViewBootstrapCache.get(key);
+      if (cached && (Date.now() - cached.ts) < ANIME_STATS_BOOTSTRAP_TTL_MS) {
+        feed.state.views = Math.max(feed.state.views, cached.views || 0);
       }
-    };
+      animeStatsFeeds.set(key, feed);
+    }
 
-    const refreshViews = async () => {
-      state.views = await fetchAnimeViewStats(animeId, state.views);
-      emit();
-    };
-
-    const unsubscribeSnapshot = onSnapshot(animeRef, (snap) => {
-      if (snap.exists()) {
-        const d = snap.data();
-        state = {
-          views: Math.max(state.views, d.viewCount || 0),
-          likes: d.likeCount || 0,
-          collections: d.collectionCount || 0,
-        };
-      } else {
-        state = { ...state, likes: 0, collections: 0 };
-      }
-      emit();
-    }, () => {
-      state = { ...state, likes: 0, collections: 0 };
-      emit();
-    });
-
-    refreshViews();
-    const intervalId = typeof window !== 'undefined'
-      ? window.setInterval(refreshViews, VIEW_STATS_POLL_MS)
-      : null;
+    feed.listeners.add(callback);
+    try {
+      callback({ ...feed.state });
+    } catch {
+      // Ignore subscriber failures.
+    }
 
     return () => {
-      disposed = true;
-      unsubscribeSnapshot();
-      if (intervalId) window.clearInterval(intervalId);
+      const currentFeed = animeStatsFeeds.get(key);
+      if (!currentFeed) return;
+      currentFeed.listeners.delete(callback);
+      if (currentFeed.listeners.size === 0) {
+        currentFeed.dispose();
+        animeStatsFeeds.delete(key);
+      }
     };
   },
 
   async trackEpisodeView(animeId, epNum, uid, fallbackViews = 0) {
-    try {
-      const response = await fetch('/api/anime/stats', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          animeId,
-          epNum,
-          uid: uid || null,
-          fallbackViews,
-        }),
-      });
+    const safeAnimeId = String(animeId || '').trim();
+    const safeEpNum = parsePositiveInteger(epNum, 0);
+    const safeFallbackViews = parsePositiveInteger(fallbackViews, 0);
 
-      if (!response.ok) {
-        return { counted: false, views: fallbackViews };
-      }
+    if (!safeAnimeId || safeEpNum <= 0) {
+      return { counted: false, views: safeFallbackViews };
+    }
 
-      const json = await response.json();
-      return {
-        counted: Boolean(json?.counted),
-        views: Number.parseInt(String(json?.views ?? fallbackViews), 10) || 0,
-      };
-
-      // ── Per-user rate limiting via localStorage ──────────────────────────────
-      // Key: "viewLog_<uid|anon>_<animeId>"  Value: JSON array of timestamps (last 4 of today)
-      /*
-      const storageKey = `viewLog_${uid || 'anon'}_${animeId}`;
-      let log = [];
-      try {
-        log = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      } catch { log = []; }
-
-      // Keep only entries from the last 24 hours
-      log = log.filter(t => now - t < ONE_DAY_MS);
-
-      // Rule 1: max 4 views per day
-      if (log.length >= MAX_VIEWS_PER_DAY) return;
-
-      // Rule 2: at least 6 hours since the last view
-      if (log.length > 0 && now - log[log.length - 1] < SIX_HOURS_MS) return;
-
-      // ── Passed all checks — record view ─────────────────────────────────────
-      log.push(now);
-      try { localStorage.setItem(storageKey, JSON.stringify(log)); } catch {}
-
-      const animeRef = doc(db, 'anime', String(animeId));
-      const epKey = `ep_${epNum}_views`;
-      await setDoc(animeRef, {
-        viewCount: increment(1),
-        [epKey]: increment(1),
-        lastWatchedAt: serverTimestamp(),
-      }, { merge: true });
-
-      // Per-user Firestore record (for admin analytics)
-      if (uid) {
-        const viewRef = doc(db, 'anime', String(animeId), 'episodeViews', `${uid}_${epNum}`);
-        await setDoc(viewRef, { uid, epNum, viewedAt: serverTimestamp() }, { merge: true });
-      }
-      */
-    } catch (e) {
+    if (shouldSkipEpisodeView(safeAnimeId, safeEpNum, uid || null)) {
+      const cachedViews = animeViewBootstrapCache.get(safeAnimeId)?.views;
       return {
         counted: false,
-        views: Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0,
+        views: Number.isFinite(Number(cachedViews)) ? cachedViews : safeFallbackViews,
       };
     }
-  },
 
+    const submissionKey = getEpisodeViewLockKey(safeAnimeId, safeEpNum, uid || null);
+    const existingPromise = animeViewSubmissionPromises.get(submissionKey);
+    if (existingPromise) return existingPromise;
+
+    const promise = (async () => {
+      try {
+        const viewsRef = rtdbRef(rtdb, `animeStats/views/${safeAnimeId}`);
+        const episodeRef = rtdbRef(rtdb, `animeStats/episodes/${safeAnimeId}/${safeEpNum}`);
+        const animeRef = doc(db, 'anime', safeAnimeId);
+        const epKey = `ep_${safeEpNum}_views`;
+
+        const viewsTx = await runTransaction(viewsRef, (current) => {
+          const currentViews = parsePositiveInteger(current, safeFallbackViews);
+          return currentViews + 1;
+        });
+
+        await runTransaction(episodeRef, (current) => {
+          const currentViews = parsePositiveInteger(current, 0);
+          return currentViews + 1;
+        });
+
+        await setDoc(
+          animeRef,
+          {
+            viewCount: increment(1),
+            [epKey]: increment(1),
+            lastWatchedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+
+        const nextViews = parsePositiveInteger(viewsTx.snapshot?.val?.(), safeFallbackViews + 1);
+        animeViewBootstrapCache.set(safeAnimeId, { views: nextViews, ts: Date.now() });
+
+        const feed = animeStatsFeeds.get(safeAnimeId);
+        if (feed) {
+          feed.state.views = nextViews;
+          feed.notify?.();
+        }
+
+        markEpisodeView(safeAnimeId, safeEpNum, uid || null);
+
+        return {
+          counted: Boolean(viewsTx.committed),
+          views: nextViews,
+        };
+      } catch {
+        return {
+          counted: false,
+          views: Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0,
+        };
+      } finally {
+        animeViewSubmissionPromises.delete(submissionKey);
+      }
+    })();
+
+    animeViewSubmissionPromises.set(submissionKey, promise);
+    return promise;
+  },
   async toggleAnimeLike(animeId, uid) {
     if (!uid) return { liked: false };
     try {
@@ -1042,3 +1150,4 @@ export const firestoreService = {
     return snapshot.docs.length;
   }
 };
+

@@ -100,7 +100,10 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     return (
       <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
         {/* ── Left: Player + info ── */}
-        <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+        <div
+          className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible"
+          data-player-layout-root
+        >
           <PlayerComponentWithCache
             id={rawId}
             epId={epId}
@@ -151,7 +154,10 @@ async function AnimeWatchContent({ params, searchParams, session }) {
   return (
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
       {/* ── Left: Player + info ── */}
-      <div className="flex-1 min-w-0 w-full h-full relative overflow-visible">
+      <div
+        className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible"
+        data-player-layout-root
+      >
         <Suspense fallback={<div className="aspect-video bg-black/20 animate-pulse rounded-lg" />}>
           <PlayerComponentWithCache
             id={rawId}

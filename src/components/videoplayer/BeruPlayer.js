@@ -23,6 +23,7 @@ import {
   getSkipStateKey,
   getSkipWindowKey,
 } from "@/utils/playerSkipUtils";
+import JwAmbientCanvas from "./JwAmbientCanvas";
 import BeruFramePlayer from "./BeruFramePlayer";
 
 const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
@@ -90,6 +91,25 @@ function buildTrackDownloads(downloads = [], track = "sub") {
   return sortByResolution(downloads.filter(Boolean));
 }
 
+function getDirectUrl(entry) {
+  return entry?.streamUrl || entry?.mp4 || entry?.download || entry?.link || null;
+}
+
+function buildAmbientSources(sources = [], downloads = [], track = "sub") {
+  const wantsDub = track === "dub";
+  const directEntries = [...sources, ...downloads].filter((entry) => Boolean(getDirectUrl(entry)));
+  const preferred = directEntries.filter((entry) => (entry?.isDub === true) === wantsDub);
+  const scopedEntries = preferred.length > 0 ? preferred : directEntries;
+
+  return [...scopedEntries].sort(
+    (left, right) => toResolutionNumber(left?.resolution) - toResolutionNumber(right?.resolution),
+  );
+}
+
+function pickAmbientSource(sources = [], downloads = [], track = "sub") {
+  return getDirectUrl(buildAmbientSources(sources, downloads, track)[0]) || null;
+}
+
 function pickSourceByResolution(trackSources, resolution = null) {
   if (!Array.isArray(trackSources) || trackSources.length === 0) return null;
   if (!resolution) return trackSources[0];
@@ -149,56 +169,6 @@ function SkipRangeMarkers({ segments = [], className = "" }) {
         />
       ))}
     </div>
-  );
-}
-
-function AmbientCanvas({ containerRef, videoRef }) {
-  const settings = useStore(useSettings, (state) => state.settings);
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    if (!settings?.ambilight) return undefined;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return undefined;
-
-    const tick = () => {
-      const video =
-        videoRef?.current ||
-        containerRef?.current?.querySelector?.("video") ||
-        containerRef?.current?.querySelector?.(".jw-video");
-
-      if (!video || video.readyState < 2) return;
-
-      const width = canvas.clientWidth || 640;
-      const height = canvas.clientHeight || 360;
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-      }
-
-      try {
-        ctx.drawImage(video, 0, 0, width, height);
-      } catch {
-        // Drawing cross-origin video frames can fail. Playback should continue.
-      }
-    };
-
-    const interval = window.setInterval(tick, 120);
-    return () => window.clearInterval(interval);
-  }, [containerRef, settings?.ambilight, videoRef]);
-
-  if (!settings?.ambilight) return null;
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-[-48px] z-0 h-[calc(100%+96px)] w-[calc(100%+96px)] scale-[1.05] opacity-45 blur-[72px] saturate-[1.9]"
-    />
   );
 }
 
@@ -427,6 +397,7 @@ function JwPlayerS1({
   const [currentResolution, setCurrentResolution] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(Boolean(autoplaySettingRef.current));
   const [dismissedSkipKeys, setDismissedSkipKeys] = useState({});
   const lastAutoSkipRef = useRef(null);
 
@@ -489,6 +460,25 @@ function JwPlayerS1({
   }, [skipStateKey]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    window.dispatchEvent(
+      new CustomEvent("arise-player-state", {
+        detail: {
+          source: currentSource?.streamUrl || seedSource?.streamUrl || null,
+          track,
+          currentTime,
+          duration,
+          paused: !isPlaying,
+          variant: "jw-skin-1",
+        },
+      }),
+    );
+
+    return undefined;
+  }, [currentSource?.streamUrl, currentTime, duration, isPlaying, seedSource?.streamUrl, track]);
+
+  useEffect(() => {
     let cancelled = false;
 
     loadJwPlayer()
@@ -523,7 +513,7 @@ function JwPlayerS1({
           type: seedSource.type || guessMediaType(seedSource.streamUrl),
         },
       ],
-      title: title || "Beru Player",
+      title: "",
       image: poster || undefined,
       width: "100%",
       height: "100%",
@@ -532,6 +522,8 @@ function JwPlayerS1({
       mute: audioSettingRef.current,
       volume: audioSettingRef.current ? 0 : 90,
       playbackRateControls: true,
+      displaytitle: false,
+      displaydescription: false,
       skin: { name: "netflix" },
     });
 
@@ -551,13 +543,21 @@ function JwPlayerS1({
       if (onPlaybackError) onPlaybackError();
     });
     mount.on("time", (event) => {
-      setCurrentTime(Number(event?.position) || 0);
+      const position = Number(event?.position) || 0;
+      setCurrentTime(position);
       setDuration(
         Number(event?.duration) ||
           (typeof mount.getDuration === "function" ? Number(mount.getDuration()) || 0 : 0),
       );
     });
+    mount.on("play", () => {
+      setIsPlaying(true);
+    });
+    mount.on("pause", () => {
+      setIsPlaying(false);
+    });
     mount.on("complete", () => {
+      setIsPlaying(false);
       const finalTime =
         typeof mount.getDuration === "function" ? Number(mount.getDuration()) || 0 : 0;
       setCurrentTime(finalTime);
@@ -583,7 +583,6 @@ function JwPlayerS1({
     scriptReady,
     seedSource?.streamUrl,
     seedSource?.type,
-    title,
   ]);
 
   useEffect(() => {
@@ -727,9 +726,20 @@ function JwPlayerS1({
   }, [currentSource?.streamUrl, scriptReady, skipSegments]);
 
   return (
-    <div ref={shellRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
-      <AmbientCanvas containerRef={shellRef} />
-      <div id={hostId} className="relative z-10 h-full w-full" />
+    <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
+      <JwAmbientCanvas
+        enabled={Boolean(settings?.ambilight)}
+        source={pickAmbientSource(sources, downloads, track)}
+        currentTime={currentTime}
+        paused={!isPlaying}
+        anchorRef={shellRef}
+        className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
+        readyClassName="opacity-[0.55] md:opacity-[0.6]"
+        inactiveClassName="opacity-0"
+      />
+      <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
+        <div id={hostId} className="relative h-full w-full" />
+      </div>
 
       <SurfaceHeader
         track={track}
@@ -846,6 +856,25 @@ function S2Player({
   }, [skipStateKey]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    window.dispatchEvent(
+      new CustomEvent("arise-player-state", {
+        detail: {
+          source: currentSource?.streamUrl || null,
+          track,
+          currentTime,
+          duration,
+          paused: !isPlaying,
+          variant: "jw-skin-2",
+        },
+      }),
+    );
+
+    return undefined;
+  }, [currentSource?.streamUrl, currentTime, duration, isPlaying, track]);
+
+  useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
@@ -943,36 +972,47 @@ function S2Player({
   };
 
   return (
-    <div ref={shellRef} className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
-      <AmbientCanvas containerRef={shellRef} videoRef={videoRef} />
-
-      <video
-        ref={videoRef}
-        className="relative z-10 h-full w-full object-contain"
-        playsInline
-        crossOrigin="anonymous"
-        poster={poster || undefined}
-        preload="metadata"
-        muted={Boolean(settings?.audio)}
-        onCanPlay={() => {
-          if (onReady) onReady();
-        }}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => {
-          setIsPlaying(false);
-          if (onEnded) onEnded();
-        }}
-        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)}
-        onVolumeChange={(event) => {
-          setVolume(event.currentTarget.volume);
-          setIsMuted(event.currentTarget.muted);
-        }}
-        onError={() => {
-          if (onPlaybackError) onPlaybackError();
-        }}
+    <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
+      <JwAmbientCanvas
+        enabled={Boolean(settings?.ambilight)}
+        source={pickAmbientSource(sources, downloads, track)}
+        currentTime={currentTime}
+        paused={!isPlaying}
+        anchorRef={shellRef}
+        className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
+        readyClassName="opacity-[0.55] md:opacity-[0.6]"
+        inactiveClassName="opacity-0"
       />
+
+      <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
+        <video
+          ref={videoRef}
+          className="relative z-10 h-full w-full object-contain"
+          playsInline
+          crossOrigin="anonymous"
+          poster={poster || undefined}
+          preload="metadata"
+          muted={Boolean(settings?.audio)}
+          onCanPlay={() => {
+            if (onReady) onReady();
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onEnded={() => {
+            setIsPlaying(false);
+            if (onEnded) onEnded();
+          }}
+          onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+          onLoadedMetadata={(event) => setDuration(event.currentTarget.duration || 0)}
+          onVolumeChange={(event) => {
+            setVolume(event.currentTarget.volume);
+            setIsMuted(event.currentTarget.muted);
+          }}
+          onError={() => {
+            if (onPlaybackError) onPlaybackError();
+          }}
+        />
+      </div>
 
       <SurfaceHeader
         track={track}
@@ -983,12 +1023,6 @@ function S2Player({
         currentResolution={currentSource?.resolution || null}
         compact
       />
-
-      {title && (
-        <div className="pointer-events-none absolute left-4 top-14 z-20 max-w-[70%] rounded-full bg-black/35 px-3 py-1 text-[11px] font-medium text-white/75 backdrop-blur-xl">
-          {title}
-        </div>
-      )}
 
       {!settings?.autoskip && visibleSkip ? (
         <SkipActionButton
@@ -1137,22 +1171,17 @@ function S2Player({
 function VidstackSurface({
   id,
   dataInfo,
-  title,
   poster,
   groupedEp,
   session,
   savedep,
-  track,
+  track = "sub",
   sources,
   downloads,
   skiptimes,
-  onTrackChange,
   onReady,
   onPlaybackError,
 }) {
-  const hasSub = sources.some((entry) => entry?.isDub !== true);
-  const hasDub = sources.some((entry) => entry?.isDub === true);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [currentResolution, setCurrentResolution] = useState(null);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
@@ -1188,6 +1217,10 @@ function VidstackSurface({
     currentSource?.download ||
     currentSource?.link ||
     null;
+  const ambientSource = useMemo(
+    () => pickAmbientSource(sources, downloads, track),
+    [downloads, sources, track],
+  );
   const vidstackSrc = useMemo(() => {
     if (!directUrl) return null;
     return {
@@ -1206,6 +1239,7 @@ function VidstackSurface({
         session={session}
         savedep={savedep}
         src={vidstackSrc}
+        ambientSrc={ambientSource}
         subtitles={[]}
         thumbnails=""
         skiptimes={skiptimes}
@@ -1215,50 +1249,6 @@ function VidstackSurface({
         loadStrategy="eager"
         crossOrigin={null}
       />
-
-      <SurfaceHeader
-        track={track}
-        hasSub={hasSub}
-        hasDub={hasDub}
-        onTrackChange={onTrackChange}
-        onToggleMenu={() => setMenuOpen((open) => !open)}
-        serverLabel="Beru - Vidstack"
-        currentResolution={currentSource?.resolution || null}
-        showSettings={playableEntries.length > 0 || trackDownloads.length > 0}
-        rightSlot={
-          (trackDownloads[0]?.download || trackDownloads[0]?.link || trackDownloads[0]?.mp4) ? (
-            <button
-              type="button"
-              onClick={() =>
-                openDownload(trackDownloads[0]?.download || trackDownloads[0]?.link || trackDownloads[0]?.mp4)
-              }
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/75 backdrop-blur-xl transition-colors hover:text-white"
-            >
-              <Download className="h-4 w-4" />
-            </button>
-          ) : null
-        }
-      />
-
-      <div className="pointer-events-none absolute right-3 top-14 z-30">
-        <div className="pointer-events-auto">
-          <SettingsMenu
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            track={track}
-            trackSources={playableEntries}
-            downloads={trackDownloads}
-            currentResolution={currentSource?.resolution || null}
-            onResolutionChange={setCurrentResolution}
-          />
-        </div>
-      </div>
-
-      {title && (
-        <div className="pointer-events-none absolute left-4 top-14 z-30 max-w-[70%] rounded-full bg-black/35 px-3 py-1 text-[11px] font-medium text-white/75 backdrop-blur-xl">
-          {title}
-        </div>
-      )}
     </div>
   );
 }

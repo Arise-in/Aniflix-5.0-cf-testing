@@ -130,6 +130,7 @@ function Player({
   id,
   groupedEp,
   src,
+  ambientSrc = null,
   session,
   savedep,
   subtitles,
@@ -155,10 +156,11 @@ function Player({
   const remote = useMediaRemote(playerRef);
   const normalizedSources = useMemo(() => normalizeMediaSources(src), [src]);
   const ambientSource = useMemo(() => {
+    if (ambientSrc) return ambientSrc;
     if (!normalizedSources) return null;
     if (Array.isArray(normalizedSources)) return normalizedSources[0]?.src || null;
     return normalizedSources.src || null;
-  }, [normalizedSources]);
+  }, [ambientSrc, normalizedSources]);
   const mediaKey = useMemo(() => {
     if (!normalizedSources) return "empty";
     if (Array.isArray(normalizedSources)) {
@@ -293,9 +295,9 @@ function Player({
 
   function onPlayerError() {
     if (!onPlaybackError) return;
-    if (started || isPlaying) {
-      onPlaybackError();
-    }
+    const currentTime = Number(playerRef.current?.currentTime) || 0;
+    if (started || isPlaying || currentTime > 3) return;
+    onPlaybackError();
   }
 
   useEffect(() => {
@@ -438,7 +440,7 @@ function Player({
           load={loadStrategy || settings?.load || 'idle'}
           muted={settings?.audio || false}
           autoPlay={settings?.autoplay || false}
-          title={safeEpisodeTitle || 'Loading...'}
+          title=""
           className={`${styles.player} player relative`}
           style={{ '--media-brand': serverTheme }}
           crossOrigin={crossOrigin || undefined}
