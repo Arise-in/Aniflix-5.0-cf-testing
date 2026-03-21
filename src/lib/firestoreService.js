@@ -316,6 +316,53 @@ export const firestoreService = {
     return snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
   },
 
+  async getCreatorStudioMeta(uid) {
+    if (!uid) return null;
+    const metaRef = doc(db, 'users', uid, 'studioMeta', 'main');
+    const snap = await getDoc(metaRef);
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  },
+
+  async updateCreatorStudioMeta(uid, data = {}) {
+    if (!uid) throw new Error('Missing creator uid');
+    const metaRef = doc(db, 'users', uid, 'studioMeta', 'main');
+    const payload = {
+      ...data,
+      updatedAt: serverTimestamp(),
+    };
+    if (Array.isArray(data.highlightOrder)) {
+      payload.highlightOrder = data.highlightOrder
+        .map((item) => String(item || '').trim())
+        .filter(Boolean);
+    }
+    await setDoc(metaRef, payload, { merge: true });
+    return { id: 'main', ...payload };
+  },
+
+  async addCrewMember(uid, member = {}) {
+    if (!uid) throw new Error('Missing creator uid');
+    const crewRef = collection(db, 'users', uid, 'crewMembers');
+    const payload = {
+      name: String(member.name || '').trim(),
+      role: String(member.role || '').trim(),
+      registeredId: String(member.registeredId || '').trim(),
+      linkedUid: member.linkedUid || null,
+      avatarURL: member.avatarURL || null,
+      imageSource: member.imageSource || 'manual',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const refDoc = await addDoc(crewRef, payload);
+    return { id: refDoc.id, ...payload };
+  },
+
+  async removeCrewMember(uid, crewMemberId) {
+    if (!uid || !crewMemberId) return false;
+    const crewRef = doc(db, 'users', uid, 'crewMembers', crewMemberId);
+    await deleteDoc(crewRef);
+    return true;
+  },
+
   async updateManagedUser(actorProfile, targetUid, updates = {}) {
     if (!actorProfile?.uid || !targetUid) {
       throw new Error('Missing actor or target');

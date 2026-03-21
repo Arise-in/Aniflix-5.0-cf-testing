@@ -21,8 +21,25 @@ function toNumber(value) {
 }
 
 function firstOrNull(value) {
-  if (Array.isArray(value)) return value[0] || null;
-  return value || null;
+  const pick = (input) => {
+    const text = String(input || '').trim();
+    if (!text || text.toLowerCase() === 'n/a' || text.toLowerCase() === 'null') {
+      return null;
+    }
+
+    if (text.includes(',')) {
+      const [first] = text.split(',').map((item) => item.trim()).filter(Boolean);
+      return first || null;
+    }
+
+    return text;
+  };
+
+  if (Array.isArray(value)) {
+    return value.map(pick).find(Boolean) || null;
+  }
+
+  return pick(value);
 }
 
 function normalizeKey(value) {

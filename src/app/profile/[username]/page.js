@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { db } from '@/lib/firebase';
 import { doc, collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
@@ -11,7 +11,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Loader2, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { RoleBadge } from '@/components/admin/RoleBadge';
 import { getAssignableRoles, getRolePermissions, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
 import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
@@ -48,12 +48,19 @@ export default function UserProfilePage() {
   
   const [targetProfile, setTargetProfile] = useState(null);
   const [animeAvatars, setAnimeAvatars] = useState([]);
+  const [avatarAnimeQuery, setAvatarAnimeQuery] = useState('');
+  const [avatarAnimeResults, setAvatarAnimeResults] = useState([]);
+  const [searchingAvatarAnime, setSearchingAvatarAnime] = useState(false);
+  const [selectedAvatarAnime, setSelectedAvatarAnime] = useState(null);
+  const [loadingAvatarCharacters, setLoadingAvatarCharacters] = useState(false);
   const [watchlist, setWatchlist] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [referrals, setReferrals] = useState([]);
   const [creatorContent, setCreatorContent] = useState([]);
   const [crewMembers, setCrewMembers] = useState([]);
+  const [creatorStudioMeta, setCreatorStudioMeta] = useState(null);
   const [creatorStudioLoading, setCreatorStudioLoading] = useState(false);
+  const [creatorStudioVersion, setCreatorStudioVersion] = useState(0);
   const [watchHistory, setWatchHistory] = useState([]);
   const [watchingList, setWatchingList] = useState([]);
   const [plannedList, setPlannedList] = useState([]);
@@ -135,6 +142,13 @@ export default function UserProfilePage() {
   );
   const activeProfileUid = isOwner ? currentUser?.uid : targetProfile?.uid;
   const isCreatorProfile = normalizeRole(targetProfile?.role) === 'creator';
+  const canManageStudio = Boolean(isCreatorProfile && isOwner);
+  const creatorHighlightOrder = useMemo(
+    () => Array.isArray(creatorStudioMeta?.highlightOrder)
+      ? creatorStudioMeta.highlightOrder.map((item) => String(item || '').trim()).filter(Boolean)
+      : [],
+    [creatorStudioMeta?.highlightOrder]
+  );
   
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -303,6 +317,7 @@ export default function UserProfilePage() {
       if (!targetProfile?.uid || normalizeRole(targetProfile?.role) !== 'creator') {
         setCreatorContent([]);
         setCrewMembers([]);
+        setCreatorStudioMeta(null);
         setCreatorStudioLoading(false);
         return;
       }
@@ -312,6 +327,7 @@ export default function UserProfilePage() {
       if (!studioKey) {
         setCreatorContent([]);
         setCrewMembers([]);
+        setCreatorStudioMeta(null);
         setCreatorStudioLoading(false);
         return;
       }
@@ -325,25 +341,29 @@ export default function UserProfilePage() {
           sort: 'release_date',
         });
 
-        const [contentResponse, crew] = await Promise.all([
+        const [contentResponse, crew, creatorMeta] = await Promise.all([
           fetch(`/api/exclusives?${params.toString()}`, { signal: controller.signal }),
           firestoreService.listCrewMembers(targetProfile.uid),
+          firestoreService.getCreatorStudioMeta(targetProfile.uid),
         ]);
 
         const payload = await contentResponse.json().catch(() => ({}));
+
         if (!contentResponse.ok) {
           throw new Error(payload?.error || 'Failed to load creator studio data');
         }
 
         if (!controller.signal.aborted) {
           setCreatorContent(Array.isArray(payload?.items) ? payload.items : []);
-          setCrewMembers(crew);
+          setCrewMembers(Array.isArray(crew) ? crew : []);
+          setCreatorStudioMeta(creatorMeta || null);
         }
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error('Failed to load creator studio data:', error);
           setCreatorContent([]);
           setCrewMembers([]);
+          setCreatorStudioMeta(null);
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -354,38 +374,18 @@ export default function UserProfilePage() {
 
     fetchCreatorData();
     return () => controller.abort();
-  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.username, targetProfile?.name, targetProfile?.studioName]);
+  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.username, targetProfile?.name, targetProfile?.studioName, creatorStudioVersion]);
 
   useEffect(() => {
-    if (!isEditing || selectedAvatarCategory !== 'anime' || animeAvatars.length > 0) return;
-
-    let cancelled = false;
-    const fetchAnimeAvatars = async () => {
-      try {
-        const query = `
-          query {
-            Page(page: 1, perPage: 24) {
-              characters(sort: FAVOURITES_DESC) {
-                image { large }
-              }
-            }
-          }
-        `;
-        const response = await fetch('https://graphql.anilist.co', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query })
-        });
-        const data = await response.json();
-        const urls = data.data?.Page?.characters?.map(c => c.image.large).filter(Boolean) || [];
-        if (!cancelled) setAnimeAvatars(urls);
-      } catch (error) {
-        console.error('Error fetching anime avatars:', error);
-      }
-    };
-    fetchAnimeAvatars();
-    return () => { cancelled = true; };
-  }, [isEditing, selectedAvatarCategory, animeAvatars.length]);
+    if (selectedAvatarCategory !== 'anime') {
+      setAvatarAnimeQuery('');
+      setAvatarAnimeResults([]);
+      setSelectedAvatarAnime(null);
+      setAnimeAvatars([]);
+      setSearchingAvatarAnime(false);
+      setLoadingAvatarCharacters(false);
+    }
+  }, [selectedAvatarCategory]);
 
   useEffect(() => {
     if (isOwner) {
@@ -602,6 +602,143 @@ export default function UserProfilePage() {
     }
   };
 
+  const searchAvatarAnime = async () => {
+    const queryText = avatarAnimeQuery.trim();
+    if (!queryText) {
+      setAvatarAnimeResults([]);
+      return;
+    }
+
+    setSearchingAvatarAnime(true);
+    setSelectedAvatarAnime(null);
+    setAnimeAvatars([]);
+    try {
+      const query = `
+        query ($search: String) {
+          Page(page: 1, perPage: 8) {
+            media(search: $search, type: ANIME, sort: POPULARITY_DESC) {
+              id
+              title {
+                english
+                romaji
+                native
+              }
+              coverImage {
+                extraLarge
+                large
+              }
+              bannerImage
+            }
+          }
+        }
+      `;
+
+      const response = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables: { search: queryText } }),
+      });
+
+      const data = await response.json();
+      const results = data.data?.Page?.media || [];
+      setAvatarAnimeResults(results);
+    } catch (error) {
+      console.error('Error searching avatar anime:', error);
+      toast.error('Failed to search anime');
+      setAvatarAnimeResults([]);
+    } finally {
+      setSearchingAvatarAnime(false);
+    }
+  };
+
+  const loadAvatarAnimeCharacters = async (anime) => {
+    if (!anime?.id) return;
+
+    setSelectedAvatarCategory('anime');
+    setSelectedAvatarAnime(anime);
+    setLoadingAvatarCharacters(true);
+    setAnimeAvatars([]);
+    try {
+      const query = `
+        query ($id: Int) {
+          Media(id: $id, type: ANIME) {
+            id
+            title {
+              english
+              romaji
+              native
+            }
+            characters(sort: FAVOURITES_DESC) {
+              edges {
+                node {
+                  id
+                  name {
+                    full
+                  }
+                  image {
+                    large
+                  }
+                }
+              }
+            }
+          }
+        }
+      `;
+
+      const response = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables: { id: anime.id } }),
+      });
+
+      const data = await response.json();
+      const edges = data.data?.Media?.characters?.edges || [];
+      const characters = edges
+        .slice(0, 24)
+        .map((edge) => edge?.node)
+        .filter((node) => Boolean(node?.image?.large))
+        .map((node) => ({
+          id: node.id,
+          name: node.name?.full || 'Character',
+          avatarURL: node.image.large,
+        }));
+
+      setAnimeAvatars(characters);
+    } catch (error) {
+      console.error('Error loading anime characters:', error);
+      toast.error('Failed to load characters');
+      setAnimeAvatars([]);
+    } finally {
+      setLoadingAvatarCharacters(false);
+    }
+  };
+
+  const resetProfileEditorState = () => {
+    setShowBannerSearch(false);
+    setBannerSearchQuery('');
+    setBannerSearchResults([]);
+    setSearchingBanner(false);
+    setAvatarAnimeQuery('');
+    setAvatarAnimeResults([]);
+    setSelectedAvatarAnime(null);
+    setAnimeAvatars([]);
+    setSearchingAvatarAnime(false);
+    setLoadingAvatarCharacters(false);
+  };
+
+  const openProfileEditor = () => {
+    resetProfileEditorState();
+    setSelectedAvatarCategory('anime');
+    setCustomAvatarURL('');
+    setIsEditing(true);
+  };
+
+  const closeProfileEditor = () => {
+    resetProfileEditorState();
+    setCustomAvatarURL('');
+    setIsEditing(false);
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -680,9 +817,7 @@ export default function UserProfilePage() {
           isBanned: canManageTargetProfile ? managementBanned : prev?.isBanned,
           isSuspended: canManageTargetProfile ? managementSuspended : prev?.isSuspended,
         }));
-        setIsEditing(false);
-        setShowBannerSearch(false);
-        setCustomAvatarURL('');
+        closeProfileEditor();
         
         // If username changed, redirect to new URL
         if (editUsername.trim().toLowerCase() !== username?.toLowerCase()) {
@@ -763,6 +898,10 @@ export default function UserProfilePage() {
     } catch (error) {
       toast.error(error.message || 'Unable to update profile');
     }
+  };
+
+  const refreshCreatorStudio = () => {
+    setCreatorStudioVersion((value) => value + 1);
   };
 
   const copyReferralLink = () => {
@@ -1063,7 +1202,7 @@ export default function UserProfilePage() {
             <div className="flex items-center gap-2 w-full sm:w-auto mb-1">
               {isOwner ? (
                 <button
-                  onClick={() => setIsEditing(true)}
+                  onClick={openProfileEditor}
                   className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-[#1a1a1a]/80 backdrop-blur-sm hover:bg-[#2a2a2a] rounded-lg transition-colors text-white text-sm font-semibold border border-white/5"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1197,9 +1336,12 @@ export default function UserProfilePage() {
           <CreatorStudioPanel
             creatorContent={creatorContent}
             crewMembers={crewMembers}
+            canManageStudio={canManageStudio}
+            highlightOrder={creatorHighlightOrder}
             loading={creatorStudioLoading}
             targetProfile={targetProfile}
             studioLabel={resolveCreatorStudioName(targetProfile)}
+            onRefreshStudio={refreshCreatorStudio}
           />
         ) : null}
 
@@ -1601,9 +1743,10 @@ export default function UserProfilePage() {
           )}
 
         {isEditing && (isOwner || canManageTargetProfile) && (
-          <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 overflow-y-auto">
-            <div className="bg-[#141414] rounded-2xl p-6 w-full max-w-lg my-8 max-h-[90vh] overflow-y-auto border border-[#2a2a2a]">
-              <div className="flex items-center justify-between mb-6">
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-4 py-6 backdrop-blur-xl sm:items-center">
+            <div className="my-auto flex w-full max-w-2xl max-h-[calc(100svh-2rem)] flex-col overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.06] shadow-[0_40px_140px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+              <div className="shrink-0 border-b border-white/10 bg-white/[0.03] px-5 py-4 sm:px-6">
+                <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.25em] text-sky-300/70">
                     {isOwner ? 'Profile editor' : 'Admin editor'}
@@ -1613,19 +1756,20 @@ export default function UserProfilePage() {
                   </h2>
                 </div>
                 <button 
-                  onClick={() => setIsEditing(false)}
-                  className="p-2 hover:bg-[#2a2a2a] rounded-full transition-colors"
+                  type="button"
+                  onClick={closeProfileEditor}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white"
                 >
-                  <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <X className="h-5 w-5" />
                 </button>
               </div>
-              
-                <div className="space-y-6">
+              </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                  <div className="space-y-6">
                   {canManageTargetProfile && !isOwner && (
-                    <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300/70">Staff controls</p>
+                    <div className="rounded-[28px] border border-cyan-400/15 bg-cyan-400/[0.06] p-4 backdrop-blur-xl">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-100/70">Staff controls</p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         {viewerPermissions.canAssignRoles && (
                           <label className="block space-y-2">
@@ -1633,7 +1777,7 @@ export default function UserProfilePage() {
                             <select
                               value={managementRole}
                               onChange={(e) => setManagementRole(e.target.value)}
-                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
                             >
                               {getAssignableRoles(currentUser?.role).map((role) => (
                                 <option key={role} value={role}>
@@ -1650,7 +1794,7 @@ export default function UserProfilePage() {
                               type="number"
                               value={managementTokens}
                               onChange={(e) => setManagementTokens(e.target.value)}
-                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
                             />
                           </label>
                         )}
@@ -1661,7 +1805,7 @@ export default function UserProfilePage() {
                               type="text"
                               value={managementCrewId}
                               onChange={(e) => setManagementCrewId(e.target.value)}
-                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
                               placeholder="crew_12345"
                             />
                           </label>
@@ -1712,29 +1856,29 @@ export default function UserProfilePage() {
                   )}
 
                   <div>
-                    <label className="block text-sm text-gray-400 mb-2">Display Name</label>
+                    <label className="mb-2 block text-sm text-white/70">Display Name</label>
                     <input
                       type="text"
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 text-white focus:outline-none focus:border-purple-500 transition-colors"
+                      className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
                       placeholder="e.g. Hello World"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm text-gray-400 mb-2">Username</label>
+                    <label className="mb-2 block text-sm text-white/70">Username</label>
                     <div className="relative">
                       <input
                         type="text"
                         value={editUsername}
                         onChange={(e) => setEditUsername(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
-                        className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 text-white focus:outline-none focus:border-purple-500 transition-colors"
+                        className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
                         placeholder="hello_world"
                       />
                       {checkingUsername && (
                         <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                          <Loader2 className="animate-spin text-white/30" size={16} />
+                          <Loader2 className="animate-spin text-white/35" size={16} />
                         </div>
                       )}
                     </div>
@@ -1747,23 +1891,21 @@ export default function UserProfilePage() {
 
                   <div>
 
-                  <label className="block text-sm text-gray-400 mb-2">Bio</label>
+                  <label className="mb-2 block text-sm text-white/70">Bio</label>
                   <textarea
                     value={editBio}
                     onChange={(e) => setEditBio(e.target.value.slice(0, 160))}
-                    className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 text-white focus:outline-none focus:border-purple-500 transition-colors resize-none"
+                    className="w-full resize-none rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
                     placeholder="Tell something about yourself..."
                     rows={3}
                     maxLength={160}
                   />
-                  <p className="text-xs text-gray-500 mt-1 text-right">{editBio.length}/160</p>
+                  <p className="mt-1 text-right text-xs text-white/40">{editBio.length}/160</p>
                 </div>
                 
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-2">Avatar</label>
-                    
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-[#1a1a1a]">
+                  <div className="rounded-[28px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
                         <Image
                           src={customAvatarURL || editAvatarURL || '/default-avatar.svg'}
                           alt="Current avatar"
@@ -1772,103 +1914,259 @@ export default function UserProfilePage() {
                           unoptimized
                         />
                       </div>
-                      <div className="flex-1">
-                          <input
-                            type="file"
-                            ref={fileInputRef}
-                            onChange={handleFileUpload}
-                            accept="image/*"
-                            className="hidden"
-                          />
-                          <button
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploadingAvatar}
-                            className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white text-sm hover:bg-[#2a2a2a] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                          >
+                      <div className="flex-1 space-y-3">
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          onChange={handleFileUpload}
+                          accept="image/*"
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={uploadingAvatar}
+                          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
                           {uploadingAvatar ? (
                             <>
-                              <Loader2 className="animate-spin w-4 h-4" />
+                              <Loader2 className="h-4 w-4 animate-spin" />
                               Uploading...
                             </>
                           ) : (
                             <>
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                               </svg>
                               Upload Image
                             </>
                           )}
                         </button>
-                        <p className="text-xs text-gray-500 mt-1">Max 5MB, JPG/PNG</p>
+                        <p className="text-xs text-white/45">Max 5MB, JPG or PNG</p>
                       </div>
                     </div>
 
-                    <div className="mb-3">
-                      <p className="text-xs text-gray-500 mb-2">Or choose from collection:</p>
-                      <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                    <div className="mt-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.25em] text-white/45">Avatar source</p>
+                          <p className="text-sm text-white/70">Pick a default style or search an anime for character avatars.</p>
+                        </div>
+                        {selectedAvatarAnime && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedAvatarAnime(null);
+                              setAnimeAvatars([]);
+                            }}
+                            className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-white/[0.1]"
+                          >
+                            Change anime
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                         {Object.keys(AVATAR_CATEGORIES).map((category) => (
                           <button
                             key={category}
+                            type="button"
                             onClick={() => setSelectedAvatarCategory(category)}
-                            className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition-colors ${
+                            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
                               selectedAvatarCategory === category
-                                ? 'bg-purple-600 text-white'
-                                : 'bg-[#1a1a1a] text-gray-300 hover:bg-[#2a2a2a]'
+                                ? 'bg-white text-black'
+                                : 'border border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]'
                             }`}
                           >
                             {category.charAt(0).toUpperCase() + category.slice(1)}
                           </button>
                         ))}
                       </div>
-                    </div>
 
-                      <div className="grid grid-cols-4 gap-2 mb-3 max-h-40 overflow-y-auto">
-                        {(selectedAvatarCategory === 'default' 
-                          ? [
-                              `https://api.dicebear.com/9.x/initials/svg?seed=${targetProfile?.username || 'User'}&backgroundColor=00acc1,039be5,056f00,0e73cc,1e88e5,43a047,5e35b1,757575,7cb342,8e24aa,c0ca33,d81b60,e53935,f4511e,fb8c00,fdd835,ffb300,fbc02d`,
-                              ...AVATAR_CATEGORIES.default
-                            ]
-                          : selectedAvatarCategory === 'anime'
-                            ? animeAvatars
+                      {selectedAvatarCategory === 'anime' ? (
+                        <div className="mt-4 rounded-[24px] border border-white/10 bg-black/20 p-4">
+                          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                            <div className="relative flex-1">
+                              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+                              <input
+                                type="text"
+                                value={avatarAnimeQuery}
+                                onChange={(e) => setAvatarAnimeQuery(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && searchAvatarAnime()}
+                                className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                                placeholder="Search anime title"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={searchAvatarAnime}
+                              disabled={searchingAvatarAnime}
+                              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-400/15 px-4 py-3 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-400/22 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {searchingAvatarAnime ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                              Search anime
+                            </button>
+                          </div>
+
+                          {!selectedAvatarAnime ? (
+                            <>
+                              {avatarAnimeResults.length > 0 ? (
+                                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                  {avatarAnimeResults.map((anime) => {
+                                    const title = anime.title?.english || anime.title?.romaji || anime.title?.native || 'Anime';
+                                    const artwork = anime.bannerImage || anime.coverImage?.extraLarge || anime.coverImage?.large || '/placeholder.jpg';
+                                    return (
+                                      <button
+                                        key={anime.id}
+                                        type="button"
+                                        onClick={() => loadAvatarAnimeCharacters(anime)}
+                                        className="group overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.03] text-left transition-all hover:-translate-y-0.5 hover:border-cyan-400/30 hover:bg-white/[0.06]"
+                                      >
+                                        <div className="relative h-28">
+                                          <Image
+                                            src={artwork}
+                                            alt={title}
+                                            fill
+                                            className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                          />
+                                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                                        </div>
+                                        <div className="space-y-1 p-3">
+                                          <p className="line-clamp-1 text-sm font-semibold text-white">{title}</p>
+                                          <p className="text-xs text-white/45">Tap to load characters</p>
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="mt-4 rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                  Search an anime title to reveal its available characters.
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <div className="mt-4 flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.03] p-3">
+                                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                                  <Image
+                                    src={selectedAvatarAnime.bannerImage || selectedAvatarAnime.coverImage?.extraLarge || selectedAvatarAnime.coverImage?.large || '/placeholder.jpg'}
+                                    alt={selectedAvatarAnime.title?.english || selectedAvatarAnime.title?.romaji || 'Selected anime'}
+                                    fill
+                                    className="object-cover"
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-[11px] uppercase tracking-[0.25em] text-white/40">Selected anime</p>
+                                  <p className="truncate text-sm font-semibold text-white">
+                                    {selectedAvatarAnime.title?.english || selectedAvatarAnime.title?.romaji || selectedAvatarAnime.title?.native || 'Selected anime'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="mt-4 flex items-center justify-between">
+                                <p className="text-xs uppercase tracking-[0.25em] text-white/45">
+                                  Available characters
+                                </p>
+                                {loadingAvatarCharacters && <Loader2 className="h-4 w-4 animate-spin text-cyan-200" />}
+                              </div>
+
+                              {animeAvatars.length > 0 ? (
+                                <div className="mt-3 grid max-h-72 grid-cols-3 gap-3 overflow-y-auto pr-1 sm:grid-cols-4">
+                                  {animeAvatars.map((character) => {
+                                    const isSelected = editAvatarURL === character.avatarURL && !customAvatarURL;
+                                    return (
+                                      <button
+                                        key={character.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setEditAvatarURL(character.avatarURL);
+                                          setCustomAvatarURL('');
+                                        }}
+                                        className={`group relative aspect-square overflow-hidden rounded-2xl border transition-all ${
+                                          isSelected
+                                            ? 'border-cyan-400 shadow-[0_0_0_1px_rgba(34,211,238,0.22)]'
+                                            : 'border-white/10 hover:border-white/30'
+                                        }`}
+                                      >
+                                        <Image
+                                          src={character.avatarURL}
+                                          alt={character.name}
+                                          fill
+                                          className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+                                        <div className="absolute inset-x-0 bottom-0 p-2 text-left">
+                                          <p className="line-clamp-2 text-[11px] font-medium leading-tight text-white drop-shadow-lg">
+                                            {character.name}
+                                          </p>
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : loadingAvatarCharacters ? (
+                                <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                  Loading characters...
+                                </div>
+                              ) : (
+                                <div className="mt-4 rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                  No characters found for this anime.
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="mt-4 grid max-h-56 grid-cols-4 gap-2 overflow-y-auto pr-1">
+                          {(selectedAvatarCategory === 'default'
+                            ? [
+                                `https://api.dicebear.com/9.x/initials/svg?seed=${targetProfile?.username || 'User'}&backgroundColor=00acc1,039be5,056f00,0e73cc,1e88e5,43a047,5e35b1,757575,7cb342,8e24aa,c0ca33,d81b60,e53935,f4511e,fb8c00,fdd835,ffb300,fbc02d`,
+                                ...AVATAR_CATEGORIES.default
+                              ]
                             : AVATAR_CATEGORIES[selectedAvatarCategory]
-                        ).map((avatar, index) => (
-
-                        <button
-                          key={index}
-                          onClick={() => {
-                            setEditAvatarURL(avatar);
-                            setCustomAvatarURL('');
-                          }}
-                          className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
-                            editAvatarURL === avatar && !customAvatarURL
-                              ? 'border-purple-500 scale-105'
-                              : 'border-transparent hover:border-white/30'
-                          }`}
-                        >
-                          <Image
-                            src={avatar}
-                            alt={`Avatar ${index + 1}`}
-                            fill
-                            className="object-cover"
-                          />
-                        </button>
-                      ))}
+                          ).map((avatar, index) => (
+                            <button
+                              key={`${selectedAvatarCategory}-${index}`}
+                              type="button"
+                              onClick={() => {
+                                setEditAvatarURL(avatar);
+                                setCustomAvatarURL('');
+                              }}
+                              className={`relative aspect-square overflow-hidden rounded-2xl border transition-all ${
+                                editAvatarURL === avatar && !customAvatarURL
+                                  ? 'border-cyan-400 shadow-[0_0_0_1px_rgba(34,211,238,0.22)]'
+                                  : 'border-white/10 hover:border-white/30'
+                              }`}
+                            >
+                              <Image
+                                src={avatar}
+                                alt={`Avatar ${index + 1}`}
+                                fill
+                                className="object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                  <p className="text-xs text-gray-500 mb-2">Or paste a custom image URL:</p>
-                  <input
-                    type="url"
-                    value={customAvatarURL}
-                    onChange={(e) => setCustomAvatarURL(e.target.value)}
-                    className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-purple-500 transition-colors"
-                    placeholder="https://example.com/avatar.jpg"
-                  />
-                </div>
+                    <div className="mt-4">
+                      <p className="mb-2 text-xs text-white/45">Or paste a custom image URL</p>
+                      <input
+                        type="url"
+                        value={customAvatarURL}
+                        onChange={(e) => setCustomAvatarURL(e.target.value)}
+                        className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                        placeholder="https://example.com/avatar.jpg"
+                      />
+                    </div>
+                  </div>
 
                 <div>
-                  <label className="block text-sm text-gray-400 mb-2">Profile Banner</label>
+                  <label className="mb-2 block text-sm text-white/70">Profile Banner</label>
                   {editBannerURL && (
-                    <div className="relative w-full h-24 rounded-lg overflow-hidden mb-3">
+                    <div className="relative mb-3 h-24 w-full overflow-hidden rounded-[22px] border border-white/10">
                       <Image
                         src={editBannerURL}
                         alt="Selected banner"
@@ -1876,10 +2174,11 @@ export default function UserProfilePage() {
                         className="object-cover"
                       />
                       <button
+                        type="button"
                         onClick={() => setEditBannerURL('')}
-                        className="absolute top-2 right-2 bg-black/60 text-white p-1 rounded-full hover:bg-black/80"
+                        className="absolute right-2 top-2 rounded-full border border-white/10 bg-black/45 p-1.5 text-white/80 backdrop-blur-md transition-colors hover:bg-black/65 hover:text-white"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
                       </button>
@@ -1887,58 +2186,61 @@ export default function UserProfilePage() {
                   )}
                   
                   <button
-                    onClick={() => setShowBannerSearch(!showBannerSearch)}
-                    className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 text-white text-sm hover:bg-[#2a2a2a] transition-colors flex items-center justify-center gap-2"
+                    type="button"
+                    onClick={() => setShowBannerSearch((value) => !value)}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-white transition-colors hover:bg-white/[0.1]"
                   >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                   Search Anime for Banner
                 </button>
 
                 {showBannerSearch && (
-                    <div className="mt-3 p-3 bg-[#0a0a0a] rounded-lg">
-                      <p className="text-xs text-gray-400 mb-2">Search your favorite anime to use its banner</p>
+                    <div className="mt-3 rounded-[24px] border border-white/10 bg-black/20 p-4 backdrop-blur-xl">
+                      <p className="mb-3 text-xs text-white/45">Search your favorite anime to use its banner</p>
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={bannerSearchQuery}
                           onChange={(e) => setBannerSearchQuery(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && searchAnimeBanners()}
-                          className="flex-1 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-purple-500"
+                          className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
                           placeholder="e.g. Attack on Titan, Naruto..."
                         />
                         <button
+                          type="button"
                           onClick={searchAnimeBanners}
                           disabled={searchingBanner}
-                          className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50"
+                          className="rounded-2xl border border-cyan-400/25 bg-cyan-400/15 px-4 py-3 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-400/22 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {searchingBanner ? '...' : 'Search'}
                         </button>
                       </div>
 
                       {bannerSearchResults.length > 0 && (
-                        <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
+                        <div className="mt-3 max-h-60 space-y-2 overflow-y-auto pr-1">
                           {bannerSearchResults.map((anime) => (
                             <button
                               key={anime.id}
+                              type="button"
                               onClick={() => {
                                 setEditBannerURL(anime.bannerImage);
                                 setShowBannerSearch(false);
                                 setBannerSearchResults([]);
                                 setBannerSearchQuery('');
                               }}
-                              className="w-full text-left bg-[#1a1a1a] rounded-lg overflow-hidden hover:bg-[#2a2a2a] transition-colors group"
+                              className="group w-full overflow-hidden rounded-[20px] border border-white/10 bg-white/[0.03] text-left transition-colors hover:bg-white/[0.07]"
                             >
                               <div className="relative h-16">
                                 <Image
                                   src={anime.bannerImage}
                                   alt={anime.title.english || anime.title.romaji}
                                   fill
-                                  className="object-cover opacity-60 group-hover:opacity-100 transition-opacity"
+                                  className="object-cover opacity-65 transition-opacity group-hover:opacity-100"
                                 />
                                 <div className="absolute inset-0 flex items-center px-3">
-                                  <span className="text-white text-sm font-medium drop-shadow-lg">
+                                  <span className="text-sm font-medium text-white drop-shadow-lg">
                                     {anime.title.english || anime.title.romaji}
                                   </span>
                                 </div>
@@ -1951,24 +2253,26 @@ export default function UserProfilePage() {
                   )}
                 </div>
               </div>
+
+              </div>
               
-              <div className="flex gap-3 mt-6">
+              <div className="shrink-0 border-t border-white/10 bg-white/[0.03] px-5 py-4 sm:px-6">
+                <div className="flex gap-3">
                 <button
-                  onClick={() => {
-                    setIsEditing(false);
-                    setShowBannerSearch(false);
-                    setCustomAvatarURL('');
-                  }}
-                  className="flex-1 bg-[#1a1a1a] text-white py-3 rounded-lg font-medium hover:bg-[#2a2a2a] transition-colors"
+                  type="button"
+                  onClick={closeProfileEditor}
+                  className="flex-1 rounded-2xl border border-white/10 bg-white/[0.05] py-3 font-medium text-white transition-colors hover:bg-white/[0.1]"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={handleSaveProfile}
-                  className="flex-1 bg-purple-600 text-white py-3 rounded-lg font-medium hover:bg-purple-700 transition-colors"
+                  className="flex-1 rounded-2xl bg-white text-black py-3 font-semibold transition-colors hover:bg-cyan-100"
                 >
                   Save
                 </button>
+                </div>
               </div>
             </div>
           </div>

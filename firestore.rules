@@ -183,6 +183,11 @@ service cloud.firestore {
         allow create, update, delete: if isOwner(userId) || isAdminOrAbove();
       }
 
+      match /studioMeta/{metaId} {
+        allow read: if true;
+        allow create, update, delete: if isOwner(userId) || isAdminOrAbove();
+      }
+
       match /crewMembers/{crewMemberId} {
         allow read: if true;
         allow create, update, delete: if isOwner(userId) || isAdminOrAbove();
