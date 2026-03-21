@@ -58,6 +58,7 @@ const nextConfig = {
       { protocol: "https", hostname: "ani-zip.com" },
       { protocol: "https", hostname: "iili.io" },
       { protocol: "https", hostname: "i.animepahe.si" },
+      { protocol: "https", hostname: "freeimage.host" },
     ],
       deviceSizes: [640, 768, 1024, 1280, 1536],
       imageSizes: [16, 32, 48, 64, 96],

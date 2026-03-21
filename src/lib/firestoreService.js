@@ -264,6 +264,101 @@ export const firestoreService = {
     return downloadURL;
   },
 
+  async uploadImageViaApi(fileOrUrl) {
+    const formData = new FormData();
+    formData.append('action', 'upload');
+    formData.append('format', 'json');
+
+    if (typeof fileOrUrl === 'string') {
+      formData.append('sourceUrl', fileOrUrl);
+    } else {
+      formData.append('source', fileOrUrl);
+    }
+
+    const response = await fetch('/api/uploads/image', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.url) {
+      throw new Error(data?.error || 'Failed to upload image');
+    }
+    return data.url;
+  },
+
+  async findUserByRegisteredId(registeredId) {
+    const normalized = String(registeredId || '').trim();
+    if (!normalized) return null;
+
+    const directRef = doc(db, 'users', normalized);
+    const directSnap = await getDoc(directRef);
+    if (directSnap.exists()) {
+      return normalizeUserProfile({ ...directSnap.data(), uid: directSnap.id }, directSnap.id);
+    }
+
+    const usersRef = collection(db, 'users');
+    const customIdQuery = query(usersRef, where('customId', '==', normalized), limit(1));
+    const snap = await getDocs(customIdQuery);
+    if (!snap.empty) {
+      const docSnap = snap.docs[0];
+      return normalizeUserProfile({ ...docSnap.data(), uid: docSnap.id }, docSnap.id);
+    }
+
+    return null;
+  },
+
+  async listCreatorContent(uid) {
+    if (!uid) return [];
+    const contentRef = collection(db, 'users', uid, 'creatorContent');
+    const q = query(contentRef, orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    return snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+  },
+
+  async addCreatorContent(uid, content = {}) {
+    if (!uid) throw new Error('Missing creator uid');
+    const contentRef = collection(db, 'users', uid, 'creatorContent');
+    const payload = {
+      title: String(content.title || '').trim(),
+      description: String(content.description || '').trim(),
+      linkUrl: String(content.linkUrl || '').trim() || null,
+      imageUrl: content.imageUrl || null,
+      createdByUid: content.createdByUid || null,
+      createdByUsername: content.createdByUsername || null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      status: content.status || 'published',
+    };
+    const refDoc = await addDoc(contentRef, payload);
+    return { id: refDoc.id, ...payload };
+  },
+
+  async listCrewMembers(uid) {
+    if (!uid) return [];
+    const crewRef = collection(db, 'users', uid, 'crewMembers');
+    const q = query(crewRef, orderBy('createdAt', 'desc'));
+    const snap = await getDocs(q);
+    return snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+  },
+
+  async addCrewMember(uid, member = {}) {
+    if (!uid) throw new Error('Missing creator uid');
+    const crewRef = collection(db, 'users', uid, 'crewMembers');
+    const payload = {
+      name: String(member.name || '').trim(),
+      role: String(member.role || '').trim(),
+      registeredId: String(member.registeredId || '').trim(),
+      linkedUid: member.linkedUid || null,
+      avatarURL: member.avatarURL || null,
+      imageSource: member.imageSource || 'manual',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    const refDoc = await addDoc(crewRef, payload);
+    return { id: refDoc.id, ...payload };
+  },
+
   async updateManagedUser(actorProfile, targetUid, updates = {}) {
     if (!actorProfile?.uid || !targetUid) {
       throw new Error('Missing actor or target');

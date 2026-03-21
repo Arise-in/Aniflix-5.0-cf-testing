@@ -15,6 +15,7 @@ import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { RoleBadge } from '@/components/admin/RoleBadge';
 import { getAssignableRoles, getRolePermissions, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
 import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
+import CreatorStudioPanel from '@/components/profile/CreatorStudioPanel';
 
 const AVATAR_CATEGORIES = {
   default: [], // Handled dynamically in component
@@ -40,6 +41,8 @@ export default function UserProfilePage() {
   const [watchlist, setWatchlist] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [referrals, setReferrals] = useState([]);
+  const [creatorContent, setCreatorContent] = useState([]);
+  const [crewMembers, setCrewMembers] = useState([]);
   const [watchHistory, setWatchHistory] = useState([]);
   const [watchingList, setWatchingList] = useState([]);
   const [plannedList, setPlannedList] = useState([]);
@@ -120,6 +123,7 @@ export default function UserProfilePage() {
       viewerPermissions.canBroadcast)
   );
   const activeProfileUid = isOwner ? currentUser?.uid : targetProfile?.uid;
+  const isCreatorProfile = normalizeRole(targetProfile?.role) === 'creator';
   
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -296,6 +300,37 @@ export default function UserProfilePage() {
     };
     fetchMisc();
   }, [targetProfile?.uid, isOwner]);
+
+  useEffect(() => {
+    const fetchCreatorData = async () => {
+      if (!targetProfile?.uid || normalizeRole(targetProfile?.role) !== 'creator') {
+        setCreatorContent([]);
+        setCrewMembers([]);
+        return;
+      }
+
+      try {
+        const [content, crew] = await Promise.all([
+          firestoreService.listCreatorContent(targetProfile.uid),
+          firestoreService.listCrewMembers(targetProfile.uid),
+        ]);
+        setCreatorContent(content);
+        setCrewMembers(crew);
+      } catch (error) {
+        console.error('Failed to load creator studio data:', error);
+        setCreatorContent([]);
+        setCrewMembers([]);
+      }
+    };
+
+    fetchCreatorData();
+  }, [targetProfile?.uid, targetProfile?.role]);
+
+  useEffect(() => {
+    if (isCreatorProfile && !['published', 'crew', 'history', 'referrals'].includes(activeTab)) {
+      setActiveTab('published');
+    }
+  }, [isCreatorProfile, activeTab]);
 
   useEffect(() => {
     const fetchAnimeAvatars = async () => {
@@ -660,17 +695,23 @@ export default function UserProfilePage() {
     } : {})
   };
 
-  const TABS = [
-    { id: 'watching', label: 'Watching', count: watchingList.length },
-    { id: 'planned', label: 'Plan to Watch', count: plannedList.length },
-    { id: 'completed', label: 'Completed', count: completedList.length },
-    { id: 'rewatching', label: 'Rewatching', count: rewatchingList.length },
-    { id: 'paused', label: 'Paused', count: pausedList.length },
-    { id: 'dropped', label: 'Dropped', count: droppedList.length },
-    { id: 'watchlist', label: 'Watchlist', count: watchlist.length },
-    { id: 'favorites', label: 'Favorites', count: favorites.length },
-    { id: 'history', label: 'History', count: watchHistory.length },
-  ];
+  const TABS = isCreatorProfile
+    ? [
+        { id: 'published', label: 'Published', count: creatorContent.length },
+        { id: 'crew', label: 'Crew', count: crewMembers.length },
+        { id: 'history', label: 'History', count: watchHistory.length },
+      ]
+    : [
+        { id: 'watching', label: 'Watching', count: watchingList.length },
+        { id: 'planned', label: 'Plan to Watch', count: plannedList.length },
+        { id: 'completed', label: 'Completed', count: completedList.length },
+        { id: 'rewatching', label: 'Rewatching', count: rewatchingList.length },
+        { id: 'paused', label: 'Paused', count: pausedList.length },
+        { id: 'dropped', label: 'Dropped', count: droppedList.length },
+        { id: 'watchlist', label: 'Watchlist', count: watchlist.length },
+        { id: 'favorites', label: 'Favorites', count: favorites.length },
+        { id: 'history', label: 'History', count: watchHistory.length },
+      ];
 
   if (isOwner) {
     TABS.push({ id: 'referrals', label: 'Referrals', count: referrals.length });
@@ -944,44 +985,104 @@ export default function UserProfilePage() {
     </div>
 
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 mt-16">
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-white">
-              {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
-            </p>
-            <p className="text-[10px] text-gray-400">Watch Time</p>
+        {isCreatorProfile ? (
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-4">
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-emerald-500/20">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {creatorContent.length}
+              </p>
+              <p className="text-[10px] text-gray-400">Published</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-sky-500/20">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {crewMembers.length}
+              </p>
+              <p className="text-[10px] text-gray-400">Crew</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {followers.length}
+              </p>
+              <p className="text-[10px] text-gray-400">Fans</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
+              </p>
+              <p className="text-[10px] text-gray-400">Watch Time</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {stats.commentCount || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Comments</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-cyan-400">
+                {stats.points || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Points</p>
+            </div>
           </div>
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-white">
-              {stats.episodesWatched || 0}
-            </p>
-            <p className="text-[10px] text-gray-400">Episodes</p>
+        ) : (
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
+              </p>
+              <p className="text-[10px] text-gray-400">Watch Time</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {stats.episodesWatched || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Episodes</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {stats.completedCount || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Completed</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {stats.watchingCount || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Watching</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {stats.commentCount || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Comments</p>
+            </div>
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
+              <p className="text-lg sm:text-xl font-bold text-cyan-400">
+                {stats.points || 0}
+              </p>
+              <p className="text-[10px] text-gray-400">Points</p>
+            </div>
           </div>
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-white">
-              {stats.completedCount || 0}
-            </p>
-            <p className="text-[10px] text-gray-400">Completed</p>
-          </div>
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-white">
-              {stats.watchingCount || 0}
-            </p>
-            <p className="text-[10px] text-gray-400">Watching</p>
-          </div>
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-white">
-              {stats.commentCount || 0}
-            </p>
-            <p className="text-[10px] text-gray-400">Comments</p>
-          </div>
-          <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-            <p className="text-lg sm:text-xl font-bold text-cyan-400">
-              {stats.points || 0}
-            </p>
-            <p className="text-[10px] text-gray-400">Points</p>
-          </div>
-        </div>
+        )}
+
+        {isCreatorProfile && (
+          <CreatorStudioPanel
+            currentUser={currentUser}
+            creatorContent={creatorContent}
+            crewMembers={crewMembers}
+            onRefresh={async () => {
+              if (!targetProfile?.uid) return;
+              const [content, crew] = await Promise.all([
+                firestoreService.listCreatorContent(targetProfile.uid),
+                firestoreService.listCrewMembers(targetProfile.uid),
+              ]);
+              setCreatorContent(content);
+              setCrewMembers(crew);
+            }}
+            targetProfile={targetProfile}
+            viewerPermissions={viewerPermissions}
+          />
+        )}
 
         {canUseAdminTools && (
           <ProfileAdminSurface
@@ -1164,6 +1265,75 @@ export default function UserProfilePage() {
           </div>
         ) : (
           <div className="pb-12">
+            {activeTab === 'published' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {creatorContent.length > 0 ? (
+                  creatorContent.map((item) => (
+                    <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#141414]">
+                      <div className="relative aspect-[16/10]">
+                        <Image
+                          src={item.imageUrl || item.avatarURL || '/default-avatar.svg'}
+                          alt={item.title || 'Creator content'}
+                          fill
+                          className="object-cover"
+                          unoptimized
+                        />
+                      </div>
+                      <div className="p-4">
+                        <p className="text-base font-bold text-white">{item.title || 'Untitled'}</p>
+                        <p className="mt-2 text-sm text-gray-400 line-clamp-3">{item.description || 'No description yet.'}</p>
+                        {item.linkUrl ? (
+                          <Link href={item.linkUrl} target="_blank" className="mt-3 inline-flex text-sm font-semibold text-sky-300">
+                            Open project
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="col-span-full text-center py-16 text-gray-400">
+                    No published creator content yet.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'crew' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                {crewMembers.length > 0 ? (
+                  crewMembers.map((member) => (
+                    <div key={member.id} className="rounded-2xl border border-white/10 bg-[#141414] p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="relative h-16 w-16 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+                          <Image
+                            src={member.avatarURL || '/default-avatar.svg'}
+                            alt={member.name || 'Crew member'}
+                            fill
+                            className="object-cover"
+                            unoptimized
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-base font-bold text-white">{member.name || 'Crew member'}</p>
+                          <p className="mt-1 text-sm text-emerald-300">{member.role || 'Role'}</p>
+                          <p className="mt-1 text-xs text-gray-500">Registered ID: {member.registeredId || 'Unknown'}</p>
+                          {member.linkedUid ? (
+                            <Link href={`/profile/${member.linkedUid}`} className="mt-2 inline-flex text-xs font-semibold text-sky-300">
+                              Linked profile
+                            </Link>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="col-span-full text-center py-16 text-gray-400">
+                    No crew members added yet.
+                  </div>
+                )}
+              </div>
+            )}
+
             {activeTab === 'watching' && renderAnimeList(watchingList, "No anime currently being watched")}
             {activeTab === 'planned' && renderAnimeList(plannedList, "Plan to watch list is empty")}
             {activeTab === 'completed' && renderAnimeList(completedList, "No completed anime yet")}
