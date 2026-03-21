@@ -513,7 +513,7 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
         <div
           ref={ref}
-          className="relative w-full max-w-sm rounded-2xl overflow-hidden backdrop-blur-2xl"
+          className="relative w-full max-w-sm rounded-2xl overflow-hidden backdrop-blur-lg"
           style={{ background: "rgba(12,12,16,0.65)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}
         >
         <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-white/20" /></div>

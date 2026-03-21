@@ -10,7 +10,7 @@ import {
   getSkipWindowKey,
   serializeSkipWindows,
 } from "@/utils/playerSkipUtils";
-import JwAmbientCanvas from "./JwAmbientCanvas";
+import { VisualEngine } from "./VidstackPlayer/components/AmbientCanvas";
 
 const frameDocCache = new Map();
 const frameDocPromises = new Map();
@@ -408,15 +408,11 @@ export default function BeruFramePlayer({
   return (
     <div className="relative h-full w-full overflow-visible rounded-[8px]">
       {ambientEnabled ? (
-        <JwAmbientCanvas
-          enabled={ambientEnabled}
-          source={ambientSource}
+        <VisualEngine
+          pR={iframeRef}
+          vU={ambientSource}
           currentTime={playbackState.currentTime}
           paused={playbackState.paused}
-          anchorRef={iframeRef}
-          className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
-          readyClassName="opacity-[0.55] md:opacity-[0.6]"
-          inactiveClassName="opacity-0"
         />
       ) : null}
       <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
@@ -457,7 +453,7 @@ export default function BeruFramePlayer({
               currentTime: nextTime,
             }));
           }}
-          className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/15"
+          className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12"
         >
           {getSkipLabel(visibleSkip)}
         </button>

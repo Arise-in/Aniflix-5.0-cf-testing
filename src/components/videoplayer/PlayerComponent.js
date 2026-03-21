@@ -2167,8 +2167,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                     {/* Dropdown menu */}
                                     {showQualityMenu && (
                                         <div
-                                            className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-2xl"
-                                            style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(12px)' }}
+                                            className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
+                                            style={{ background: 'rgba(10,10,14,0.9)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
                                         >
                                             {/* Sub sources */}
                                             {animePaheSources.filter(s => !s.isDub).length > 0 && (
@@ -2267,7 +2267,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                                 {error ? (
                                     <div className='relative z-30 w-full h-full flex items-center justify-center p-4'>
-                                        <div className="bg-white/10 backdrop-blur-md border border-white/20 p-8 rounded-2xl shadow-2xl max-w-md w-full text-center space-y-4">
+                                        <div className="bg-black/55 backdrop-blur-lg border border-white/15 p-8 rounded-2xl shadow-[0_18px_45px_rgba(0,0,0,0.45)] max-w-md w-full text-center space-y-4">
                                             <div className="flex justify-center">
                                                 <div className="bg-red-500/20 p-4 rounded-full">
                                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-10 h-10 text-red-500">

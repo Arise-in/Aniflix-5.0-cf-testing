@@ -26,6 +26,10 @@ function shouldProxyAmbientUrl(url) {
       /(^|\.)uwucdn\.top$/i.test(parsed.hostname) ||
       /(^|\.)owocdn\.top$/i.test(parsed.hostname);
 
+    // Some CDN links don't have extensions but are still media files (MP4/HLS).
+    // If it's from an allowed CDN, we should proxy it to avoid CORS issues.
+    if (isAllowedCdn) return true;
+
     const hasPlayableExtension =
       /\.(mp4|m4v|webm|m3u8)(?:$|\?)/i.test(pathname) ||
       /\.(mp4|m4v|webm|m3u8)(?:$|\?)/i.test(fileParam) ||
@@ -71,7 +75,7 @@ function ensureAmbientLayer(anchorNode) {
     inset: "0px",
     overflow: "visible",
     pointerEvents: "none",
-    zIndex: "1",
+    zIndex: "0",
   });
 
   return {
@@ -133,6 +137,20 @@ function resolveAmbientMediaElement(shellRef) {
   return isDomElement(candidate) ? candidate : null;
 }
 
+/**
+ * @typedef {Object} JwAmbientCanvasProps
+ * @property {boolean} [enabled=false]
+ * @property {string | null} [source=null]
+ * @property {number} [currentTime=0]
+ * @property {boolean} [paused=true]
+ * @property {React.RefObject<any>} [anchorRef]
+ * @property {string} [className=""]
+ * @property {string} [readyClassName=""]
+ * @property {string} [inactiveClassName=""]
+ * @property {((ready: boolean) => void) | null} [onReadyChange=null]
+ */
+
+/** @type {React.FC<JwAmbientCanvasProps>} */
 export default function JwAmbientCanvas({
   enabled = false,
   source = null,
@@ -142,7 +160,7 @@ export default function JwAmbientCanvas({
   className = "",
   readyClassName = "",
   inactiveClassName = "",
-  onReadyChange,
+  onReadyChange = null,
 }) {
   const hostId = useId().replace(/:/g, "");
   const shellRef = useRef(null);
@@ -247,11 +265,11 @@ export default function JwAmbientCanvas({
       const anchorRect = anchorNode.getBoundingClientRect();
       const isMobile = window.innerWidth < 768;
       const width = isMobile
-        ? Math.max(anchorRect.width * 1.28, window.innerWidth * 1.04)
-        : Math.max(anchorRect.width * 1.46, window.innerWidth * 0.88);
+        ? Math.max(anchorRect.width * 1.12, window.innerWidth * 0.96)
+        : Math.max(anchorRect.width * 1.22, window.innerWidth * 0.82);
       const height = isMobile
-        ? Math.max(anchorRect.height * 1.72, window.innerHeight * 0.48)
-        : Math.max(anchorRect.height * 1.56, window.innerHeight * 0.58);
+        ? Math.max(anchorRect.height * 1.36, window.innerHeight * 0.42)
+        : Math.max(anchorRect.height * 1.24, window.innerHeight * 0.48);
 
       setPortalStyle({
         position: "fixed",
@@ -333,6 +351,7 @@ export default function JwAmbientCanvas({
       displaydescription: false,
       stretching: "fill",
       repeat: false,
+      stretching: "fill",
     });
 
     const handleReady = () => {
@@ -391,24 +410,20 @@ export default function JwAmbientCanvas({
   useEffect(() => {
     if (!enabled || !readyRef.current) return undefined;
 
-    let rafId = null;
-
-    const tick = () => {
+    const sync = () => {
       const player = playerRef.current;
       if (player && readyRef.current) {
         syncPlayerState(player);
       }
-      rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    sync();
+    const intervalId = window.setInterval(sync, paused ? 160 : 96);
 
     return () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-      }
+      window.clearInterval(intervalId);
     };
-  }, [enabled, syncPlayerState]);
+  }, [enabled, paused, syncPlayerState]);
 
   useEffect(() => {
     if (!enabled) {
@@ -417,6 +432,7 @@ export default function JwAmbientCanvas({
     }
 
     let rafId = null;
+    let lastDrawAt = 0;
 
     const drawIntoCanvas = (canvas, video) => {
       if (!canvas) return false;
@@ -441,7 +457,14 @@ export default function JwAmbientCanvas({
       }
     };
 
-    const draw = () => {
+    const draw = (timestamp) => {
+      const targetFrameMs = desiredPlaybackRef.current.paused ? 120 : 40;
+      if (timestamp - lastDrawAt < targetFrameMs) {
+        rafId = window.requestAnimationFrame(draw);
+        return;
+      }
+
+      lastDrawAt = timestamp;
       const video = shellRef.current?.querySelector?.(".jw-video");
 
       const didDraw = drawIntoCanvas(portalCanvasRef.current, video);
@@ -472,7 +495,7 @@ export default function JwAmbientCanvas({
         data-jw-ambient="true"
         aria-hidden="true"
         className="pointer-events-none fixed left-[-10000px] top-[-10000px] overflow-hidden opacity-[0.01]"
-          style={{ width: 320, height: 180 }}
+        style={{ width: 320, height: 180 }}
       >
         <div id={hostId} className="h-full w-full" />
       </div>

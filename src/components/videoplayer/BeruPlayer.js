@@ -13,6 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { VisualEngine } from "./VidstackPlayer/components/AmbientCanvas";
 import { useStore } from "zustand";
 import { AmbientIcon } from "@/components/AmbientIcon";
 import { useSettings } from "@/lib/store";
@@ -23,7 +24,6 @@ import {
   getSkipStateKey,
   getSkipWindowKey,
 } from "@/utils/playerSkipUtils";
-import JwAmbientCanvas from "./JwAmbientCanvas";
 import BeruFramePlayer from "./BeruFramePlayer";
 
 const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
@@ -138,7 +138,7 @@ function SkipActionButton({ skip, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/15"
+      className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12"
     >
       {getSkipLabel(skip)}
     </button>
@@ -178,7 +178,7 @@ function TrackToggle({ track, hasSub, hasDub, onTrackChange, compact = false }) 
   if (hasSub && !hasDub) {
     return (
       <div
-        className={`rounded-full border border-white/10 bg-black/45 px-3 py-1 text-white/70 backdrop-blur-xl ${
+        className={`rounded-full border border-white/10 bg-black/28 px-3 py-1 text-white/70 backdrop-blur-md ${
           compact ? "text-[10px]" : "text-[11px] font-semibold"
         }`}
       >
@@ -189,7 +189,7 @@ function TrackToggle({ track, hasSub, hasDub, onTrackChange, compact = false }) 
 
   return (
     <div
-      className={`flex items-center rounded-full border border-white/10 bg-black/45 p-1 backdrop-blur-xl ${
+      className={`flex items-center rounded-full border border-white/10 bg-black/28 p-1 backdrop-blur-md ${
         compact ? "gap-1" : "gap-1.5"
       }`}
     >
@@ -233,7 +233,7 @@ function SettingsMenu({
   if (!open) return null;
 
   return (
-    <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#09090dcc] shadow-[0_16px_60px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+    <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#09090df2] shadow-[0_12px_34px_rgba(0,0,0,0.45)] backdrop-blur-lg">
       <div className="border-b border-white/8 px-4 py-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/35">
           Beru Settings
@@ -342,7 +342,7 @@ function SurfaceHeader({
   return (
     <div className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-start justify-between p-3">
       <div className="pointer-events-auto flex items-center gap-2">
-        <div className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 backdrop-blur-xl">
+        <div className="rounded-full border border-emerald-400/30 bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-200 backdrop-blur-md">
           {serverLabel}
           {currentResolution ? ` - ${currentResolution}p` : ""}
         </div>
@@ -360,7 +360,7 @@ function SurfaceHeader({
           <button
             type="button"
             onClick={onToggleMenu}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/75 backdrop-blur-xl transition-colors hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/28 text-white/75 backdrop-blur-md transition-colors hover:text-white"
           >
             <Settings2 className="h-4 w-4" />
           </button>
@@ -727,16 +727,14 @@ function JwPlayerS1({
 
   return (
     <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
-      <JwAmbientCanvas
-        enabled={Boolean(settings?.ambilight)}
-        source={pickAmbientSource(sources, downloads, track)}
-        currentTime={currentTime}
-        paused={!isPlaying}
-        anchorRef={shellRef}
-        className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
-        readyClassName="opacity-[0.55] md:opacity-[0.6]"
-        inactiveClassName="opacity-0"
-      />
+      {Boolean(settings?.ambilight) ? (
+        <VisualEngine
+          pR={shellRef}
+          vU={pickAmbientSource(sources, downloads, track)}
+          currentTime={currentTime}
+          paused={!isPlaying}
+        />
+      ) : null}
       <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
         <div id={hostId} className="relative h-full w-full" />
       </div>
@@ -973,16 +971,14 @@ function S2Player({
 
   return (
     <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
-      <JwAmbientCanvas
-        enabled={Boolean(settings?.ambilight)}
-        source={pickAmbientSource(sources, downloads, track)}
-        currentTime={currentTime}
-        paused={!isPlaying}
-        anchorRef={shellRef}
-        className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
-        readyClassName="opacity-[0.55] md:opacity-[0.6]"
-        inactiveClassName="opacity-0"
-      />
+      {Boolean(settings?.ambilight) ? (
+        <VisualEngine
+          pR={shellRef}
+          vU={pickAmbientSource(sources, downloads, track)}
+          currentTime={currentTime}
+          paused={!isPlaying}
+        />
+      ) : null}
 
       <div className="relative z-10 h-full w-full overflow-hidden rounded-[8px] bg-black">
         <video
@@ -1042,14 +1038,14 @@ function S2Player({
         <button
           type="button"
           onClick={togglePlayback}
-          className="absolute left-1/2 top-1/2 z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-2xl transition-transform hover:scale-105"
+          className="absolute left-1/2 top-1/2 z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-transform hover:scale-105"
         >
           <Play className="ml-1 h-7 w-7" />
         </button>
       )}
 
       <div className="absolute bottom-0 left-0 right-0 z-30 p-3">
-        <div className="rounded-[28px] border border-white/10 bg-black/45 p-3 backdrop-blur-2xl">
+        <div className="rounded-[28px] border border-white/10 bg-black/28 p-3 backdrop-blur-lg">
           <div className="relative mb-3 h-4">
             <div className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/15" />
             <SkipRangeMarkers segments={skipSegments} className="h-2.5" />
@@ -1081,14 +1077,14 @@ function S2Player({
             <button
               type="button"
               onClick={togglePlayback}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
             >
               {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
             </button>
             <button
               type="button"
               onClick={toggleMute}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="h-4 w-4" />
@@ -1123,7 +1119,7 @@ function S2Player({
                 <button
                   type="button"
                   onClick={() => openDownload(trackDownloads[0]?.download)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
                 >
                   <Download className="h-4 w-4" />
                 </button>
@@ -1131,14 +1127,14 @@ function S2Player({
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
               >
                 <Settings2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/15"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-4 w-4" />

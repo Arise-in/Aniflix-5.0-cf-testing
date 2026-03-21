@@ -144,7 +144,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <FirebaseAuthProvider>
                 <NextUiProvider>
                   <Navbarcomponent />
-                  <main style={{ minHeight: 'calc(100vh - 70px)' }}>
+                  <main className="relative z-[1]" style={{ minHeight: 'calc(100vh - 70px)' }}>
                     {children}
                   </main>
                   <AuthModalWrapper />

@@ -22,9 +22,9 @@ import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
 const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/PlayerComponentWithCache"), {
   ssr: false,
   loading: () => (
-    <div className="xl:w-[99%]" id="player-container">
-      <div className="relative w-full aspect-video rounded-[8px] overflow-hidden bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
-        <div className="absolute inset-0 bg-gradient-to-br from-[#121212] via-[#0b0b0f] to-[#151520] animate-pulse" />
+      <div className="xl:w-[99%]" id="player-container">
+      <div className="relative w-full aspect-video rounded-[8px] overflow-hidden border border-white/[0.06] bg-[#09090c]">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#111115] via-[#0c0c10] to-[#09090c]" />
       </div>
     </div>
   ),
@@ -158,7 +158,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
         className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible"
         data-player-layout-root
       >
-        <Suspense fallback={<div className="aspect-video bg-black/20 animate-pulse rounded-lg" />}>
+        <Suspense fallback={<div className="aspect-video rounded-lg border border-white/[0.05] bg-[#0a0a0d]" />}>
           <PlayerComponentWithCache
             id={rawId}
             epId={epId}
@@ -176,7 +176,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
         {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
         <div className="lg:px-0 mt-0">
-          <Suspense fallback={<div className="h-40 w-full bg-white/5 animate-pulse rounded-xl mt-4" />}>
+          <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
             <WatchInfoSection
               data={data}
               epNum={epNum}
@@ -194,7 +194,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
       {/* ── Right: Episodes + Seasons + Recommendations ── */}
       <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
         <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
-          <Suspense fallback={<div className="h-96 w-full bg-white/5 animate-pulse rounded-xl" />}>
+          <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>
           <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>

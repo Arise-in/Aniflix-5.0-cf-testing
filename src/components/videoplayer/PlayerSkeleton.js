@@ -11,14 +11,13 @@ export default function PlayerSkeleton() {
       <div className="flex-1 min-w-0 w-full">
 
         {/* Video player area */}
-        <div className="relative w-full aspect-video bg-[#0d0d0d] overflow-hidden flex items-center justify-center">
+        <div className="relative w-full aspect-video bg-[#0b0b10] overflow-hidden flex items-center justify-center">
           {/* Subtle shimmer */}
-          <div className="absolute inset-0 skel opacity-20" style={{ borderRadius: 0 }} />
+          <div className="absolute inset-0 skel opacity-12" style={{ borderRadius: 0 }} />
 
-          {/* Play button ring — matches the actual player's red ring */}
-          <div className="relative z-10 flex items-center justify-center w-20 h-20 rounded-full border-[3px] border-red-500/25">
-            <div className="absolute inset-0 rounded-full bg-red-500/5 blur-2xl" />
-            <svg className="w-9 h-9 text-white/20 fill-current ml-1" viewBox="0 0 24 24">
+          {/* Play button ring */}
+          <div className="relative z-10 flex items-center justify-center w-20 h-20 rounded-full border border-white/10 bg-white/5">
+            <svg className="w-9 h-9 text-white/18 fill-current ml-1" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z" />
             </svg>
           </div>
@@ -78,7 +77,7 @@ export default function PlayerSkeleton() {
           </div>
 
           {/* Description card */}
-          <div className="rounded-xl bg-white/5 p-4 space-y-3 mb-6">
+          <div className="rounded-xl bg-white/[0.035] p-4 space-y-3 mb-6">
             <div className="flex gap-3">
               <div className="h-4 w-16 skel rounded" />
               <div className="h-4 w-28 skel rounded" />

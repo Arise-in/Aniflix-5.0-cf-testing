@@ -35,13 +35,15 @@ export function VisualEngine({
       return undefined;
     }
 
-    let rafId: number | null = null;
-
-    const syncState = () => {
+    const sync = () => {
       const playerRoot = pR?.current?.el || pR?.current || null;
       const media =
         playerRoot?.querySelector?.("video:not([data-jw-ambient-video='true'])") ||
         playerRoot?.querySelector?.(".vds-video") ||
+        (playerRoot instanceof HTMLIFrameElement
+          ? playerRoot.contentDocument?.querySelector("video") ||
+            playerRoot.contentDocument?.querySelector(".jw-video")
+          : null) ||
         null;
 
       const nextSource =
@@ -76,16 +78,13 @@ export function VisualEngine({
           paused: nextPaused,
         };
       });
-
-      rafId = window.requestAnimationFrame(syncState);
     };
 
-    rafId = window.requestAnimationFrame(syncState);
+    sync();
+    const intervalId = window.setInterval(sync, paused ? 160 : 96);
 
     return () => {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-      }
+      window.clearInterval(intervalId);
     };
   }, [currentTime, paused, pR, settings?.ambilight, source, vU]);
 
@@ -98,8 +97,8 @@ export function VisualEngine({
       currentTime={ambientState.currentTime}
       paused={ambientState.paused}
       anchorRef={pR}
-      className="pointer-events-none z-0 blur-[86px] saturate-[1.46] brightness-[0.99] opacity-0"
-      readyClassName="opacity-[0.55] md:opacity-[0.6]"
+      className="pointer-events-none z-0 blur-[56px] saturate-[1.18] brightness-[1.04] opacity-0"
+      readyClassName="opacity-[0.3] md:opacity-[0.36]"
       inactiveClassName="opacity-0"
     />
   );
