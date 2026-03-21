@@ -11,7 +11,7 @@ import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
-import { formatDistanceToNow } from 'date-fns/formatDistanceToNow';
+import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { useAuthModal } from '@/components/AuthModal';
 
@@ -55,7 +55,7 @@ function Notifications({ session }) {
                 }
                 if (response) {
                     const filteredNotifications = response?.notifications?.filter(item => Object.keys(item).length > 0);
-                    setNotifications([...notifications, ...filteredNotifications]);
+                    setNotifications((prev) => [...prev, ...filteredNotifications]);
                 }
             }
             setLoading(false);
@@ -63,7 +63,7 @@ function Notifications({ session }) {
         if (activeTab === 'anilist') {
             fetchData();
         }
-    }, [page, activeTab]);
+    }, [page, activeTab, session?.user?.token]);
 
     const handleAccept = async (notification) => {
         try {
@@ -139,6 +139,15 @@ function Notifications({ session }) {
                     <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center">
                         <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        </svg>
+                    </div>
+                );
+            case 'broadcast':
+                return (
+                    <div className="w-8 h-8 rounded-full bg-sky-500/20 flex items-center justify-center">
+                        <svg className="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h2l6-6v16l-6-6H3v-4z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 8a4 4 0 010 8" />
                         </svg>
                     </div>
                 );
@@ -335,6 +344,7 @@ function Notifications({ session }) {
                                                         <span className={`w-2 h-2 rounded-full ${
                                                             notification.type === 'friend_request' ? 'bg-green-500' :
                                                             notification.type === 'recommendation' || notification.type === 'anime_recommendation' ? 'bg-yellow-500' :
+                                                            notification.type === 'broadcast' ? 'bg-sky-500' :
                                                             'bg-purple-500'
                                                         }`} />
                                                     )}

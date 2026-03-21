@@ -1,81 +1,222 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
     function isAuthenticated() {
       return request.auth != null;
     }
-    
+
+    function userPath(userId) {
+      return /databases/$(database)/documents/users/$(userId);
+    }
+
+    function userExists(userId) {
+      return exists(userPath(userId));
+    }
+
+    function userData(userId) {
+      return get(userPath(userId)).data;
+    }
+
+    function normalizeRole(role) {
+      return role == 'super_admin'
+        || role == 'admin'
+        || role == 'moderator'
+        || role == 'editor'
+        || role == 'creator'
+        ? role
+        : 'user';
+    }
+
+    function roleRank(role) {
+      return normalizeRole(role) == 'super_admin' ? 5
+        : normalizeRole(role) == 'admin' ? 4
+        : normalizeRole(role) == 'moderator' ? 3
+        : normalizeRole(role) == 'editor' ? 2
+        : normalizeRole(role) == 'creator' ? 1
+        : 0;
+    }
+
+    function currentRole() {
+      return isAuthenticated() && userExists(request.auth.uid)
+        ? normalizeRole(userData(request.auth.uid).role)
+        : 'user';
+    }
+
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isMasterAdmin() {
+      return currentRole() == 'super_admin';
+    }
+
+    function isAdminOrAbove() {
+      return roleRank(currentRole()) >= roleRank('admin');
+    }
+
+    function isModeratorOrAbove() {
+      return roleRank(currentRole()) >= roleRank('moderator');
+    }
+
+    function isEditorOrAbove() {
+      return roleRank(currentRole()) >= roleRank('editor');
+    }
+
+    function targetRole(userId) {
+      return userExists(userId) ? normalizeRole(userData(userId).role) : 'user';
+    }
+
+    function isTargetStaff(userId) {
+      return roleRank(targetRole(userId)) >= roleRank('admin');
+    }
+
+    function isTargetSuperAdmin(userId) {
+      return targetRole(userId) == 'super_admin';
+    }
+
+    function canViewHiddenUsers() {
+      return isAdminOrAbove();
+    }
+
+    function sameSystemFields(userId) {
+      return request.resource.data.role == resource.data.role
+        && request.resource.data.permissions == resource.data.permissions
+        && request.resource.data.isVerified == resource.data.isVerified
+        && request.resource.data.isBanned == resource.data.isBanned
+        && request.resource.data.isSuspended == resource.data.isSuspended
+        && request.resource.data.tokens == resource.data.tokens
+        && request.resource.data.crewId == resource.data.crewId
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    function validSelfProfileUpdate(userId) {
+      return isOwner(userId)
+        && sameSystemFields(userId)
+        && request.resource.data.uid == resource.data.uid;
+    }
+
+    function validStaffProfileUpdate(userId) {
+      return isAuthenticated()
+        && (
+          isMasterAdmin()
+          || (isAdminOrAbove() && !isTargetSuperAdmin(userId))
+          || (isEditorOrAbove() && !isTargetStaff(userId) && sameSystemFields(userId))
+        );
+    }
+
+    function canBroadcast() {
+      return isModeratorOrAbove();
+    }
+
+    function canModerateTarget(userId) {
+      return isModeratorOrAbove() && !isTargetStaff(userId);
     }
 
     // USERS COLLECTION
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isAuthenticated();
-      
-      // Allow owner to update their own profile fully
-      // For referral and follow systems, we allow non-owners to update ONLY stats and referredBy
-      allow update: if isOwner(userId) || (
-        isAuthenticated() && 
-        request.resource.data.username == resource.data.username &&
-        request.resource.data.avatarURL == resource.data.avatarURL &&
-        request.resource.data.bannerURL == resource.data.bannerURL &&
-        request.resource.data.joinedAt == resource.data.joinedAt
-      );
+      allow read: if isOwner(userId)
+        || canViewHiddenUsers()
+        || (
+          !resource.data.isBanned
+          && !resource.data.isSuspended
+        );
 
-      // User subcollections
-      match /watchlist/{id} { allow read: if true; allow write: if isOwner(userId); }
-      match /favorites/{id} { allow read: if true; allow write: if isOwner(userId); }
-      match /watchHistory/{id} { allow read: if true; allow write: if isOwner(userId); }
-      match /animeStatus/{id} { allow read: if true; allow write: if isOwner(userId); }
-      match /activities/{id} { allow read, write: if isOwner(userId); }
-      
-      // NOTIFICATIONS
-      match /notifications/{id} {
-        allow read: if isOwner(userId) || (isAuthenticated() && resource.data.fromUid == request.auth.uid);
-        allow create: if isAuthenticated() && request.resource.data.fromUid == request.auth.uid;
-        allow update, delete: if isOwner(userId);
+      allow create: if isAuthenticated()
+        && isOwner(userId)
+        && request.resource.data.role == 'user';
+
+      allow update: if validSelfProfileUpdate(userId)
+        || validStaffProfileUpdate(userId)
+        || (canModerateTarget(userId) && sameSystemFields(userId));
+
+      match /watchlist/{id} {
+        allow read, write: if isOwner(userId) || isEditorOrAbove();
       }
 
-      // FOLLOW SYSTEM
+      match /favorites/{id} {
+        allow read, write: if isOwner(userId) || isEditorOrAbove();
+      }
+
+      match /watchHistory/{id} {
+        allow read, write: if isOwner(userId) || isEditorOrAbove();
+      }
+
+      match /animeStatus/{id} {
+        allow read, write: if isOwner(userId) || isEditorOrAbove();
+      }
+
+      match /activities/{id} {
+        allow read, write: if isOwner(userId) || isAdminOrAbove();
+      }
+
+      match /notifications/{id} {
+        allow read: if isOwner(userId)
+          || canViewHiddenUsers()
+          || (isAuthenticated() && resource.data.fromUid == request.auth.uid);
+
+        allow create: if isAuthenticated()
+          && request.resource.data.fromUid == request.auth.uid;
+
+        allow update, delete: if isOwner(userId)
+          || canViewHiddenUsers()
+          || (isAuthenticated() && resource.data.fromUid == request.auth.uid);
+      }
+
       match /followers/{followerId} {
         allow read: if true;
-        allow write: if request.auth.uid == followerId;
+        allow write: if isOwner(userId) || isAdminOrAbove();
       }
+
       match /following/{followingId} {
         allow read: if true;
-        allow write: if isOwner(userId);
+        allow write: if isOwner(userId) || isAdminOrAbove();
       }
-      
-      // REFERRALS SUBCOLLECTION
+
       match /referrals/{referralId} {
-        allow read: if isOwner(userId);
-        allow create: if isAuthenticated();
+        allow read: if isOwner(userId) || isAdminOrAbove();
+        allow create: if isAuthenticated() && (isOwner(userId) || isAdminOrAbove());
       }
+    }
+
+    // STAFF / MANAGEMENT COLLECTIONS
+    match /roles/{roleId} {
+      allow read: if isAuthenticated();
+      allow write: if isMasterAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (canViewHiddenUsers() || resource.data.senderUid == request.auth.uid);
+      allow create: if isAuthenticated() && canBroadcast();
+      allow update, delete: if isAuthenticated() && (canViewHiddenUsers() || resource.data.senderUid == request.auth.uid);
+    }
+
+    match /bannedUsers/{userId} {
+      allow read: if canViewHiddenUsers();
+      allow write: if isModeratorOrAbove();
     }
 
     // ANIME & COMMENTS
     match /anime/{animeId} {
       allow read: if true;
-      
+
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if isAuthenticated();
-        allow update, delete: if isOwner(resource.data.uid);
+        allow create: if isAuthenticated()
+          && userExists(request.auth.uid)
+          && !userData(request.auth.uid).isBanned
+          && !userData(request.auth.uid).isSuspended;
+        allow update, delete: if isOwner(resource.data.uid) || isEditorOrAbove();
       }
     }
 
-    // COLLECTION GROUP: Required for "Latest Comments"
     match /{path=**}/comments/{commentId} {
       allow read: if true;
     }
-    
+
     // REPORTS
     match /reports/{reportId} {
       allow create: if isAuthenticated();
-      allow read: if false;
+      allow read: if canViewHiddenUsers();
     }
   }
 }

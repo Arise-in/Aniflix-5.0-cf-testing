@@ -20,6 +20,7 @@ import {
 import { onValue, ref as rtdbRef, runTransaction } from 'firebase/database';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, rtdb, storage } from './firebase';
+import { normalizeRole, normalizeUserProfile, hasAtLeastRole, canManageRole, getRolePermissions } from './rbac';
 
 const ANIME_VIEW_DEDUPE_MS = 6 * 60 * 60 * 1000;
 const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
@@ -27,6 +28,21 @@ const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
 const animeStatsFeeds = new Map();
 const animeViewBootstrapCache = new Map();
 const animeViewSubmissionPromises = new Map();
+
+function isHiddenProfile(profile) {
+  return Boolean(profile?.isBanned || profile?.isSuspended);
+}
+
+function shouldExposeProfile(profile, options = {}) {
+  if (!profile) return false;
+  if (options.includeHidden) return true;
+  if (!isHiddenProfile(profile)) return true;
+
+  const viewerRole = normalizeRole(options.viewerRole);
+  if (hasAtLeastRole(viewerRole, 'admin')) return true;
+  if (options.viewerUid && profile.uid && options.viewerUid === profile.uid) return true;
+  return false;
+}
 
 function getAnonymousViewerId() {
   if (typeof window === 'undefined') return 'server';
@@ -158,7 +174,7 @@ function createAnimeStatsFeed(animeId) {
 }
 
 export const firestoreService = {
-  async getUserProfile(id) {
+  async getUserProfile(id, options = {}) {
     if (!id) return null;
     
     // Primary: Get by username (neat and clean identification)
@@ -166,14 +182,16 @@ export const firestoreService = {
     const qUser = query(usersRef, where('username', '==', id.toLowerCase()), limit(1));
     const userQuerySnap = await getDocs(qUser);
     if (!userQuerySnap.empty) {
-      return { ...userQuerySnap.docs[0].data(), uid: userQuerySnap.docs[0].id };
+      const profile = normalizeUserProfile(userQuerySnap.docs[0].data(), userQuerySnap.docs[0].id);
+      return shouldExposeProfile(profile, options) ? profile : null;
     }
 
     // Fallback: Get by UID (internal use only)
     const userRef = doc(db, 'users', id);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
-      return { ...userSnap.data(), uid: id };
+      const profile = normalizeUserProfile(userSnap.data(), id);
+      return shouldExposeProfile(profile, options) ? profile : null;
     }
     
     return null;
@@ -202,7 +220,7 @@ export const firestoreService = {
     return false;
   },
 
-  async searchUsers(queryText, limitCount = 10) {
+  async searchUsers(queryText, limitCount = 10, options = {}) {
     if (!queryText) return [];
     const usersRef = collection(db, 'users');
     
@@ -216,7 +234,20 @@ export const firestoreService = {
     );
     
     const snap = await getDocs(q);
-    return snap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+    return snap.docs
+      .map(doc => normalizeUserProfile({ ...doc.data(), uid: doc.id }, doc.id))
+      .filter((profile) => shouldExposeProfile(profile, options));
+  },
+
+  async listUsers(options = {}) {
+    const { includeHidden = false, limitCount = 250 } = options;
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, limit(limitCount));
+    const snap = await getDocs(q);
+
+    return snap.docs
+      .map((docSnap) => normalizeUserProfile({ ...docSnap.data(), uid: docSnap.id }, docSnap.id))
+      .filter((profile) => includeHidden || shouldExposeProfile(profile, options));
   },
 
 
@@ -231,6 +262,145 @@ export const firestoreService = {
     await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(storageRef);
     return downloadURL;
+  },
+
+  async updateManagedUser(actorProfile, targetUid, updates = {}) {
+    if (!actorProfile?.uid || !targetUid) {
+      throw new Error('Missing actor or target');
+    }
+
+    const actorRole = normalizeRole(actorProfile.role);
+    const targetRef = doc(db, 'users', targetUid);
+    const targetSnap = await getDoc(targetRef);
+    if (!targetSnap.exists()) {
+      throw new Error('Target user not found');
+    }
+
+    const targetProfile = normalizeUserProfile(targetSnap.data(), targetUid);
+    const roleChangeRequested = updates.role !== undefined && normalizeRole(updates.role) !== normalizeRole(targetProfile.role);
+    const nextRole = normalizeRole(updates.role ?? targetProfile.role);
+
+    if (roleChangeRequested && !canManageRole(actorRole, targetProfile.role, nextRole)) {
+      throw new Error('You are not allowed to manage this role');
+    }
+
+    if (!hasAtLeastRole(actorRole, 'editor') && actorProfile.uid !== targetUid) {
+      throw new Error('You are not allowed to update other users');
+    }
+
+    const restrictedKeys = ['role', 'permissions', 'createdAt', 'uid'];
+    if (!hasAtLeastRole(actorRole, 'admin')) {
+      restrictedKeys.push('isVerified', 'isBanned', 'isSuspended', 'crewId');
+    } else if (actorRole === 'admin' && targetProfile.role === 'super_admin') {
+      throw new Error('Super Admin accounts can only be managed by Master Admins');
+    }
+
+    const sanitized = Object.entries(updates).reduce((acc, [key, value]) => {
+      if (!restrictedKeys.includes(key)) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {});
+
+    const mergeUpdate = {
+      ...sanitized,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (updates.role !== undefined) {
+      mergeUpdate.role = nextRole;
+      mergeUpdate.permissions = getRolePermissions(nextRole);
+    }
+
+    if (updates.isVerified !== undefined && hasAtLeastRole(actorRole, 'admin')) {
+      mergeUpdate.isVerified = Boolean(updates.isVerified);
+    }
+
+    if (updates.isBanned !== undefined && hasAtLeastRole(actorRole, 'moderator')) {
+      if (targetProfile.role === 'admin' || targetProfile.role === 'super_admin') {
+        throw new Error('Staff accounts cannot be banned by moderators');
+      }
+      mergeUpdate.isBanned = Boolean(updates.isBanned);
+    }
+
+    if (updates.isSuspended !== undefined && hasAtLeastRole(actorRole, 'moderator')) {
+      if (targetProfile.role === 'admin' || targetProfile.role === 'super_admin') {
+        throw new Error('Staff accounts cannot be suspended by moderators');
+      }
+      mergeUpdate.isSuspended = Boolean(updates.isSuspended);
+    }
+
+    if (updates.tokens !== undefined && hasAtLeastRole(actorRole, 'editor')) {
+      mergeUpdate.tokens = Number(updates.tokens || 0);
+    }
+
+    if (updates.crewId !== undefined && hasAtLeastRole(actorRole, 'creator')) {
+      mergeUpdate.crewId = updates.crewId || null;
+    }
+
+    await setDoc(targetRef, mergeUpdate, { merge: true });
+    return this.getUserProfile(targetUid, { includeHidden: true });
+  },
+
+  async broadcastNotification(actorProfile, payload = {}) {
+    if (!actorProfile?.uid) throw new Error('Missing actor');
+    const actorRole = normalizeRole(actorProfile.role);
+    if (!(hasAtLeastRole(actorRole, 'moderator'))) {
+      throw new Error('You are not allowed to broadcast notifications');
+    }
+
+    const title = String(payload.title || '').trim();
+    const message = String(payload.message || '').trim();
+    if (!title || !message) {
+      throw new Error('Title and message are required');
+    }
+
+    const delivery = Array.isArray(payload.delivery) && payload.delivery.length > 0
+      ? payload.delivery
+      : ['inApp'];
+
+    const audience = payload.audience || 'subscribers';
+    const users = await this.listUsers({ includeHidden: false, limitCount: 1000 });
+    const recipients = users.filter((profile) => {
+      const pref = profile.notificationPreferences || {};
+      return pref.inApp !== false || pref.push === true;
+    });
+
+    const campaignRef = await addDoc(collection(db, 'notifications'), {
+      title,
+      message,
+      audience,
+      delivery,
+      senderUid: actorProfile.uid,
+      senderRole: actorRole,
+      recipientCount: recipients.length,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      status: 'sent',
+    });
+
+    const targetCollection = recipients.map(async (recipient) => {
+      const userNotificationRef = collection(db, 'users', recipient.uid, 'notifications');
+      await addDoc(userNotificationRef, {
+        type: 'broadcast',
+        title,
+        message,
+        delivery,
+        broadcastId: campaignRef.id,
+        fromUid: actorProfile.uid,
+        fromUsername: actorProfile.username || actorProfile.displayName || 'Staff',
+        read: false,
+        createdAt: serverTimestamp(),
+        data: {
+          title,
+          message,
+          audience,
+        },
+      });
+    });
+
+    await Promise.all(targetCollection);
+    return { id: campaignRef.id, recipientCount: recipients.length };
   },
 
   async updateWatchStats(uid, watchTimeSeconds, episodeCompleted = false, animeId = null, animeData = null) {

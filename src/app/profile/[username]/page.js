@@ -1,7 +1,5 @@
 "use client";
 
-export const runtime = 'edge';
-
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { db } from '@/lib/firebase';
@@ -14,6 +12,9 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
+import { RoleBadge } from '@/components/admin/RoleBadge';
+import { getAssignableRoles, getRolePermissions, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
+import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
 
 const AVATAR_CATEGORIES = {
   default: [], // Handled dynamically in component
@@ -32,6 +33,7 @@ export default function UserProfilePage() {
   const searchParams = useSearchParams();
   const { user: authUser, userProfile: currentUser, updateUserProfile } = useAuth();
   const fileInputRef = useRef(null);
+  const viewerPermissions = getRolePermissions(currentUser?.role);
   
   const [targetProfile, setTargetProfile] = useState(null);
   const [animeAvatars, setAnimeAvatars] = useState([]);
@@ -81,6 +83,17 @@ export default function UserProfilePage() {
   const [showFollowersModal, setShowFollowersModal] = useState(false);
   const [showFollowingModal, setShowFollowingModal] = useState(false);
   const [showFriendRequests, setShowFriendRequests] = useState(true);
+  const [managementRole, setManagementRole] = useState('user');
+  const [managementTokens, setManagementTokens] = useState('0');
+  const [managementCrewId, setManagementCrewId] = useState('');
+  const [managementVerified, setManagementVerified] = useState(false);
+  const [managementBanned, setManagementBanned] = useState(false);
+  const [managementSuspended, setManagementSuspended] = useState(false);
+  const [adminBroadcastTitle, setAdminBroadcastTitle] = useState('');
+  const [adminBroadcastMessage, setAdminBroadcastMessage] = useState('');
+  const [adminBroadcastInApp, setAdminBroadcastInApp] = useState(true);
+  const [adminBroadcastPush, setAdminBroadcastPush] = useState(false);
+  const [sendingAdminBroadcast, setSendingAdminBroadcast] = useState(false);
 
   const [friendSearchQuery, setFriendSearchQuery] = useState('');
   const [friendSearchResults, setFriendSearchResults] = useState([]);
@@ -90,6 +103,23 @@ export default function UserProfilePage() {
     (currentUser.uid === targetProfile.uid) || 
     (currentUser.username?.toLowerCase() === targetProfile.username?.toLowerCase())
   );
+  const canManageTargetProfile = Boolean(
+    targetProfile &&
+    currentUser &&
+    !isOwner &&
+    (viewerPermissions.canEditUserContent || viewerPermissions.canEditAnyUser || viewerPermissions.canModerateContent)
+  );
+  const canUseAdminTools = Boolean(
+    targetProfile &&
+    currentUser &&
+    (viewerPermissions.canEditUserContent ||
+      viewerPermissions.canEditAnyUser ||
+      viewerPermissions.canBanUsers ||
+      viewerPermissions.canSuspendUsers ||
+      viewerPermissions.canAssignRoles ||
+      viewerPermissions.canBroadcast)
+  );
+  const activeProfileUid = isOwner ? currentUser?.uid : targetProfile?.uid;
   
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -118,6 +148,16 @@ export default function UserProfilePage() {
     }, 500);
     return () => clearTimeout(timer);
   }, [friendSearchQuery]);
+
+  useEffect(() => {
+    if (!targetProfile) return;
+    setManagementRole(normalizeRole(targetProfile.role));
+    setManagementTokens(String(targetProfile.tokens || 0));
+    setManagementCrewId(targetProfile.crewId || '');
+    setManagementVerified(Boolean(targetProfile.isVerified));
+    setManagementBanned(Boolean(targetProfile.isBanned));
+    setManagementSuspended(Boolean(targetProfile.isSuspended));
+  }, [targetProfile, targetProfile?.uid, targetProfile?.role, targetProfile?.tokens, targetProfile?.crewId, targetProfile?.isVerified, targetProfile?.isBanned, targetProfile?.isSuspended]);
 
 
   useEffect(() => {
@@ -411,7 +451,8 @@ export default function UserProfilePage() {
 
     setUploadingAvatar(true);
     try {
-      const downloadURL = await firestoreService.uploadAvatar(currentUser.uid, file);
+      const uploadUid = activeProfileUid || currentUser?.uid;
+      const downloadURL = await firestoreService.uploadAvatar(uploadUid, file);
       setEditAvatarURL(downloadURL);
       setCustomAvatarURL('');
       toast.success('Avatar uploaded!');
@@ -436,24 +477,40 @@ export default function UserProfilePage() {
     
     try {
       const finalAvatarURL = customAvatarURL.trim() || editAvatarURL;
-      
-      const result = await updateUserProfile({
+      const payload = {
         username: editUsername.trim().toLowerCase().replace(/\s+/g, '_'),
         name: editName.trim() || editUsername.trim(),
         avatarURL: finalAvatarURL || null,
         bannerURL: editBannerURL || null,
         bio: editBio.trim() || null
-      });
+      };
+
+      let result;
+      if (canManageTargetProfile && targetProfile?.uid) {
+        result = await firestoreService.updateManagedUser(currentUser, targetProfile.uid, {
+          ...payload,
+          role: managementRole,
+          tokens: Number(managementTokens || 0),
+          crewId: managementCrewId.trim() || null,
+          isVerified: managementVerified,
+          isBanned: managementBanned,
+          isSuspended: managementSuspended,
+        });
+      } else {
+        result = await updateUserProfile(payload);
+      }
       
-      if (result.success) {
+      if (result?.success !== false) {
         toast.success('Profile updated successfully!');
         setTargetProfile(prev => ({
           ...prev,
-          username: editUsername.trim().toLowerCase().replace(/\s+/g, '_'),
-          name: editName.trim() || editUsername.trim(),
-          avatarURL: finalAvatarURL || null,
-          bannerURL: editBannerURL || null,
-          bio: editBio.trim() || null
+          ...payload,
+          role: canManageTargetProfile ? managementRole : prev?.role,
+          tokens: canManageTargetProfile ? Number(managementTokens || 0) : prev?.tokens,
+          crewId: canManageTargetProfile ? (managementCrewId.trim() || null) : prev?.crewId,
+          isVerified: canManageTargetProfile ? managementVerified : prev?.isVerified,
+          isBanned: canManageTargetProfile ? managementBanned : prev?.isBanned,
+          isSuspended: canManageTargetProfile ? managementSuspended : prev?.isSuspended,
         }));
         setIsEditing(false);
         setShowBannerSearch(false);
@@ -463,11 +520,69 @@ export default function UserProfilePage() {
         if (editUsername.trim().toLowerCase() !== username?.toLowerCase()) {
           router.push(`/profile/${editUsername.trim().toLowerCase()}`);
         }
-      } else {
-        toast.error(result.error);
+        } else {
+        toast.error(result?.error || 'Unable to update profile');
       }
     } catch (error) {
       toast.error('Failed to update profile');
+    }
+  };
+
+  const handleAdminBroadcast = async (e) => {
+    e.preventDefault();
+    if (!viewerPermissions.canBroadcast) {
+      toast.error('Broadcast permission required');
+      return;
+    }
+    if (!adminBroadcastTitle.trim() || !adminBroadcastMessage.trim()) {
+      toast.error('Add a title and message');
+      return;
+    }
+
+    setSendingAdminBroadcast(true);
+    try {
+      await firestoreService.broadcastNotification(currentUser, {
+        title: adminBroadcastTitle.trim(),
+        message: adminBroadcastMessage.trim(),
+        delivery: [
+          adminBroadcastInApp ? 'inApp' : null,
+          adminBroadcastPush ? 'push' : null,
+        ].filter(Boolean),
+        audience: 'subscribers',
+      });
+      toast.success('Broadcast sent');
+      setAdminBroadcastTitle('');
+      setAdminBroadcastMessage('');
+      setAdminBroadcastInApp(true);
+      setAdminBroadcastPush(false);
+    } catch (error) {
+      toast.error(error.message || 'Failed to send broadcast');
+    } finally {
+      setSendingAdminBroadcast(false);
+    }
+  };
+
+  const handleQuickManage = async (updates, successMessage) => {
+    if (!canManageTargetProfile || !targetProfile?.uid) {
+      toast.error('Admin access required');
+      return;
+    }
+
+    try {
+      await firestoreService.updateManagedUser(currentUser, targetProfile.uid, updates);
+      setTargetProfile((prev) => ({
+        ...prev,
+        ...updates,
+      }));
+      if (Object.prototype.hasOwnProperty.call(updates, 'role')) setManagementRole(normalizeRole(updates.role));
+      if (Object.prototype.hasOwnProperty.call(updates, 'tokens')) setManagementTokens(String(updates.tokens || 0));
+      if (Object.prototype.hasOwnProperty.call(updates, 'crewId')) setManagementCrewId(updates.crewId || '');
+      if (Object.prototype.hasOwnProperty.call(updates, 'isVerified')) setManagementVerified(Boolean(updates.isVerified));
+      if (Object.prototype.hasOwnProperty.call(updates, 'isBanned')) setManagementBanned(Boolean(updates.isBanned));
+      if (Object.prototype.hasOwnProperty.call(updates, 'isSuspended')) setManagementSuspended(Boolean(updates.isSuspended));
+      toast.success(successMessage);
+    } catch (error) {
+      toast.error(error.message || 'Unable to update profile');
     }
   };
 
@@ -727,9 +842,17 @@ export default function UserProfilePage() {
 
               <div className="flex-1 min-w-0 pb-0.5">
                 <div className="flex flex-col">
-                  <p className="text-xs sm:text-sm text-purple-400 font-medium mb-0.5">
-                    @{targetProfile?.username || 'user'}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <p className="text-xs sm:text-sm text-purple-400 font-medium">
+                      @{targetProfile?.username || 'user'}
+                    </p>
+                    <RoleBadge
+                      role={targetProfile?.role}
+                      verified={targetProfile?.isVerified}
+                      banned={targetProfile?.isBanned}
+                      suspended={targetProfile?.isSuspended}
+                    />
+                  </div>
                   <h1 className="text-xl sm:text-2xl font-bold text-white truncate leading-tight">
                     {targetProfile?.name || targetProfile?.displayName || 'User'}
                   </h1>
@@ -808,7 +931,7 @@ export default function UserProfilePage() {
     </div>
 
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 mt-16">
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
           <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
             <p className="text-lg sm:text-xl font-bold text-white">
               {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
@@ -846,6 +969,37 @@ export default function UserProfilePage() {
             <p className="text-[10px] text-gray-400">Points</p>
           </div>
         </div>
+
+        {canUseAdminTools && (
+          <ProfileAdminSurface
+            adminBroadcastInApp={adminBroadcastInApp}
+            adminBroadcastMessage={adminBroadcastMessage}
+            adminBroadcastPush={adminBroadcastPush}
+            adminBroadcastTitle={adminBroadcastTitle}
+            canManageTargetProfile={canManageTargetProfile}
+            currentUser={currentUser}
+            handleAdminBroadcast={handleAdminBroadcast}
+            handleQuickManage={handleQuickManage}
+            isOwner={isOwner}
+            managementBanned={managementBanned}
+            managementCrewId={managementCrewId}
+            managementRole={managementRole}
+            managementSuspended={managementSuspended}
+            managementTokens={managementTokens}
+            managementVerified={managementVerified}
+            sendingAdminBroadcast={sendingAdminBroadcast}
+            setIsEditing={setIsEditing}
+            setAdminBroadcastInApp={setAdminBroadcastInApp}
+            setAdminBroadcastMessage={setAdminBroadcastMessage}
+            setAdminBroadcastPush={setAdminBroadcastPush}
+            setAdminBroadcastTitle={setAdminBroadcastTitle}
+            setManagementCrewId={setManagementCrewId}
+            setManagementRole={setManagementRole}
+            setManagementTokens={setManagementTokens}
+            targetProfile={targetProfile}
+            viewerPermissions={viewerPermissions}
+          />
+        )}
 
         {isOwner && (
           <div className="bg-[#141414] border border-[#2a2a2a] rounded-lg p-3 mb-4 flex items-center justify-between gap-4">
@@ -1144,11 +1298,18 @@ export default function UserProfilePage() {
             </div>
           )}
 
-        {isEditing && isOwner && (
+        {isEditing && (isOwner || canManageTargetProfile) && (
           <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 overflow-y-auto">
             <div className="bg-[#141414] rounded-2xl p-6 w-full max-w-lg my-8 max-h-[90vh] overflow-y-auto border border-[#2a2a2a]">
               <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-white">Edit Profile</h2>
+                <div>
+                  <p className="text-[11px] uppercase tracking-[0.25em] text-sky-300/70">
+                    {isOwner ? 'Profile editor' : 'Admin editor'}
+                  </p>
+                  <h2 className="text-xl font-bold text-white">
+                    {isOwner ? 'Edit Profile' : `Manage ${targetProfile?.username || 'Profile'}`}
+                  </h2>
+                </div>
                 <button 
                   onClick={() => setIsEditing(false)}
                   className="p-2 hover:bg-[#2a2a2a] rounded-full transition-colors"
@@ -1160,6 +1321,94 @@ export default function UserProfilePage() {
               </div>
               
                 <div className="space-y-6">
+                  {canManageTargetProfile && !isOwner && (
+                    <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-300/70">Staff controls</p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        {viewerPermissions.canAssignRoles && (
+                          <label className="block space-y-2">
+                            <span className="text-xs text-white/45">Role</span>
+                            <select
+                              value={managementRole}
+                              onChange={(e) => setManagementRole(e.target.value)}
+                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                            >
+                              {getAssignableRoles(currentUser?.role).map((role) => (
+                                <option key={role} value={role}>
+                                  {ROLE_LABELS[role] || role}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {viewerPermissions.canEditAnyUser && (
+                          <label className="block space-y-2">
+                            <span className="text-xs text-white/45">Tokens</span>
+                            <input
+                              type="number"
+                              value={managementTokens}
+                              onChange={(e) => setManagementTokens(e.target.value)}
+                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                            />
+                          </label>
+                        )}
+                        {viewerPermissions.canEditAnyUser && (
+                          <label className="block space-y-2 sm:col-span-2">
+                            <span className="text-xs text-white/45">Crew ID</span>
+                            <input
+                              type="text"
+                              value={managementCrewId}
+                              onChange={(e) => setManagementCrewId(e.target.value)}
+                              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none"
+                              placeholder="crew_12345"
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {viewerPermissions.canEditAnyUser && (
+                          <button
+                            type="button"
+                            onClick={() => setManagementVerified((value) => !value)}
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                              managementVerified
+                                ? 'border-yellow-500/20 bg-yellow-500/10 text-yellow-200'
+                                : 'border-white/10 bg-white/5 text-white/70'
+                            }`}
+                          >
+                            {managementVerified ? 'Verified' : 'Mark verified'}
+                          </button>
+                        )}
+                        {viewerPermissions.canBanUsers && (
+                          <button
+                            type="button"
+                            onClick={() => setManagementBanned((value) => !value)}
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                              managementBanned
+                                ? 'border-red-500/20 bg-red-500/10 text-red-200'
+                                : 'border-white/10 bg-white/5 text-white/70'
+                            }`}
+                          >
+                            {managementBanned ? 'Banned' : 'Mark banned'}
+                          </button>
+                        )}
+                        {viewerPermissions.canSuspendUsers && (
+                          <button
+                            type="button"
+                            onClick={() => setManagementSuspended((value) => !value)}
+                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                              managementSuspended
+                                ? 'border-orange-500/20 bg-orange-500/10 text-orange-200'
+                                : 'border-white/10 bg-white/5 text-white/70'
+                            }`}
+                          >
+                            {managementSuspended ? 'Suspended' : 'Mark suspended'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-sm text-gray-400 mb-2">Display Name</label>
                     <input

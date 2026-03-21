@@ -15,6 +15,7 @@ import { useAuthModal } from '@/components/AuthModal';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { usePathname } from 'next/navigation';
+import { getRolePermissions } from '@/lib/rbac';
 
 function Navbarcomponent() {
     const pathname = usePathname();
@@ -26,6 +27,7 @@ function Navbarcomponent() {
     const iconClasses = "w-5 h-5 text-xl text-default-500 pointer-events-none flex-shrink-0";
     const [isScrolled, setIsScrolled] = useState(false);
     const { user, userProfile, loading, signOut } = useAuth();
+    const rolePermissions = getRolePermissions(userProfile?.role);
     const [hidden, setHidden] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
     const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
@@ -278,10 +280,29 @@ function Navbarcomponent() {
                         </DropdownTrigger>
                         {user ? (
                             <DropdownMenu aria-label="Profile Actions" variant="flat">
-                                <DropdownItem key="info" className="h-14 gap-2">
+                                <DropdownItem key="info" className="h-auto gap-2 py-3 items-start">
                                     <p className="font-semibold">Signed in as</p>
                                     <p className="font-semibold">{userProfile?.username || user?.displayName || user?.email}</p>
+                                    <div className="mt-2">
+                                      <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px] font-semibold text-white/75">
+                                        <span className={`h-1.5 w-1.5 rounded-full ${
+                                          userProfile?.isBanned
+                                            ? 'bg-red-400'
+                                            : userProfile?.isSuspended
+                                              ? 'bg-orange-400'
+                                              : userProfile?.isVerified
+                                                ? 'bg-yellow-400'
+                                                : 'bg-white/40'
+                                        }`} />
+                                        <span>{String(userProfile?.role || 'user').replace('_', ' ')}</span>
+                                      </div>
+                                    </div>
                                 </DropdownItem>
+                                {rolePermissions.canBroadcast && (
+                                  <DropdownItem key="admin" startContent={<svg xmlns="http://www.w3.org/2000/svg" className={iconClasses} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 12h18" /><path d="M12 3v18" /></svg>}>
+                                    <Link href="/admin" className='w-full h-full block'>Admin Console</Link>
+                                  </DropdownItem>
+                                )}
                                 <DropdownItem key="profile" startContent={<ProfileIcon className={iconClasses} />}>
                                     <Link href={`/profile`} className='w-full h-full block'>My Profile</Link>
                                 </DropdownItem>

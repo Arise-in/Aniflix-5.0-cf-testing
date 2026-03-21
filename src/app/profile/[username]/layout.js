@@ -1,5 +1,3 @@
-export const runtime = 'edge';
-
 // We fetch user profile via Firestore REST API to avoid Firebase Client SDK on Edge/Server
 async function getUserProfileServer(id) {
   if (!id) return null;

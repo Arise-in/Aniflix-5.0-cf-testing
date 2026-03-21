@@ -6,6 +6,7 @@ import styles from '../../styles/video-layout.module.css';
 
 import { Captions, ChapterTitle, Controls, Gesture, Spinner } from '@vidstack/react';
 import * as Buttons from '../buttons';
+import { Settings } from '../menus';
 import * as Sliders from '../sliders';
 import { TimeGroup } from '../time-group';
 
@@ -66,6 +67,7 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
           <Sliders.Volume />
           <TimeGroup />
           <div className={styles.spacer} />
+          <Settings placement="top end" tooltipPlacement="top" subtitles={subtitles} />
           <Buttons.Fullscreen tooltipPlacement="top end" />
         </Controls.Group>
 
@@ -73,7 +75,8 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
         <Controls.Group className="flex sm:hidden w-full items-center px-1 z-20 mb-[-5px]">
           <div className="w-full flex items-center justify-between z-20">
             <TimeGroup />
-            <div className="flex">
+            <div className="flex items-center gap-1">
+              <Settings placement="top end" tooltipPlacement="top" subtitles={subtitles} />
               <Buttons.Fullscreen offset={10} tooltipPlacement="top end" />
             </div>
           </div>

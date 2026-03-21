@@ -14,17 +14,21 @@ import { doc, getDoc, setDoc, serverTimestamp, updateDoc, increment } from 'fire
 import { auth, db, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
+import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
 
 const AuthContext = createContext({
   user: null,
   userProfile: null,
+  accountStatus: { blocked: false, reason: null },
+  permissions: {},
   loading: true,
   signInWithEmail: async () => ({ success: false, error: 'Not initialized' }),
   signUpWithEmail: async () => ({ success: false, error: 'Not initialized' }),
     signInWithGoogle: async () => ({ success: false, error: 'Not initialized' }),
     signOut: async () => ({ success: false, error: 'Not initialized' }),
     updateUserProfile: async () => ({ success: false, error: 'Not initialized' }),
-    fetchUserProfile: async () => null
+    fetchUserProfile: async () => null,
+    refreshUserProfile: async () => null,
   });
 
 
@@ -35,7 +39,27 @@ export function useAuth() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const [accountStatus, setAccountStatus] = useState({ blocked: false, reason: null });
   const [loading, setLoading] = useState(true);
+
+  const applyUserProfile = useCallback((profileData) => {
+    const normalized = normalizeUserProfile(profileData || {});
+    setUserProfile(normalized);
+    const role = normalizeRole(normalized.role);
+    const privileged = hasAtLeastRole(role, 'admin');
+    const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
+
+    setAccountStatus({
+      blocked,
+      reason: normalized.isBanned
+        ? 'This account is banned.'
+        : normalized.isSuspended
+          ? 'This account is suspended.'
+          : null,
+    });
+
+    return normalized;
+  }, []);
 
   const createUserProfile = useCallback(async (uid, data) => {
     const userRef = doc(db, 'users', uid);
@@ -56,7 +80,26 @@ export function AuthProvider({ children }) {
         avatarURL: data.photoURL || null,
         email: data.email || null,
         phone: data.phoneNumber || null,
+        role: data.role || 'user',
+        isVerified: data.isVerified || false,
+        isBanned: data.isBanned || false,
+        isSuspended: data.isSuspended || false,
+        tokens: data.tokens || 0,
+        crewId: data.crewId || null,
+        permissions: data.permissions || {},
+        notificationPreferences: data.notificationPreferences || {
+          inApp: true,
+          push: true,
+          email: false,
+        },
+        visibility: data.visibility || {
+          profile: 'public',
+          comments: 'public',
+          watchlist: 'private',
+        },
         joinedAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
         stats: {
           watchCount: 0,
           commentCount: 0,
@@ -84,19 +127,32 @@ export function AuthProvider({ children }) {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
-      const data = userSnap.data();
+      const data = normalizeUserProfile(userSnap.data(), uid);
+      if (!userSnap.data().role || userSnap.data().isVerified === undefined || userSnap.data().tokens === undefined) {
+        await setDoc(userRef, {
+          role: data.role,
+          isVerified: data.isVerified,
+          isBanned: data.isBanned,
+          isSuspended: data.isSuspended,
+          tokens: data.tokens,
+          permissions: data.permissions,
+          notificationPreferences: data.notificationPreferences,
+          crewId: data.crewId,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      }
       if (!data.joinedAt) {
         await setDoc(userRef, { joinedAt: serverTimestamp() }, { merge: true });
         const updatedSnap = await getDoc(userRef);
-        const updatedData = updatedSnap.data();
-        setUserProfile({ ...updatedData, uid });
+        const updatedData = normalizeUserProfile(updatedSnap.data(), uid);
+        applyUserProfile(updatedData);
         return updatedData;
       }
-      setUserProfile({ ...data, uid });
+      applyUserProfile(data);
       return data;
     }
     return null;
-  }, []);
+  }, [applyUserProfile]);
 
   const handleGooglePostSignIn = useCallback(async (firebaseUser, referralCode = null) => {
     try {
@@ -185,9 +241,13 @@ export function AuthProvider({ children }) {
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         try {
-          if (firebaseUser) {
-            setUser(firebaseUser);
-            await fetchUserProfile(firebaseUser.uid);
+      if (firebaseUser) {
+        setUser(firebaseUser);
+        const profile = await fetchUserProfile(firebaseUser.uid);
+        if (profile?.isBanned || profile?.isSuspended) {
+          // Keep the signed-in user available for admins, but block the app for normal users.
+          setAccountStatus((current) => current);
+        }
             
             // Auto-delete old notifications (15 days)
             try {
@@ -206,6 +266,7 @@ export function AuthProvider({ children }) {
           } else {
             setUser(null);
             setUserProfile(null);
+            setAccountStatus({ blocked: false, reason: null });
           }
         } catch (error) {
           console.error("Auth state change error:", error);
@@ -215,7 +276,7 @@ export function AuthProvider({ children }) {
       });
 
       return () => unsubscribe();
-    }, [fetchUserProfile, handleGooglePostSignIn]);
+  }, [fetchUserProfile, handleGooglePostSignIn]);
 
   const signInWithEmail = async (email, password) => {
     try {
@@ -317,12 +378,13 @@ export function AuthProvider({ children }) {
     }
   };
 
-const signOut = async () => {
+  const signOut = async () => {
     try {
       await firebaseSignOut(auth);
       sessionStorage.removeItem('toastShown');
       setUser(null);
       setUserProfile(null);
+      setAccountStatus({ blocked: false, reason: null });
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -333,8 +395,30 @@ const signOut = async () => {
     if (!user) return { success: false, error: 'Not authenticated' };
     
     try {
+      const currentRole = normalizeRole(userProfile?.role);
+      const canEditAllUserData = hasAtLeastRole(currentRole, 'editor');
+      const sanitized = { ...data };
+
+      delete sanitized.role;
+      delete sanitized.permissions;
+      delete sanitized.isVerified;
+      delete sanitized.isBanned;
+      delete sanitized.isSuspended;
+      delete sanitized.tokens;
+      delete sanitized.crewId;
+      delete sanitized.createdAt;
+      delete sanitized.updatedAt;
+
+      if (!canEditAllUserData) {
+        delete sanitized.visibility;
+        delete sanitized.notificationPreferences;
+      }
+
       const userRef = doc(db, 'users', user.uid);
-      await setDoc(userRef, data, { merge: true });
+      await setDoc(userRef, {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
       await fetchUserProfile(user.uid);
       return { success: true };
     } catch (error) {
@@ -342,17 +426,57 @@ const signOut = async () => {
     }
   };
 
+  const refreshUserProfile = async () => {
+    if (!user?.uid) return null;
+    return fetchUserProfile(user.uid);
+  };
+
   const value = {
     user,
     userProfile,
+    accountStatus,
+    permissions: userProfile?.permissions || {},
     loading,
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
     signOut,
     updateUserProfile,
-    fetchUserProfile
+    fetchUserProfile,
+    refreshUserProfile,
   };
+
+  if (accountStatus.blocked && !hasAtLeastRole(userProfile?.role, 'admin')) {
+    return (
+      <AuthContext.Provider value={value}>
+        <div className="min-h-screen flex items-center justify-center bg-[#050505] px-4">
+          <div className="w-full max-w-md rounded-[28px] border border-white/10 bg-white/5 p-6 text-center shadow-2xl backdrop-blur-2xl">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-200">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-8 w-8">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 17h.01" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+              </svg>
+            </div>
+            <h2 className="text-2xl font-bold text-white">Account restricted</h2>
+            <p className="mt-2 text-sm text-white/60">{accountStatus.reason || 'Your account cannot access the app right now.'}</p>
+            <div className="mt-4 flex justify-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/70">
+                <span className="h-2 w-2 rounded-full bg-red-400" />
+                {normalizeRole(userProfile?.role).replace('_', ' ')}
+              </div>
+            </div>
+            <button
+              onClick={signOut}
+              className="mt-6 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.01]"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </AuthContext.Provider>
+    );
+  }
 
   return (
     <AuthContext.Provider value={value}>

@@ -5,6 +5,7 @@ import { firestoreService } from '@/lib/firestoreService';
 import Image from 'next/image';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import { getRolePermissions, normalizeRole } from '@/lib/rbac';
 const GifPicker = lazy(() => import('./GifPicker'));
 
 /* ─── Icons ─── */
@@ -75,8 +76,8 @@ const CommentItem = ({
   handleReport, replyingTo, setReplyingTo, handleReply, expandedReplies, replies, loadReplies
 }) => {
   const profile = userProfiles[comment.uid] || {};
-  const isAdmin = userProfile?.role === 'admin';
-  const isOwner = user?.uid === comment.uid || isAdmin;
+  const rolePermissions = getRolePermissions(userProfile?.role);
+  const isOwner = user?.uid === comment.uid || rolePermissions.canModerateContent || rolePermissions.canEditUserContent || normalizeRole(userProfile?.role) === 'super_admin';
   const hasLiked = (comment.likes || []).includes(user?.uid);
   const hasDisliked = (comment.dislikes || []).includes(user?.uid);
   const replyCount = comment.replyCount || 0;
@@ -199,37 +200,39 @@ const CommentItem = ({
         )}
 
         {/* Action row */}
-        <div className="flex items-center gap-0.5 mt-2 flex-wrap">
-          {/* Like */}
-          <button
-            onClick={() => handleLike(comment.id)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
-          >
-            <ThumbUpIcon filled={hasLiked} />
-            {(comment.likes || []).length > 0 && <span>{(comment.likes || []).length}</span>}
-          </button>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto no-scrollbar pr-2">
+            {/* Like */}
+            <button
+              onClick={() => handleLike(comment.id)}
+              className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
+            >
+              <ThumbUpIcon filled={hasLiked} />
+              {(comment.likes || []).length > 0 && <span>{(comment.likes || []).length}</span>}
+            </button>
 
-          {/* Dislike */}
-          <button
-            onClick={() => handleDislike(comment.id)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasDisliked ? 'text-red-400 bg-red-500/10' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
-          >
-            <ThumbDownIcon filled={hasDisliked} />
-          </button>
+            {/* Dislike */}
+            <button
+              onClick={() => handleDislike(comment.id)}
+              className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasDisliked ? 'text-red-400 bg-red-500/10' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
+            >
+              <ThumbDownIcon filled={hasDisliked} />
+            </button>
 
-          <span className="text-white/12 mx-1 text-[10px]">|</span>
+            <span className="text-white/12 mx-1 text-[10px] flex-shrink-0">|</span>
 
-          {/* Reply */}
-          <button
-            onClick={() => { setReplyingTo(replyingTo === comment.id ? null : comment.id); setLocalReplyText(''); }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold text-white/38 hover:text-white hover:bg-white/6 transition-all"
-          >
-            <ReplyIcon />
-            Reply
-          </button>
+            {/* Reply */}
+            <button
+              onClick={() => { setReplyingTo(replyingTo === comment.id ? null : comment.id); setLocalReplyText(''); }}
+              className="flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold text-white/38 hover:text-white hover:bg-white/6 transition-all"
+            >
+              <ReplyIcon />
+              Reply
+            </button>
+          </div>
 
           {/* More */}
-          <div className="relative ml-auto" ref={menuRef}>
+          <div className="relative flex-shrink-0" ref={menuRef}>
             <button
               onClick={() => setOpenMenu(openMenu === comment.id ? null : comment.id)}
               className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white/28 hover:text-white hover:bg-white/6 transition-all"
