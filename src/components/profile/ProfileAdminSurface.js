@@ -34,17 +34,22 @@ export default function ProfileAdminSurface({
   viewerPermissions,
 }) {
   return (
-    <div className="mb-4 rounded-[22px] border border-red-500/20 bg-gradient-to-br from-red-500/10 via-white/[0.03] to-transparent p-4 sm:p-5 shadow-[0_20px_80px_rgba(239,68,68,0.08)]">
+    <div className="mb-4 rounded-[30px] bg-[#101010] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.32)] sm:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="max-w-2xl">
-          <p className="text-[11px] uppercase tracking-[0.3em] text-red-300/70">Admin surface</p>
-          <h2 className="mt-1 text-xl font-bold text-white">
-            {isOwner ? 'Your account is elevated' : `Manage ${targetProfile?.username || 'this profile'}`}
-          </h2>
-          <p className="mt-1 text-sm text-white/55">
-            Staff can change profile data, status flags, points, and role access directly from this page.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <div className="max-w-2xl space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#1a1a1a] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-red-200">
+            <ShieldAlert className="h-4 w-4" />
+            Admin surface
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-white">
+              {isOwner ? 'Your account is elevated' : `Manage ${targetProfile?.username || 'this profile'}`}
+            </h2>
+            <p className="mt-1 text-sm text-white/55">
+              Staff can change profile data, status flags, points, and role access directly from this page.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <RoleBadge
               role={targetProfile?.role}
               verified={targetProfile?.isVerified}
@@ -52,12 +57,12 @@ export default function ProfileAdminSurface({
               suspended={targetProfile?.isSuspended}
             />
             {viewerPermissions.canAssignRoles && (
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/70">
+              <span className="rounded-full bg-[#1b1b1b] px-3 py-1 text-[11px] font-semibold text-white/70">
                 {ROLE_LABELS[managementRole] || managementRole}
               </span>
             )}
             {targetProfile?.crewId && (
-              <span className="rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-semibold text-red-200">
+              <span className="rounded-full bg-red-500/10 px-3 py-1 text-[11px] font-semibold text-red-200">
                 Crew {targetProfile.crewId}
               </span>
             )}
@@ -68,7 +73,7 @@ export default function ProfileAdminSurface({
           <button
             type="button"
             onClick={() => setIsEditing(true)}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10"
+            className="inline-flex items-center gap-2 rounded-full bg-[#1f1f1f] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#242424]"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -77,7 +82,7 @@ export default function ProfileAdminSurface({
           </button>
           <Link
             href="/admin"
-            className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
+            className="inline-flex items-center gap-2 rounded-full bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/20"
           >
             Admin Console
           </Link>
@@ -85,15 +90,15 @@ export default function ProfileAdminSurface({
       </div>
 
       {!isOwner && canManageTargetProfile && (
-        <div className="mt-4 grid gap-3 lg:grid-cols-[1.3fr_1fr]">
-          <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
+          <div className="rounded-[26px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)] sm:p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/35">Quick actions</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {viewerPermissions.canAssignRoles && (
                 <select
                   value={managementRole}
                   onChange={(e) => setManagementRole(e.target.value)}
-                  className="min-w-[180px] rounded-full border border-white/10 bg-black/40 px-4 py-2 text-sm text-white outline-none"
+                  className="min-w-[180px] rounded-[18px] bg-[#1f1f1f] px-4 py-2.5 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                 >
                   {getAssignableRoles(currentUser?.role).map((role) => (
                     <option key={role} value={role}>
@@ -107,7 +112,7 @@ export default function ProfileAdminSurface({
                   type="number"
                   value={managementTokens}
                   onChange={(e) => setManagementTokens(e.target.value)}
-                  className="w-28 rounded-full border border-white/10 bg-black/40 px-4 py-2 text-sm text-white outline-none"
+                  className="w-28 rounded-[18px] bg-[#1f1f1f] px-4 py-2.5 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                   placeholder="Points"
                 />
               )}
@@ -116,7 +121,7 @@ export default function ProfileAdminSurface({
                   type="text"
                   value={managementCrewId}
                   onChange={(e) => setManagementCrewId(e.target.value)}
-                  className="min-w-[180px] rounded-full border border-white/10 bg-black/40 px-4 py-2 text-sm text-white outline-none"
+                  className="min-w-[180px] rounded-[18px] bg-[#1f1f1f] px-4 py-2.5 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                   placeholder="Crew ID"
                 />
               )}
@@ -127,7 +132,9 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ isVerified: !managementVerified }, managementVerified ? 'User unverified' : 'User verified')}
-                  className="rounded-full border border-yellow-500/20 bg-yellow-500/10 px-4 py-2 text-sm font-semibold text-yellow-200 hover:bg-yellow-500/20"
+                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    managementVerified ? 'bg-yellow-500/10 text-yellow-200' : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
+                  }`}
                 >
                   {managementVerified ? 'Unverify' : 'Verify'}
                 </button>
@@ -136,7 +143,9 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ isBanned: !managementBanned }, managementBanned ? 'User unbanned' : 'User banned')}
-                  className="rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
+                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    managementBanned ? 'bg-red-500/10 text-red-200' : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
+                  }`}
                 >
                   {managementBanned ? 'Unban' : 'Ban'}
                 </button>
@@ -145,7 +154,9 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ isSuspended: !managementSuspended }, managementSuspended ? 'User unsuspended' : 'User suspended')}
-                  className="rounded-full border border-orange-500/20 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-200 hover:bg-orange-500/20"
+                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                    managementSuspended ? 'bg-orange-500/10 text-orange-200' : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
+                  }`}
                 >
                   {managementSuspended ? 'Unsuspend' : 'Suspend'}
                 </button>
@@ -154,7 +165,7 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ role: managementRole }, 'Role saved')}
-                  className="rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
+                  className="rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                 >
                   Save role
                 </button>
@@ -163,7 +174,7 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ points: Number(managementTokens || 0) }, 'Points updated')}
-                  className="rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
+                  className="rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                 >
                   Save points
                 </button>
@@ -172,9 +183,9 @@ export default function ProfileAdminSurface({
           </div>
 
           {viewerPermissions.canBroadcast && (
-            <form onSubmit={handleAdminBroadcast} className="rounded-2xl border border-white/10 bg-black/20 p-4">
+            <form onSubmit={handleAdminBroadcast} className="rounded-[26px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)] sm:p-5">
               <div className="flex items-center gap-2">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-red-200">
+                <div className="rounded-2xl bg-red-500/10 p-2 text-red-100">
                   <ShieldAlert className="h-4 w-4" />
                 </div>
                 <div>
@@ -182,19 +193,20 @@ export default function ProfileAdminSurface({
                   <p className="text-sm text-white/60">Send a notification to subscribed users.</p>
                 </div>
               </div>
+
               <div className="mt-4 space-y-3">
                 <input
                   value={adminBroadcastTitle}
                   onChange={(e) => setAdminBroadcastTitle(e.target.value)}
                   placeholder="Broadcast title"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
+                  className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 placeholder:text-white/25 transition focus:ring-red-400/30"
                 />
                 <textarea
                   value={adminBroadcastMessage}
                   onChange={(e) => setAdminBroadcastMessage(e.target.value)}
                   rows={4}
                   placeholder="Broadcast message"
-                  className="w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-white outline-none placeholder:text-white/25"
+                  className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 placeholder:text-white/25 transition focus:ring-red-400/30"
                 />
                 <div className="flex flex-wrap items-center gap-3 text-sm text-white/70">
                   <label className="inline-flex items-center gap-2">
@@ -215,10 +227,11 @@ export default function ProfileAdminSurface({
                   </label>
                 </div>
               </div>
+
               <button
                 type="submit"
                 disabled={sendingAdminBroadcast}
-                className="mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sendingAdminBroadcast ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Send broadcast

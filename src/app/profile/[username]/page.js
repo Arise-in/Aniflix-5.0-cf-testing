@@ -1143,7 +1143,7 @@ export default function UserProfilePage() {
             ) : (
               <div className="w-full h-full bg-[#141414]" />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#0a0a0a]/20 to-transparent" />
+            <div className="absolute inset-0 bg-black/45" />
           </div>
         
         <div className="absolute -bottom-8 left-0 right-0">
@@ -1255,81 +1255,57 @@ export default function UserProfilePage() {
 
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 mt-16">
         {isCreatorProfile ? (
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-4">
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-red-500/20">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {creatorContent.length}
-              </p>
-              <p className="text-[10px] text-gray-400">Published</p>
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{creatorContent.length}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Published</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-white/10">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {crewMembers.length}
-              </p>
-              <p className="text-[10px] text-gray-400">Crew</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{crewMembers.length}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Crew</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {visibleFanCount}
-              </p>
-              <p className="text-[10px] text-gray-400">Fans</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{visibleFanCount}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Fans</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
-              </p>
-              <p className="text-[10px] text-gray-400">Watch Time</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{formatWatchTime(stats.totalWatchTimeSeconds || 0)}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watch Time</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {stats.commentCount || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Comments</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{stats.commentCount || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Comments</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-red-400">
-                {stats.points || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Points</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-red-200 sm:text-xl">{stats.points || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Points</p>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {formatWatchTime(stats.totalWatchTimeSeconds || 0)}
-              </p>
-              <p className="text-[10px] text-gray-400">Watch Time</p>
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{formatWatchTime(stats.totalWatchTimeSeconds || 0)}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watch Time</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {stats.episodesWatched || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Episodes</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{stats.episodesWatched || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Episodes</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {stats.completedCount || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Completed</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{stats.completedCount || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Completed</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {stats.watchingCount || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Watching</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{stats.watchingCount || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watching</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-white">
-                {stats.commentCount || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Comments</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-white sm:text-xl">{stats.commentCount || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Comments</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-red-400">
-                {stats.points || 0}
-              </p>
-              <p className="text-[10px] text-gray-400">Points</p>
+            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+              <p className="text-lg font-black text-red-200 sm:text-xl">{stats.points || 0}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Points</p>
             </div>
           </div>
         )}
@@ -1646,7 +1622,7 @@ export default function UserProfilePage() {
               <div className="space-y-3">
                 {referrals.length > 0 ? (
                   <>
-                    <div className="bg-gradient-to-r from-red-900/20 to-red-800/10 border border-red-800/30 rounded-xl p-4 mb-4">
+                    <div className="rounded-xl bg-[#171717] p-4 mb-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
                       <p className="text-red-300 text-sm">
                         You've successfully referred <span className="font-bold text-white">{referrals.length}</span> {referrals.length === 1 ? 'friend' : 'friends'}!
                       </p>
@@ -1745,9 +1721,9 @@ export default function UserProfilePage() {
           )}
 
         {isEditing && (isOwner || canManageTargetProfile) && (
-          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-4 py-6 backdrop-blur-xl sm:items-start sm:py-8">
-            <div className="my-auto flex w-full max-w-2xl max-h-[calc(100svh-4rem)] flex-col overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.06] shadow-[0_40px_140px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
-              <div className="shrink-0 border-b border-white/10 bg-white/[0.03] px-5 py-4 sm:px-6">
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 px-4 py-4 sm:px-6 sm:py-8">
+            <div className="mx-auto flex w-full max-w-2xl max-h-[calc(100svh-2rem)] flex-col overflow-hidden rounded-[34px] bg-[#101010] shadow-[0_40px_140px_rgba(0,0,0,0.65)] ring-2 ring-white/5">
+              <div className="shrink-0 bg-[#171717] px-5 py-4 sm:px-6">
                 <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.25em] text-red-300/70">
@@ -1760,7 +1736,7 @@ export default function UserProfilePage() {
                 <button 
                   type="button"
                   onClick={closeProfileEditor}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.12] hover:text-white"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-[#1f1f1f] text-white/70 transition-colors hover:bg-[#242424] hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1770,7 +1746,7 @@ export default function UserProfilePage() {
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
                   <div className="space-y-6">
                   {canManageTargetProfile && !isOwner && (
-                    <div className="rounded-[28px] border border-red-400/15 bg-red-400/[0.06] p-4 backdrop-blur-xl">
+                    <div className="rounded-[28px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-100/70">Staff controls</p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         {viewerPermissions.canAssignRoles && (
@@ -1779,7 +1755,7 @@ export default function UserProfilePage() {
                             <select
                               value={managementRole}
                               onChange={(e) => setManagementRole(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                             >
                               {getAssignableRoles(currentUser?.role).map((role) => (
                                 <option key={role} value={role}>
@@ -1796,7 +1772,7 @@ export default function UserProfilePage() {
                               type="number"
                               value={managementTokens}
                               onChange={(e) => setManagementTokens(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                             />
                           </label>
                         )}
@@ -1807,7 +1783,7 @@ export default function UserProfilePage() {
                               type="text"
                               value={managementCrewId}
                               onChange={(e) => setManagementCrewId(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 transition focus:ring-red-400/30"
                               placeholder="crew_12345"
                             />
                           </label>
@@ -1818,10 +1794,10 @@ export default function UserProfilePage() {
                           <button
                             type="button"
                             onClick={() => setManagementVerified((value) => !value)}
-                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                            className={`rounded-full px-4 py-2 text-sm font-semibold ${
                               managementVerified
-                                ? 'border-yellow-500/20 bg-yellow-500/10 text-yellow-200'
-                                : 'border-white/10 bg-white/5 text-white/70'
+                                ? 'bg-yellow-500/10 text-yellow-200'
+                                : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
                             }`}
                           >
                             {managementVerified ? 'Verified' : 'Mark verified'}
@@ -1831,10 +1807,10 @@ export default function UserProfilePage() {
                           <button
                             type="button"
                             onClick={() => setManagementBanned((value) => !value)}
-                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                            className={`rounded-full px-4 py-2 text-sm font-semibold ${
                               managementBanned
-                                ? 'border-red-500/20 bg-red-500/10 text-red-200'
-                                : 'border-white/10 bg-white/5 text-white/70'
+                                ? 'bg-red-500/10 text-red-200'
+                                : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
                             }`}
                           >
                             {managementBanned ? 'Banned' : 'Mark banned'}
@@ -1844,10 +1820,10 @@ export default function UserProfilePage() {
                           <button
                             type="button"
                             onClick={() => setManagementSuspended((value) => !value)}
-                            className={`rounded-full border px-4 py-2 text-sm font-semibold ${
+                            className={`rounded-full px-4 py-2 text-sm font-semibold ${
                               managementSuspended
-                                ? 'border-orange-500/20 bg-orange-500/10 text-orange-200'
-                                : 'border-white/10 bg-white/5 text-white/70'
+                                ? 'bg-orange-500/10 text-orange-200'
+                                : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
                             }`}
                           >
                             {managementSuspended ? 'Suspended' : 'Mark suspended'}
@@ -1863,7 +1839,7 @@ export default function UserProfilePage() {
                       type="text"
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                      className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                       placeholder="e.g. Hello World"
                     />
                   </div>
@@ -1875,7 +1851,7 @@ export default function UserProfilePage() {
                         type="text"
                         value={editUsername}
                         onChange={(e) => setEditUsername(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
-                        className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                        className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                         placeholder="hello_world"
                       />
                       {checkingUsername && (
@@ -1897,7 +1873,7 @@ export default function UserProfilePage() {
                   <textarea
                     value={editBio}
                     onChange={(e) => setEditBio(e.target.value.slice(0, 160))}
-                    className="w-full resize-none rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                    className="w-full resize-none rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                     placeholder="Tell something about yourself..."
                     rows={3}
                     maxLength={160}
@@ -1905,9 +1881,9 @@ export default function UserProfilePage() {
                   <p className="mt-1 text-right text-xs text-white/40">{editBio.length}/160</p>
                 </div>
                 
-                  <div className="rounded-[28px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl">
+                  <div className="rounded-[28px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+                      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#111111]">
                         <Image
                           src={customAvatarURL || editAvatarURL || '/default-avatar.svg'}
                           alt="Current avatar"
@@ -1928,7 +1904,7 @@ export default function UserProfilePage() {
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={uploadingAvatar}
-                          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex w-full items-center justify-center gap-2 rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {uploadingAvatar ? (
                             <>
@@ -1961,7 +1937,7 @@ export default function UserProfilePage() {
                               setSelectedAvatarAnime(null);
                               setAnimeAvatars([]);
                             }}
-                            className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-white/[0.1]"
+                            className="rounded-full bg-[#1f1f1f] px-3 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-[#242424]"
                           >
                             Change anime
                           </button>
@@ -1977,7 +1953,7 @@ export default function UserProfilePage() {
                             className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
                               selectedAvatarCategory === category
                                 ? 'bg-white text-black'
-                                : 'border border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]'
+                                : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
                             }`}
                           >
                             {category.charAt(0).toUpperCase() + category.slice(1)}
@@ -1986,7 +1962,7 @@ export default function UserProfilePage() {
                       </div>
 
                       {selectedAvatarCategory === 'anime' ? (
-                        <div className="mt-4 rounded-[24px] border border-white/10 bg-black/20 p-4">
+                        <div className="mt-4 rounded-[24px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
                           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                             <div className="relative flex-1">
                               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
@@ -1995,7 +1971,7 @@ export default function UserProfilePage() {
                                 value={avatarAnimeQuery}
                                 onChange={(e) => setAvatarAnimeQuery(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && searchAvatarAnime()}
-                                className="w-full rounded-2xl border border-white/10 bg-white/[0.04] py-3 pl-11 pr-4 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                                className="w-full rounded-[18px] bg-[#1f1f1f] py-3 pl-11 pr-4 text-sm text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                                 placeholder="Search anime title"
                               />
                             </div>
@@ -2003,7 +1979,7 @@ export default function UserProfilePage() {
                               type="button"
                               onClick={searchAvatarAnime}
                               disabled={searchingAvatarAnime}
-                              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-400/15 px-4 py-3 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-400/22 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-2 rounded-[18px] bg-red-500/10 px-4 py-3 text-sm font-medium text-red-100 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               {searchingAvatarAnime ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                               Search anime
@@ -2022,7 +1998,7 @@ export default function UserProfilePage() {
                                         key={anime.id}
                                         type="button"
                                         onClick={() => loadAvatarAnimeCharacters(anime)}
-                                        className="group overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.03] text-left transition-all hover:-translate-y-0.5 hover:border-cyan-400/30 hover:bg-white/[0.06]"
+                                        className="group overflow-hidden rounded-[22px] bg-[#1f1f1f] text-left transition-all hover:-translate-y-0.5 hover:bg-[#242424]"
                                       >
                                         <div className="relative h-28">
                                           <Image
@@ -2031,7 +2007,6 @@ export default function UserProfilePage() {
                                             fill
                                             className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                                           />
-                                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
                                         </div>
                                         <div className="space-y-1 p-3">
                                           <p className="line-clamp-1 text-sm font-semibold text-white">{title}</p>
@@ -2042,15 +2017,15 @@ export default function UserProfilePage() {
                                   })}
                                 </div>
                               ) : (
-                                <div className="mt-4 rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                <div className="mt-4 rounded-[22px] bg-[#1f1f1f] px-4 py-6 text-center text-sm text-white/45">
                                   Search an anime title to reveal its available characters.
                                 </div>
                               )}
                             </>
                           ) : (
                             <>
-                              <div className="mt-4 flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.03] p-3">
-                                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                              <div className="mt-4 flex items-center gap-3 rounded-[22px] bg-[#1f1f1f] p-3">
+                                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-[#111111]">
                                   <Image
                                     src={selectedAvatarAnime.bannerImage || selectedAvatarAnime.coverImage?.extraLarge || selectedAvatarAnime.coverImage?.large || '/placeholder.jpg'}
                                     alt={selectedAvatarAnime.title?.english || selectedAvatarAnime.title?.romaji || 'Selected anime'}
@@ -2070,7 +2045,7 @@ export default function UserProfilePage() {
                                 <p className="text-xs uppercase tracking-[0.25em] text-white/45">
                                   Available characters
                                 </p>
-                                {loadingAvatarCharacters && <Loader2 className="h-4 w-4 animate-spin text-cyan-200" />}
+                                {loadingAvatarCharacters && <Loader2 className="h-4 w-4 animate-spin text-red-200" />}
                               </div>
 
                               {animeAvatars.length > 0 ? (
@@ -2085,10 +2060,10 @@ export default function UserProfilePage() {
                                           setEditAvatarURL(character.avatarURL);
                                           setCustomAvatarURL('');
                                         }}
-                                        className={`group relative aspect-square overflow-hidden rounded-2xl border transition-all ${
+                                        className={`group relative aspect-square overflow-hidden rounded-2xl transition-all ${
                                           isSelected
-                                            ? 'border-cyan-400 shadow-[0_0_0_1px_rgba(34,211,238,0.22)]'
-                                            : 'border-white/10 hover:border-white/30'
+                                            ? 'ring-2 ring-red-400/30'
+                                            : 'bg-[#1f1f1f] hover:bg-[#242424]'
                                         }`}
                                       >
                                         <Image
@@ -2097,7 +2072,6 @@ export default function UserProfilePage() {
                                           fill
                                           className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                                         />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
                                         <div className="absolute inset-x-0 bottom-0 p-2 text-left">
                                           <p className="line-clamp-2 text-[11px] font-medium leading-tight text-white drop-shadow-lg">
                                             {character.name}
@@ -2108,11 +2082,11 @@ export default function UserProfilePage() {
                                   })}
                                 </div>
                               ) : loadingAvatarCharacters ? (
-                                <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                <div className="mt-4 rounded-[22px] bg-[#1f1f1f] px-4 py-6 text-center text-sm text-white/45">
                                   Loading characters...
                                 </div>
                               ) : (
-                                <div className="mt-4 rounded-[22px] border border-dashed border-white/10 bg-white/[0.03] px-4 py-6 text-center text-sm text-white/45">
+                                <div className="mt-4 rounded-[22px] bg-[#1f1f1f] px-4 py-6 text-center text-sm text-white/45">
                                   No characters found for this anime.
                                 </div>
                               )}
@@ -2135,10 +2109,10 @@ export default function UserProfilePage() {
                                 setEditAvatarURL(avatar);
                                 setCustomAvatarURL('');
                               }}
-                              className={`relative aspect-square overflow-hidden rounded-2xl border transition-all ${
+                              className={`relative aspect-square overflow-hidden rounded-2xl transition-all ${
                                 editAvatarURL === avatar && !customAvatarURL
-                                  ? 'border-cyan-400 shadow-[0_0_0_1px_rgba(34,211,238,0.22)]'
-                                  : 'border-white/10 hover:border-white/30'
+                                  ? 'ring-2 ring-red-400/30'
+                                  : 'bg-[#1f1f1f] hover:bg-[#242424]'
                               }`}
                             >
                               <Image
@@ -2159,7 +2133,7 @@ export default function UserProfilePage() {
                         type="url"
                         value={customAvatarURL}
                         onChange={(e) => setCustomAvatarURL(e.target.value)}
-                        className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                        className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                         placeholder="https://example.com/avatar.jpg"
                       />
                     </div>
@@ -2168,7 +2142,7 @@ export default function UserProfilePage() {
                 <div>
                   <label className="mb-2 block text-sm text-white/70">Profile Banner</label>
                   {editBannerURL && (
-                    <div className="relative mb-3 h-24 w-full overflow-hidden rounded-[22px] border border-white/10">
+                    <div className="relative mb-3 h-24 w-full overflow-hidden rounded-[22px] bg-[#111111]">
                       <Image
                         src={editBannerURL}
                         alt="Selected banner"
@@ -2178,7 +2152,7 @@ export default function UserProfilePage() {
                       <button
                         type="button"
                         onClick={() => setEditBannerURL('')}
-                        className="absolute right-2 top-2 rounded-full border border-white/10 bg-black/45 p-1.5 text-white/80 backdrop-blur-md transition-colors hover:bg-black/65 hover:text-white"
+                        className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white/80 transition-colors hover:bg-black/75 hover:text-white"
                       >
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -2190,7 +2164,7 @@ export default function UserProfilePage() {
                   <button
                     type="button"
                     onClick={() => setShowBannerSearch((value) => !value)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm text-white transition-colors hover:bg-white/[0.1]"
+                    className="flex w-full items-center justify-center gap-2 rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white transition-colors hover:bg-[#242424]"
                   >
                   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -2199,7 +2173,7 @@ export default function UserProfilePage() {
                 </button>
 
                 {showBannerSearch && (
-                    <div className="mt-3 rounded-[24px] border border-white/10 bg-black/20 p-4 backdrop-blur-xl">
+                    <div className="mt-3 rounded-[24px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
                       <p className="mb-3 text-xs text-white/45">Search your favorite anime to use its banner</p>
                       <div className="flex gap-2">
                         <input
@@ -2207,14 +2181,14 @@ export default function UserProfilePage() {
                           value={bannerSearchQuery}
                           onChange={(e) => setBannerSearchQuery(e.target.value)}
                           onKeyDown={(e) => e.key === 'Enter' && searchAnimeBanners()}
-                          className="flex-1 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                          className="flex-1 rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-sm text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                           placeholder="e.g. Attack on Titan, Naruto..."
                         />
                         <button
                           type="button"
                           onClick={searchAnimeBanners}
                           disabled={searchingBanner}
-                          className="rounded-2xl border border-cyan-400/25 bg-cyan-400/15 px-4 py-3 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-400/22 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded-[18px] bg-red-500/10 px-4 py-3 text-sm font-medium text-red-100 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {searchingBanner ? '...' : 'Search'}
                         </button>
@@ -2232,14 +2206,14 @@ export default function UserProfilePage() {
                                 setBannerSearchResults([]);
                                 setBannerSearchQuery('');
                               }}
-                              className="group w-full overflow-hidden rounded-[20px] border border-white/10 bg-white/[0.03] text-left transition-colors hover:bg-white/[0.07]"
+                              className="group w-full overflow-hidden rounded-[20px] bg-[#1f1f1f] text-left transition-colors hover:bg-[#242424]"
                             >
                               <div className="relative h-16">
                                 <Image
                                   src={anime.bannerImage}
                                   alt={anime.title.english || anime.title.romaji}
                                   fill
-                                  className="object-cover opacity-65 transition-opacity group-hover:opacity-100"
+                                  className="object-cover opacity-80 transition-opacity group-hover:opacity-100"
                                 />
                                 <div className="absolute inset-0 flex items-center px-3">
                                   <span className="text-sm font-medium text-white drop-shadow-lg">
@@ -2258,19 +2232,19 @@ export default function UserProfilePage() {
 
               </div>
               
-              <div className="shrink-0 border-t border-white/10 bg-white/[0.03] px-5 py-4 sm:px-6">
+              <div className="shrink-0 bg-[#171717] px-5 py-4 sm:px-6">
                 <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={closeProfileEditor}
-                  className="flex-1 rounded-2xl border border-white/10 bg-white/[0.05] py-3 font-medium text-white transition-colors hover:bg-white/[0.1]"
+                  className="flex-1 rounded-2xl bg-[#1f1f1f] py-3 font-medium text-white transition-colors hover:bg-[#242424]"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveProfile}
-                  className="flex-1 rounded-2xl bg-white text-black py-3 font-semibold transition-colors hover:bg-cyan-100"
+                  className="flex-1 rounded-2xl bg-white py-3 font-semibold text-black transition-colors hover:bg-red-100"
                 >
                   Save
                 </button>
