@@ -92,7 +92,7 @@ const SocialPrompt = () => {
             url: 'https://anireads.aniflix.uno', 
             logo: 'https://anireads.aniflix.uno/favicon.ico',
             fallbackIcon: <BookOpen size={14} />,
-            color: '#674795'
+            color: '#ef4444'
         }
     ];
 
@@ -187,10 +187,10 @@ const SocialPrompt = () => {
 
                         <div className="relative" style={{ padding: '32px 28px 24px' }}>
                             <div className="flex items-center justify-center gap-2 mb-2">
-                                <Sparkles size={16} style={{ color: '#674795' }} />
+                                <Sparkles size={16} style={{ color: '#ef4444' }} />
                                 <span 
                                     className="text-[10px] font-semibold uppercase tracking-widest"
-                                    style={{ color: '#674795' }}
+                                    style={{ color: '#ef4444' }}
                                 >
                                     Community
                                 </span>
@@ -398,3 +398,4 @@ const SocialPrompt = () => {
 };
 
 export default SocialPrompt;
+

@@ -10,7 +10,7 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp, updateDoc, increment } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
@@ -67,7 +67,7 @@ export function AuthProvider({ children }) {
     
     if (!userSnap.exists()) {
       const shortId = firestoreService.generateShortId();
-      const initialPoints = Number(data.points ?? data.tokens ?? 0);
+      const initialPoints = Number(data.points ?? data.tokens ?? data.stats?.points ?? 0);
       // Default username to shortId if not provided, or clean the display name
       const baseUsername = (data.username || data.displayName || 'user').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
       const username = baseUsername || `user_${shortId}`;
@@ -113,7 +113,7 @@ export function AuthProvider({ children }) {
           plannedCount: 0,
           droppedCount: 0,
           referralCount: 0,
-          points: 0
+          points: initialPoints
         },
         referrals: [],
         referredBy: data.referredBy || null
@@ -134,7 +134,8 @@ export function AuthProvider({ children }) {
         !userSnap.data().role ||
         userSnap.data().isVerified === undefined ||
         userSnap.data().points === undefined ||
-        userSnap.data().tokens === undefined
+        userSnap.data().tokens === undefined ||
+        userSnap.data().stats?.points === undefined
       ) {
         await setDoc(userRef, {
           role: data.role,
@@ -143,6 +144,9 @@ export function AuthProvider({ children }) {
           isSuspended: data.isSuspended,
           points: data.points,
           tokens: data.tokens,
+          stats: {
+            points: data.points,
+          },
           permissions: data.permissions,
           notificationPreferences: data.notificationPreferences,
           crewId: data.crewId,

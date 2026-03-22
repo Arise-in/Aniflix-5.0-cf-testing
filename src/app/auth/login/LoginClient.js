@@ -168,7 +168,7 @@ function LoginForm() {
   if (authLoading) {
     return (
     <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-      <Loader2 className="animate-spin text-[#674795]" size={40} />
+      <Loader2 className="animate-spin text-[#ef4444]" size={40} />
     </div>
     );
   }
@@ -176,7 +176,7 @@ function LoginForm() {
   return (
     <div className="min-h-screen bg-[#050505] flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-[#674795] rounded-full blur-[120px]" />
+        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-[#ef4444] rounded-full blur-[120px]" />
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-[#f8b133] rounded-full blur-[120px]" />
       </div>
 
@@ -244,7 +244,7 @@ function LoginForm() {
               </div>
   
               {referralCode && (
-                  <div className="bg-[#674795]/10 border border-[#96daf0]/20 rounded-2xl p-3 lg:p-4 mb-6">
+                  <div className="bg-[#ef4444]/10 border border-[#96daf0]/20 rounded-2xl p-3 lg:p-4 mb-6">
                     {validatingReferral ? (
                       <div className="flex items-center gap-3">
                         <Loader2 className="animate-spin text-[#96daf0]" size={16} />
@@ -369,7 +369,7 @@ function LoginForm() {
                       <button
                           type="submit"
                           disabled={loading}
-                          className="w-full bg-[#674795] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(103,71,149,0.3)] mt-2 lg:mt-4"
+                          className="w-full bg-[#ef4444] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.3)] mt-2 lg:mt-4"
                       >
                           {loading ? <Loader2 className="animate-spin" size={20} /> : (
                               <>
@@ -402,10 +402,11 @@ export default function LoginClient() {
   return (
     <Suspense fallback={
       <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <Loader2 className="animate-spin text-[#674795]" size={40} />
+        <Loader2 className="animate-spin text-[#ef4444]" size={40} />
       </div>
     }>
       <LoginForm />
     </Suspense>
   );
 }
+

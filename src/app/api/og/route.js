@@ -26,7 +26,7 @@ flexDirection: 'column',
 alignItems: 'center',
 justifyContent: 'center',
 backgroundColor: '#050505',
-backgroundImage: 'radial-gradient(circle at 0% 0%, #674795 0%, transparent 40%), radial-gradient(circle at 100% 100%, #f8b133 0%, transparent 40%)',
+backgroundImage: 'radial-gradient(circle at 0% 0%, #ef4444 0%, transparent 40%), radial-gradient(circle at 100% 100%, #f8b133 0%, transparent 40%)',
 padding: '40px',
 fontFamily: 'sans-serif',
 }}
@@ -57,10 +57,10 @@ style={{
 width: '180px',
 height: '180px',
 borderRadius: '90px',
-border: '6px solid #674795',
+border: '6px solid #ef4444',
 overflow: 'hidden',
 display: 'flex',
-boxShadow: '0 0 40px rgba(103, 71, 149, 0.5)',
+boxShadow: '0 0 40px rgba(239, 68, 68, 0.5)',
 }}
 >
 <img
@@ -113,10 +113,10 @@ marginBottom: '40px',
 <div
 style={{
 display: 'flex',
-backgroundColor: 'rgba(103, 71, 149, 0.2)',
+backgroundColor: 'rgba(239, 68, 68, 0.2)',
 padding: '20px 40px',
 borderRadius: '24px',
-border: '1px solid rgba(103, 71, 149, 0.3)',
+border: '1px solid rgba(239,68,68,0.3)',
 marginBottom: '40px',
 }}
 >
@@ -162,7 +162,7 @@ return new ImageResponse(
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: '#050505',
-            backgroundImage: 'radial-gradient(circle at 25% 25%, #674795 0%, transparent 50%), radial-gradient(circle at 75% 75%, #f8b133 0%, transparent 50%)',
+            backgroundImage: 'radial-gradient(circle at 25% 25%, #ef4444 0%, transparent 50%), radial-gradient(circle at 75% 75%, #f8b133 0%, transparent 50%)',
             position: 'relative',
             padding: '40px',
             fontFamily: 'sans-serif',
@@ -224,7 +224,7 @@ return new ImageResponse(
               >
                 <div
                   style={{
-                    backgroundColor: '#674795',
+                    backgroundColor: '#ef4444',
                     color: 'white',
                     padding: '4px 12px',
                     borderRadius: '8px',
@@ -302,3 +302,5 @@ return new ImageResponse(
     });
   }
 }
+
+

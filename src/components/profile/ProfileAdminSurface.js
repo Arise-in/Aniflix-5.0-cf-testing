@@ -34,10 +34,10 @@ export default function ProfileAdminSurface({
   viewerPermissions,
 }) {
   return (
-    <div className="mb-4 rounded-[22px] border border-sky-500/20 bg-gradient-to-br from-sky-500/10 via-white/[0.03] to-transparent p-4 sm:p-5 shadow-[0_20px_80px_rgba(56,189,248,0.08)]">
+    <div className="mb-4 rounded-[22px] border border-red-500/20 bg-gradient-to-br from-red-500/10 via-white/[0.03] to-transparent p-4 sm:p-5 shadow-[0_20px_80px_rgba(239,68,68,0.08)]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-[11px] uppercase tracking-[0.3em] text-sky-300/70">Admin surface</p>
+          <p className="text-[11px] uppercase tracking-[0.3em] text-red-300/70">Admin surface</p>
           <h2 className="mt-1 text-xl font-bold text-white">
             {isOwner ? 'Your account is elevated' : `Manage ${targetProfile?.username || 'this profile'}`}
           </h2>
@@ -57,7 +57,7 @@ export default function ProfileAdminSurface({
               </span>
             )}
             {targetProfile?.crewId && (
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-200">
+              <span className="rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[11px] font-semibold text-red-200">
                 Crew {targetProfile.crewId}
               </span>
             )}
@@ -77,7 +77,7 @@ export default function ProfileAdminSurface({
           </button>
           <Link
             href="/admin"
-            className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-sky-500/20"
+            className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
           >
             Admin Console
           </Link>
@@ -154,7 +154,7 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ role: managementRole }, 'Role saved')}
-                  className="rounded-full border border-sky-500/20 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 hover:bg-sky-500/20"
+                  className="rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
                 >
                   Save role
                 </button>
@@ -163,7 +163,7 @@ export default function ProfileAdminSurface({
                 <button
                   type="button"
                   onClick={() => handleQuickManage({ points: Number(managementTokens || 0) }, 'Points updated')}
-                  className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/20"
+                  className="rounded-full border border-red-500/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/20"
                 >
                   Save points
                 </button>
@@ -174,7 +174,7 @@ export default function ProfileAdminSurface({
           {viewerPermissions.canBroadcast && (
             <form onSubmit={handleAdminBroadcast} className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="flex items-center gap-2">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-sky-200">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-2 text-red-200">
                   <ShieldAlert className="h-4 w-4" />
                 </div>
                 <div>

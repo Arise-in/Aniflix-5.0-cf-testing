@@ -433,6 +433,10 @@ export const firestoreService = {
       const nextPoints = Number(updates.points ?? updates.tokens ?? 0);
       mergeUpdate.points = nextPoints;
       mergeUpdate.tokens = nextPoints;
+      mergeUpdate.stats = {
+        ...(targetProfile.stats || {}),
+        points: nextPoints,
+      };
     }
 
     if (updates.crewId !== undefined && hasAtLeastRole(actorRole, 'creator')) {
@@ -960,7 +964,9 @@ export const firestoreService = {
       // 5. Update referrer stats (add points and increment referral count)
       await updateDoc(referrerRef, {
         'stats.referralCount': increment(1),
-        'stats.points': increment(10)
+        'stats.points': increment(10),
+        points: increment(10),
+        tokens: increment(10)
       });
 
       // 6. Update referred user's profile to mark them as referred (use setDoc with merge for new users)

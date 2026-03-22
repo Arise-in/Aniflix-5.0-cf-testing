@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Loader2, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { RoleBadge } from '@/components/admin/RoleBadge';
-import { getAssignableRoles, getRolePermissions, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
+import { getAssignableRoles, getRolePermissions, normalizeRole, normalizeUserProfile, ROLE_LABELS } from '@/lib/rbac';
 import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
 import CreatorStudioPanel from '@/components/profile/CreatorStudioPanel';
 
@@ -223,7 +223,7 @@ export default function UserProfilePage() {
 
         const unsubscribeProfile = onSnapshot(doc(db, 'users', userId), (docSnap) => {
           if (docSnap.exists()) {
-            const updatedProfile = { uid: docSnap.id, ...docSnap.data() };
+            const updatedProfile = normalizeUserProfile(docSnap.data(), docSnap.id);
             setTargetProfile(updatedProfile);
           }
         });
@@ -958,13 +958,15 @@ export default function UserProfilePage() {
 
   const stats = {
     ...(targetProfile?.stats || {}),
-    points: targetProfile?.points ?? targetProfile?.tokens ?? 0,
+    points: targetProfile?.points ?? targetProfile?.tokens ?? targetProfile?.stats?.points ?? 0,
     ...(isOwner ? {
       totalWatchTimeSeconds: Math.max(targetProfile?.stats?.totalWatchTimeSeconds || 0, localStats.totalWatchTimeSeconds),
       episodesWatched: Math.max(targetProfile?.stats?.episodesWatched || 0, localStats.episodesWatched),
       completedCount: Math.max(targetProfile?.stats?.completedCount || 0, localStats.completedCount)
     } : {})
   };
+  const visibleFanCount = Math.max(Number(stats.followersCount || 0), followers.length || 0);
+  const visibleFriendCount = Math.max(Number(stats.friendsCount || 0), mutualFriends.length || 0);
 
   const TABS = isCreatorProfile
     ? []
@@ -1164,7 +1166,7 @@ export default function UserProfilePage() {
               <div className="flex-1 min-w-0 pb-0.5">
                 <div className="flex flex-col">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <p className="text-xs sm:text-sm text-purple-400 font-medium">
+                    <p className="text-xs sm:text-sm text-red-400 font-medium">
                       @{targetProfile?.username || 'user'}
                     </p>
                     <RoleBadge
@@ -1184,16 +1186,16 @@ export default function UserProfilePage() {
                     onClick={() => setShowFollowersModal(true)}
                     className="text-xs hover:underline transition-all"
                   >
-                    <span className="text-white font-bold">{followers.length}</span>
-                    <span className="text-purple-400 ml-1">Fans</span>
+                    <span className="text-white font-bold">{visibleFanCount}</span>
+                    <span className="text-red-400 ml-1">Fans</span>
                   </button>
                   
                   <button
                     onClick={() => setShowFollowingModal(true)}
                     className="text-xs hover:underline transition-all"
                   >
-                    <span className="text-white font-bold">{mutualFriends.length}</span>
-                    <span className="text-purple-400 ml-1">Friends</span>
+                    <span className="text-white font-bold">{visibleFriendCount}</span>
+                    <span className="text-red-400 ml-1">Friends</span>
                   </button>
                 </div>
               </div>
@@ -1254,13 +1256,13 @@ export default function UserProfilePage() {
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 mt-16">
         {isCreatorProfile ? (
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-4">
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-emerald-500/20">
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-red-500/20">
               <p className="text-lg sm:text-xl font-bold text-white">
                 {creatorContent.length}
               </p>
               <p className="text-[10px] text-gray-400">Published</p>
             </div>
-            <div className="bg-[#141414] rounded-lg p-2 text-center border border-sky-500/20">
+            <div className="bg-[#141414] rounded-lg p-2 text-center border border-white/10">
               <p className="text-lg sm:text-xl font-bold text-white">
                 {crewMembers.length}
               </p>
@@ -1268,7 +1270,7 @@ export default function UserProfilePage() {
             </div>
             <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
               <p className="text-lg sm:text-xl font-bold text-white">
-                {followers.length}
+                {visibleFanCount}
               </p>
               <p className="text-[10px] text-gray-400">Fans</p>
             </div>
@@ -1285,7 +1287,7 @@ export default function UserProfilePage() {
               <p className="text-[10px] text-gray-400">Comments</p>
             </div>
             <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-cyan-400">
+              <p className="text-lg sm:text-xl font-bold text-red-400">
                 {stats.points || 0}
               </p>
               <p className="text-[10px] text-gray-400">Points</p>
@@ -1324,7 +1326,7 @@ export default function UserProfilePage() {
               <p className="text-[10px] text-gray-400">Comments</p>
             </div>
             <div className="bg-[#141414] rounded-lg p-2 text-center border border-[#2a2a2a]">
-              <p className="text-lg sm:text-xl font-bold text-cyan-400">
+              <p className="text-lg sm:text-xl font-bold text-red-400">
                 {stats.points || 0}
               </p>
               <p className="text-[10px] text-gray-400">Points</p>
@@ -1386,7 +1388,7 @@ export default function UserProfilePage() {
                     </div>
                   <button
                     onClick={copyReferralLink}
-                    className="bg-purple-600 text-white px-3 py-1 rounded text-[10px] font-medium hover:bg-purple-700 transition-colors"
+                    className="bg-red-600 text-white px-3 py-1 rounded text-[10px] font-medium hover:bg-red-700 transition-colors"
                   >
                     Copy
                   </button>
@@ -1394,7 +1396,7 @@ export default function UserProfilePage() {
 
             </div>
             <div className="text-right shrink-0 border-l border-[#2a2a2a] pl-4">
-              <p className="text-lg font-bold text-purple-400">{stats.referralCount || 0}</p>
+              <p className="text-lg font-bold text-red-400">{stats.referralCount || 0}</p>
               <p className="text-[10px] text-gray-400">Referrals</p>
             </div>
         </div>
@@ -1408,7 +1410,7 @@ export default function UserProfilePage() {
             
             <div className="relative mb-6">
               <div className="relative group">
-                <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-purple-500 transition-colors w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within:text-red-500 transition-colors w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <input
@@ -1416,11 +1418,11 @@ export default function UserProfilePage() {
                   value={friendSearchQuery}
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
                   placeholder="Search users by username..."
-                  className="w-full bg-[#141414] border border-[#2a2a2a] rounded-xl pl-12 pr-4 py-3 text-white focus:outline-none focus:border-purple-500 transition-all"
+                  className="w-full bg-[#141414] border border-[#2a2a2a] rounded-xl pl-12 pr-4 py-3 text-white focus:outline-none focus:border-red-500 transition-all"
                 />
                 {searchingFriends && (
                   <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                    <Loader2 className="animate-spin text-purple-500" size={20} />
+                    <Loader2 className="animate-spin text-red-500" size={20} />
                   </div>
                 )}
               </div>
@@ -1544,7 +1546,7 @@ export default function UserProfilePage() {
                         <p className="text-base font-bold text-white">{item.title || 'Untitled'}</p>
                         <p className="mt-2 text-sm text-gray-400 line-clamp-3">{item.description || 'No description yet.'}</p>
                         {item.linkUrl ? (
-                          <Link href={item.linkUrl} target="_blank" className="mt-3 inline-flex text-sm font-semibold text-sky-300">
+                          <Link href={item.linkUrl} target="_blank" className="mt-3 inline-flex text-sm font-semibold text-red-300">
                             Open project
                           </Link>
                         ) : null}
@@ -1576,10 +1578,10 @@ export default function UserProfilePage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-base font-bold text-white">{member.name || 'Crew member'}</p>
-                          <p className="mt-1 text-sm text-emerald-300">{member.role || 'Role'}</p>
+                          <p className="mt-1 text-sm text-white/75">{member.role || 'Role'}</p>
                           <p className="mt-1 text-xs text-gray-500">Registered ID: {member.registeredId || 'Unknown'}</p>
                           {member.linkedUid ? (
-                            <Link href={`/profile/${member.linkedUid}`} className="mt-2 inline-flex text-xs font-semibold text-sky-300">
+                            <Link href={`/profile/${member.linkedUid}`} className="mt-2 inline-flex text-xs font-semibold text-red-300">
                               Linked profile
                             </Link>
                           ) : null}
@@ -1644,8 +1646,8 @@ export default function UserProfilePage() {
               <div className="space-y-3">
                 {referrals.length > 0 ? (
                   <>
-                    <div className="bg-gradient-to-r from-purple-900/20 to-purple-800/10 border border-purple-800/30 rounded-xl p-4 mb-4">
-                      <p className="text-purple-300 text-sm">
+                    <div className="bg-gradient-to-r from-red-900/20 to-red-800/10 border border-red-800/30 rounded-xl p-4 mb-4">
+                      <p className="text-red-300 text-sm">
                         You've successfully referred <span className="font-bold text-white">{referrals.length}</span> {referrals.length === 1 ? 'friend' : 'friends'}!
                       </p>
                     </div>
@@ -1743,12 +1745,12 @@ export default function UserProfilePage() {
           )}
 
         {isEditing && (isOwner || canManageTargetProfile) && (
-          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-4 py-6 backdrop-blur-xl sm:items-center">
-            <div className="my-auto flex w-full max-w-2xl max-h-[calc(100svh-2rem)] flex-col overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.06] shadow-[0_40px_140px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 px-4 py-6 backdrop-blur-xl sm:items-start sm:py-8">
+            <div className="my-auto flex w-full max-w-2xl max-h-[calc(100svh-4rem)] flex-col overflow-hidden rounded-[32px] border border-white/10 bg-white/[0.06] shadow-[0_40px_140px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
               <div className="shrink-0 border-b border-white/10 bg-white/[0.03] px-5 py-4 sm:px-6">
                 <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.25em] text-sky-300/70">
+                  <p className="text-[11px] uppercase tracking-[0.25em] text-red-300/70">
                     {isOwner ? 'Profile editor' : 'Admin editor'}
                   </p>
                   <h2 className="text-xl font-bold text-white">
@@ -1768,8 +1770,8 @@ export default function UserProfilePage() {
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
                   <div className="space-y-6">
                   {canManageTargetProfile && !isOwner && (
-                    <div className="rounded-[28px] border border-cyan-400/15 bg-cyan-400/[0.06] p-4 backdrop-blur-xl">
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-100/70">Staff controls</p>
+                    <div className="rounded-[28px] border border-red-400/15 bg-red-400/[0.06] p-4 backdrop-blur-xl">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-100/70">Staff controls</p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         {viewerPermissions.canAssignRoles && (
                           <label className="block space-y-2">
@@ -1777,7 +1779,7 @@ export default function UserProfilePage() {
                             <select
                               value={managementRole}
                               onChange={(e) => setManagementRole(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
                             >
                               {getAssignableRoles(currentUser?.role).map((role) => (
                                 <option key={role} value={role}>
@@ -1794,7 +1796,7 @@ export default function UserProfilePage() {
                               type="number"
                               value={managementTokens}
                               onChange={(e) => setManagementTokens(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
                             />
                           </label>
                         )}
@@ -1805,7 +1807,7 @@ export default function UserProfilePage() {
                               type="text"
                               value={managementCrewId}
                               onChange={(e) => setManagementCrewId(e.target.value)}
-                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-cyan-400/50 focus:bg-white/[0.08]"
+                              className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-red-400/50 focus:bg-white/[0.08]"
                               placeholder="crew_12345"
                             />
                           </label>

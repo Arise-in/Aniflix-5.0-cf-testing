@@ -11,10 +11,32 @@ import { useStore } from 'zustand'
 const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] animate-pulse'
 
 const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
-    ssr: false,
     loading: () => (
         <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8">
-            <div className="h-[320px] rounded-2xl border border-white/5 bg-white/[0.03] animate-pulse" />
+            <div className="mb-4 flex items-end justify-between gap-4 px-1 sm:px-2">
+                <div className="flex items-center gap-3">
+                    <div className="h-9 w-1.5 rounded-full bg-gradient-to-b from-red-500 to-rose-500" />
+                    <div className="space-y-2">
+                        <div className="h-2 w-20 rounded-full bg-white/10" />
+                        <div className="h-6 w-40 rounded-full bg-white/10" />
+                    </div>
+                </div>
+            </div>
+            <div className="rounded-[32px] border border-white/10 bg-white/[0.03] px-3 py-4">
+                <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                        <div key={index} className="flex-none w-[280px] md:w-[320px]">
+                            <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04]">
+                                <div className="aspect-video animate-pulse bg-white/5" />
+                                <div className="space-y-2 p-4">
+                                    <div className="h-4 w-3/4 rounded-full bg-white/10" />
+                                    <div className="h-3 w-1/2 rounded-full bg-white/8" />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
         </div>
     ),
 })

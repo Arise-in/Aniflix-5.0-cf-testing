@@ -77,7 +77,7 @@ function Footer() {
         { name: 'Aniflix', url: 'https://aniflix.in', icon: <Play size={14} />, color: '#e63946' },
         { name: 'Anistream', url: 'https://ani-stream.aniflix.in', icon: <Tv size={14} />, color: '#4cc9f0' },
         { name: 'Anipic', url: 'https://anipic.aniflix.in', icon: <ImageIcon size={14} />, color: '#7209b7' },
-        { name: 'Anireads', url: 'https://anireads.aniflix.uno', icon: <BookOpen size={14} />, color: '#674795' }
+        { name: 'Anireads', url: 'https://anireads.aniflix.uno', icon: <BookOpen size={14} />, color: '#ef4444' }
     ];
 
     return (
@@ -230,3 +230,4 @@ function Footer() {
 }
 
 export default Footer;
+

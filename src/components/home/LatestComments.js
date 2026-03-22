@@ -143,8 +143,8 @@ export function LatestComments({
                   }}
                   onMouseEnter={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
-                    e.currentTarget.style.border = '1px solid rgba(103,71,149,0.28)';
-                    e.currentTarget.style.boxShadow = '0 0 0 1px rgba(103,71,149,0.1), 0 8px 32px rgba(103,71,149,0.08)';
+                    e.currentTarget.style.border = '1px solid rgba(239,68,68,0.28)';
+                    e.currentTarget.style.boxShadow = '0 0 0 1px rgba(239,68,68,0.1), 0 8px 32px rgba(239,68,68,0.08)';
                   }) : undefined}
                   onMouseLeave={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.028)';
@@ -156,7 +156,7 @@ export function LatestComments({
                     <div
                       className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-2xl"
                       style={{
-                        background: 'linear-gradient(120deg, rgba(103,71,149,0.07) 0%, transparent 55%)',
+                        background: 'linear-gradient(120deg, rgba(239,68,68,0.07) 0%, transparent 55%)',
                       }}
                     />
                   )}
@@ -203,7 +203,7 @@ export function LatestComments({
                       {/* Comment body */}
                       <p className="text-[13px] font-medium text-white/65 group-hover:text-white/85 transition-colors duration-200 line-clamp-2 leading-snug">
                         {comment.spoiler ? (
-                          <span className="text-[#a374d5]/60 italic text-[12px]">⚠ Spoiler hidden</span>
+                          <span className="text-[#fca5a5]/60 italic text-[12px]">⚠ Spoiler hidden</span>
                         ) : comment.text ? (
                           comment.text
                         ) : comment.gifUrl ? (
@@ -287,3 +287,5 @@ export function LatestComments({
     </div>
   );
 }
+
+

@@ -31,7 +31,7 @@ const APP_DEFAULT_TITLE = "Arise - Watch Anime Online";
 const APP_DESCRIPTION = "Discover a world of anime without interruptions on Arise! Watch your favorite series for free, with no ads to disrupt your viewing experience. Join now and immerse yourself in the captivating stories and vibrant characters that Arise has to offer!";
 
 export const viewport = {
-  themeColor: '#674795',
+  themeColor: '#ef4444',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -96,8 +96,8 @@ export const metadata = {
     images: ["/api/og?title=Arise&description=Watch+Anime+Online+without+Interruptions"],
   },
   other: {
-    "msapplication-TileColor": "#674795",
-    "theme-color": "#674795",
+    "msapplication-TileColor": "#ef4444",
+    "theme-color": "#ef4444",
   },
   icons: {
     icon: [
@@ -162,3 +162,4 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     </html>
   )
 }
+

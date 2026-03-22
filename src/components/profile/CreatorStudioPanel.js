@@ -141,7 +141,7 @@ function StudioReleaseCard({ item }) {
           className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
         />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.3)_34%,rgba(0,0,0,0.92)_100%)]" />
-        <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-cyan-100/80 backdrop-blur-md">
+        <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-red-100/80 backdrop-blur-md">
           Exclusive
         </div>
       </div>
@@ -155,7 +155,7 @@ function StudioReleaseCard({ item }) {
                 <p className="mt-1 text-sm text-white/45 line-clamp-1">{item.jname}</p>
               ) : null}
             </div>
-            <div className="shrink-0 rounded-full border border-emerald-400/15 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-100">
+            <div className="shrink-0 rounded-full border border-red-400/20 bg-red-400/10 px-3 py-1 text-[11px] font-semibold text-red-100">
               {item?.status || 'Studio'}
             </div>
           </div>
@@ -194,7 +194,7 @@ function StudioReleaseCard({ item }) {
           </Link>
           <Link
             href={getWatchHref(item)}
-            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2 text-sm font-semibold text-black transition-transform hover:scale-[1.01]"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-500 to-rose-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
           >
             <Play className="h-4 w-4" />
             Watch
@@ -222,14 +222,14 @@ function CrewCard({ member, canManageStudio = false, onRemoveCrewMember, removin
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
             <p className="truncate text-sm font-bold text-white">{member.name || 'Crew member'}</p>
-            <span className="rounded-full border border-sky-400/15 bg-sky-400/10 px-2 py-1 text-[10px] font-semibold text-sky-100">
+            <span className="rounded-full border border-red-400/15 bg-red-400/10 px-2 py-1 text-[10px] font-semibold text-red-100">
               Crew
             </span>
           </div>
-          <p className="mt-1 text-sm text-emerald-200">{member.role || 'Role'}</p>
+          <p className="mt-1 text-sm text-white/75">{member.role || 'Role'}</p>
           <p className="mt-1 text-[11px] text-white/40">Registered ID: {member.registeredId || 'Unknown'}</p>
           {member.linkedUid ? (
-            <Link href={`/profile/${member.linkedUid}`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-cyan-200 hover:text-cyan-100">
+            <Link href={`/profile/${member.linkedUid}`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-red-200 hover:text-red-100">
               View profile
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
@@ -437,10 +437,10 @@ export default function CreatorStudioPanel({
   };
 
   return (
-    <section className="mb-6 overflow-hidden rounded-[36px] border border-white/10 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(14,165,233,0.14),_transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.16))] p-4 sm:p-6 shadow-[0_30px_120px_rgba(0,0,0,0.45)]">
+    <section className="mb-6 overflow-hidden rounded-[36px] border border-white/10 bg-[radial-gradient(circle_at_top_left,_rgba(239,68,68,0.18),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(244,63,94,0.14),_transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.05),rgba(0,0,0,0.18))] p-4 sm:p-6 shadow-[0_30px_120px_rgba(0,0,0,0.45)]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-emerald-100/80">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-400/20 bg-red-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-red-100/80">
             <Sparkles className="h-4 w-4" />
             Creator studio archive
           </div>
@@ -455,17 +455,17 @@ export default function CreatorStudioPanel({
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3 lg:min-w-[340px]">
-          <div className="rounded-[22px] border border-emerald-400/20 bg-emerald-400/10 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-200/70">Releases</p>
+          <div className="rounded-[22px] border border-red-400/20 bg-red-400/10 px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-red-200/70">Releases</p>
             <p className="mt-1 text-2xl font-black text-white">{creatorContent.length}</p>
           </div>
-          <div className="rounded-[22px] border border-sky-400/20 bg-sky-400/10 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.2em] text-sky-200/70">Crew</p>
+          <div className="rounded-[22px] border border-white/10 bg-white/[0.05] px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Crew</p>
             <p className="mt-1 text-2xl font-black text-white">{crewMembers.length}</p>
           </div>
-          <div className={`rounded-[22px] border px-4 py-3 ${canManageStudio ? 'border-emerald-400/20 bg-emerald-400/10' : 'border-white/10 bg-white/5'}`}>
+          <div className={`rounded-[22px] border px-4 py-3 ${canManageStudio ? 'border-red-400/20 bg-red-400/10' : 'border-white/10 bg-white/5'}`}>
             <p className="text-[11px] uppercase tracking-[0.2em] text-white/45">Mode</p>
-            <p className={`mt-1 text-sm font-semibold ${canManageStudio ? 'text-emerald-100' : 'text-white'}`}>
+            <p className={`mt-1 text-sm font-semibold ${canManageStudio ? 'text-red-100' : 'text-white'}`}>
               {canManageStudio ? 'Studio admin' : 'Read only'}
             </p>
           </div>
@@ -489,7 +489,7 @@ export default function CreatorStudioPanel({
                   />
                   <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.08)_0%,rgba(0,0,0,0.34)_36%,rgba(0,0,0,0.95)_100%)]" />
                   <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-cyan-100/80 backdrop-blur-md">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-red-100/80 backdrop-blur-md">
                       Featured release
                     </div>
                     <h3 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
@@ -534,7 +534,7 @@ export default function CreatorStudioPanel({
                       </Link>
                       <Link
                         href={getWatchHref(featuredItem)}
-                        className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-5 py-3 text-sm font-bold text-cyan-100 transition-colors hover:bg-cyan-400/20"
+                        className="inline-flex items-center gap-2 rounded-full border border-red-400/20 bg-red-400/10 px-5 py-3 text-sm font-bold text-red-100 transition-colors hover:bg-red-400/20"
                       >
                         <Play className="h-4 w-4" />
                         Watch now
@@ -576,7 +576,7 @@ export default function CreatorStudioPanel({
                 <p className="text-[11px] uppercase tracking-[0.25em] text-white/35">Studio highlights</p>
                 <h3 className="mt-1 text-lg font-bold text-white">Up next</h3>
               </div>
-              <Sparkles className="h-5 w-5 text-emerald-300" />
+              <Sparkles className="h-5 w-5 text-red-300" />
             </div>
 
             <div className="mt-4 space-y-3">
@@ -617,13 +617,13 @@ export default function CreatorStudioPanel({
             </div>
           </div>
 
-          <div className="rounded-[30px] border border-white/10 bg-black/25 p-4 sm:p-5">
+          <div className="rounded-[30px] border border-white/10 bg-black/25 p-4 sm:p-5 xl:sticky xl:top-6 self-start">
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-sky-400/20 bg-sky-400/10 p-2 text-sky-100">
+              <div className="rounded-2xl border border-red-400/20 bg-red-400/10 p-2 text-red-100">
                 <Users className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-[0.25em] text-sky-200/70">Crew roster</p>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-red-200/70">Crew roster</p>
                 <h3 className="text-lg font-bold text-white">Who is in the studio</h3>
               </div>
             </div>
@@ -651,10 +651,10 @@ export default function CreatorStudioPanel({
 
       {canManageStudio ? (
         <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-          <div className="rounded-[30px] border border-emerald-400/20 bg-black/25 p-4 sm:p-5">
+          <div className="rounded-[30px] border border-red-400/20 bg-black/25 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.25em] text-emerald-200/70">Highlight order</p>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-red-200/70">Highlight order</p>
                 <h3 className="mt-1 text-lg font-bold text-white">Arrange the public hero rail</h3>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -671,7 +671,7 @@ export default function CreatorStudioPanel({
                   type="button"
                   onClick={saveOrder}
                   disabled={!orderHasChanges || savingOrder}
-                  className="inline-flex items-center gap-2 rounded-full bg-emerald-400 px-4 py-2 text-sm font-semibold text-black transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {savingOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                   Save order
@@ -733,13 +733,13 @@ export default function CreatorStudioPanel({
             </div>
           </div>
 
-          <form onSubmit={addCrewMember} className="rounded-[30px] border border-sky-400/20 bg-black/25 p-4 sm:p-5">
+          <form onSubmit={addCrewMember} className="rounded-[30px] border border-red-400/20 bg-black/25 p-4 sm:p-5">
             <div className="flex items-center gap-3">
-              <div className="rounded-2xl border border-sky-400/20 bg-sky-400/10 p-2 text-sky-100">
+              <div className="rounded-2xl border border-red-400/20 bg-red-400/10 p-2 text-red-100">
                 <Plus className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-[11px] uppercase tracking-[0.25em] text-sky-200/70">Crew management</p>
+                <p className="text-[11px] uppercase tracking-[0.25em] text-red-200/70">Crew management</p>
                 <h3 className="text-lg font-bold text-white">Add crew member</h3>
               </div>
             </div>
@@ -809,7 +809,7 @@ export default function CreatorStudioPanel({
             <button
               type="submit"
               disabled={addingCrew}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-sky-400 px-5 py-3 text-sm font-bold text-black transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-red-500 px-5 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {addingCrew ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
               Add crew member

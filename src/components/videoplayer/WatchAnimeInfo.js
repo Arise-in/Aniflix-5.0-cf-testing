@@ -824,7 +824,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
                 <div className="text-center flex flex-col justify-center items-center">
                   <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
                   <Button
-                    className="font-semibold py-6 px-8 bg-[#674795] text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
+                    className="font-semibold py-6 px-8 bg-[#ef4444] text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
                     onPress={() => { setOpenlist(false); openAuthModal(); }}
                   >
                     Sign In to Arise
@@ -840,3 +840,4 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
 };
 
 export default WatchAnimeInfo;
+

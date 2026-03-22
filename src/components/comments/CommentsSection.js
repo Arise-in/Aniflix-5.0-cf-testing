@@ -56,8 +56,8 @@ const glass = {
     border: '1px solid rgba(255,255,255,0.08)',
   },
   inputFocus: {
-    border: '1px solid rgba(103,71,149,0.45)',
-    boxShadow: '0 0 0 3px rgba(103,71,149,0.08)',
+    border: '1px solid rgba(239,68,68,0.45)',
+    boxShadow: '0 0 0 3px rgba(239,68,68,0.08)',
   },
   dropdown: {
     background: 'rgba(18,14,28,0.92)',
@@ -156,7 +156,7 @@ const CommentItem = ({
               </button>
               <button
                 onClick={() => { if (localEditText.trim()) handleEdit(comment.id, localEditText.trim()); }}
-                className="px-4 py-1.5 text-[12px] font-bold bg-[#674795] text-white rounded-lg hover:bg-[#7a55ad] transition-colors"
+                className="px-4 py-1.5 text-[12px] font-bold bg-[#ef4444] text-white rounded-lg hover:bg-[#dc2626] transition-colors"
               >
                 Save
               </button>
@@ -167,19 +167,19 @@ const CommentItem = ({
             {comment.spoiler ? (
               <div className="mt-1">
                 <p className={`text-white/70 text-[13px] leading-relaxed transition-all duration-200 ${spoilerRevealed ? '' : 'blur-sm select-none'}`}>
-                  {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
+                  {comment.replyToUsername && <span className="text-[#fca5a5] font-semibold">@{comment.replyToUsername} </span>}
                   {comment.text}
                 </p>
                 <button
                   onClick={() => setSpoilerRevealed(v => !v)}
-                  className="mt-1 text-[11px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
+                  className="mt-1 text-[11px] font-bold text-[#fca5a5] hover:text-[#c49ee8] transition-colors"
                 >
                   {spoilerRevealed ? '▲ Hide Spoiler' : '⚠ Show Spoiler'}
                 </button>
               </div>
             ) : (
               <p className="text-white/72 text-[13px] leading-relaxed break-words">
-                {comment.replyToUsername && <span className="text-[#a374d5] font-semibold">@{comment.replyToUsername} </span>}
+                {comment.replyToUsername && <span className="text-[#fca5a5] font-semibold">@{comment.replyToUsername} </span>}
                 {comment.text}
               </p>
             )}
@@ -205,7 +205,7 @@ const CommentItem = ({
             {/* Like */}
             <button
               onClick={() => handleLike(comment.id)}
-              className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
+              className={`flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold transition-all ${hasLiked ? 'text-[#fca5a5] bg-[#ef4444]/15' : 'text-white/38 hover:text-white hover:bg-white/6'}`}
             >
               <ThumbUpIcon filled={hasLiked} />
               {(comment.likes || []).length > 0 && <span>{(comment.likes || []).length}</span>}
@@ -335,7 +335,7 @@ const CommentItem = ({
                       type="checkbox"
                       checked={localReplySpoiler}
                       onChange={(e) => setLocalReplySpoiler(e.target.checked)}
-                      className="rounded border-white/20 bg-transparent w-[13px] h-[13px] text-[#674795] focus:ring-0 checked:bg-[#674795] checked:border-[#674795]"
+                      className="rounded border-white/20 bg-transparent w-[13px] h-[13px] text-[#ef4444] focus:ring-0 checked:bg-[#ef4444] checked:border-[#ef4444]"
                     />
                     Spoiler
                   </label>
@@ -353,7 +353,7 @@ const CommentItem = ({
                         setLocalReplySpoiler(false);
                       }}
                       disabled={!localReplyText.trim()}
-                      className="px-4 py-1.5 text-[12px] font-bold bg-[#674795] text-white rounded-lg hover:bg-[#7a55ad] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="px-4 py-1.5 text-[12px] font-bold bg-[#ef4444] text-white rounded-lg hover:bg-[#dc2626] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Reply
                     </button>
@@ -368,7 +368,7 @@ const CommentItem = ({
         {!isReply && replyCount > 0 && (
           <button
             onClick={() => loadReplies(comment.id)}
-            className="flex items-center gap-2 mt-2.5 text-[12px] font-bold text-[#a374d5] hover:text-[#c49ee8] transition-colors"
+            className="flex items-center gap-2 mt-2.5 text-[12px] font-bold text-[#fca5a5] hover:text-[#c49ee8] transition-colors"
           >
             <ChevronDown open={!!expandedReplies[comment.id]} />
             {expandedReplies[comment.id] ? 'Hide replies' : `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'}`}
@@ -635,8 +635,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                     onClick={() => { setSortBy(opt); setShowSortDropdown(false); }}
                     className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-[13px] font-semibold transition-colors ${sortBy === opt ? 'text-white bg-white/5' : 'text-white/45 hover:text-white hover:bg-white/5'}`}
                   >
-                    <span className={`w-[13px] h-[13px] rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${sortBy === opt ? 'border-[#a374d5]' : 'border-white/25'}`}>
-                      {sortBy === opt && <span className="w-[6px] h-[6px] rounded-full bg-[#a374d5]" />}
+                    <span className={`w-[13px] h-[13px] rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${sortBy === opt ? 'border-[#fca5a5]' : 'border-white/25'}`}>
+                      {sortBy === opt && <span className="w-[6px] h-[6px] rounded-full bg-[#fca5a5]" />}
                     </span>
                     {opt === 'latest' ? 'Latest' : 'Top'}
                   </button>
@@ -710,7 +710,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                   type="checkbox"
                   checked={isSpoiler}
                   onChange={(e) => setIsSpoiler(e.target.checked)}
-                  className="rounded border-white/20 bg-transparent w-[13px] h-[13px] text-[#674795] focus:ring-0 checked:bg-[#674795] checked:border-[#674795]"
+                  className="rounded border-white/20 bg-transparent w-[13px] h-[13px] text-[#ef4444] focus:ring-0 checked:bg-[#ef4444] checked:border-[#ef4444]"
                 />
                 Spoiler
               </label>
@@ -719,8 +719,8 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
                 <button
                   type="button"
                   onClick={() => setShowGifPicker(true)}
-                  className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all ${selectedGif ? 'text-[#a374d5] bg-[#674795]/15' : 'text-white/38 hover:text-white/65 hover:bg-white/6'}`}
-                  style={{ border: selectedGif ? '1px solid rgba(103,71,149,0.4)' : '1px solid rgba(255,255,255,0.09)' }}
+                  className={`h-[28px] px-2.5 flex items-center gap-1.5 rounded-lg text-[11px] font-bold tracking-wider transition-all ${selectedGif ? 'text-[#fca5a5] bg-[#ef4444]/15' : 'text-white/38 hover:text-white/65 hover:bg-white/6'}`}
+                  style={{ border: selectedGif ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.09)' }}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[13px] h-[13px]">
                     <rect x="2" y="6" width="20" height="12" rx="3" />
@@ -796,3 +796,5 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
     </div>
   );
 }
+
+

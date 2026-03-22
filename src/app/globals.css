@@ -5,7 +5,7 @@
 @property --primary-color {
   syntax: '<color>';
   inherits: true;
-  initial-value: 168 85 247;
+  initial-value: 239 68 68;
 }
 
 @font-face {
@@ -30,14 +30,56 @@
 }
 
 :root {
-  --primary-color: 161 63 251;
-  /* More Vibrant Purple */
-  --primary-glow: rgba(161, 63, 251, 0.7);
+  --primary-color: 239 68 68;
+  /* Default Aniflix Red */
+  --primary-glow: rgba(239, 68, 68, 0.72);
   --mobile-bottom-nav-height: 64px;
   --motion-duration-multiplier: 1;
   --motion-intensity: 1;
   --hero-progress-duration: 45000ms;
 }
+
+/* Global theme overrides for legacy purple utilities */
+.text-purple-100 { color: rgb(254 202 202) !important; }
+.text-purple-200 { color: rgb(252 165 165) !important; }
+.text-purple-300 { color: rgb(252 165 165) !important; }
+.text-purple-400 { color: rgb(248 113 113) !important; }
+.text-purple-500 { color: rgb(239 68 68) !important; }
+.text-purple-600 { color: rgb(220 38 38) !important; }
+.text-cyan-100 { color: rgb(254 202 202) !important; }
+.text-cyan-200 { color: rgb(252 165 165) !important; }
+.text-cyan-300 { color: rgb(252 165 165) !important; }
+.text-cyan-400 { color: rgb(248 113 113) !important; }
+.bg-purple-500 { background-color: rgb(239 68 68) !important; }
+.bg-purple-600 { background-color: rgb(220 38 38) !important; }
+.bg-purple-700 { background-color: rgb(185 28 28) !important; }
+.bg-cyan-400 { background-color: rgb(239 68 68) !important; }
+.bg-cyan-500 { background-color: rgb(220 38 38) !important; }
+.border-purple-500 { border-color: rgb(239 68 68) !important; }
+.border-purple-600 { border-color: rgb(220 38 38) !important; }
+.border-cyan-400 { border-color: rgb(239 68 68) !important; }
+.ring-purple-500 { --tw-ring-color: rgb(239 68 68) !important; }
+.hover\:text-purple-400:hover { color: rgb(248 113 113) !important; }
+.hover\:bg-purple-500:hover { background-color: rgb(239 68 68) !important; }
+.hover\:bg-purple-700:hover { background-color: rgb(185 28 28) !important; }
+.hover\:ring-purple-500:hover { --tw-ring-color: rgb(239 68 68) !important; }
+.hover\:ring-purple-500\/50:hover { --tw-ring-color: rgb(239 68 68 / 0.5) !important; }
+.focus\:border-purple-500:focus { border-color: rgb(239 68 68) !important; }
+.focus\:border-cyan-400:focus { border-color: rgb(239 68 68) !important; }
+.focus\:border-cyan-400\/50:focus { border-color: rgb(239 68 68) !important; }
+.bg-purple-600\/30 { background-color: rgba(220, 38, 38, 0.3) !important; }
+.bg-purple-500\/20 { background-color: rgba(239, 68, 68, 0.20) !important; }
+.border-purple-500\/40 { border-color: rgba(239, 68, 68, 0.4) !important; }
+.border-cyan-400\/25 { border-color: rgba(239, 68, 68, 0.25) !important; }
+.bg-cyan-400\/15 { background-color: rgba(239, 68, 68, 0.15) !important; }
+.bg-cyan-400\/10 { background-color: rgba(239, 68, 68, 0.10) !important; }
+.hover\:bg-purple-500\/20:hover { background-color: rgba(239, 68, 68, 0.20) !important; }
+.hover\:bg-cyan-400\/22:hover { background-color: rgba(239, 68, 68, 0.22) !important; }
+.hover\:bg-cyan-400\/20:hover { background-color: rgba(239, 68, 68, 0.20) !important; }
+.hover\:border-cyan-400\/30:hover { border-color: rgba(239, 68, 68, 0.30) !important; }
+.hover\:text-cyan-400:hover { color: rgb(248 113 113) !important; }
+.shadow-purple-500\/25 { --tw-shadow-color: rgb(239 68 68 / 0.25) !important; }
+.hover\:shadow-purple-500\/25:hover { --tw-shadow-color: rgb(239 68 68 / 0.25) !important; }
 
 [data-theme='gojo'] {
   --primary-color: 0 191 255;

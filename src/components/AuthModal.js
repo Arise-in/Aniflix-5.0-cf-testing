@@ -292,13 +292,13 @@ export default function AuthModal() {
                                       <div className="space-y-1.5 lg:space-y-2">
                                           <label className="text-xs lg:text-sm font-medium text-white/60 ml-1">Username</label>
                                           <div className="relative group">
-                                              <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#674795] transition-colors" size={18} />
+                                              <User className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#ef4444] transition-colors" size={18} />
                                               <input
                                                   type="text"
                                                   value={username}
                                                   onChange={(e) => setUsername(e.target.value)}
                                                   placeholder="Your name"
-                                                  className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#674795]/50 focus:bg-white/[0.08] transition-all"
+                                                  className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#ef4444]/50 focus:bg-white/[0.08] transition-all"
                                               />
                                           </div>
                                       </div>
@@ -306,24 +306,24 @@ export default function AuthModal() {
                                   <div className="space-y-1.5 lg:space-y-2">
                                       <label className="text-xs lg:text-sm font-medium text-white/60 ml-1">Email Address</label>
                                       <div className="relative group">
-                                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#674795] transition-colors" size={18} />
+                                          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#ef4444] transition-colors" size={18} />
                                           <input
                                               type="email"
                                               value={email}
                                               onChange={(e) => setEmail(e.target.value)}
                                               placeholder="example@mail.com"
                                               required
-                                              className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#674795]/50 focus:bg-white/[0.08] transition-all"
+                                              className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#ef4444]/50 focus:bg-white/[0.08] transition-all"
                                           />
                                       </div>
                                   </div>
                                   <div className="space-y-1.5 lg:space-y-2">
                                       <div className="flex justify-between items-center ml-1">
                                           <label className="text-xs lg:text-sm font-medium text-white/60">Password</label>
-                                          {!isSignUp && <button type="button" className="text-[10px] lg:text-xs text-[#674795] hover:underline">Forgot?</button>}
+                                          {!isSignUp && <button type="button" className="text-[10px] lg:text-xs text-[#ef4444] hover:underline">Forgot?</button>}
                                       </div>
                                       <div className="relative group">
-                                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#674795] transition-colors" size={18} />
+                                          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 group-focus-within:text-[#ef4444] transition-colors" size={18} />
                                           <input
                                               type="password"
                                               value={password}
@@ -331,7 +331,7 @@ export default function AuthModal() {
                                               placeholder="••••••••"
                                               required
                                               minLength={6}
-                                              className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#674795]/50 focus:bg-white/[0.08] transition-all"
+                                              className="w-full bg-white/5 border border-white/10 rounded-2xl pl-11 lg:pl-12 pr-4 py-3.5 lg:py-4 text-white text-sm lg:text-base placeholder:text-white/20 outline-none focus:border-[#ef4444]/50 focus:bg-white/[0.08] transition-all"
                                           />
                                       </div>
                                   </div>
@@ -339,7 +339,7 @@ export default function AuthModal() {
                                   <button
                                       type="submit"
                                       disabled={loading}
-                                      className="w-full bg-[#674795] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(103,71,149,0.3)] mt-2"
+                                      className="w-full bg-[#ef4444] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.3)] mt-2"
                                   >
                                       {loading ? <Loader2 className="animate-spin" size={20} /> : (
                                           <>
@@ -355,7 +355,7 @@ export default function AuthModal() {
                                           {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
                                           <button
                                               onClick={() => setIsSignUp(!isSignUp)}
-                                              className="text-[#674795] font-bold hover:underline"
+                                              className="text-[#ef4444] font-bold hover:underline"
                                           >
                                               {isSignUp ? 'Sign In' : 'Sign Up Now'}
                                           </button>
@@ -369,3 +369,4 @@ export default function AuthModal() {
         </AnimatePresence>
     );
 }
+

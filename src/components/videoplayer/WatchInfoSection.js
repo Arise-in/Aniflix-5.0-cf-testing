@@ -81,7 +81,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.15)", border: "1px solid rgba(168,85,247,0.3)" }}>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-red-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                           </div>
                           <div>
                             <p className="text-[13px] font-semibold text-white leading-tight">{d.resolution}p</p>
@@ -139,14 +139,14 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(168,85,247,0.18)", border: "1px solid rgba(168,85,247,0.35)" }}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-purple-400"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-red-400"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
                   </div>
                   <div>
-                    <p className="text-[13px] font-semibold text-purple-300 leading-tight">Download Hindi Dub</p>
+                    <p className="text-[13px] font-semibold text-red-300 leading-tight">Download Hindi Dub</p>
                     <p className="text-[11px] text-white/40">Opens byse.sx search</p>
                   </div>
                 </div>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-purple-400/50 group-hover:text-purple-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-red-400/50 group-hover:text-red-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
               </a>
             </div>
           )}
@@ -1270,7 +1270,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             <button
               onClick={handleDubClick}
               onContextMenu={handleDubRightClick}
-              className={`group flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 px-2.5 sm:hover:px-4 ${isHindiSelected ? "bg-purple-600/30 text-purple-200 border border-purple-500/40" : "bg-white/10 text-white sm:hover:bg-white/20"}`}
+              className={`group flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 px-2.5 sm:hover:px-4 ${isHindiSelected ? "bg-red-600/30 text-red-200 border border-red-500/40" : "bg-white/10 text-white sm:hover:bg-white/20"}`}
               title={`Current: ${activeLanguage === "hindi" ? "Hindi" : activeLanguage === "english" ? "English" : "Sub"} - Click to cycle`}
             >
               <span className="flex-shrink-0">{activeLanguage === "sub" ? <SubCCIcon /> : <MicIcon />}</span>
@@ -1302,7 +1302,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
             <button
               onClick={() => setShowDownloadModal(true)}
               title="Download episode"
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
             >
               <DownloadIcon />
             </button>
@@ -1349,7 +1349,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               onTouchStart={handleDubTouchStart}
               onTouchEnd={handleDubTouchEnd}
               onTouchCancel={handleDubTouchEnd}
-              className={`group flex items-center h-8 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all duration-300 px-2.5 ${isHindiSelected ? "bg-purple-600/30 text-purple-200 border border-purple-500/40" : "bg-white/10 text-white"}`}
+              className={`group flex items-center h-8 rounded-full text-[12px] font-semibold flex-shrink-0 transition-all duration-300 px-2.5 ${isHindiSelected ? "bg-red-600/30 text-red-200 border border-red-500/40" : "bg-white/10 text-white"}`}
             >
               <span className="flex-shrink-0">{activeLanguage === "sub" ? <SubCCIcon /> : <MicIcon />}</span>
               
@@ -1389,7 +1389,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               <button
                 onClick={() => setShowDownloadModal(true)}
                 title="Download episode"
-                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-purple-500/20 hover:text-purple-400 transition-colors text-white/65 flex-shrink-0"
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
               >
                 <DownloadIcon />
               </button>
@@ -1408,9 +1408,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
           <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1.5">
-                {animeStats.views > 0 && (
-                  <span className="text-[13px] font-bold text-white">{formatCount(animeStats.views)} views</span>
-                )}
+                <span className="text-[13px] font-bold text-white">{formatCount(animeStats.views || 0)} views</span>
                 {startDate && (
                   <span className="text-[13px] text-white/55">{startDate}</span>
                 )}
@@ -1620,7 +1618,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
               <ModalBody className="py-8 px-6">
                 <div className="text-center flex flex-col justify-center items-center">
                   <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
-                  <Button className="font-semibold py-6 px-8 bg-[#674795] text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
+                  <Button className="font-semibold py-6 px-8 bg-red-600 text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
                     onPress={() => { setOpenlist(false); openAuthModal(); }}>
                     Sign In to Arise
                   </Button>
