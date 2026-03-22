@@ -119,6 +119,7 @@ export default function UserProfilePage() {
   const [friendSearchQuery, setFriendSearchQuery] = useState('');
   const [friendSearchResults, setFriendSearchResults] = useState([]);
   const [searchingFriends, setSearchingFriends] = useState(false);
+  const isAnyModalOpen = isEditing || showFollowersModal || showFollowingModal || Boolean(selectedAnime);
 
   const isOwner = currentUser && targetProfile && (
     (currentUser.uid === targetProfile.uid) || 
@@ -195,7 +196,7 @@ export default function UserProfilePage() {
       setActiveTab(tab);
       // Wait a moment for the profile and content to load before scrolling
       setTimeout(() => {
-        const tabList = document.querySelector('.flex.gap-1.mb-4.border-b');
+        const tabList = document.querySelector('[data-profile-tabs]');
         if (tabList) {
           tabList.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -393,6 +394,45 @@ export default function UserProfilePage() {
       setLocalStats(stats);
     }
   }, [isOwner, watchingList.length, watchHistory.length]);
+
+  useEffect(() => {
+    if (!isAnyModalOpen) return undefined;
+
+    const { body, documentElement } = document;
+    const previousBodyOverflow = body.style.overflow;
+    const previousHtmlOverflow = documentElement.style.overflow;
+    const previousBodyPosition = body.style.position;
+    const previousBodyTop = body.style.top;
+    const previousBodyLeft = body.style.left;
+    const previousBodyRight = body.style.right;
+    const previousBodyWidth = body.style.width;
+    const previousBodyPaddingRight = body.style.paddingRight;
+    const scrollY = window.scrollY;
+    const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    documentElement.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    return () => {
+      body.style.overflow = previousBodyOverflow;
+      body.style.position = previousBodyPosition;
+      body.style.top = previousBodyTop;
+      body.style.left = previousBodyLeft;
+      body.style.right = previousBodyRight;
+      body.style.width = previousBodyWidth;
+      documentElement.style.overflow = previousHtmlOverflow;
+      body.style.paddingRight = previousBodyPaddingRight;
+      window.scrollTo(0, scrollY);
+    };
+  }, [isAnyModalOpen]);
 
   useEffect(() => {
     if (isCreatorProfile || !targetProfile?.uid || activeTab !== 'watchlist') {
@@ -951,7 +991,7 @@ export default function UserProfilePage() {
   if (loadingData && !targetProfile) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <Loader2 className="animate-spin text-purple-500 w-12 h-12" />
+        <Loader2 className="animate-spin text-red-500 w-12 h-12" />
       </div>
     );
   }
@@ -988,7 +1028,7 @@ export default function UserProfilePage() {
 
   const getScoreColor = (score) => {
     if (score >= 9) return 'text-green-400';
-    if (score >= 7) return 'text-blue-400';
+    if (score >= 7) return 'text-red-300';
     if (score >= 5) return 'text-yellow-400';
     if (score >= 3) return 'text-orange-400';
     return 'text-red-400';
@@ -996,8 +1036,8 @@ export default function UserProfilePage() {
 
   const getStatusColor = (status) => {
     const colors = {
-      watching: 'bg-blue-500',
-      planned: 'bg-purple-500',
+      watching: 'bg-red-500',
+      planned: 'bg-red-500',
       completed: 'bg-green-500',
       rewatching: 'bg-yellow-500',
       paused: 'bg-gray-500',
@@ -1022,7 +1062,7 @@ export default function UserProfilePage() {
         list.map((item) => (
           <div
             key={item.id}
-            className="group relative bg-[#141414] rounded-xl overflow-hidden hover:ring-2 hover:ring-purple-500/50 transition-all cursor-pointer"
+            className="group relative rounded-xl overflow-hidden bg-white/[0.04] shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl transition-all cursor-pointer"
             onClick={() => setSelectedAnime(item)}
           >
             <div className="aspect-[2/3] relative overflow-hidden">
@@ -1048,7 +1088,7 @@ export default function UserProfilePage() {
               {item.progress > 0 && (
                   <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-800">
                     <div 
-                      className="h-full bg-purple-500" 
+                      className="h-full bg-red-500" 
                       style={{ width: `${Math.min((item.progress / (item.totalEpisodes || 24)) * 100, 100)}%` }}
                     />
                   </div>
@@ -1143,7 +1183,7 @@ export default function UserProfilePage() {
             ) : (
               <div className="w-full h-full bg-[#141414]" />
             )}
-            <div className="absolute inset-0 bg-black/45" />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/25 to-[#0a0a0a]" />
           </div>
         
         <div className="absolute -bottom-8 left-0 right-0">
@@ -1205,7 +1245,7 @@ export default function UserProfilePage() {
               {isOwner ? (
                 <button
                   onClick={openProfileEditor}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-[#1a1a1a]/80 backdrop-blur-sm hover:bg-[#2a2a2a] rounded-lg transition-colors text-white text-sm font-semibold border border-white/5"
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-white/[0.06] backdrop-blur-xl hover:bg-white/[0.1] rounded-[18px] transition-colors text-white text-sm font-semibold shadow-[0_14px_40px_rgba(0,0,0,0.18)]"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -1218,10 +1258,10 @@ export default function UserProfilePage() {
                   disabled={followingLoading || (!isFollowing && isRequestSent)}
                   className={`flex-1 sm:flex-none px-8 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg active:scale-95 ${
                     isFollowing 
-                      ? 'bg-red-500/10 text-red-500 border border-red-500/20 hover:bg-red-500 hover:text-white' 
+                      ? 'bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white' 
                       : isRequestSent
-                        ? 'bg-[#1a1a1a]/80 backdrop-blur-sm text-gray-400 cursor-not-allowed border border-white/5'
-                        : 'bg-purple-600 text-white hover:bg-purple-700 hover:shadow-purple-500/25'
+                        ? 'bg-white/[0.06] backdrop-blur-xl text-gray-400 cursor-not-allowed'
+                        : 'bg-red-500 text-white hover:bg-red-600 hover:shadow-red-500/25'
                   }`}
                 >
                   {followingLoading ? (
@@ -1256,54 +1296,54 @@ export default function UserProfilePage() {
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 mt-16">
         {isCreatorProfile ? (
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{creatorContent.length}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Published</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{crewMembers.length}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Crew</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{visibleFanCount}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Fans</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{formatWatchTime(stats.totalWatchTimeSeconds || 0)}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watch Time</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{stats.commentCount || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Comments</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-red-200 sm:text-xl">{stats.points || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Points</p>
             </div>
           </div>
         ) : (
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{formatWatchTime(stats.totalWatchTimeSeconds || 0)}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watch Time</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{stats.episodesWatched || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Episodes</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{stats.completedCount || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Completed</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{stats.watchingCount || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Watching</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-white sm:text-xl">{stats.commentCount || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Comments</p>
             </div>
-            <div className="rounded-[24px] bg-[#151515] p-3 text-center shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+            <div className="rounded-[22px] bg-[#151515] p-3 text-center shadow-[0_8px_24px_rgba(0,0,0,0.16)]">
               <p className="text-lg font-black text-red-200 sm:text-xl">{stats.points || 0}</p>
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-white/40">Points</p>
             </div>
@@ -1355,7 +1395,7 @@ export default function UserProfilePage() {
         )}
 
         {isOwner && (
-          <div className="bg-[#141414] border border-[#2a2a2a] rounded-lg p-3 mb-4 flex items-center justify-between gap-4">
+          <div className="rounded-[18px] bg-white/[0.04] p-3 mb-4 flex items-center justify-between gap-4 shadow-[0_16px_50px_rgba(0,0,0,0.18)] backdrop-blur-xl">
             <div className="flex-1 min-w-0">
               <h3 className="text-white text-xs font-semibold">Referral Link</h3>
                   <div className="flex gap-2 mt-1">
@@ -1371,7 +1411,7 @@ export default function UserProfilePage() {
                 </div>
 
             </div>
-            <div className="text-right shrink-0 border-l border-[#2a2a2a] pl-4">
+            <div className="text-right shrink-0 pl-4">
               <p className="text-lg font-bold text-red-400">{stats.referralCount || 0}</p>
               <p className="text-[10px] text-gray-400">Referrals</p>
             </div>
@@ -1394,7 +1434,7 @@ export default function UserProfilePage() {
                   value={friendSearchQuery}
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
                   placeholder="Search users by username..."
-                  className="w-full bg-[#141414] border border-[#2a2a2a] rounded-xl pl-12 pr-4 py-3 text-white focus:outline-none focus:border-red-500 transition-all"
+                  className="w-full rounded-[18px] bg-white/[0.04] pl-12 pr-4 py-3 text-white outline-none shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl transition-all focus:bg-white/[0.06]"
                 />
                 {searchingFriends && (
                   <div className="absolute right-4 top-1/2 -translate-y-1/2">
@@ -1404,14 +1444,14 @@ export default function UserProfilePage() {
               </div>
 
               {friendSearchResults.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-[#141414] border border-[#2a2a2a] rounded-xl shadow-2xl z-40 max-h-80 overflow-y-auto p-2">
+                <div className="absolute top-full left-0 right-0 mt-2 rounded-[18px] bg-white/[0.04] shadow-[0_18px_60px_rgba(0,0,0,0.22)] z-40 max-h-80 overflow-y-auto p-2 backdrop-blur-xl">
                   {friendSearchResults.map((user) => (
                     <UserCard key={user.uid} user={user} onClose={() => setFriendSearchQuery('')} />
                   ))}
                 </div>
               )}
               {friendSearchQuery.trim() && !searchingFriends && friendSearchResults.length === 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-[#141414] border border-[#2a2a2a] rounded-xl shadow-2xl z-40 p-4 text-center text-gray-500 text-sm">
+                <div className="absolute top-full left-0 right-0 mt-2 rounded-[18px] bg-white/[0.04] shadow-[0_18px_60px_rgba(0,0,0,0.22)] z-40 p-4 text-center text-gray-500 text-sm backdrop-blur-xl">
                   No users found matching "{friendSearchQuery}"
                 </div>
               )}
@@ -1426,7 +1466,7 @@ export default function UserProfilePage() {
               >
                 <div className="flex items-center gap-2">
                   Friend Requests
-                  <span className="bg-purple-600 text-white text-[10px] px-2 py-0.5 rounded-full">{friendRequests.length}</span>
+                    <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full">{friendRequests.length}</span>
                 </div>
                 {showFriendRequests ? (
                   <ChevronUp className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" />
@@ -1436,9 +1476,9 @@ export default function UserProfilePage() {
               </button>
               
               {showFriendRequests && (
-                <div className="bg-[#141414] border border-[#2a2a2a] rounded-xl p-2 space-y-2 max-h-[400px] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="rounded-[18px] bg-white/[0.04] p-2 space-y-2 max-h-[400px] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200 backdrop-blur-xl">
                   {friendRequests.map((req) => (
-                    <div key={req.id} className="bg-[#1a1a1a] p-3 rounded-lg border border-white/5">
+                    <div key={req.id} className="rounded-[16px] bg-white/[0.04] p-3 backdrop-blur-xl">
                       <div className="flex items-center gap-3 mb-3">
                         <Image
                           src={req.fromAvatarURL || '/default-avatar.svg'}
@@ -1456,7 +1496,7 @@ export default function UserProfilePage() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleAcceptRequest(req)}
-                          className="flex-1 bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold py-1.5 rounded-lg transition-colors"
+                          className="flex-1 bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold py-1.5 rounded-lg transition-colors"
                         >
                           Accept
                         </button>
@@ -1475,21 +1515,25 @@ export default function UserProfilePage() {
           )}
         </div>
 
-        <div className={isCreatorProfile ? 'hidden' : 'flex gap-1 mb-4 border-b border-[#2a2a2a] overflow-x-auto no-scrollbar'}>
+        <div
+          data-profile-tabs
+          className={isCreatorProfile ? 'hidden' : 'mb-4 flex gap-1 overflow-x-auto pb-1 no-scrollbar snap-x snap-mandatory'}
+          style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain', touchAction: 'pan-x', contain: 'layout paint' }}
+        >
         {TABS.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-2 text-xs font-medium transition-colors capitalize whitespace-nowrap flex items-center gap-1.5 ${
+            className={`snap-start px-3 py-2 text-xs font-medium transition-colors capitalize whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === tab.id
-                ? 'text-purple-400 border-b-2 border-purple-500'
+                ? 'text-red-300'
                 : 'text-gray-400 hover:text-white'
             }`}
           >
             {tab.label}
             {tab.count > 0 && (
               <span className={`text-[9px] px-1 py-0.5 rounded-full ${
-                activeTab === tab.id ? 'bg-purple-600' : 'bg-[#2a2a2a]'
+                activeTab === tab.id ? 'bg-red-500' : 'bg-[#2a2a2a]'
               }`}>
                 {tab.count}
               </span>
@@ -1500,7 +1544,7 @@ export default function UserProfilePage() {
 
         {loadingData ? (
           <div className="text-center py-12">
-            <Loader2 className="animate-spin text-purple-500 mx-auto w-8 h-8" />
+            <Loader2 className="animate-spin text-red-500 mx-auto w-8 h-8" />
           </div>
         ) : !isCreatorProfile ? (
           <div className="pb-12">
@@ -1508,7 +1552,7 @@ export default function UserProfilePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {creatorContent.length > 0 ? (
                   creatorContent.map((item) => (
-                    <div key={item.id} className="overflow-hidden rounded-2xl border border-white/10 bg-[#141414]">
+                    <div key={item.id} className="overflow-hidden rounded-2xl bg-white/[0.04] shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl">
                       <div className="relative aspect-[16/10]">
                         <Image
                           src={item.imageUrl || item.avatarURL || '/default-avatar.svg'}
@@ -1541,9 +1585,9 @@ export default function UserProfilePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {crewMembers.length > 0 ? (
                   crewMembers.map((member) => (
-                    <div key={member.id} className="rounded-2xl border border-white/10 bg-[#141414] p-4">
+                    <div key={member.id} className="rounded-2xl bg-white/[0.04] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl">
                       <div className="flex items-start gap-3">
-                        <div className="relative h-16 w-16 overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+                        <div className="relative h-16 w-16 overflow-hidden rounded-2xl bg-black/40">
                           <Image
                             src={member.avatarURL || '/default-avatar.svg'}
                             alt={member.name || 'Crew member'}
@@ -1642,7 +1686,7 @@ export default function UserProfilePage() {
                             unoptimized
                           />
                           <div className="flex-1">
-                            <p className="text-white font-medium group-hover:text-purple-400 transition-colors">{referral.username}</p>
+                            <p className="text-white font-medium group-hover:text-red-300 transition-colors">{referral.username}</p>
                             <p className="text-sm text-gray-400">
                               Joined {formatDate(referral.joinedAt)}
                             </p>
@@ -1664,7 +1708,7 @@ export default function UserProfilePage() {
                     <p className="text-sm text-gray-500 mb-4">Share your link and earn rewards when friends sign up</p>
                     <button
                       onClick={copyReferralLink}
-                      className="bg-purple-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-purple-700 transition-colors"
+                      className="bg-red-500 text-white px-6 py-2 rounded-lg font-medium hover:bg-red-600 transition-colors"
                     >
                       Copy Referral Link
                     </button>
@@ -1679,7 +1723,7 @@ export default function UserProfilePage() {
         {showFollowersModal && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowFollowersModal(false)}>
             <div className="bg-[#141414] rounded-2xl w-full max-w-md max-h-[70vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-              <div className="p-4 border-b border-[#2a2a2a] flex items-center justify-between">
+              <div className="p-4 flex items-center justify-between">
                 <h3 className="text-lg font-bold text-white">Fans ({followers.length})</h3>
                 <button onClick={() => setShowFollowersModal(false)} className="p-2 hover:bg-[#2a2a2a] rounded-full transition-colors">
                   <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1701,7 +1745,7 @@ export default function UserProfilePage() {
           {showFollowingModal && (
             <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowFollowingModal(false)}>
               <div className="bg-[#141414] rounded-2xl w-full max-w-md max-h-[70vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="p-4 border-b border-[#2a2a2a] flex items-center justify-between">
+                <div className="p-4 flex items-center justify-between">
                   <h3 className="text-lg font-bold text-white">Friends ({mutualFriends.length})</h3>
                   <button onClick={() => setShowFollowingModal(false)} className="p-2 hover:bg-[#2a2a2a] rounded-full transition-colors">
                     <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1721,9 +1765,9 @@ export default function UserProfilePage() {
           )}
 
         {isEditing && (isOwner || canManageTargetProfile) && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 px-4 py-4 sm:px-6 sm:py-8">
-            <div className="mx-auto flex w-full max-w-2xl max-h-[calc(100svh-2rem)] flex-col overflow-hidden rounded-[34px] bg-[#101010] shadow-[0_40px_140px_rgba(0,0,0,0.65)] ring-2 ring-white/5">
-              <div className="shrink-0 bg-[#171717] px-5 py-4 sm:px-6">
+          <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/72 px-3 py-3 sm:px-6 sm:py-6">
+            <div className="mx-auto flex w-full max-w-2xl max-h-[calc(100svh-1.5rem)] flex-col overflow-hidden rounded-[28px] bg-white/[0.03] shadow-[0_40px_140px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+              <div className="shrink-0 bg-white/[0.04] px-4 py-4 sm:px-5">
                 <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.25em] text-red-300/70">
@@ -1736,17 +1780,17 @@ export default function UserProfilePage() {
                 <button 
                   type="button"
                   onClick={closeProfileEditor}
-                  className="grid h-10 w-10 place-items-center rounded-full bg-[#1f1f1f] text-white/70 transition-colors hover:bg-[#242424] hover:text-white"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-white/[0.06] text-white/70 transition-colors hover:bg-white/[0.09] hover:text-white"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
               </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-                  <div className="space-y-6">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+                  <div className="space-y-5">
                   {canManageTargetProfile && !isOwner && (
-                    <div className="rounded-[28px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+                    <div className="rounded-[24px] bg-white/[0.04] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl">
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-100/70">Staff controls</p>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
                         {viewerPermissions.canAssignRoles && (
@@ -1944,13 +1988,16 @@ export default function UserProfilePage() {
                         )}
                       </div>
 
-                      <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                      <div
+                        className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar snap-x snap-mandatory"
+                        style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain', touchAction: 'pan-x', contain: 'layout paint' }}
+                      >
                         {Object.keys(AVATAR_CATEGORIES).map((category) => (
                           <button
                             key={category}
                             type="button"
                             onClick={() => setSelectedAvatarCategory(category)}
-                            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
+                            className={`snap-start whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition-colors ${
                               selectedAvatarCategory === category
                                 ? 'bg-white text-black'
                                 : 'bg-[#1f1f1f] text-white/70 hover:bg-[#242424]'
@@ -2260,7 +2307,7 @@ export default function UserProfilePage() {
           onClick={() => setSelectedAnime(null)}
         >
             <div 
-              className="bg-[#141414] rounded-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-[#2a2a2a]"
+              className="rounded-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 bg-white/[0.04] shadow-[0_24px_80px_rgba(0,0,0,0.28)] backdrop-blur-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="relative h-40 sm:h-48">
@@ -2308,7 +2355,7 @@ export default function UserProfilePage() {
 
                   <div className="bg-[#1a1a1a] rounded-xl p-3 text-center">
                     <div className="flex items-center justify-center gap-1 mb-1">
-                      <svg className="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-5 h-5 text-red-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
@@ -2342,11 +2389,11 @@ export default function UserProfilePage() {
                     </div>
                   </div>
                   
-                  <div className="w-8 border-t border-dashed border-gray-600" />
+                  <div className="h-1 w-8 rounded-full bg-white/12" />
                   
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center">
-                      <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <div className="w-8 h-8 rounded-full bg-red-500/20 flex items-center justify-center">
+                      <svg className="w-4 h-4 text-red-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                     </div>
@@ -2374,7 +2421,7 @@ export default function UserProfilePage() {
 
               <Link
                 href={`/anime/info/${selectedAnime.animeId || selectedAnime.id}`}
-                className="block w-full bg-purple-600 text-white text-center py-3 rounded-xl font-semibold hover:bg-purple-700 transition-colors"
+                className="block w-full bg-red-500 text-white text-center py-3 rounded-xl font-semibold hover:bg-red-600 transition-colors"
               >
                 View Anime Details
               </Link>

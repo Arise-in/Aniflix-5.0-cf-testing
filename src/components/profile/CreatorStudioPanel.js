@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   Users,
@@ -47,6 +48,14 @@ function cleanImageCandidate(value) {
 }
 
 function getStudioImage(item) {
+  return cleanImageCandidate(item?.banner) || cleanImageCandidate(item?.poster) || '/default-avatar.svg';
+}
+
+function getPosterImage(item) {
+  return cleanImageCandidate(item?.poster) || cleanImageCandidate(item?.banner) || '/default-avatar.svg';
+}
+
+function getBannerImage(item) {
   return cleanImageCandidate(item?.banner) || cleanImageCandidate(item?.poster) || '/default-avatar.svg';
 }
 
@@ -135,11 +144,30 @@ function arraysEqual(a, b) {
   return true;
 }
 
+function buildSearchText(item) {
+  return [
+    item?.name,
+    item?.jname,
+    item?.synopsis,
+    item?.genre,
+    item?.type,
+    item?.status,
+    item?.studio,
+    item?.producers,
+    item?.cname,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
 function StatusPill({ children, accent = false }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold ${
-        accent ? 'bg-red-500/10 text-red-200' : 'bg-[#1f1f1f] text-white/70'
+        accent
+          ? 'bg-red-500/14 text-white'
+          : 'bg-white/[0.05] text-white/72'
       }`}
     >
       {children}
@@ -149,85 +177,201 @@ function StatusPill({ children, accent = false }) {
 
 function StatTile({ label, value, accent = false }) {
   return (
-    <div className={`rounded-[24px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)] ${accent ? 'ring-2 ring-red-500/15' : 'ring-2 ring-white/5'}`}>
+    <div
+      className="rounded-[18px] bg-white/[0.035] p-3 shadow-[0_10px_30px_rgba(0,0,0,0.12)]"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '108px' }}
+    >
       <p className="text-[11px] uppercase tracking-[0.22em] text-white/40">{label}</p>
-      <p className={`mt-1 text-2xl font-black ${accent ? 'text-red-200' : 'text-white'}`}>{value}</p>
+      <p className="mt-1 text-2xl font-black text-white">{value}</p>
     </div>
   );
 }
 
 function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <div className="rounded-[28px] bg-[#171717] p-8 text-center shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#1f1f1f] text-white/70">
+    <div className="rounded-[20px] bg-white/[0.035] p-4 text-center shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06] text-white/70">
         <Icon className="h-6 w-6" />
       </div>
-      <p className="mt-4 text-lg font-bold text-white">{title}</p>
+      <p className="mt-3 text-base font-bold text-white">{title}</p>
       <p className="mt-2 text-sm leading-relaxed text-white/50">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
 
-function StudioReleaseCard({ item }) {
-  const imageSrc = getStudioImage(item);
-  const genres = formatList(item?.genre, 4);
-  const subtitle = item?.jname || item?.synopsis || '';
+function ArchiveReleaseCard({ item }) {
+  const imageSrc = getPosterImage(item);
+  const genres = formatList(item?.genre, 2);
 
   return (
-    <article className="overflow-hidden rounded-[28px] bg-[#171717] shadow-[0_18px_60px_rgba(0,0,0,0.28)] transition-transform duration-300 hover:-translate-y-1">
-      <div className="grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <div className="relative min-h-[240px] bg-[#111111] lg:min-h-[320px]">
+    <article
+      className="overflow-hidden rounded-[18px] bg-white/[0.035] shadow-[0_10px_30px_rgba(0,0,0,0.12)]"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '420px' }}
+    >
+      <div className="relative aspect-[4/5] bg-[#111111]">
+        <Image
+          src={imageSrc}
+          alt={item?.name || 'Studio release'}
+          fill
+          unoptimized
+          sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 20vw"
+          className="object-cover"
+        />
+        <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+          <StatusPill accent>{item?.status || 'Studio'}</StatusPill>
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black via-black/30 to-transparent" />
+      </div>
+
+      <div className="space-y-3 p-3.5">
+        <div>
+          <h4 className="truncate text-sm font-bold text-white">{item?.name || 'Untitled release'}</h4>
+          {item?.jname ? <p className="mt-1 line-clamp-1 text-xs text-white/45">{item.jname}</p> : null}
+        </div>
+
+        <p className="line-clamp-3 text-xs leading-relaxed text-white/58">
+          {item?.synopsis || 'No description available.'}
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          {genres.map((genre) => (
+            <StatusPill key={`${item?.aid}-${genre}`}>{genre}</StatusPill>
+          ))}
+          <StatusPill>{item?.type || 'Series'}</StatusPill>
+          <StatusPill>{item?.total_episodes || 0} eps</StatusPill>
+        </div>
+
+        <div className="flex gap-2">
+          <Link
+            href={getInfoHref(item)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white/[0.92] px-3 py-2 text-xs font-bold text-black transition-colors hover:bg-white"
+          >
+            Details
+          </Link>
+          <Link
+            href={getWatchHref(item)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-red-500 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-red-400"
+          >
+            Watch
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function StudioReleaseCard({ item }) {
+  const bannerSrc = getBannerImage(item);
+  const posterSrc = getPosterImage(item);
+  const genres = formatList(item?.genre, 3);
+  const synopsis = item?.synopsis || '';
+  const producers = formatList(item?.producers, 3);
+  const typeLine = `${item?.type || 'Series'}${item?.total_episodes ? ` / ${item.total_episodes} eps` : ''}`;
+  const ratingLine = item?.imdb_rating ? `${item.imdb_rating}/10 IMDb` : null;
+
+  return (
+    <article
+      className="relative overflow-hidden rounded-[26px] bg-white/[0.04] shadow-[0_16px_44px_rgba(0,0,0,0.22)]"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '460px' }}
+    >
+      <div className="absolute inset-0">
+        <div className="relative h-full w-full">
           <Image
-            src={imageSrc}
+            src={bannerSrc}
             alt={item?.name || 'Studio release'}
             fill
             unoptimized
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            sizes="100vw"
             className="object-cover"
           />
-          <div className="absolute left-4 top-4 rounded-full bg-black/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/80">
-            Exclusive
-          </div>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,4,4,0.12)_0%,rgba(4,4,4,0.52)_42%,rgba(4,4,4,0.9)_100%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(239,68,68,0.16),transparent_30%),linear-gradient(180deg,rgba(6,6,6,0.1)_0%,rgba(6,6,6,0.16)_30%,rgba(6,6,6,0.74)_72%,rgba(6,6,6,0.94)_100%)] lg:bg-[radial-gradient(circle_at_24%_18%,rgba(239,68,68,0.14),transparent_22%),linear-gradient(90deg,rgba(6,6,6,0.18)_0%,rgba(6,6,6,0.38)_30%,rgba(6,6,6,0.82)_62%,rgba(6,6,6,0.96)_100%)]" />
         </div>
+      </div>
 
-        <div className="flex flex-col justify-between gap-5 p-5 sm:p-6">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-red-200/80">Featured release</p>
-                <h3 className="mt-1 truncate text-2xl font-black text-white">{item?.name || 'Untitled release'}</h3>
-                {item?.jname ? <p className="mt-1 text-sm text-white/45 line-clamp-1">{item.jname}</p> : null}
+      <div className="relative p-3 sm:p-4">
+        <div className="grid gap-4 sm:gap-5 lg:grid-cols-[188px_minmax(0,1fr)] lg:items-stretch">
+          <div className="mx-auto w-full max-w-[138px] sm:max-w-[156px] lg:mx-0 lg:max-w-[188px]">
+            <div className="rounded-[24px] bg-black/28 p-2 backdrop-blur-sm shadow-[0_16px_40px_rgba(0,0,0,0.24)]">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-[20px] bg-[#101010]">
+              <Image
+                src={posterSrc}
+                alt={item?.name || 'Studio release'}
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 138px, (max-width: 1024px) 156px, 188px"
+                className="object-cover"
+              />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/38 via-black/10 to-transparent" />
               </div>
-              <StatusPill accent>{item?.status || 'Studio'}</StatusPill>
             </div>
-
-            {subtitle ? <p className="text-sm leading-relaxed text-white/60 line-clamp-4">{subtitle}</p> : null}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {genres.map((genre) => (
-              <StatusPill key={`${item?.aid}-${genre}`}>{genre}</StatusPill>
-            ))}
-            <StatusPill>{item?.type || 'Series'}</StatusPill>
-            <StatusPill>{item?.total_episodes || 0} eps</StatusPill>
-          </div>
+          <div className="min-w-0 rounded-[22px] bg-black/34 p-4 backdrop-blur-[8px] sm:p-5">
+            <div className="flex h-full flex-col">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-red-500/14 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.28em] text-white/88">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Spotlight release
+                  </div>
+                  <h3 className="mt-3 text-[2rem] font-black leading-[0.98] text-white sm:text-[2.35rem]">
+                    {item?.name || 'Untitled release'}
+                  </h3>
+                  {item?.jname ? <p className="mt-2 text-sm text-white/56">{item.jname}</p> : null}
+                </div>
+                <StatusPill accent>{item?.status || 'Studio'}</StatusPill>
+              </div>
 
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href={getInfoHref(item)}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-black transition-transform hover:scale-[1.01]"
-            >
-              <Film className="h-4 w-4" />
-              View details
-            </Link>
-            <Link
-              href={getWatchHref(item)}
-              className="inline-flex items-center gap-2 rounded-full bg-red-500 px-5 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.01]"
-            >
-              <Play className="h-4 w-4" />
-              Watch now
-            </Link>
+              {synopsis ? (
+                <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-white/72 sm:text-[15px] lg:max-w-[60ch]">
+                  {synopsis}
+                </p>
+              ) : null}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                  {genres.map((genre) => (
+                    <StatusPill key={`${item?.aid}-${genre}`}>{genre}</StatusPill>
+                  ))}
+              </div>
+
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:max-w-[520px]">
+                <Link
+                  href={getWatchHref(item)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-red-500 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-red-400"
+                >
+                  <Play className="h-4 w-4" />
+                  Watch now
+                </Link>
+                <Link
+                  href={getInfoHref(item)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-white/[0.08] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-white/[0.12]"
+                >
+                  <Film className="h-4 w-4" />
+                  View details
+                </Link>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2.5 text-[13px] text-white/66 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
+                <span className="inline-flex items-center gap-2">
+                  <Film className="h-4 w-4 text-white/35" />
+                  <span>{typeLine}</span>
+                </span>
+                {ratingLine ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Star className="h-4 w-4 fill-red-400 text-red-400" />
+                    <span>{ratingLine}</span>
+                  </span>
+                ) : null}
+              </div>
+
+              {producers.length > 0 ? (
+                <p className="mt-3 text-sm leading-relaxed text-white/58">
+                  Production / {producers.join(' / ')}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -237,7 +381,10 @@ function StudioReleaseCard({ item }) {
 
 function CrewCard({ member, canManageStudio = false, onRemoveCrewMember, removingCrewId }) {
   return (
-    <div className="rounded-[24px] bg-[#171717] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.24)]">
+    <div
+      className="rounded-[18px] bg-white/[0.035] p-3.5 shadow-[0_10px_30px_rgba(0,0,0,0.12)]"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '124px' }}
+    >
       <div className="flex items-start gap-3">
         <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#111111]">
           <Image
@@ -272,7 +419,7 @@ function CrewCard({ member, canManageStudio = false, onRemoveCrewMember, removin
           type="button"
           onClick={() => onRemoveCrewMember(member)}
           disabled={removingCrewId === member.id}
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-100 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {removingCrewId === member.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
           Remove
@@ -299,6 +446,9 @@ export default function CreatorStudioPanel({
   const [savingOrder, setSavingOrder] = useState(false);
   const [addingCrew, setAddingCrew] = useState(false);
   const [removingCrewId, setRemovingCrewId] = useState('');
+  const [archiveQuery, setArchiveQuery] = useState('');
+  const deferredArchiveQuery = useDeferredValue(archiveQuery);
+  const [visibleArchiveCount, setVisibleArchiveCount] = useState(12);
   const [crewName, setCrewName] = useState('');
   const [crewRole, setCrewRole] = useState('');
   const [crewRegisteredId, setCrewRegisteredId] = useState('');
@@ -313,13 +463,30 @@ export default function CreatorStudioPanel({
   const featuredItem = orderedCreatorContent[0] || null;
   const secondaryItems = useMemo(() => orderedCreatorContent.slice(1, 4), [orderedCreatorContent]);
   const draftItems = useMemo(() => sortItemsByOrder(creatorContent, draftOrder), [creatorContent, draftOrder]);
+  const highlightLimit = Math.min(12, draftItems.length);
+  const highlightEditorItems = useMemo(() => draftItems.slice(0, highlightLimit), [draftItems, highlightLimit]);
+  const archiveItems = useMemo(() => {
+    const items = orderedCreatorContent.slice(4);
+    const query = deferredArchiveQuery.trim().toLowerCase();
+    if (!query) return items;
+    return items.filter((item) => buildSearchText(item).includes(query));
+  }, [deferredArchiveQuery, orderedCreatorContent]);
+  const visibleArchiveItems = useMemo(
+    () => archiveItems.slice(0, visibleArchiveCount),
+    [archiveItems, visibleArchiveCount]
+  );
+  const hasMoreArchiveItems = visibleArchiveCount < archiveItems.length;
   const orderHasChanges = useMemo(() => !arraysEqual(draftOrder, savedOrder), [draftOrder, savedOrder]);
+
+  useEffect(() => {
+    setVisibleArchiveCount(12);
+  }, [deferredArchiveQuery, orderedCreatorContent.length]);
 
   const moveHighlight = (index, direction) => {
     setDraftOrder((current) => {
       const next = [...current];
       const targetIndex = index + direction;
-      if (index < 0 || targetIndex < 0 || targetIndex >= next.length) return current;
+      if (index < 0 || targetIndex < 0 || index >= highlightLimit || targetIndex >= highlightLimit) return current;
       [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
       return next;
     });
@@ -461,10 +628,13 @@ export default function CreatorStudioPanel({
   };
 
   return (
-    <section className="mb-6 rounded-[36px] bg-[#101010] p-4 shadow-[0_28px_90px_rgba(0,0,0,0.42)] sm:p-6">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <section
+      className="mb-6 overflow-hidden rounded-[24px] bg-white/[0.025] p-3 shadow-[0_16px_48px_rgba(0,0,0,0.2)] backdrop-blur-md sm:p-4"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '1400px' }}
+    >
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#1a1a1a] px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-red-200">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-red-200">
             <Sparkles className="h-4 w-4" />
             Creator studio archive
           </div>
@@ -478,15 +648,15 @@ export default function CreatorStudioPanel({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[380px]">
+        <div className="grid gap-2.5 sm:grid-cols-3 lg:min-w-[380px]">
           <StatTile label="Releases" value={creatorContent.length} accent />
           <StatTile label="Crew" value={crewMembers.length} />
           <StatTile label="Mode" value={canManageStudio ? 'Studio admin' : 'Read only'} />
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
-        <div className="space-y-5">
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
+        <div className="space-y-4">
           {featuredItem ? (
             <StudioReleaseCard item={featuredItem} />
           ) : (
@@ -497,17 +667,70 @@ export default function CreatorStudioPanel({
             />
           )}
 
-          {orderedCreatorContent.length > 4 ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {orderedCreatorContent.slice(4).map((item) => (
-                <StudioReleaseCard key={item.id || item.aid} item={item} />
-              ))}
+          <section
+            className="rounded-[22px] bg-white/[0.035] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '840px' }}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-[11px] uppercase tracking-[0.24em] text-red-200/70">Studio archive</p>
+                <h3 className="text-lg font-bold text-white">
+                  Browse {archiveItems.length} titles
+                </h3>
+                <p className="max-w-xl text-sm leading-relaxed text-white/52">
+                  Search by title, genre, studio, or synopsis. Only the highlight rail is ordered here.
+                </p>
+              </div>
+              <div className="w-full sm:max-w-sm">
+                <input
+                  value={archiveQuery}
+                  onChange={(event) => setArchiveQuery(event.target.value)}
+                  placeholder="Search archive"
+                  className="w-full rounded-[18px] bg-[#1b1b1b] px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:ring-red-400/30"
+                />
+              </div>
             </div>
-          ) : null}
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {visibleArchiveItems.length > 0 ? (
+                visibleArchiveItems.map((item) => (
+                  <ArchiveReleaseCard key={item.id || item.aid} item={item} />
+                ))
+              ) : (
+                <div className="sm:col-span-2 xl:col-span-3">
+                  <EmptyState
+                    icon={Sparkles}
+                    title={archiveQuery ? 'No archive matches' : 'Archive is still empty'}
+                    description={
+                      archiveQuery
+                        ? 'Try a different title, genre, or studio keyword.'
+                        : 'More studio entries will appear here as the archive grows.'
+                    }
+                  />
+                </div>
+              )}
+            </div>
+
+            {hasMoreArchiveItems ? (
+              <div className="mt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleArchiveCount((value) => Math.min(value + 12, archiveItems.length))}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1b1b1b] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#242424]"
+                >
+                  <Plus className="h-4 w-4" />
+                  Load more
+                </button>
+              </div>
+            ) : null}
+          </section>
         </div>
 
-        <div className="space-y-5">
-          <section className="rounded-[30px] bg-[#171717] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
+        <div className="space-y-4">
+          <section
+            className="rounded-[22px] bg-white/[0.035] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '420px' }}
+          >
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">Studio highlights</p>
@@ -522,15 +745,16 @@ export default function CreatorStudioPanel({
                   <Link
                     key={item.id || item.aid}
                     href={getInfoHref(item)}
-                    className="group flex gap-3 rounded-[22px] bg-[#1f1f1f] p-3 transition-transform hover:-translate-y-0.5"
+                    className="group flex gap-3 rounded-[18px] bg-white/[0.035] p-3 transition-colors hover:bg-white/[0.05]"
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: '116px' }}
                   >
-                    <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#111111]">
+                    <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#111111]">
                       <Image
-                        src={getStudioImage(item)}
+                        src={getPosterImage(item)}
                         alt={item?.name || 'Studio release'}
                         fill
                         unoptimized
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="object-cover"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -556,7 +780,10 @@ export default function CreatorStudioPanel({
             </div>
           </section>
 
-          <section className="rounded-[30px] bg-[#171717] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
+          <section
+            className="rounded-[22px] bg-white/[0.035] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '420px' }}
+          >
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-red-500/10 p-2 text-red-100">
                 <Users className="h-4 w-4" />
@@ -591,19 +818,25 @@ export default function CreatorStudioPanel({
       </div>
 
       {canManageStudio ? (
-        <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-          <section className="rounded-[30px] bg-[#171717] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
+        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+          <section
+            className="rounded-[22px] bg-white/[0.035] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '560px' }}
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.24em] text-red-200/70">Highlight order</p>
                 <h3 className="mt-1 text-lg font-bold text-white">Arrange the public hero rail</h3>
+                <p className="mt-1 text-sm text-white/50">
+                  Reorder the top {Math.max(highlightLimit, 1)} releases. The rest stay in the archive browser.
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={resetOrder}
                   disabled={!orderHasChanges || savingOrder}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#1f1f1f] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#1b1b1b] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#242424] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw className="h-4 w-4" />
                   Reset
@@ -620,14 +853,15 @@ export default function CreatorStudioPanel({
               </div>
             </div>
 
-            <div className="mt-4 max-h-[480px] space-y-3 overflow-auto pr-1">
-              {draftItems.length > 0 ? (
-                draftItems.map((item, index) => (
+            <div className="mt-4 max-h-[420px] space-y-3 overflow-auto pr-1">
+              {highlightEditorItems.length > 0 ? (
+                highlightEditorItems.map((item, index) => (
                   <div
                     key={`order-${getItemId(item)}`}
-                    className="flex items-center gap-3 rounded-[22px] bg-[#1f1f1f] p-3"
+                    className="flex items-center gap-3 rounded-[18px] bg-white/[0.035] p-3"
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: '96px' }}
                   >
-                    <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#111111]">
+                    <div className="relative h-[4.5rem] w-14 shrink-0 overflow-hidden rounded-[16px] bg-[#111111]">
                       <Image
                         src={getStudioImage(item)}
                         alt={item?.name || 'Studio release'}
@@ -676,14 +910,18 @@ export default function CreatorStudioPanel({
             </div>
           </section>
 
-          <form onSubmit={addCrewMember} className="rounded-[30px] bg-[#171717] p-5 shadow-[0_16px_50px_rgba(0,0,0,0.24)]">
+          <form
+            onSubmit={addCrewMember}
+            className="rounded-[22px] bg-white/[0.035] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: '560px' }}
+          >
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-red-500/10 p-2 text-red-100">
                 <Plus className="h-4 w-4" />
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-[0.24em] text-red-200/70">Crew management</p>
-                <h3 className="text-lg font-bold text-white">Add crew member</h3>
+                <h3 className="text-lg font-bold text-white">Link crew member</h3>
               </div>
             </div>
 
