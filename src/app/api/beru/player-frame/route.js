@@ -167,7 +167,15 @@ function transformS1Template(template, payload) {
     (function () {
       const notify = (type, payload) => {
         try {
-          window.parent.postMessage({ source: "beru-player", variant: "s1", type, ...(payload || {}) }, "*");
+          window.parent.postMessage(
+            {
+              ...(payload || {}),
+              playerSource: "beru-player",
+              variant: "s1",
+              type,
+            },
+            "*",
+          );
         } catch {}
       };
 
@@ -340,7 +348,7 @@ function transformS1Template(template, payload) {
 
         notify("ambient-state", {
           enabled: ambientToggle?.checked === true,
-          source,
+          mediaSource: source,
           currentTime,
           paused,
         });
@@ -361,7 +369,7 @@ function transformS1Template(template, payload) {
             : true;
 
         notify("playback-state", {
-          source,
+          mediaSource: source,
           currentTime,
           duration,
           paused,
@@ -552,7 +560,15 @@ function transformS2Template(template, payload) {
     (function () {
       const notify = (type, payload) => {
         try {
-          window.parent.postMessage({ source: "beru-player", variant: "s2", type, ...(payload || {}) }, "*");
+          window.parent.postMessage(
+            {
+              ...(payload || {}),
+              playerSource: "beru-player",
+              variant: "s2",
+              type,
+            },
+            "*",
+          );
         } catch {}
       };
 
@@ -623,14 +639,14 @@ function transformS2Template(template, payload) {
       const pushAmbientState = () => {
         notify("ambient-state", {
           enabled: ambientToggle?.checked === true,
-          source: video?.currentSrc || video?.src || "",
+          mediaSource: video?.currentSrc || video?.src || "",
           currentTime: Number(video?.currentTime) || 0,
           paused: video ? video.paused : true,
         });
       };
       const pushPlaybackState = (ended = false) => {
         notify("playback-state", {
-          source: video?.currentSrc || video?.src || "",
+          mediaSource: video?.currentSrc || video?.src || "",
           currentTime: Number(video?.currentTime) || 0,
           duration: Number(video?.duration) || 0,
           paused: video ? video.paused : true,

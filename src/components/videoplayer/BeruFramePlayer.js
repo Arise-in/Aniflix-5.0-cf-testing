@@ -282,7 +282,13 @@ export default function BeruFramePlayer({
     const handleMessage = (event) => {
       if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
       const data = event.data;
-      if (!data || data.source !== "beru-player") return;
+      const isBeruMessage =
+        data?.playerSource === "beru-player" || data?.source === "beru-player";
+      if (!data || !isBeruMessage) return;
+
+      const reportedSource =
+        data?.mediaSource ||
+        (typeof data?.source === "string" && data.source !== "beru-player" ? data.source : null);
 
       if (data.type === "track-change" && onTrackChange) {
         onTrackChange(data.track === "dub" ? "dub" : "sub");
@@ -301,8 +307,8 @@ export default function BeruFramePlayer({
           setPlayerAmbientEnabled(data.enabled);
         }
 
-        if (data.source) {
-          setAmbientSource((current) => (current === data.source ? current : data.source));
+        if (reportedSource) {
+          setAmbientSource((current) => (current === reportedSource ? current : reportedSource));
         }
       }
 
@@ -338,12 +344,12 @@ export default function BeruFramePlayer({
           };
         });
 
-        if (data.source) {
-          setAmbientSource((current) => (current === data.source ? current : data.source));
+        if (reportedSource) {
+          setAmbientSource((current) => (current === reportedSource ? current : reportedSource));
         }
 
         if (data.ended === true && settings?.autonext && onEnded) {
-          const completionKey = `${data.source || ambientSource || variant}|${track}`;
+          const completionKey = `${reportedSource || ambientSource || variant}|${track}`;
           if (completedSourceRef.current !== completionKey) {
             completedSourceRef.current = completionKey;
             onEnded();
