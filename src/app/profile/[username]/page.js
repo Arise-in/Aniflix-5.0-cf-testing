@@ -630,7 +630,7 @@ export default function UserProfilePage() {
         }
       `;
       
-      const response = await fetch('https://graphql.anilist.co', {
+      const response = await fetch('/api/anilist/proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables: { search: bannerSearchQuery } })
@@ -681,7 +681,7 @@ export default function UserProfilePage() {
         }
       `;
 
-      const response = await fetch('https://graphql.anilist.co', {
+      const response = await fetch('/api/anilist/proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables: { search: queryText } }),
@@ -737,7 +737,7 @@ export default function UserProfilePage() {
         }
       `;
 
-      const response = await fetch('https://graphql.anilist.co', {
+      const response = await fetch('/api/anilist/proxy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, variables: { id: anime.id } }),

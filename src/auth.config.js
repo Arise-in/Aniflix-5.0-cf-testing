@@ -8,6 +8,16 @@ const log = (level, message, data = null) => {
   }
 };
 
+const DEFAULT_BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
+const BASE_URL =
+  process.env.ORIGIN_URL ||
+  process.env.NEXTAUTH_URL ||
+  process.env.AUTH_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+  DEFAULT_BASE_URL;
+const ANILIST_PROXY_URL = `${String(BASE_URL).replace(/\/$/, "")}/api/anilist/proxy`;
+
 /** @type {import("next-auth").NextAuthConfig} */
 export const authConfig = {
   providers: [
@@ -79,7 +89,7 @@ export const authConfig = {
         },
       },
       userinfo: {
-        url: "https://graphql.anilist.co",
+        url: ANILIST_PROXY_URL,
         async request(context) {
           log("info", "=== USER INFO FETCH START ===");
 
@@ -98,7 +108,7 @@ export const authConfig = {
           }
 
           try {
-            const response = await fetch("https://graphql.anilist.co", {
+            const response = await fetch(ANILIST_PROXY_URL, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -167,7 +177,7 @@ export const authConfig = {
               customLists.push("Watched Via Aniflix");
 
               try {
-                const updateResponse = await fetch("https://graphql.anilist.co", {
+                const updateResponse = await fetch(ANILIST_PROXY_URL, {
                   method: "POST",
                   headers: {
                     "Content-Type": "application/json",

@@ -367,7 +367,7 @@ function Navbarcomponent() {
                             <div className={styles.desktopMenuTopCard}>
                                 <span className={styles.desktopMenuTopIcon}>
                                     <Image
-                                        src="/icon-192x192.png"
+                                        src="/windows11/LargeTile.scale-100.png"
                                         alt="Aniflix app icon"
                                         width={42}
                                         height={42}

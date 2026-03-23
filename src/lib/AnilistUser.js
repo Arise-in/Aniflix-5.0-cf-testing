@@ -1,9 +1,11 @@
 import { notifications, playeranimeinfo, userlists, userprofile, userFullProfile } from "./anilistqueries";
 import { toast } from 'sonner';
 
+const ANILIST_PROXY = "/api/anilist/proxy";
+
 const GraphQlClient = async (token, query, variables) => {
     try {
-        const response = await fetch("https://graphql.anilist.co/", {
+        const response = await fetch(ANILIST_PROXY, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -26,7 +28,7 @@ const GraphQlClient = async (token, query, variables) => {
 
 export const Usernotifications = async (token, currentPage) => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
+        const response = await fetch(ANILIST_PROXY, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -51,7 +53,7 @@ export const Usernotifications = async (token, currentPage) => {
 
 export const WatchPageInfo = async (token, animeid) => {
     try {
-        const response = await fetch('https://graphql.anilist.co', {
+        const response = await fetch(ANILIST_PROXY, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

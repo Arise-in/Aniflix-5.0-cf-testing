@@ -5,8 +5,6 @@ import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilte
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-const ANILIST_API = 'https://graphql.anilist.co';
-
 const recentlyAdded = `
   query($page: Int = 1, $perPage: Int = 50) {
     Page(page: $page, perPage: $perPage) {

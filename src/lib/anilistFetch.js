@@ -1,8 +1,17 @@
 "use server";
 
 import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
+import { headers } from "next/headers";
 
-const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const DEFAULT_BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
+const BASE_URL =
+  process.env.ORIGIN_URL ||
+  process.env.NEXTAUTH_URL ||
+  process.env.AUTH_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+  DEFAULT_BASE_URL;
 const ANILIST_TIMEOUT_MS = 12000;
 const ANILIST_MAX_ATTEMPTS = 3;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
@@ -67,6 +76,24 @@ function coerceTtl(ttlSeconds) {
   return Math.max(60, Math.floor(ttlSeconds));
 }
 
+function getRuntimeBaseUrl() {
+  try {
+    const h = headers();
+    const host = h.get("x-forwarded-host") || h.get("host");
+    if (!host) return null;
+    const proto = h.get("x-forwarded-proto") || "http";
+    return `${proto}://${host}`;
+  } catch {
+    return null;
+  }
+}
+
+function getProxyUrl() {
+  const runtimeBase = getRuntimeBaseUrl();
+  const base = runtimeBase || BASE_URL;
+  return `${String(base).replace(/\/$/, "")}/api/anilist/proxy`;
+}
+
 /**
  * Fetch AniList GraphQL JSON with optional Cloudflare KV caching.
  */
@@ -76,6 +103,7 @@ export async function fetchAnilistJson({
   cacheKey,
   ttlSeconds,
   revalidateSeconds,
+  useProxy = true,
 }) {
   const kvContext = cacheKey ? getKvContext() : null;
 
@@ -94,7 +122,7 @@ export async function fetchAnilistJson({
   for (let attempt = 1; attempt <= ANILIST_MAX_ATTEMPTS; attempt += 1) {
     try {
       const res = await fetchAniListResponse(
-        ANILIST_API,
+        useProxy ? getProxyUrl() : ANILIST_DIRECT_API,
         {
           method: "POST",
           headers: {
