@@ -28,18 +28,18 @@ const themes = [
 const playerUIs = [
     {
         value: 'vidstack',
-        label: 'Vidstack',
-        description: 'Default Beru player with the cleanest native playback.',
+        label: 'Default',
+        description: 'Balanced, smooth, and optimized for the best overall viewing experience.',
     },
     {
         value: 'jwplayer-s1',
-        label: 'JWPlayer S1',
-        description: 'Auxiliary Beru skin with the original S1 frame.',
+        label: 'Simple',
+        description: 'A refined layout focused on immersive visuals and a cinematic feel.',
     },
     {
         value: 'jwplayer-s2',
-        label: 'JWPlayer S2',
-        description: 'Auxiliary Beru skin with the compact S2 controls.',
+        label: 'Compact',
+        description: 'Minimal and efficient, designed for faster navigation and tighter controls.',
     },
 ];
 
