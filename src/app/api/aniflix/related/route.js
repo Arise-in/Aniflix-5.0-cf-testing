@@ -12,6 +12,7 @@
  */
 export const runtime = 'edge';
 import { NextResponse } from 'next/server';
+import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
 import { getAniflixData, getAniflixDataById } from '@/utils/aniflixFetcher';
 
 function miniRecord(item) {
@@ -50,6 +51,7 @@ export async function GET(req) {
   }
 
   const aid = parseInt(aidParam, 10);
+  const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   try {
     const [anime, allData] = await Promise.all([
@@ -66,15 +68,17 @@ export async function GET(req) {
     // sname = similar anime names array
     const similarNames = anime.sname || anime.sanime || [];
 
-    const related = relatedNames
-      .map(name => miniRecord(findByName(allData, name)))
+    const related = filterContentList(relatedNames
+      .map(name => findByName(allData, name))
       .filter(Boolean)
-      .filter(x => x.aid !== aid); // exclude self
+      .filter(x => x.aid !== aid), hideAdultContent) // exclude self
+      .map((item) => miniRecord(item));
 
-    const similar = similarNames
-      .map(name => miniRecord(findByName(allData, name)))
+    const similar = filterContentList(similarNames
+      .map(name => findByName(allData, name))
       .filter(Boolean)
-      .filter(x => x.aid !== aid);
+      .filter(x => x.aid !== aid), hideAdultContent)
+      .map((item) => miniRecord(item));
 
     return NextResponse.json(
       { related, similar },

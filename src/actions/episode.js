@@ -1,8 +1,10 @@
 "use server";
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
-import { getLoadBalancedServer, isZoroEnabled, recordServerRequest, getServers } from "@/utils/serverConfig";
-import { findAniflixMatchByAnilistId, findAniflixMatchByName, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
+import { isZoroEnabled, recordServerRequest } from "@/utils/serverConfig";
+import { getLoadBalancedServer, getZoroServers } from "@/utils/serverRuntimeConfig";
+import { findAniflixMatchByAnilistId, findAniflixMatchByName } from "@/utils/aniflixFetcher";
+import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 
 async function fetchWithTracking(url, serverName) {
@@ -63,7 +65,7 @@ export async function searchZoroSlug(title, extraParams = {}, apiServerUrl) {
   
   if (apiServerUrl) {
     baseUrl = apiServerUrl;
-    const servers = getServers();
+    const servers = getZoroServers();
     selectedServer = servers.find(s => s.url === apiServerUrl) || { name: 'custom', url: apiServerUrl };
   } else {
     selectedServer = getLoadBalancedServer();
@@ -198,7 +200,7 @@ export async function fetchEpisodes(id, title = "", extraParams = {}, apiServerU
   
   if (apiServerUrl) {
     baseUrl = apiServerUrl;
-    const servers = getServers();
+    const servers = getZoroServers();
     selectedServer = servers.find(s => s.url === apiServerUrl) || { name: 'custom', url: apiServerUrl };
   } else {
     selectedServer = getLoadBalancedServer();
@@ -347,7 +349,7 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
     if (canUseZoro) {
       if (apiServerUrl) {
         baseUrl = apiServerUrl;
-        const servers = getServers();
+        const servers = getZoroServers();
         selectedServer = servers.find(s => s.url === apiServerUrl) || { name: 'custom', url: apiServerUrl };
       } else {
         selectedServer = getLoadBalancedServer();

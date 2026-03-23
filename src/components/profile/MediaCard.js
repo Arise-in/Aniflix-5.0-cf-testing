@@ -62,8 +62,18 @@ function MediaCard({ anime, session }) {
                                         </div>
                                     </div>
                                     <div className='mt-2 sm:mt-20 md:px-[5%] px-[2%] mb-2'>
-                                        <Addtolist session={session} setList={setList} list={list}
-                                            id={anime?.mediaId} eplength={anime?.media?.episodes || anime?.media?.nextAiringEpisode?.episode - 1 || 24} Handlelist={Handlelist} />
+                                        <Addtolist
+                                            session={session}
+                                            setList={setList}
+                                            list={list}
+                                            id={anime?.mediaId}
+                                            eplength={anime?.media?.episodes || anime?.media?.nextAiringEpisode?.episode - 1 || 24}
+                                            Handlelist={Handlelist}
+                                            title={anime?.media?.title?.[animetitle] || anime?.media?.title?.romaji}
+                                            coverImage={anime?.media?.coverImage?.extraLarge || anime?.media?.coverImage?.large}
+                                            genres={anime?.media?.genres || []}
+                                            isAdult={Boolean(anime?.media?.isAdult)}
+                                        />
                                     </div>
                                 </ModalBody>
                             </>

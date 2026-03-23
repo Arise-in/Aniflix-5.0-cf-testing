@@ -6,11 +6,17 @@ import { useStore } from "zustand";
 import { useThemeStore } from "@/utils/themeStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { AmbientIcon } from "../AmbientIcon";
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { useAuth } from '@/components/providers/AuthContext';
+import { clearCategoryCache } from '@/lib/cacheManager';
+import { syncHideAdultContentCookie } from '@/lib/contentFilter';
+import { firestoreService } from '@/lib/firestoreService';
 
 const themes = [
-    { id: 'default', name: 'Arise Purple', color: '#a855f7', description: 'The classic Arise experience' },
+    { id: 'default', name: 'Aniflix Red', color: '#ef4444', description: 'The default Aniflix experience' },
     { id: 'gojo', name: 'Gojo Blue', color: '#00bfff', description: 'Infinity and beyond' },
-    { id: 'solo', name: 'Solo Leveling Blue', color: '#3b82f6', description: 'Arise... and Conquer' },
+    { id: 'solo', name: 'Solo Leveling Blue', color: '#3b82f6', description: 'Aniflix... and Conquer' },
     { id: 'sukuna', name: 'Sukuna Crimson', color: '#ff0000', description: 'The King of Curses' },
     { id: 'zenitsu', name: 'Zenitsu Gold', color: '#ffd700', description: 'Thunder Breathing: First Form' },
     { id: 'rose', name: 'Rose Pink', color: '#f43f5e', description: 'Elegance in Every Frame' },
@@ -21,20 +27,29 @@ const themes = [
 
 const playerUIs = [
     {
+        value: 'vidstack',
+        label: 'Vidstack',
+        description: 'Default Beru player with the cleanest native playback.',
+    },
+    {
         value: 'jwplayer-s1',
         label: 'JWPlayer S1',
-        description: 'Default Beru player with the S1 skin.',
+        description: 'Auxiliary Beru skin with the original S1 frame.',
     },
     {
         value: 'jwplayer-s2',
         label: 'JWPlayer S2',
-        description: 'Compact Beru player with the S2 control layout.',
+        description: 'Auxiliary Beru skin with the compact S2 controls.',
     },
-    {
-        value: 'vidstack',
-        label: 'Vidstack',
-        description: 'Use the native Vidstack player for Beru streams.',
-    },
+];
+
+const importStatusOptions = [
+    { value: 'planned', label: 'Plan to watch' },
+    { value: 'watching', label: 'Watching' },
+    { value: 'paused', label: 'On hold' },
+    { value: 'dropped', label: 'Dropped' },
+    { value: 'completed', label: 'Finished' },
+    { value: 'rewatching', label: 'Rewatching' },
 ];
 
 const SwitchSetting = ({ value, onValueChange }) => {
@@ -62,13 +77,103 @@ const SwitchSetting = ({ value, onValueChange }) => {
 
 
 function SettingsPage() {
+    const router = useRouter();
+    const { user } = useAuth();
     const settings = useStore(useSettings, (state) => state.settings);
     const { theme: currentTheme, setTheme } = useThemeStore();
     const [loading, setLoading] = useState(false);
+    const [importUsername, setImportUsername] = useState('');
+    const [selectedImportStatuses, setSelectedImportStatuses] = useState(importStatusOptions.map((option) => option.value));
+    const [importing, setImporting] = useState(false);
     const priorityLabel = (settings.playbackPriority || 'hindi-english-sub')
         .split('-')
         .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
         .join(' - ');
+
+    const updateSettings = (patch) => {
+        useSettings.setState({
+            settings: {
+                ...useSettings.getState().settings,
+                ...patch,
+            },
+        });
+    };
+
+    const toggleImportStatus = (value) => {
+        setSelectedImportStatuses((current) => (
+            current.includes(value)
+                ? current.filter((entry) => entry !== value)
+                : [...current, value]
+        ));
+    };
+
+    const handleAdultToggle = async (value) => {
+        updateSettings({ hideAdultContent: value });
+        syncHideAdultContentCookie(value);
+        await Promise.allSettled([
+            clearCategoryCache('home'),
+            clearCategoryCache('search'),
+        ]);
+        router.refresh();
+    };
+
+    const handleImportList = async () => {
+        const username = importUsername.trim();
+
+        if (!user) {
+            toast.error('Please sign in to import your AniList list');
+            return;
+        }
+
+        if (!username) {
+            toast.error('Enter an AniList username');
+            return;
+        }
+
+        if (selectedImportStatuses.length === 0) {
+            toast.error('Select at least one AniList status to import');
+            return;
+        }
+
+        setImporting(true);
+
+        try {
+            const response = await fetch('/api/anilist/import-list', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    username,
+                    statuses: selectedImportStatuses,
+                }),
+            });
+
+            const json = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(json?.error || 'Failed to fetch AniList library');
+            }
+
+            const entries = Array.isArray(json?.entries) ? json.entries : [];
+            if (entries.length === 0) {
+                toast.message('No matching AniList titles were found for the selected statuses');
+                return;
+            }
+
+            const result = await firestoreService.importAnimeStatuses(user.uid, entries);
+            const hidden = Number(json?.hiddenCount || 0);
+            const skipped = Number(result?.skipped || 0);
+            const imported = Number(result?.imported || 0);
+
+            toast.success(
+                `Imported ${imported} anime${hidden > 0 || skipped > 0 ? `, skipped ${hidden + skipped}` : ''}`
+            );
+        } catch (error) {
+            toast.error(error?.message || 'Failed to import AniList list');
+        } finally {
+            setImporting(false);
+        }
+    };
 
     return (
         <div>
@@ -136,12 +241,95 @@ function SettingsPage() {
                               <div className='flex items-center gap-3 mb-4'>
                                   <div className='w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center'>
                                       <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+                                      </svg>
+                                  </div>
+                                  <div>
+                                      <p className='text-[18px] md:text-[21px] font-medium text-white'>Content Preferences</p>
+                                      <p className='text-[11px] text-gray-400'>Global visibility rules for the app</p>
+                                  </div>
+                              </div>
+
+                              <div className='flex items-center w-[100%] justify-between'>
+                                  <div className='mr-4 w-full'>
+                                      <p className='text-[18px] md:text-[21px] font-medium'>Hide Adult Content</p>
+                                      <p className='text-[11px] md:text-[13px] text-[#bfc6d0] lg:max-w-[55%] line-clamp-3'>
+                                          Enable this to hide mature titles across the full app, including AniList and Aniflix content with 18+, sexual, erotica, or nudity signals.
+                                      </p>
+                                  </div>
+                                  <SwitchSetting
+                                      value={settings.hideAdultContent}
+                                      onValueChange={handleAdultToggle}
+                                  />
+                              </div>
+                          </div>
+
+                          <div className='backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-5 mb-2'>
+                              <div className='flex items-center gap-3 mb-4'>
+                                  <div className='w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center'>
+                                      <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7h16M4 12h10m-10 5h16" />
+                                      </svg>
+                                  </div>
+                                  <div>
+                                      <p className='text-[18px] md:text-[21px] font-medium text-white'>Import AniList Library</p>
+                                      <p className='text-[11px] text-gray-400'>Bring your AniList statuses into your Aniflix profile lists.</p>
+                                  </div>
+                              </div>
+
+                              <div className='space-y-4'>
+                                  <p className='text-[12px] text-white/70'>Here you can import your list from AniList.</p>
+                                  <div className='rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3'>
+                                      <input
+                                          value={importUsername}
+                                          onChange={(event) => setImportUsername(event.target.value)}
+                                          placeholder="AniList username"
+                                          className='w-full bg-transparent text-white outline-none placeholder:text-white/35'
+                                          autoComplete='off'
+                                      />
+                                  </div>
+
+                                  <div className='grid gap-3 sm:grid-cols-2'>
+                                      {importStatusOptions.map((option) => {
+                                          const checked = selectedImportStatuses.includes(option.value);
+                                          return (
+                                              <label
+                                                  key={option.value}
+                                                  className='flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white/85'
+                                              >
+                                                  <span className='text-[15px] font-medium'>{option.label}</span>
+                                                  <input
+                                                      type="checkbox"
+                                                      checked={checked}
+                                                      onChange={() => toggleImportStatus(option.value)}
+                                                      className='h-4 w-4 accent-white'
+                                                  />
+                                              </label>
+                                          );
+                                      })}
+                                  </div>
+
+                                  <button
+                                      type="button"
+                                      onClick={handleImportList}
+                                      disabled={importing}
+                                      className='w-full rounded-2xl bg-white py-3 text-base font-bold text-black transition-colors hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50'
+                                  >
+                                      {importing ? 'Importing...' : 'Import'}
+                                  </button>
+                              </div>
+                          </div>
+
+                          <div className='backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-5 mb-2'>
+                              <div className='flex items-center gap-3 mb-4'>
+                                  <div className='w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center'>
+                                      <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                       </svg>
                                   </div>
                                   <div>
                                       <p className='text-[18px] md:text-[21px] font-medium text-white'>Notification Policies</p>
-                                      <p className='text-[11px] text-gray-400'>How notifications work on Arise</p>
+                                      <p className='text-[11px] text-gray-400'>How notifications work on Aniflix</p>
                                   </div>
                               </div>
                               <div className='space-y-3'>
@@ -241,16 +429,16 @@ function SettingsPage() {
                                     <div className='flex flex-col w-full gap-3'>
                                         <div className='mr-4 w-full'>
                                             <p className='text-[16px] md:text-[18px] font-medium text-white'>Beru Player UI</p>
-                                            <p className='text-[11px] text-[#bfc6d0]'>Choose which player UI AnimePahe uses. Default is S1.</p>
+                                            <p className='text-[11px] text-[#bfc6d0]'>Vidstack is now the default for Beru. S1 and S2 remain available as auxiliary skins.</p>
                                         </div>
                                         <div className='grid grid-cols-1 md:grid-cols-3 gap-2'>
                                             {playerUIs.map((option) => {
-                                                const isActive = (settings.playerUI || 'jwplayer-s1') === option.value;
+                                                const isActive = (settings.playerUI || 'vidstack') === option.value;
                                                 return (
                                                     <button
                                                         key={option.value}
                                                         type="button"
-                                                        onClick={() => useSettings.setState({ settings: { ...useSettings.getState().settings, playerUI: option.value } })}
+                                                        onClick={() => useSettings.setState({ settings: { ...useSettings.getState().settings, playerUI: option.value, playerUIPinned: true } })}
                                                         className={cn(
                                                             "rounded-2xl border px-4 py-3 text-left transition-colors",
                                                             isActive

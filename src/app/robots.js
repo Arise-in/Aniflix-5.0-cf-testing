@@ -1,3 +1,5 @@
+import { getAppBaseUrl } from "@/lib/appIdentity";
+
 export default function robots() {
     return {
       rules: {
@@ -5,6 +7,6 @@ export default function robots() {
         allow: '/',
         disallow: [ '/anime/', '/api/' ],
       },
-      sitemap: 'https://arise.aniflix.in/sitemap.xml',
+      sitemap: `${getAppBaseUrl()}/sitemap.xml`,
     }
   }

@@ -1,19 +1,21 @@
 import { cache } from "react";
 import { redis } from "@/lib/rediscache";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
-import { getRandomServer, isZoroEnabled } from "@/utils/serverConfig";
+import { isZoroEnabled } from "@/utils/serverConfig";
+import { getRandomServer } from "@/utils/serverRuntimeConfig";
 import {
   findAniflixMatchByTitles,
   findAniflixMatchByAnilistId,
   getAniflixDataById,
-  getAniflixEpisodeEmbed,
 } from "@/utils/aniflixFetcher";
+import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
 import {
   findAnimePaheMatch,
   getAnimePaheEpisodeSession,
   getAnimePaheSources,
   resolveAnimePaheEpisodeNumber,
 } from "@/utils/animePaheFetcher";
+import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
@@ -84,17 +86,6 @@ function buildTitleVariants(titles) {
     if (quoteSplit && quoteSplit.length >= 4) out.add(quoteSplit);
   }
   return [...out];
-}
-
-function proxyM3u8(rawUrl, embedUrl) {
-  if (!rawUrl) return null;
-  const encodedUrl = encodeURIComponent(rawUrl);
-  const refParam = embedUrl ? `&referer=${encodeURIComponent(embedUrl)}` : "";
-  const externalProxy = process.env.NEXT_PUBLIC_PROXY_URI?.trim();
-  if (externalProxy) {
-    return `${externalProxy}${encodedUrl}${refParam}`;
-  }
-  return `/api/hlsproxy?url=${encodedUrl}${refParam}`;
 }
 
 export function buildSyntheticData(af) {
@@ -255,7 +246,13 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
       try {
         const embedUrl = await getAniflixEpisodeEmbed(cname, folderId, epNum);
         if (embedUrl) {
-          return { canonicalName, cname, available: true, embedUrl, serverName: canonicalName };
+          return {
+            canonicalName,
+            cname,
+            available: true,
+            embedUrl: await buildProtectedFrameUrl(embedUrl),
+            serverName: canonicalName,
+          };
         }
         return { canonicalName, cname, available: false };
       } catch (e) {
@@ -315,7 +312,7 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
 
   if (!episodeSession) {
     return {
-      match: { session: match.session, title: match.title, animeId: match.animeId },
+      match: { session: null, title: match.title, animeId: match.animeId },
       available: false,
       src: null,
       downloadUrl: null,
@@ -332,7 +329,7 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
 
   if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
     return {
-      match: { session: match.session, title: match.title, animeId: match.animeId },
+      match: { session: null, title: match.title, animeId: match.animeId },
       available: false,
       src: null,
       downloadUrl: null,
@@ -340,26 +337,48 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
     };
   }
 
-  const proxiedSrc = proxyM3u8(sources.src, sources.embed);
-  const proxiedAllSources = (sources.allSources || []).map((s) => ({
-    ...s,
-    proxiedUrl: s?.url ? proxyM3u8(s.url, s.embed) : null,
-  }));
+  const proxiedSrc = await buildProtectedMediaUrl(sources.src, sources.embed || null);
+  const proxiedAllSources = await Promise.all(
+    (sources.allSources || []).map(async (source) => ({
+      ...source,
+      embed: source?.embed ? await buildProtectedFrameUrl(source.embed) : null,
+      proxiedUrl: source?.url ? await buildProtectedMediaUrl(source.url, source.embed || null) : null,
+      download: source?.download
+        ? await buildProtectedMediaUrl(source.download, source.embed || null)
+        : source?.download || null,
+      mp4: source?.mp4 ? await buildProtectedMediaUrl(source.mp4, source.embed || null) : source?.mp4 || null,
+    })),
+  );
+  const protectedDownloads = await Promise.all(
+    (sources.downloads || []).map(async (download) => ({
+      ...download,
+      download: download?.download
+        ? await buildProtectedMediaUrl(download.download, download.embed || null)
+        : download?.download || null,
+      link: download?.link ? await buildProtectedMediaUrl(download.link, download.embed || null) : download?.link || null,
+      mp4: download?.mp4 ? await buildProtectedMediaUrl(download.mp4, download.embed || null) : download?.mp4 || null,
+      embed: download?.embed ? await buildProtectedFrameUrl(download.embed) : null,
+    })),
+  );
 
   return {
-    match: { session: match.session, title: match.title, animeId: match.animeId },
+    match: { session: null, title: match.title, animeId: match.animeId },
     available: true,
     src: proxiedSrc,
-    embed: sources.embed,
+    embed: sources.embed ? await buildProtectedFrameUrl(sources.embed) : null,
     isM3U8: sources.isM3U8,
-    downloadUrl: sources.downloadUrl,
+    downloadUrl: sources.downloadUrl
+      ? await buildProtectedMediaUrl(sources.downloadUrl, sources.embed || null)
+      : null,
     resolution: sources.resolution,
     isDub: sources.isDub,
     allSources: proxiedAllSources,
-    downloads: sources.downloads || [],
+    downloads: protectedDownloads,
     ids: sources.ids || null,
     anilistId: sources.anilistId || null,
-    episodeSession,
+    episodeSession: await buildProtectedAnimePaheLink(
+      `pahe://episode?session=${encodeURIComponent(match.session)}&ep=${encodeURIComponent(episodeSession)}`,
+    ),
   };
 }
 

@@ -19,6 +19,7 @@ import RouteSettleListener from '@/components/providers/RouteSettleListener';
 import ClientInitializer from '@/components/providers/ClientInitializer';
 import { PartialRenderProvider } from '@/lib/partialRender';
 import LenisScroll from '@/components/LenisScroll';
+import { APP_NAME as BRAND_NAME, getAppBaseUrl } from '@/lib/appIdentity';
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({
@@ -26,9 +27,9 @@ const spaceGrotesk = Space_Grotesk({
   variable: '--font-space-grotesk',
 })
 
-const APP_NAME = "Arise";
-const APP_DEFAULT_TITLE = "Arise - Watch Anime Online";
-const APP_DESCRIPTION = "Discover a world of anime without interruptions on Arise! Watch your favorite series for free, with no ads to disrupt your viewing experience. Join now and immerse yourself in the captivating stories and vibrant characters that Arise has to offer!";
+const APP_NAME = BRAND_NAME;
+const APP_DEFAULT_TITLE = "Aniflix - Watch Anime Online";
+const APP_DESCRIPTION = "Discover a world of anime without interruptions on Aniflix. Watch your favorite series for free, with no ads to disrupt your viewing experience.";
 
 export const viewport = {
   themeColor: '#ef4444',
@@ -38,7 +39,7 @@ export const viewport = {
 };
 
 export const metadata = {
-  metadataBase: new URL('https://arise.aniflix.in'),
+  metadataBase: new URL(getAppBaseUrl()),
   applicationName: APP_NAME,
   title: APP_DEFAULT_TITLE,
   description: APP_DESCRIPTION,
@@ -65,7 +66,7 @@ export const metadata = {
     'latest dubbed anime',
     'subbed anime streaming',
     'dubbed anime streaming',
-    'Arise latest anime',
+    'Aniflix latest anime',
   ],
   manifest: "/manifest.json",
   appleWebApp: {
@@ -83,7 +84,7 @@ export const metadata = {
     description: APP_DESCRIPTION,
     images: [
       {
-        url: "/api/og?title=Arise&description=Watch+Anime+Online+without+Interruptions",
+        url: "/api/og?title=Aniflix&description=Watch+Anime+Online+without+Interruptions",
         width: 1200,
         height: 630,
       },
@@ -93,7 +94,7 @@ export const metadata = {
     card: "summary_large_image",
     title: APP_DEFAULT_TITLE,
     description: APP_DESCRIPTION,
-    images: ["/api/og?title=Arise&description=Watch+Anime+Online+without+Interruptions"],
+    images: ["/api/og?title=Aniflix&description=Watch+Anime+Online+without+Interruptions"],
   },
   other: {
     "msapplication-TileColor": "#ef4444",

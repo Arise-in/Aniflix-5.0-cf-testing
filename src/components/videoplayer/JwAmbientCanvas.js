@@ -45,19 +45,7 @@ function shouldProxyAmbientUrl(url) {
 function buildAmbientSourceUrl(source) {
   if (!source || typeof window === "undefined") return source;
   if (!shouldProxyAmbientUrl(source)) return source;
-
-  const encodedUrl = encodeURIComponent(source);
-  try {
-    const parsed = new URL(source, window.location.href);
-    const referer =
-      /(^|\.)kwik\.cx$/i.test(parsed.hostname)
-        ? "https://kwik.cx/"
-        : parsed.origin;
-
-    return `/api/hlsproxy?url=${encodedUrl}&referer=${encodeURIComponent(referer)}`;
-  } catch {
-    return `/api/hlsproxy?url=${encodedUrl}`;
-  }
+  return null;
 }
 
 function ensureAmbientLayer(anchorNode) {

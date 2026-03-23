@@ -16,6 +16,8 @@ import { RoleBadge } from '@/components/admin/RoleBadge';
 import { getAssignableRoles, getRolePermissions, normalizeRole, normalizeUserProfile, ROLE_LABELS } from '@/lib/rbac';
 import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
 import CreatorStudioPanel from '@/components/profile/CreatorStudioPanel';
+import { useSettings } from '@/lib/store';
+import { filterContentList, isAdultContent } from '@/lib/contentFilter';
 
 const AVATAR_CATEGORIES = {
   default: [], // Handled dynamically in component
@@ -43,6 +45,7 @@ export default function UserProfilePage() {
   const { username } = useParams();
   const searchParams = useSearchParams();
   const { user: authUser, userProfile: currentUser, updateUserProfile } = useAuth();
+  const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false);
   const fileInputRef = useRef(null);
   const viewerPermissions = getRolePermissions(currentUser?.role);
   
@@ -611,6 +614,8 @@ export default function UserProfilePage() {
           Page(page: 1, perPage: 12) {
             media(search: $search, type: ANIME) {
               id
+              isAdult
+              genres
               title {
                 english
                 romaji
@@ -632,7 +637,8 @@ export default function UserProfilePage() {
       });
       
       const data = await response.json();
-      const results = data.data?.Page?.media?.filter(m => m.bannerImage) || [];
+      const results = filterContentList(data.data?.Page?.media || [], hideAdultContent)
+        .filter((media) => media?.bannerImage);
       setBannerSearchResults(results);
     } catch (error) {
       console.error('Error searching banners:', error);
@@ -658,6 +664,8 @@ export default function UserProfilePage() {
           Page(page: 1, perPage: 8) {
             media(search: $search, type: ANIME, sort: POPULARITY_DESC) {
               id
+              isAdult
+              genres
               title {
                 english
                 romaji
@@ -680,7 +688,7 @@ export default function UserProfilePage() {
       });
 
       const data = await response.json();
-      const results = data.data?.Page?.media || [];
+      const results = filterContentList(data.data?.Page?.media || [], hideAdultContent);
       setAvatarAnimeResults(results);
     } catch (error) {
       console.error('Error searching avatar anime:', error);
@@ -693,6 +701,10 @@ export default function UserProfilePage() {
 
   const loadAvatarAnimeCharacters = async (anime) => {
     if (!anime?.id) return;
+    if (hideAdultContent && isAdultContent(anime)) {
+      setAnimeAvatars([]);
+      return;
+    }
 
     setSelectedAvatarCategory('anime');
     setSelectedAvatarAnime(anime);
@@ -988,6 +1000,16 @@ export default function UserProfilePage() {
     return '/default-avatar.svg';
   };
 
+  const visibleWatchingList = useMemo(() => filterContentList(watchingList, hideAdultContent), [watchingList, hideAdultContent]);
+  const visiblePlannedList = useMemo(() => filterContentList(plannedList, hideAdultContent), [plannedList, hideAdultContent]);
+  const visibleCompletedList = useMemo(() => filterContentList(completedList, hideAdultContent), [completedList, hideAdultContent]);
+  const visibleRewatchingList = useMemo(() => filterContentList(rewatchingList, hideAdultContent), [rewatchingList, hideAdultContent]);
+  const visiblePausedList = useMemo(() => filterContentList(pausedList, hideAdultContent), [pausedList, hideAdultContent]);
+  const visibleDroppedList = useMemo(() => filterContentList(droppedList, hideAdultContent), [droppedList, hideAdultContent]);
+  const visibleWatchlist = useMemo(() => filterContentList(watchlist, hideAdultContent), [watchlist, hideAdultContent]);
+  const visibleFavorites = useMemo(() => filterContentList(favorites, hideAdultContent), [favorites, hideAdultContent]);
+  const visibleWatchHistory = useMemo(() => filterContentList(watchHistory, hideAdultContent), [watchHistory, hideAdultContent]);
+
   if (loadingData && !targetProfile) {
     return (
       <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
@@ -1011,15 +1033,15 @@ export default function UserProfilePage() {
   const TABS = isCreatorProfile
     ? []
     : [
-        { id: 'watching', label: 'Watching', count: watchingList.length },
-        { id: 'planned', label: 'Plan to Watch', count: plannedList.length },
-        { id: 'completed', label: 'Completed', count: completedList.length },
-        { id: 'rewatching', label: 'Rewatching', count: rewatchingList.length },
-        { id: 'paused', label: 'Paused', count: pausedList.length },
-        { id: 'dropped', label: 'Dropped', count: droppedList.length },
-        { id: 'watchlist', label: 'Watchlist', count: watchlist.length },
-        { id: 'favorites', label: 'Favorites', count: favorites.length },
-        { id: 'history', label: 'History', count: watchHistory.length },
+        { id: 'watching', label: 'Watching', count: visibleWatchingList.length },
+        { id: 'planned', label: 'Plan to Watch', count: visiblePlannedList.length },
+        { id: 'completed', label: 'Completed', count: visibleCompletedList.length },
+        { id: 'rewatching', label: 'Rewatching', count: visibleRewatchingList.length },
+        { id: 'paused', label: 'Paused', count: visiblePausedList.length },
+        { id: 'dropped', label: 'Dropped', count: visibleDroppedList.length },
+        { id: 'watchlist', label: 'Watchlist', count: visibleWatchlist.length },
+        { id: 'favorites', label: 'Favorites', count: visibleFavorites.length },
+        { id: 'history', label: 'History', count: visibleWatchHistory.length },
       ];
 
   if (isOwner) {
@@ -1617,19 +1639,19 @@ export default function UserProfilePage() {
               </div>
             )}
 
-            {activeTab === 'watching' && renderAnimeList(watchingList, "No anime currently being watched")}
-            {activeTab === 'planned' && renderAnimeList(plannedList, "Plan to watch list is empty")}
-            {activeTab === 'completed' && renderAnimeList(completedList, "No completed anime yet")}
-            {activeTab === 'rewatching' && renderAnimeList(rewatchingList, "No anime being rewatched")}
-            {activeTab === 'paused' && renderAnimeList(pausedList, "No paused anime")}
-            {activeTab === 'dropped' && renderAnimeList(droppedList, "No dropped anime")}
-            {activeTab === 'watchlist' && renderAnimeList(watchlist, "Watchlist is empty")}
-            {activeTab === 'favorites' && renderAnimeList(favorites, "No favorites yet")}
+            {activeTab === 'watching' && renderAnimeList(visibleWatchingList, "No anime currently being watched")}
+            {activeTab === 'planned' && renderAnimeList(visiblePlannedList, "Plan to watch list is empty")}
+            {activeTab === 'completed' && renderAnimeList(visibleCompletedList, "No completed anime yet")}
+            {activeTab === 'rewatching' && renderAnimeList(visibleRewatchingList, "No anime being rewatched")}
+            {activeTab === 'paused' && renderAnimeList(visiblePausedList, "No paused anime")}
+            {activeTab === 'dropped' && renderAnimeList(visibleDroppedList, "No dropped anime")}
+            {activeTab === 'watchlist' && renderAnimeList(visibleWatchlist, "Watchlist is empty")}
+            {activeTab === 'favorites' && renderAnimeList(visibleFavorites, "No favorites yet")}
             
             {activeTab === 'history' && (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-                {watchHistory.length > 0 ? (
-                  watchHistory.map((item) => (
+                {visibleWatchHistory.length > 0 ? (
+                  visibleWatchHistory.map((item) => (
                     <Link
                       href={`/anime/info/${item.animeId}`}
                       key={item.id}

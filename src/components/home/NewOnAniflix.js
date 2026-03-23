@@ -1,157 +1,123 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { getAniflixDataClient } from "@/utils/aniflixFetcher";
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useSettings } from '@/lib/store';
+import { useStore } from 'zustand';
 
-function resolveArtwork(item) {
-  const pick = (value) => {
-    if (!value) return "";
-    if (Array.isArray(value)) {
-      return value.map((entry) => String(entry || "").trim()).find(Boolean) || "";
-    }
-    if (typeof value === "string") {
-      return value
-        .split(",")
-        .map((entry) => String(entry || "").trim())
-        .find(Boolean) || "";
-    }
-    return "";
-  };
+const CACHE_TTL_MS = 1000 * 60 * 3;
 
-  return pick(item?.banner) || pick(item?.poster) || "";
+function readCache(cacheKey) {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(cacheKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed?.items)) return null;
+    if (!parsed?.timestamp || Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+    return parsed.items;
+  } catch {
+    return null;
+  }
 }
 
-function NewOnSkeleton() {
-  return (
-    <div className="flex-none w-[280px] md:w-[320px]">
-      <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04]">
-        <div className="aspect-video animate-pulse bg-white/5" />
-        <div className="space-y-2 p-4">
-          <div className="h-4 w-3/4 rounded-full bg-white/10" />
-          <div className="h-3 w-1/2 rounded-full bg-white/8" />
-        </div>
-      </div>
-    </div>
-  );
+function writeCache(cacheKey, items) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      cacheKey,
+      JSON.stringify({
+        timestamp: Date.now(),
+        items,
+      }),
+    );
+  } catch {
+    // Ignore storage quota issues.
+  }
 }
 
 export default function NewOnAniflix() {
+  const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
+  const cacheKey = `home:new-on-aniflix:v2:${hideAdultContent ? 'safe' : 'all'}`;
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const rowRef = useRef(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const cached = readCache(cacheKey);
+    if (cached?.length) {
+      setData(cached);
+      setLoading(false);
+      return undefined;
+    }
 
-    const fetchData = async () => {
+    const controller = new AbortController();
+
+    async function fetchData() {
       try {
-        const latestRes = await fetch("https://new-on-aniflix.vercel.app/api/latest?get=10");
-        const latest = await latestRes.json();
-        const aniflixData = await getAniflixDataClient();
-
-        const enriched = Array.isArray(latest)
-          ? latest
-              .map((item) => {
-                const match = Array.isArray(aniflixData)
-                  ? aniflixData.find((ani) => String(ani?.cid || "").includes(String(item?.fld_id || "")))
-                  : null;
-                return { ...item, ...match };
-              })
-              .filter((item) => item?.name)
-          : [];
-
-        if (!cancelled) {
-          setData(enriched);
+        const response = await fetch('/api/aniflix/latest?limit=10', {
+          cache: 'force-cache',
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
         }
+        const json = await response.json();
+        const items = Array.isArray(json?.items) ? json.items : [];
+        setData(items);
+        writeCache(cacheKey, items);
       } catch (error) {
-        console.error("Error fetching New On Aniflix:", error);
-        if (!cancelled) {
-          setData([]);
+        if (error?.name !== 'AbortError') {
+          console.error('Error fetching New On Aniflix:', error);
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
-    };
+    }
 
     fetchData();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [cacheKey]);
 
-  const cards = loading && data.length === 0
-    ? Array.from({ length: 4 }, (_, index) => ({ __skeleton: true, id: `new-on-skeleton-${index}` }))
-    : data;
+  if (loading || data.length === 0) return null;
 
   return (
-    <section className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8" aria-busy={loading}>
-      <div className="mb-4 flex items-end justify-between gap-4 px-1 sm:px-2">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-1.5 rounded-full bg-gradient-to-b from-red-500 to-rose-500 shadow-[0_0_18px_rgba(239,68,68,0.35)]" />
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.35em] text-red-300/80">Fresh drops</p>
-            <h2 className="text-2xl font-black text-white sm:text-[2rem]">New On Aniflix</h2>
-          </div>
-        </div>
-        <p className="hidden text-xs text-white/45 sm:block">Latest additions from the studio feed</p>
-      </div>
-
-      <div className="rounded-[32px] border border-white/10 bg-white/[0.03] px-3 py-4 shadow-[0_24px_90px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:px-4">
-        <div ref={rowRef} className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide">
-          {cards.map((item, index) =>
-            item.__skeleton ? (
-              <NewOnSkeleton key={item.id} index={index} />
-            ) : (
-              <Link
-                href={item.anilist_id ? `/anime/info/${item.anilist_id}` : `/anime/info/a${item.aid}`}
-                key={item.id || index}
-                className="flex-none w-[280px] md:w-[320px]"
-              >
-                <div className="group relative aspect-video overflow-hidden rounded-[24px] border border-white/10 bg-[#18181b]">
-                  {resolveArtwork(item) ? (
-                    <Image
-                      src={resolveArtwork(item)}
-                      alt={item.name}
-                      fill
-                      sizes="(max-width: 768px) 280px, 320px"
-                      loading="lazy"
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-[#27272a]" />
-                  )}
-
-                  <div className="absolute inset-x-0 top-0 flex justify-end p-3">
-                    <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                      <span className="h-2 w-2 rounded-full bg-red-400" />
-                      {item.ep ? `Episode ${item.ep}` : "New Episode"}
-                    </div>
-                  </div>
-
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent p-4">
-                    <p className="truncate text-base font-semibold text-white">{item.name}</p>
-                    <p className="truncate text-xs text-white/65">
-                      {Array.isArray(item.genre) ? item.genre.slice(0, 2).join(" • ") : item.genre || ""}
-                    </p>
-                  </div>
+    <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8">
+      <h2 className="text-white text-2xl font-bold mb-4 ml-2 border-l-4 border-red-500 pl-2">New On Aniflix</h2>
+      <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+        {data.map((item) => {
+          const infoId = item.anilist_id ? item.anilist_id : `a${item.aid}`;
+          return (
+            <Link
+              href={`/anime/info/${infoId}`}
+              key={`${item.fld_id}-${item.last_updated || item.name}`}
+              className="flex-none w-[280px] md:w-[320px]"
+            >
+              <div className="relative group rounded-lg overflow-hidden bg-[#18181b] aspect-video">
+                {item.banner || item.poster ? (
+                  <Image
+                    src={item.banner || item.poster}
+                    alt={item.name}
+                    fill
+                    unoptimized
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[#27272a]" />
+                )}
+                <div className="absolute top-0 right-0 bg-black/60 text-white px-2 py-1 rounded-bl-lg text-xs flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                  {item.ep ? `Episode ${item.ep}` : 'New Episode'}
                 </div>
-              </Link>
-            )
-          )}
-
-          {!loading && data.length === 0 && (
-            <div className="flex-none w-[280px] md:w-[320px]">
-              <div className="flex min-h-[180px] items-center justify-center rounded-[24px] border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
-                <p className="text-sm text-white/45">No fresh episodes are available right now.</p>
+                <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black to-transparent">
+                  <p className="text-white font-semibold truncate">{item.name}</p>
+                  <p className="text-gray-300 text-xs truncate">{(item.genre || []).slice(0, 2).join(' | ')}</p>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            </Link>
+          );
+        })}
       </div>
-    </section>
+    </div>
   );
 }

@@ -6,14 +6,16 @@ import Link from 'next/link'
 import UseDebounce from "@/utils/UseDebounce";
 import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { useRouter } from 'next/navigation';
-import { useTitle, useSearchbar } from '@/lib/store';
+import { useSettings, useTitle, useSearchbar } from '@/lib/store';
 import { cacheSearchResults, getSearchResultsCache } from '@/lib/cacheManager';
+import { filterContentList } from '@/lib/contentFilter';
 import { useStore } from 'zustand';
 
 function Search() {
     const router = useRouter();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const Isopen = useStore(useSearchbar, (state) => state.Isopen);
+    const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
     const [query, setQuery] = useState("");
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -31,7 +33,8 @@ function Search() {
         }
 
         setLoading(true);
-        const cached = await getSearchResultsCache(queryValue);
+        const cacheKey = `${queryValue}::${hideAdultContent ? 'safe' : 'all'}`;
+        const cached = await getSearchResultsCache(cacheKey);
         if (cached?.items) {
             setData(cached.items.length > 0 ? cached.items : null);
             setNextPage(Boolean(cached.nextPage));
@@ -79,11 +82,11 @@ function Search() {
         const aniflixOnlyItems = aniflixItems.filter((item) => !matchedAids.has(String(item.aid)));
 
         // Merge: AniList first, then remaining aniflix-only items
-        const combined = [...mergedAnilist, ...aniflixOnlyItems];
+        const combined = filterContentList([...mergedAnilist, ...aniflixOnlyItems], hideAdultContent);
         const nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
         const hadSuccess = Boolean(anilistRes || aniflixRes);
         if (hadSuccess) {
-            cacheSearchResults(queryValue, { items: combined, nextPage: nextPageValue }).catch(() => {});
+            cacheSearchResults(cacheKey, { items: combined, nextPage: nextPageValue }).catch(() => {});
         }
         setData(combined.length > 0 ? combined : null);
         setNextPage(nextPageValue);
@@ -94,7 +97,7 @@ function Search() {
         if (debouncedSearch) {
             searchdata();
         }
-    }, [debouncedSearch]);
+    }, [debouncedSearch, hideAdultContent]);
 
     function closeModal() {
         useSearchbar.setState({ Isopen: false });

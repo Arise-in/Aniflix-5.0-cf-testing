@@ -1,5 +1,5 @@
 /**
- * Unified Caching Manager for Arise
+ * Unified Caching Manager for Aniflix
  * Combines IndexedDB + localStorage + Cloudflare KV
  * 
  * Cache Hierarchy:
@@ -52,7 +52,7 @@ async function initDB() {
       return;
     }
 
-    const request = indexedDB.open('AriseCache', 1);
+    const request = indexedDB.open('AniflixCache', 1);
 
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
@@ -437,12 +437,12 @@ async function getPlayerStateCache(animeId, epNum) {
 /**
  * High-level API for home page data
  */
-async function cacheHomePageData(data) {
-  return setCacheItem(CACHE_KEYS.HOME_PAGE, data, CACHE_TTL.HOME_PAGE, 'home');
+async function cacheHomePageData(data, variant = 'default') {
+  return setCacheItem(`${CACHE_KEYS.HOME_PAGE}:${variant}`, data, CACHE_TTL.HOME_PAGE, 'home');
 }
 
-async function getHomePageDataCache() {
-  return getCacheItem(CACHE_KEYS.HOME_PAGE);
+async function getHomePageDataCache(variant = 'default') {
+  return getCacheItem(`${CACHE_KEYS.HOME_PAGE}:${variant}`);
 }
 
 // Initialize DB on module load

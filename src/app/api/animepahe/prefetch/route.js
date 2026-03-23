@@ -15,22 +15,11 @@ import {
   inferAnimePaheIsDub,
   resolveAnimePaheEpisodeNumber,
 } from '@/utils/animePaheFetcher';
+import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurity';
+import { protectAnimePahePayload } from '@/lib/protectedPlayback';
+import { unwrapProtectedAnimePaheLink } from '@/lib/playbackTokens';
 
 export const runtime = 'edge';
-
-function proxyM3u8(rawUrl, embedUrl) {
-  if (!rawUrl) return null;
-
-  const encodedUrl = encodeURIComponent(rawUrl);
-  const refParam = embedUrl ? `&referer=${encodeURIComponent(embedUrl)}` : '';
-  const externalProxy = process.env.NEXT_PUBLIC_PROXY_URI?.trim();
-
-  if (externalProxy) {
-    return `${externalProxy}${encodedUrl}${refParam}`;
-  }
-
-  return `/api/hlsproxy?url=${encodedUrl}${refParam}`;
-}
 
 function pickBestSource(data) {
   const sources = Array.isArray(data?.sources)
@@ -69,13 +58,17 @@ function pickBestSource(data) {
 }
 
 export async function GET(req) {
+  if (!isAuthorizedRequest(req)) {
+    return blockedInspectionResponse();
+  }
+
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
   const epNum = parseInt(searchParams.get('ep') || '1', 10);
   const anilistId = searchParams.get('anilistId') ? parseInt(searchParams.get('anilistId'), 10) : null;
   const sessionHint = searchParams.get('session') || null;
   const episodeSessionHint = searchParams.get('episodeSession') || null;
-  const episodeUrl = searchParams.get('episodeUrl') || null;
+  const episodeUrl = await unwrapProtectedAnimePaheLink(searchParams.get('episodeUrl') || null);
 
   if (!titlesParam.length && !(sessionHint && episodeSessionHint) && !episodeUrl) {
     return NextResponse.json({ error: 'Missing titles[]' }, { status: 400 });
@@ -99,7 +92,7 @@ export async function GET(req) {
     const picked = pickBestSource(data);
     if (!picked?.best || (!picked.best.url && !picked.best.embed)) {
       return NextResponse.json({
-        match: { session: parsedEpisode.animeSession, title: null, animeId: null },
+        match: { session: null, title: null, animeId: null },
         available: false,
         src: null,
         downloadUrl: null,
@@ -108,26 +101,22 @@ export async function GET(req) {
     }
 
     const episodeSession = data?.session || parsedEpisode.episodeSession || null;
-    const proxiedSrc = proxyM3u8(picked.best.url, picked.best.embed);
-    const proxiedAllSources = picked.sorted.map(s => ({
-      ...s,
-      proxiedUrl: proxyM3u8(s.url, s.embed),
-    }));
-
-    return NextResponse.json({
-      match: { session: parsedEpisode.animeSession, title: data?.anime_title || null, animeId: data?.ids?.animepahe_id || null },
+    const protectedPayload = await protectAnimePahePayload({
+      match: { session: null, title: data?.anime_title || null, animeId: data?.ids?.animepahe_id || null },
       available: true,
-      src: proxiedSrc,
+      src: picked.best.url || null,
       embed: picked.best.embed || null,
       isM3U8: picked.best.isM3U8 ?? true,
       downloadUrl: picked.downloadUrl,
       resolution: picked.best.resolution || '720',
       isDub: picked.best.isDub ?? false,
-      allSources: proxiedAllSources,
+      allSources: picked.sorted,
       downloads: picked.downloads || [],
       anilistId: picked.anilistId ? parseInt(picked.anilistId, 10) : null,
       episodeSession,
-    }, {
+    });
+
+    return NextResponse.json(protectedPayload, {
       status: 200,
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
     });
@@ -143,7 +132,7 @@ export async function GET(req) {
 
     if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
       return NextResponse.json({
-        match: { session: sessionHint, title: null, animeId: null },
+        match: { session: null, title: null, animeId: null },
         available: false,
         src: null,
         downloadUrl: null,
@@ -151,26 +140,22 @@ export async function GET(req) {
       }, { status: 200 });
     }
 
-    const proxiedSrc = proxyM3u8(sources.src, sources.embed);
-    const proxiedAllSources = (sources.allSources || []).map(s => ({
-      ...s,
-      proxiedUrl: proxyM3u8(s.url, s.embed),
-    }));
-
-    return NextResponse.json({
-      match: { session: sessionHint, title: null, animeId: null },
+    const protectedPayload = await protectAnimePahePayload({
+      match: { session: null, title: null, animeId: null },
       available: true,
-      src: proxiedSrc,
+      src: sources.src,
       embed: sources.embed,
       isM3U8: sources.isM3U8,
       downloadUrl: sources.downloadUrl,
       resolution: sources.resolution,
       isDub: sources.isDub,
-      allSources: proxiedAllSources,
+      allSources: sources.allSources || [],
       downloads: sources.downloads || [],
       anilistId: sources.anilistId || null,
       episodeSession: episodeSessionHint,
-    }, {
+    });
+
+    return NextResponse.json(protectedPayload, {
       status: 200,
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
     });
@@ -204,7 +189,7 @@ export async function GET(req) {
   if (!episodeSession) {
     console.log(`[/api/animepahe/prefetch] Episode ${epNum} not found in "${match.title}"`);
     return NextResponse.json({
-      match: { session: match.session, title: match.title, animeId: match.animeId },
+      match: { session: null, title: match.title, animeId: match.animeId },
       available: false,
       src: null,
       downloadUrl: null,
@@ -222,7 +207,7 @@ export async function GET(req) {
 
     if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
       return NextResponse.json({
-        match: { session: match.session, title: match.title, animeId: match.animeId },
+        match: { session: null, title: match.title, animeId: match.animeId },
         available: false,
         src: null,
         downloadUrl: null,
@@ -237,31 +222,24 @@ export async function GET(req) {
       // (we still serve it; a mismatch on a strong title match is usually a DB discrepancy)
     }
 
-    // Proxy the default m3u8 URL so browser can play it without CORS issues
-    const proxiedSrc = proxyM3u8(sources.src, sources.embed);
+    console.log(`[/api/animepahe/prefetch] ✓ "${match.title}" ep${epNum} isDub=${sources.isDub} sources=${(sources.allSources || []).length}`);
 
-    // Proxy all sources (so caller can switch quality without extra round-trips)
-    const proxiedAllSources = (sources.allSources || []).map(s => ({
-      ...s,
-      proxiedUrl: proxyM3u8(s.url, s.embed),
-    }));
-
-    console.log(`[/api/animepahe/prefetch] ✓ "${match.title}" ep${epNum} isDub=${sources.isDub} sources=${proxiedAllSources.length} → proxied`);
-
-    return NextResponse.json({
-      match: { session: match.session, title: match.title, animeId: match.animeId },
+    const protectedPayload = await protectAnimePahePayload({
+      match: { session: null, title: match.title, animeId: match.animeId },
       available: true,
-      src: proxiedSrc,
+      src: sources.src,
       embed: sources.embed,
       isM3U8: sources.isM3U8,
       downloadUrl: sources.downloadUrl,
       resolution: sources.resolution,
       isDub: sources.isDub,
-      allSources: proxiedAllSources,
+      allSources: sources.allSources || [],
       downloads: sources.downloads || [],
       anilistId: sources.anilistId || null,
       episodeSession,
-    }, {
+    });
+
+    return NextResponse.json(protectedPayload, {
       status: 200,
       headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
     });

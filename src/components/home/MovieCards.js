@@ -1,5 +1,5 @@
 "use client";
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from '../../styles/Animecard.module.css';
 import movieStyles from '../../styles/MovieCards.module.css';
 import { useDraggable } from 'react-use-draggable-scroll';
@@ -10,7 +10,12 @@ import { useStore } from 'zustand';
 import SectionHeading from './SectionHeading';
 
 function MovieCards({ cardid, data, hindiIds = [] }) {
-    const hindiSet = new Set(hindiIds);
+    const [items, setItems] = useState(data || []);
+    const [localHindiIds, setLocalHindiIds] = useState([]);
+    const hindiSet = useMemo(
+        () => new Set([...(hindiIds || []).map(String), ...localHindiIds.map(String)]),
+        [hindiIds, localHindiIds],
+    );
     const containerRef = useRef();
     const { events } = useDraggable(containerRef);
     const [isLeftArrowActive, setIsLeftArrowActive] = useState(false);
@@ -20,6 +25,41 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const widgetReferrer = typeof window !== 'undefined' ? window.location.href : '';
+
+    const initialMovieCount = Array.isArray(data) ? data.length : 0;
+
+    useEffect(() => {
+        setItems(data || []);
+    }, [data, initialMovieCount]);
+
+    useEffect(() => {
+        if (initialMovieCount > 0) return undefined;
+
+        const controller = new AbortController();
+
+        async function fetchMovies() {
+            try {
+                const response = await fetch('/api/home/section?name=movies', {
+                    cache: 'force-cache',
+                    signal: controller.signal,
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const json = await response.json();
+                const payload = json?.data || {};
+                setItems(Array.isArray(payload.movies) ? payload.movies : []);
+                setLocalHindiIds(Array.isArray(payload.hindiIds) ? payload.hindiIds.map(String) : []);
+            } catch (error) {
+                if (error?.name !== 'AbortError') {
+                    console.error('Failed to fetch movies section:', error);
+                }
+            }
+        }
+
+        fetchMovies();
+        return () => controller.abort();
+    }, [initialMovieCount]);
 
     function handleScroll() {
         const container = containerRef.current;
@@ -69,7 +109,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                     <svg onClick={scrollRight} xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="mb-4"><path d="m9 18 6-6-6-6"></path></svg>
                 </span>
                 <div className={movieStyles.movieCardContainer} id={cardid} {...events} ref={containerRef} onScroll={handleScroll}>
-                    {data && data?.map((item, index) => {
+                    {items && items?.map((item, index) => {
                         const title = containsEngChar(item.title?.[animetitle]) ? item.title?.[animetitle] : item.title?.romaji;
                         const trailerId = item.trailer?.site === 'youtube' ? item.trailer.id : null;
                         const shouldPrioritize = index < 2;
@@ -146,7 +186,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                             </Link>
                         );
                     })}
-                    {!data?.length && (
+                    {!items?.length && (
                         Array.from({ length: 8 }, (_, index) => (
                             <div key={index} className={movieStyles.movieCard}>
                                 <div className={`${movieStyles.movieImgContainer} ${styles.pulse}`} style={{ animationDelay: `${(index + 2) * 0.3}s` }}></div>

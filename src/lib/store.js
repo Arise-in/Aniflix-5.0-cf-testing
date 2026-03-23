@@ -28,11 +28,13 @@ export const useSettings = create(
                 audio: false,
                 herotrailer: true,
                 ambilight: true,
-                playerUI: 'jwplayer-s1',
+                playerUI: 'vidstack',
+                playerUIPinned: false,
                 nextDelay: 5,
                 continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
                 playbackPriority: 'hindi-english-sub',
                 collapseLanguageUI: true,
+                hideAdultContent: false,
             },
             setSettings: (settings) => set({ settings }),
         }),
@@ -135,7 +137,13 @@ export const useEpisodeStore = create(
     (set) => ({
         animeId: null,
         episodes: null,
-        setEpisodes: (id, episodes) => set({ animeId: String(id), episodes }),
+        setEpisodes: (id, episodes) => set((state) => {
+            const nextAnimeId = String(id);
+            if (state.animeId === nextAnimeId && state.episodes === episodes) {
+                return state;
+            }
+            return { animeId: nextAnimeId, episodes };
+        }),
         clearEpisodes: () => set({ animeId: null, episodes: null }),
     })
 );
@@ -145,7 +153,13 @@ export const useEpisodeBundleStore = create(
     (set) => ({
         anilistId: null,
         bundle: null,
-        setBundle: (id, bundle) => set({ anilistId: String(id), bundle }),
+        setBundle: (id, bundle) => set((state) => {
+            const nextAnilistId = String(id);
+            if (state.anilistId === nextAnilistId && state.bundle === bundle) {
+                return state;
+            }
+            return { anilistId: nextAnilistId, bundle };
+        }),
         clearBundle: () => set({ anilistId: null, bundle: null }),
     })
 );
@@ -181,6 +195,7 @@ export const useWatchRoute = create(
 
 // Performance/motion profile (computed client-side; not persisted)
 export const usePerf = create((set) => ({
+    ready: false,
     tier: 'mid', // 'low' | 'mid' | 'high'
     prefersReducedMotion: false,
     saveData: false,
@@ -195,5 +210,5 @@ export const usePerf = create((set) => ({
     allowAutoSlide: true,
     allowCarouselMotion: true,
     smoothScroll: true,
-    setPerf: (perf) => set((state) => ({ ...state, ...perf })),
+    setPerf: (perf) => set((state) => ({ ...state, ...perf, ready: true })),
 }));

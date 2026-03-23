@@ -182,7 +182,7 @@ function Notifications({ session }) {
                             <svg className="w-5 h-5 mr-2 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                             </svg>
-                            Login with Arise
+                            Login with Aniflix
                         </button>
                         <button 
                             className="font-semibold outline-none border border-white/10 py-2.5 px-5 bg-[#212127] hover:bg-[#2a2a32] rounded-xl flex items-center justify-center transition-all" 
@@ -216,7 +216,7 @@ function Notifications({ session }) {
                                     {userProfile?.username || user?.displayName || session?.user?.name || 'User'}
                                 </span>
                                 {user && (
-                                    <p className='text-xs text-gray-400 mt-1'>Arise Account</p>
+                                    <p className='text-xs text-gray-400 mt-1'>Aniflix Account</p>
                                 )}
                             </div>
                         </div>
@@ -234,7 +234,7 @@ function Notifications({ session }) {
                                         : 'bg-white/5 border border-white/5 hover:bg-white/10'
                                 }`}
                             >
-                                <span className='text-sm font-medium'>Arise Notifications</span>
+                                <span className='text-sm font-medium'>Aniflix Notifications</span>
                                 {unreadCount > 0 && (
                                     <span className='bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full'>
                                         {unreadCount}
@@ -296,7 +296,7 @@ function Notifications({ session }) {
                             ) : !user ? (
                                 <div className="flex justify-center items-center h-[30vh]">
                                     <div className="text-center">
-                                        <p className="text-gray-400 mb-4">Login with Arise to see your notifications</p>
+                                        <p className="text-gray-400 mb-4">Login with Aniflix to see your notifications</p>
                                         <button 
                                             onClick={() => openAuthModal()}
                                             className="bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 px-6 py-2 rounded-xl transition-all"

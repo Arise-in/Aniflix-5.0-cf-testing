@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { getRandomServer, isZoroEnabled } from "@/utils/serverConfig";
+import { isZoroEnabled } from "@/utils/serverConfig";
+import { getRandomServer } from "@/utils/serverRuntimeConfig";
+import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 export const runtime = 'edge';
 
@@ -50,8 +52,8 @@ export async function GET(request) {
             return NextResponse.json({ success: false, message: "No stream URL found" }, { status: 404 });
         }
 
-        const proxyUrl = process.env.NEXT_PUBLIC_PROXY_URI;
-        const proxiedUrl = proxyUrl ? `${proxyUrl}${encodeURIComponent(streamUrl)}` : streamUrl;
+        const proxiedPath = await buildProtectedMediaUrl(streamUrl, null);
+        const proxiedUrl = new URL(proxiedPath, request.url).toString();
 
         if (action === 'proxy') {
             try {

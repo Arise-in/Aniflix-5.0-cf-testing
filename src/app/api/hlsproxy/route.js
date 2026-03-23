@@ -8,21 +8,13 @@
  */
 
 import { NextResponse } from 'next/server';
+import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurity';
+import { buildProtectedMediaUrl, verifySignedPlaybackToken } from '@/lib/playbackTokens';
 
 export const runtime = 'edge';
 
-function buildProxyUrl(target, referer) {
-  const encoded = encodeURIComponent(target);
-  const externalProxy = process.env.NEXT_PUBLIC_PROXY_URI?.trim();
-
-  if (externalProxy) {
-    // External proxy base already includes ?url= suffix per wrangler.toml config
-    const base = `${externalProxy}${encoded}`;
-    return referer ? `${base}&referer=${encodeURIComponent(referer)}` : base;
-  }
-
-  const base = `/api/hlsproxy?url=${encoded}`;
-  return referer ? `${base}&referer=${encodeURIComponent(referer)}` : base;
+async function buildProxyUrl(target, referer) {
+  return buildProtectedMediaUrl(target, referer || null);
 }
 
 // Allow AnimePahe/Kwik CDNs used for direct MP4 and HLS playback.
@@ -32,15 +24,28 @@ function isAllowed(hostname) {
   if (/^vault-[\w-]+\.kwik\.cx$/i.test(hostname)) return true;
   if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
   if (hostname === 'kwik.cx') return true;
+  if (hostname === 'bysedikamoum.com') return true;
+  if (hostname === 'rpmshare.com') return true;
+  if (hostname === 'cloudi0.pages.dev') return true;
   return false;
 }
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  const targetUrl = searchParams.get('url');
-  // Optional: caller can pass the embed page URL (e.g. https://kwik.cx/e/HuhxhD13kZai)
-  // so we use it as the Referer. Falls back to https://kwik.cx/
-  const embedUrl = searchParams.get('referer');
+  const token = searchParams.get('token');
+  let targetUrl = searchParams.get('url');
+  let embedUrl = searchParams.get('referer');
+
+  if (token) {
+    const payload = await verifySignedPlaybackToken(token, 'media');
+    if (!payload?.url) {
+      return blockedInspectionResponse();
+    }
+    targetUrl = payload.url;
+    embedUrl = payload.referer || embedUrl;
+  } else if (!isAuthorizedRequest(request)) {
+    return blockedInspectionResponse();
+  }
 
   if (!targetUrl) {
     return new NextResponse('Missing url param', { status: 400 });
@@ -92,22 +97,22 @@ export async function GET(request) {
       const text = await upstream.text();
       const baseUrl = targetUrl.substring(0, targetUrl.lastIndexOf('/') + 1);
 
-        const rewritten = text
-          .split('\n')
-          .map((line) => {
+        const rewrittenLines = await Promise.all(
+          text.split('\n').map(async (line) => {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('#')) return line;
 
             // Absolute URL
-              if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-                return buildProxyUrl(trimmed, refererHeader);
-              }
+            if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+              return buildProxyUrl(trimmed, refererHeader);
+            }
 
-              // Relative URL — resolve against base
-              const absolute = new URL(trimmed, baseUrl).href;
-              return buildProxyUrl(absolute, refererHeader);
-          })
-          .join('\n');
+            // Relative URL — resolve against base
+            const absolute = new URL(trimmed, baseUrl).href;
+            return buildProxyUrl(absolute, refererHeader);
+          }),
+        );
+        const rewritten = rewrittenLines.join('\n');
 
       return new NextResponse(rewritten, {
         status: 200,

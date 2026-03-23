@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
 import { getAniflixData } from '@/utils/aniflixFetcher';
 
 export const runtime = 'edge';
@@ -108,6 +109,7 @@ export async function GET(req) {
   const filterRaw = searchParams.get('filter') || 'producers:Aniflix';
   const studioParam = searchParams.get('studio') || '';
   const sort = (searchParams.get('sort') || 'imdb_rating').toLowerCase();
+  const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   let producerFilter = 'aniflix';
   let studioFilter = studioParam.trim();
@@ -119,10 +121,10 @@ export async function GET(req) {
 
   try {
     const data = await getAniflixData();
-    const exclusives = data.filter((record) => {
+    const exclusives = filterContentList(data.filter((record) => {
       if (studioFilter) return studioMatch(record, studioFilter);
       return producerMatch(record, producerFilter);
-    });
+    }), hideAdultContent);
 
     exclusives.sort((a, b) => {
       if (sort === 'release_date') {

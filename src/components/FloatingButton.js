@@ -27,6 +27,25 @@ function FloatingButton() {
         return () => window.removeEventListener('beforeinstallprompt', handler);
     }, []);
 
+    React.useEffect(() => {
+        if (typeof router.prefetch !== 'function') return;
+
+        const routes = ['/', '/anime/catalog', '/settings'];
+
+        if (!loading) {
+            if (user) {
+                const profileId = userProfile?.username || user?.uid;
+                if (profileId) routes.push(`/profile/${profileId}`);
+            } else {
+                routes.push('/auth/login');
+            }
+        }
+
+        routes.forEach((route) => {
+            void router.prefetch(route);
+        });
+    }, [router, user, userProfile, loading]);
+
     const scrollToSection = (id) => {
         if (pathname !== '/') return false;
         if (id === 'top') {

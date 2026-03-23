@@ -162,9 +162,9 @@ export const authConfig = {
             const userLists = data.Viewer?.mediaListOptions?.animeList?.customLists || [];
             let customLists = [...userLists];
 
-            if (!userLists.includes("Watched Via Arise")) {
-              log("info", "Adding 'Watched Via Arise' custom list...");
-              customLists.push("Watched Via Arise");
+            if (!userLists.includes("Watched Via Aniflix")) {
+              log("info", "Adding 'Watched Via Aniflix' custom list...");
+              customLists.push("Watched Via Aniflix");
 
               try {
                 const updateResponse = await fetch("https://graphql.anilist.co", {

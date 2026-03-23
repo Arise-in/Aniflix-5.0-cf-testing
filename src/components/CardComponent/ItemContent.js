@@ -102,7 +102,9 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                         : (anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.coverImage?.medium) || anime?.image || '/default-banner.svg';
                 await firestoreService.addToWatchlist(user.uid, anime.id, {
                     title: watchTitle,
-                    coverImage: watchCover
+                    coverImage: watchCover,
+                    genres: anime?.genres || [],
+                    isAdult: Boolean(anime?.isAdult),
                 });
                 setInWatchlist(true);
                 toast.success('Added to watchlist');

@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Client Initializer for Arise Fast
+ * Client Initializer for Aniflix Fast
  * 
  * Initializes all client-side systems:
  * - Client-side router
@@ -15,16 +15,20 @@ import { useRouter } from 'next/navigation';
 import { getRouter } from '@/lib/clientRouter';
 import { cleanupExpiredCache, getCacheStats } from '@/lib/cacheManager';
 import { detectPerformanceProfile, applyPerformanceProfile } from '@/lib/performance';
-import { usePerf } from '@/lib/store';
+import { usePerf, useSettings } from '@/lib/store';
+import { syncHideAdultContentCookie } from '@/lib/contentFilter';
 
 export default function ClientInitializer({ children }) {
   const nextRouter = useRouter();
   const setPerf = usePerf((state) => state.setPerf);
+  const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false);
+  const playerUI = useSettings((state) => state.settings?.playerUI);
+  const playerUIPinned = useSettings((state) => state.settings?.playerUIPinned ?? false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    console.log('[AriseClientInit] Initializing client-side systems...');
+    console.log('[AniflixClientInit] Initializing client-side systems...');
 
     const updatePerfProfile = () => {
       const perf = detectPerformanceProfile();
@@ -38,7 +42,7 @@ export default function ClientInitializer({ children }) {
     try {
       const router = getRouter();
       router.setNextRouter(nextRouter);
-      console.log('[AriseClientInit] ✓ Client router initialized with Next.js support');
+      console.log('[AniflixClientInit] ✓ Client router initialized with Next.js support');
 
       // Log navigation events in development
       if (process.env.NODE_ENV === 'development') {
@@ -47,7 +51,7 @@ export default function ClientInitializer({ children }) {
         });
       }
     } catch (err) {
-      console.error('[AriseClientInit] Router init failed:', err);
+      console.error('[AniflixClientInit] Router init failed:', err);
     }
 
     // Setup cache cleanup (every 30 minutes)
@@ -55,17 +59,17 @@ export default function ClientInitializer({ children }) {
       try {
         const deleted = await cleanupExpiredCache();
         if (deleted > 0) {
-          console.log(`[AriseClientInit] Cache cleanup: removed ${deleted} expired items`);
+          console.log(`[AniflixClientInit] Cache cleanup: removed ${deleted} expired items`);
         }
       } catch (err) {
-        console.warn('[AriseClientInit] Cache cleanup failed:', err);
+        console.warn('[AniflixClientInit] Cache cleanup failed:', err);
       }
     }, 30 * 60 * 1000); // 30 minutes
 
     // Log cache stats on load (development only)
     if (process.env.NODE_ENV === 'development') {
       getCacheStats().then(stats => {
-        console.log('[AriseClientInit] Cache stats:', {
+        console.log('[AniflixClientInit] Cache stats:', {
           entries: stats.totalEntries,
           sizeKB: (stats.totalSize / 1024).toFixed(2),
         });
@@ -90,6 +94,25 @@ export default function ClientInitializer({ children }) {
       window.removeEventListener('resize', handlePerfChange);
     };
   }, [nextRouter, setPerf]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    syncHideAdultContentCookie(hideAdultContent);
+  }, [hideAdultContent]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (playerUIPinned) return;
+    if (!playerUI || playerUI === 'jwplayer-s1') {
+      useSettings.setState({
+        settings: {
+          ...useSettings.getState().settings,
+          playerUI: 'vidstack',
+          playerUIPinned: false,
+        },
+      });
+    }
+  }, [playerUI, playerUIPinned]);
 
   return children;
 }

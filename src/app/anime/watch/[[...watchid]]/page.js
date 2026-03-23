@@ -7,8 +7,11 @@ export const runtime = 'edge';
 import Navbarcomponent from "@/components/navbar/Navbar";
 import { getAuthSessionEdge } from "@/lib/auth-edge";
 import { headers } from "next/headers";
+import { cookies } from "next/headers";
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
+import { notFound } from "next/navigation";
+import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from "@/lib/contentFilter";
 
 import { Suspense } from "react";
 import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
@@ -70,11 +73,15 @@ export async function generateMetadata({ params, searchParams }) {
   });
   const rawId = route?.animeId;
   const epnum = route?.episodeNumber || 1;
+  const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const af = await getAniflixInfo(aid);
+    if (!af || (hideAdultContent && isAdultContent(af))) {
+      return { title: 'Watch Anime' };
+    }
     const title = `Episode ${epnum} - ${af?.name || 'Anime'}`;
     return {
       title,
@@ -85,7 +92,10 @@ export async function generateMetadata({ params, searchParams }) {
   }
 
   const resolvedId = await resolveAnilistId(rawId);
-  const data = await getAnilistInfo(resolvedId);
+  const data = sanitizeAnilistMedia(await getAnilistInfo(resolvedId), hideAdultContent);
+  if (!data) {
+    return { title: 'Watch Anime' };
+  }
   const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
 
   return {
@@ -123,12 +133,16 @@ async function AnimeWatchContent({ params, searchParams, session }) {
   const provider = route?.provider;
   const epId = route?.episodeId;
   const subdub = route?.type;
+  const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
 
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const af = await getAniflixInfo(aid);
+    if (!af || (hideAdultContent && isAdultContent(af))) {
+      notFound();
+    }
     const data = buildSyntheticData(af);
     return (
       <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
@@ -182,7 +196,10 @@ async function AnimeWatchContent({ params, searchParams, session }) {
   }
 
   const resolvedId = await resolveAnilistId(rawId);
-  const data = await getAnilistInfo(resolvedId);
+  const data = sanitizeAnilistMedia(await getAnilistInfo(resolvedId), hideAdultContent);
+  if (!data) {
+    notFound();
+  }
 
   return (
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">

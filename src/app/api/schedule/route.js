@@ -2,6 +2,7 @@ import { GetScheduleAnilist } from "@/lib/Anilistfunctions";
 import { NextResponse } from "next/server";
 
 export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
@@ -13,7 +14,14 @@ export async function GET(request) {
 
     try {
         const data = await GetScheduleAnilist(date);
-        return NextResponse.json({ success: true, data });
+        return NextResponse.json(
+            { success: true, data },
+            {
+                headers: {
+                    'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+                },
+            }
+        );
     } catch (error) {
         return NextResponse.json({ success: false, message: error.message }, { status: 500 });
     }

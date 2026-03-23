@@ -14,6 +14,8 @@ import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 import { useClientRouter } from '@/lib/clientRouter';
 
 import { useAuth } from '@/components/providers/AuthContext';
+import { useSettings } from '@/lib/store';
+import { filterContentList } from '@/lib/contentFilter';
 
 function ContinueWatching() {
     const containerRef = useRef();
@@ -22,6 +24,7 @@ function ContinueWatching() {
     const [loading, setloading] = useState(true);
     const [isNavigating, setIsNavigating] = useState(null);
     const { user, userProfile } = useAuth();
+    const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false);
     const { navigate } = useClientRouter();
     const { triggerTransition } = useTransition();
     const cardRefs = useRef({});
@@ -54,7 +57,7 @@ function ContinueWatching() {
                     const history = await getWatchHistory(identifier);
 
                     if (history?.length > 0) {
-                        const data = filterHistory(history);
+                        const data = filterContentList(filterHistory(history), hideAdultContent);
                         setStoredData(data);
                     }
                     setloading(false);
@@ -64,7 +67,7 @@ function ContinueWatching() {
                     if (data) {
                         const mappedValues = Object.keys(data).map((key) => data[key]);
                         const sortedData = mappedValues.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-                        setStoredData(sortedData);
+                        setStoredData(filterContentList(sortedData, hideAdultContent));
                     }
                     setloading(false)
                 }
@@ -72,7 +75,7 @@ function ContinueWatching() {
         };
 
         fetchData();
-    }, [user, userProfile]);
+    }, [user, userProfile, hideAdultContent]);
 
 
     async function RemovefromHistory(id, aniTitle) {
@@ -90,7 +93,7 @@ function ContinueWatching() {
                         description: `Successfully removed ${deletedData?.deletedCount || 0} episode${deletedData?.deletedCount > 1 ? 's' : ''}`,
                     });
                     if (remainingData?.length > 0) {
-                        const data = filterHistory(remainingData);
+                        const data = filterContentList(filterHistory(remainingData), hideAdultContent);
                         setStoredData(data);
                     } else {
                         setStoredData([]);
@@ -105,7 +108,7 @@ function ContinueWatching() {
                 toast.success(`${aniTitle}`, {
                     description: `Removed anime from watch history.`,
                 });
-                setStoredData((prevData) => prevData.filter(item => item.aniId !== id));
+                setStoredData((prevData) => filterContentList(prevData.filter(item => item.aniId !== id), hideAdultContent));
             }
         } catch (error) {
             toast.error('Failed to remove anime from history');

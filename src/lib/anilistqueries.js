@@ -58,6 +58,7 @@ fragment MediaFragment on Media {
   status
   duration
   genres
+  isAdult
   source
   season
   format
@@ -114,6 +115,8 @@ query(
 
 fragment GenreMediaFragment on Media {
   id
+  isAdult
+  genres
   title {
     romaji
     english
@@ -157,6 +160,7 @@ query($perPage: Int, $page: Int) {
             status
             duration
             genres
+            isAdult
             season
             format
             averageScore
@@ -212,6 +216,7 @@ query($perPage: Int, $page: Int) {
             status
             duration
             genres
+            isAdult
             season
             format
             averageScore
@@ -263,6 +268,7 @@ query($perPage: Int, $page: Int) {
             status
             duration
             genres
+            isAdult
             description
             bannerImage
             season
@@ -315,6 +321,7 @@ query($perPage: Int, $page: Int) {
             status
             duration
             genres
+            isAdult
             season
             format
             averageScore
@@ -359,6 +366,7 @@ query ($id: Int) {
       status
       duration
       genres
+      isAdult
       source
       type
       seasonYear
@@ -416,6 +424,8 @@ query ($id: Int) {
                 episodes
                 chapters
                 status
+                isAdult
+                genres
                 season
                 seasonYear
               }
@@ -437,6 +447,8 @@ query ($id: Int) {
                bannerImage
                episodes
                status
+               isAdult
+               genres
                format
                season
                seasonYear
@@ -1101,6 +1113,7 @@ query($perPage: Int, $page: Int) {
             status
             duration
             genres
+            isAdult
             season
             format
             averageScore
@@ -1153,6 +1166,7 @@ query($perPage: Int, $page: Int, $today: FuzzyDateInt) {
       status
       format
       genres
+      isAdult
       source
       season
       seasonYear
@@ -1299,34 +1313,41 @@ export const megaHomePageQuery = `
     $todayFuzzy: FuzzyDateInt,
     $scheduleFrom: Int, $scheduleTo: Int,
     $genre1: String, $genre2: String, $genre3: String, $genre4: String, $genre5: String, $genre6: String, $genre7: String, $genre8: String, $genre9: String, $genre10: String,
-    $includeSchedule: Boolean = true
+    $includeSchedule: Boolean = true,
+    $includeTrending: Boolean = true,
+    $includePopular: Boolean = true,
+    $includeTop100: Boolean = true,
+    $includeSeasonal: Boolean = true,
+    $includeMovies: Boolean = true,
+    $includeUpcoming: Boolean = true,
+    $includeGenres: Boolean = true
   ) {
-  trending: Page(page: 1, perPage: 15) {
+  trending: Page(page: 1, perPage: 15) @include(if: $includeTrending) {
     media(sort: TRENDING_DESC, type: ANIME) {
       ...MediaFragment
     }
   }
-  popular: Page(page: 1, perPage: 15) {
+  popular: Page(page: 1, perPage: 15) @include(if: $includePopular) {
     media(sort: POPULARITY_DESC, type: ANIME) {
       ...MediaFragment
     }
   }
-  top100: Page(page: 1, perPage: 10) {
+  top100: Page(page: 1, perPage: 10) @include(if: $includeTop100) {
     media(sort: SCORE_DESC, type: ANIME) {
       ...MediaFragment
     }
   }
-  seasonal: Page(page: 1, perPage: 10) {
+  seasonal: Page(page: 1, perPage: 10) @include(if: $includeSeasonal) {
     media(season: $season, seasonYear: $seasonYear, sort: POPULARITY_DESC, type: ANIME) {
       ...MediaFragment
     }
   }
-  movies: Page(page: 1, perPage: 15) {
+  movies: Page(page: 1, perPage: 15) @include(if: $includeMovies) {
     media(format: MOVIE, sort: POPULARITY_DESC, type: ANIME) {
       ...MediaFragment
     }
   }
-  upcoming: Page(page: 1, perPage: 15) {
+  upcoming: Page(page: 1, perPage: 15) @include(if: $includeUpcoming) {
     media(status_in: [NOT_YET_RELEASED, RELEASING], sort: POPULARITY_DESC, type: ANIME, startDate_greater: $todayFuzzy) {
       ...MediaFragment
     }
@@ -1340,16 +1361,16 @@ export const megaHomePageQuery = `
       }
     }
   }
-  g1: Page(page: 1, perPage: 15) { media(genre: $genre1, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g2: Page(page: 1, perPage: 15) { media(genre: $genre2, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g3: Page(page: 1, perPage: 15) { media(genre: $genre3, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g4: Page(page: 1, perPage: 15) { media(genre: $genre4, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g5: Page(page: 1, perPage: 15) { media(genre: $genre5, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g6: Page(page: 1, perPage: 15) { media(genre: $genre6, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g7: Page(page: 1, perPage: 15) { media(genre: $genre7, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g8: Page(page: 1, perPage: 15) { media(genre: $genre8, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g9: Page(page: 1, perPage: 15) { media(genre: $genre9, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
-  g10: Page(page: 1, perPage: 15) { media(genre: $genre10, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g1: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre1, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g2: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre2, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g3: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre3, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g4: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre4, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g5: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre5, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g6: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre6, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g7: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre7, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g8: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre8, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g9: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre9, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
+  g10: Page(page: 1, perPage: 15) @include(if: $includeGenres) { media(genre: $genre10, sort: POPULARITY_DESC, type: ANIME) { ...GenreMediaFragment } }
 }
 
 fragment MediaFragment on Media {
@@ -1371,6 +1392,7 @@ fragment MediaFragment on Media {
   status
   duration
   genres
+  isAdult
   source
   season
   format
@@ -1405,6 +1427,8 @@ fragment MediaFragment on Media {
 
 fragment GenreMediaFragment on Media {
   id
+  isAdult
+  genres
   title {
     romaji
     english

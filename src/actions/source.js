@@ -1,8 +1,10 @@
 "use server";
 
-import { getRandomZoroKey, getZoroKeys, getAniflixServers, isZoroEnabled, resolveAniflixServerConfig } from "@/utils/serverConfig";
-import { getAniflixEpisodeEmbed } from "@/utils/aniflixFetcher";
+import { isZoroEnabled } from "@/utils/serverConfig";
+import { getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
+import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
+import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -48,11 +50,13 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
 
     const { data } = json;
 
-    if (data.sources && process.env.NEXT_PUBLIC_PROXY_URI) {
-      data.sources = data.sources.map((s) => ({
-        ...s,
-        url: `${process.env.NEXT_PUBLIC_PROXY_URI}${encodeURIComponent(s.url)}`,
-      }));
+    if (data.sources?.length) {
+      data.sources = await Promise.all(
+        data.sources.map(async (source) => ({
+          ...source,
+          url: source?.url ? await buildProtectedMediaUrl(source.url, null) : source?.url || null,
+        })),
+      );
     }
 
     return { data, key: baseUrl };
@@ -219,7 +223,11 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       const embedUrl = await getAniflixEpisodeEmbed(cn, folderId, episodeNumber);
       if (embedUrl) {
         const canonicalName = resolveAniflixServerConfig(cn)?.name || cn;
-        return { type: 'aniflix', embedUrl, serverName: canonicalName };
+        return {
+          type: 'aniflix',
+          embedUrl: await buildProtectedFrameUrl(embedUrl),
+          serverName: canonicalName,
+        };
       }
     } catch (err) {
       console.error(`[AniflixSource] ${cn} ep${episodeNumber} failed:`, err.message);
@@ -244,16 +252,15 @@ export async function getAnimePaheSource(titles, episodeNumber) {
     if (!result?.src) return null;
 
     // Apply proxy if configured
-    let src = result.src;
-    if (process.env.NEXT_PUBLIC_PROXY_URI) {
-      src = `${process.env.NEXT_PUBLIC_PROXY_URI}${encodeURIComponent(src)}`;
-    }
+    const src = await buildProtectedMediaUrl(result.src, result.embed || null);
 
     return {
       type: 'animepahe',
       src,
-      rawSrc: result.src,
-      downloadUrl: result.downloadUrl || null,
+      rawSrc: null,
+      downloadUrl: result.downloadUrl
+        ? await buildProtectedMediaUrl(result.downloadUrl, result.embed || null)
+        : null,
       resolution: result.resolution || '720',
       isDub: result.isDub ?? false,
       isM3U8: result.isM3U8 ?? true,

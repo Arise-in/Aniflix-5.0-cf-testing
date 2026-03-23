@@ -20,8 +20,9 @@
 
 import { NextResponse } from 'next/server';
 import { findAniflixMatchByTitles, findAniflixMatchByAnilistId, getAniflixDataById } from '@/utils/aniflixFetcher';
-import { getAniflixEpisodeEmbed } from '@/utils/aniflixFetcher';
-import { ANIFLIX_SERVER_CONFIGS } from '@/utils/serverConfig';
+import { getAniflixEpisodeEmbed } from '@/utils/aniflixEpisodeFetcher';
+import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurity';
+import { protectAniflixEmbedUrl } from '@/lib/protectedPlayback';
 
 export const runtime = 'edge';
 
@@ -54,6 +55,10 @@ function buildTitleVariants(titles) {
 }
 
 export async function GET(req) {
+  if (!isAuthorizedRequest(req)) {
+    return blockedInspectionResponse();
+  }
+
   const { searchParams } = new URL(req.url);
   const titlesParam = searchParams.getAll('titles[]');
   const aidParam = searchParams.get('aid');
@@ -123,7 +128,14 @@ export async function GET(req) {
         const elapsed = Date.now() - start;
         if (embedUrl) {
           console.log(`[prefetch] ✓ ${canonicalName} (${cname}) ep${epNum} → ${embedUrl} [${elapsed}ms]`);
-          return { canonicalName, cname, available: true, embedUrl, serverName: canonicalName, elapsed };
+          return {
+            canonicalName,
+            cname,
+            available: true,
+            embedUrl: await protectAniflixEmbedUrl(embedUrl),
+            serverName: canonicalName,
+            elapsed,
+          };
         } else {
           console.log(`[prefetch] ✗ ${canonicalName} (${cname}) ep${epNum} not found [${elapsed}ms]`);
           return { canonicalName, cname, available: false, elapsed };

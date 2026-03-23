@@ -1,3 +1,5 @@
+import { getAppBaseUrl } from "@/lib/appIdentity";
+
 // We fetch user profile via Firestore REST API to avoid Firebase Client SDK on Edge/Server
 async function getUserProfileServer(id) {
   if (!id) return null;
@@ -67,15 +69,15 @@ export async function generateMetadata({ params }) {
 
   if (!profile) {
     return {
-      title: "User Profile - Arise",
+      title: "User Profile - Aniflix",
     };
   }
 
   const displayName = profile.name || profile.username || "User";
-  const bio = profile.bio || `Check out ${displayName}'s anime profile on Arise!`;
-  const avatar = profile.avatarURL || "https://arise.aniflix.in/ios/180.png";
+  const bio = profile.bio || `Check out ${displayName}'s anime profile on Aniflix!`;
+  const avatar = profile.avatarURL || `${getAppBaseUrl()}/ios/180.png`;
 
-  const ogUrl = new URL("https://arise.aniflix.in/api/og");
+  const ogUrl = new URL("/api/og", getAppBaseUrl());
   ogUrl.searchParams.set("title", displayName);
   ogUrl.searchParams.set("description", bio);
   ogUrl.searchParams.set("image", avatar);
@@ -83,10 +85,10 @@ export async function generateMetadata({ params }) {
   ogUrl.searchParams.set("username", profile.username);
 
   return {
-    title: `${displayName} (@${profile.username}) - Arise`,
+    title: `${displayName} (@${profile.username}) - Aniflix`,
     description: bio,
     openGraph: {
-      title: `${displayName} on Arise`,
+      title: `${displayName} on Aniflix`,
       description: bio,
       images: [
         {
@@ -98,7 +100,7 @@ export async function generateMetadata({ params }) {
     },
     twitter: {
       card: "summary_large_image",
-      title: `${displayName} on Arise`,
+      title: `${displayName} on Aniflix`,
       description: bio,
       images: [ogUrl.toString()],
     },

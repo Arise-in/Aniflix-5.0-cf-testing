@@ -239,7 +239,7 @@ function LoginForm() {
                       {isSignUp ? 'Create Account' : 'Welcome Back'}
                   </h2>
                   <p className="text-white/50 text-sm lg:text-base">
-                      {isSignUp ? 'Join Arise and start tracking' : 'Sign in to access your library'}
+                      {isSignUp ? 'Join Aniflix and start tracking' : 'Sign in to access your library'}
                   </p>
               </div>
   

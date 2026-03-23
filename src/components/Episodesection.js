@@ -198,6 +198,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       setSuboptions(suboptions);
       setDubcount(dubLength);
       setloading(false);
+      if (String(id).startsWith('a')) return;
       // Still fetch in background if RELEASING to ensure latest info
       if (data?.status !== 'RELEASING') return;
     }

@@ -1,10 +1,11 @@
 "use client"
 import React, { useEffect, useState, useRef } from 'react';
+import Image from 'next/image';
 import { DropdownItem, DropdownTrigger, Dropdown, DropdownMenu, DropdownSection, Avatar, useDisclosure } from "@nextui-org/react";
 import Link from "next/link"
 import styles from '../../styles/Navbar.module.css'
 import { useAuth } from '@/components/providers/AuthContext';
-import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon } from '@/lib/SvgIcons';
+import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon, HindiDubIcon } from '@/lib/SvgIcons';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import Feedbackform from './Feedbackform';
 import NotificationPanel from './NotificationPanel';
@@ -14,11 +15,12 @@ import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { getRolePermissions } from '@/lib/rbac';
 
 function Navbarcomponent() {
     const pathname = usePathname();
+    const searchParams = useSearchParams();
     const isHomePage = pathname === '/';
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const Isopen = useStore(useSearchbar, (state) => state.Isopen);
@@ -161,7 +163,7 @@ function Navbarcomponent() {
         { key: 'browse', label: 'Browse Anime', href: '/anime/catalog', icon: <CatalogIcon className={styles.menuItemIcon} /> },
         { key: 'discover', label: 'Discover', href: '/anime/catalog?sortby=TRENDING_DESC', icon: <TrendingIcon className={styles.menuItemIcon} /> },
         { key: 'movies', label: 'Movies', href: '/anime/catalog?format=MOVIE', icon: <MovieIcon className={styles.menuItemIcon} /> },
-        { key: 'hindi', label: 'Hindi Dubbed', href: '/anime/catalog?dub=hindi', icon: <MovieIcon className={styles.menuItemIcon} /> },
+        { key: 'hindi', label: 'Hindi Dubbed', href: '/anime/catalog?dub=hindi', icon: <HindiDubIcon className={styles.menuItemIcon} /> },
         { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
         { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
@@ -181,6 +183,18 @@ function Navbarcomponent() {
         { key: 'settings', label: 'Settings', href: '/settings', icon: <SettingsIcon className={styles.menuItemIcon} /> },
     ];
 
+    const isDesktopItemActive = (item) => {
+        if (item.key === 'schedule') return false;
+        if (item.key === 'history') return pathname === '/profile' || pathname.startsWith('/profile/');
+
+        const [targetPath, queryString = ''] = item.href.split('?');
+        if (pathname !== targetPath) return false;
+        if (!queryString) return true;
+
+        const targetParams = new URLSearchParams(queryString);
+        return Array.from(targetParams.entries()).every(([key, value]) => searchParams.get(key) === value);
+    };
+
     return (
         <>
             <motion.nav className={navbarClass}
@@ -195,7 +209,7 @@ function Navbarcomponent() {
                     <button
                         type="button"
                         aria-label="Open desktop menu"
-                        className={styles.desktopMenuTrigger}
+                        className={`${styles.desktopMenuTrigger} ${desktopMenuOpen ? styles.desktopMenuTriggerOpen : ''}`}
                         onClick={() => setDesktopMenuOpen(true)}
                     >
                         <span />
@@ -351,9 +365,17 @@ function Navbarcomponent() {
                             transition={{ duration: 0.2, ease: "easeOut" }}
                         >
                             <div className={styles.desktopMenuTopCard}>
-                                <span className={styles.desktopMenuTopIcon}>A</span>
+                                <span className={styles.desktopMenuTopIcon}>
+                                    <Image
+                                        src="/icon-192x192.png"
+                                        alt="Aniflix app icon"
+                                        width={42}
+                                        height={42}
+                                        className={styles.desktopMenuTopIconImage}
+                                    />
+                                </span>
                                 <div>
-                                    <p className={styles.desktopMenuTopTitle}>Arise</p>
+                                    <p className={styles.desktopMenuTopTitle}>Aniflix</p>
                                     <p className={styles.desktopMenuTopSub}>Platform</p>
                                 </div>
                             </div>
@@ -364,10 +386,13 @@ function Navbarcomponent() {
                                         key={item.key}
                                         href={item.href}
                                         onClick={() => setDesktopMenuOpen(false)}
-                                        className={styles.desktopMenuItem}
+                                        className={[
+                                            styles.desktopMenuItem,
+                                            isDesktopItemActive(item) ? styles.desktopMenuItemActive : '',
+                                        ].filter(Boolean).join(' ')}
                                     >
                                         {item.icon}
-                                        <span>{item.label}</span>
+                                        <span className={styles.desktopMenuItemLabel}>{item.label}</span>
                                     </Link>
                                 ))}
                             </div>

@@ -409,19 +409,25 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
         <span>{activeAlias}</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-white/15 bg-white/5 backdrop-blur-xl shadow-[0_10px_40px_rgba(0,0,0,0.6)] p-3 min-w-[250px]">
-          <div className="flex items-center gap-1 rounded-xl bg-white/10 backdrop-blur-md p-1 mb-2">
+        <div
+          className="absolute left-0 top-[calc(100%+10px)] z-50 min-w-[308px] rounded-[26px] border border-white/10 p-3.5 backdrop-blur-[28px]"
+          style={{
+            background: "linear-gradient(180deg, rgba(15,18,22,0.94), rgba(7,9,12,0.9))",
+            boxShadow: "0 28px 80px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.04)",
+          }}
+        >
+          <div className="flex items-center gap-1 rounded-[18px] bg-white/[0.08] p-1.5 mb-3">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setCategory(tab.key)}
-                className={`flex-1 h-8 rounded-lg text-[12px] font-semibold transition-all ${category === tab.key ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                className={`flex-1 h-10 rounded-[14px] text-[13px] font-semibold tracking-[0.08em] transition-all ${category === tab.key ? "bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.08)]" : "text-white/55 hover:text-white"}`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
-          <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest px-2 pb-2">Shadow Army</p>
+          <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white/36">Shadow Army</p>
           {visible.length === 0 && (
             <div className="px-3 py-2 text-[12px] text-white/40">No servers available</div>
           )}
@@ -431,25 +437,32 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
               <button
                 key={s.name}
                 onClick={() => { onSelect(s); setOpen(false); }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-left transition-all rounded-xl"
-                style={active ? { background: s.accentBg } : {}}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = "rgba(255,255,255,0.04)"; }}
+                className="w-full flex items-center gap-3.5 rounded-[20px] px-3.5 py-3 text-left transition-all"
+                style={active ? {
+                  background: `linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), ${s.accentBg}`,
+                  boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 14px 28px rgba(0,0,0,0.24)`,
+                } : {}}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = "rgba(255,255,255,0.045)"; }}
                 onMouseLeave={e => { if (!active) e.currentTarget.style.background = ""; }}
               >
                 {/* Icon circle with theme glow */}
                 <div
-                  className="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden"
-                  style={{ background: active ? s.accentBg : "rgba(255,255,255,0.06)", border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.1)"}` }}
+                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
+                  style={{
+                    background: active ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.05)",
+                    border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
+                    boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
+                  }}
                 >
                   {s.icon
                     ? <ServerIcon icon={s.icon} size={26} />
                     : <MonitorIcon />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.75)" }}>
+                  <p className="text-[13px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.88)" }}>
                     {s.alias || s.name}
                   </p>
-                  <p className="text-[11px] mt-0.5" style={{ color: "rgba(255,255,255,0.30)" }}>
+                  <p className="mt-0.5 text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.34)" }}>
                     {category === "hindi" ? "Hindi Dub" : category === "eng" ? "English Dub" : "Japanese Sub"}
                     {" \u00B7 "}
                     {descs[s.name] || "Multi quality"}
@@ -522,24 +535,27 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
         <div
           ref={ref}
-          className="relative w-full max-w-sm rounded-2xl overflow-hidden backdrop-blur-lg"
-          style={{ background: "rgba(12,12,16,0.65)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}
+          className="relative w-full max-w-sm overflow-hidden rounded-[28px] border border-white/10 backdrop-blur-[28px]"
+          style={{
+            background: "linear-gradient(180deg, rgba(16,18,22,0.95), rgba(7,9,12,0.92))",
+            boxShadow: "0 30px 90px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.04)",
+          }}
         >
         <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 rounded-full bg-white/20" /></div>
         <div className="px-4 pb-2">
-          <div className="flex items-center gap-1 rounded-xl bg-white/10 backdrop-blur-md p-1">
+          <div className="flex items-center gap-1 rounded-[18px] bg-white/[0.08] p-1.5">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setCategory(tab.key)}
-                className={`flex-1 h-8 rounded-lg text-[12px] font-semibold transition-all ${category === tab.key ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                className={`flex-1 h-10 rounded-[14px] text-[13px] font-semibold tracking-[0.08em] transition-all ${category === tab.key ? "bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.08)]" : "text-white/55 hover:text-white"}`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
         </div>
-        <p className="text-center text-[11px] font-bold text-white/30 uppercase tracking-widest pb-3 px-4">Shadow Army</p>
+        <p className="px-4 pb-3 text-[11px] font-bold uppercase tracking-[0.18em] text-white/36">Shadow Army</p>
         <div className="pb-4">
           {visible.length === 0 && (
             <div className="px-5 py-2 text-[12px] text-white/40">No servers available</div>
@@ -550,20 +566,27 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
               <button
                 key={s.name}
                 onClick={() => { onSelect(s); onClose(); }}
-                className="w-full flex items-center gap-3.5 px-5 py-3 text-left transition-all rounded-xl"
-                style={active ? { background: s.accentBg } : {}}
+                className="w-full flex items-center gap-3.5 rounded-[20px] px-5 py-3 text-left transition-all"
+                style={active ? {
+                  background: `linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), ${s.accentBg}`,
+                  boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 14px 28px rgba(0,0,0,0.24)`,
+                } : {}}
               >
                 <div
-                  className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden"
-                  style={{ background: active ? s.accentBg : "rgba(255,255,255,0.06)", border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.1)"}` }}
+                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
+                  style={{
+                    background: active ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.05)",
+                    border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
+                    boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
+                  }}
                 >
                   {s.icon ? <ServerIcon icon={s.icon} size={30} /> : <MonitorIcon />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.85)" }}>
+                  <p className="text-[15px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.9)" }}>
                     {s.alias || s.name}
                   </p>
-                  <p className="text-[12px] mt-0.5" style={{ color: "rgba(255,255,255,0.30)" }}>
+                  <p className="mt-0.5 text-[12px] leading-snug" style={{ color: "rgba(255,255,255,0.34)" }}>
                     {category === "hindi" ? "Hindi Dub" : category === "eng" ? "English Dub" : "Japanese Sub"}
                     {" \u00B7 "}
                     {descs[s.name] || "Multi quality"}
@@ -879,6 +902,8 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
         notes: list?.notes || null,
         title: data?.title?.english || data?.title?.romaji || null,
         coverImage: data?.coverImage?.extraLarge || data?.coverImage?.large || null,
+        genres: data?.genres || [],
+        isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
       };
       await fs.markAnimeStatus(user.uid, data?.id, statusValue, entry);
       setList({ id: data?.id, ...entry });
@@ -1311,26 +1336,32 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
 
         {/* ── Mobile action row ── */}
         <div className="sm:hidden mb-4">
-          <div className="flex items-center gap-2 mb-2.5">
+          <div className="flex items-start gap-2 mb-2.5">
             {(topCharacterImage || coverImage) && (
               <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
-                <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
+                <div className="mt-0.5 w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
                   <Image src={topCharacterImage || coverImage} alt={topCharacter?.node?.name?.userPreferred || title || ""} width={36} height={36} className="w-full h-full object-cover" />
                 </div>
               </Link>
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 pr-1 pt-0.5">
               <Link href={`/anime/info/${data.id}`}>
-                <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
+                <p className="line-clamp-2 break-words text-[12.5px] min-[380px]:text-[13px] font-bold text-white hover:underline leading-[1.12]">
+                  {title}
+                </p>
               </Link>
-              <p className="text-[11px] text-white/45">{animeStats.collections > 0 ? `In ${formatCount(animeStats.collections)} Collections` : "Add to list"}</p>
+              <p className="mt-1 line-clamp-1 text-[10.5px] min-[380px]:text-[11px] text-white/45 leading-tight">
+                {animeStats.collections > 0 ? `In ${formatCount(animeStats.collections)} Collections` : "Add to list"}
+              </p>
             </div>
-            <AddToListDropdown
-              list={list}
-              onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
-              onQuickStatus={handleQuickStatus}
-              size="sm"
-            />
+            <div className="flex-shrink-0 pt-0.5">
+              <AddToListDropdown
+                list={list}
+                onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+                onQuickStatus={handleQuickStatus}
+                size="sm"
+              />
+            </div>
           </div>
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5">
             <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-8 flex-shrink-0">
@@ -1606,6 +1637,8 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
                   Handlelist={() => setOpenlist(o => !o)}
                   title={title}
                   coverImage={coverImage}
+                  genres={data?.genres || []}
+                  isAdult={Boolean(data?.isAdult || data?._aniflixData?.isAdult)}
                 />
               </ModalBody>
             )}
@@ -1620,7 +1653,7 @@ export default function WatchInfoSection({ data, epNum, epId, session, animeId, 
                   <p className="text-lg mb-6 font-medium">Sign in to manage your list</p>
                   <Button className="font-semibold py-6 px-8 bg-red-600 text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
                     onPress={() => { setOpenlist(false); openAuthModal(); }}>
-                    Sign In to Arise
+                    Sign In to Aniflix
                   </Button>
                 </div>
               </ModalBody>

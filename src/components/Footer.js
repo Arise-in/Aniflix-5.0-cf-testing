@@ -220,7 +220,7 @@ function Footer() {
                     </div>
                     <div className="flex items-center gap-4">
                         <p className="text-[0.65rem] text-white/20 italic text-center md:text-right max-w-sm leading-relaxed">
-                            Arise is a non-profit project. We do not host any files on our servers. All content is sourced from independent third-party providers.
+                            Aniflix is a non-profit project. We do not host any files on our servers. All content is sourced from independent third-party providers.
                         </p>
                     </div>
                 </div>

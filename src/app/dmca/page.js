@@ -13,7 +13,7 @@ function page() {
       <div className="mx-auto w-[94%] lg:w-[80%]">
         <h1 className="text-3xl font-bold mt-4 md:mt-8">DMCA - Disclaimer</h1>
           <p className="mt-4 text-[#bdbdbd]">
-            Arise is committed to respecting the intellectual property
+            Aniflix is committed to respecting the intellectual property
             rights of others and complying with the Digital Millennium Copyright
             Act (DMCA). We take copyright infringement seriously and will respond
             to notices of alleged copyright infringement that comply with the DMCA
@@ -78,16 +78,16 @@ function page() {
 
         <h2 className="text-2xl font-bold mt-8">NOTE:</h2>
         <p className="mt-4 text-[#bdbdbd]">
-          None of the files listed on Arise are hosted on our servers. All
-          links point to content hosted on third-party websites. Arise does
+          None of the files listed on Aniflix are hosted on our servers. All
+          links point to content hosted on third-party websites. Aniflix does
           not accept responsibility for content hosted on third-party websites
           and has no involvement in the downloading/uploading of movies. We only
           post links that are available on the internet. If you believe that any
           content on our website infringes upon your intellectual property
           rights and you hold the copyright for that content, please report it
           to{" "}
-          <Link href="mailto:arise22k@gmail.com" className="text-white">
-            arise22k@gmail.com
+          <Link href="mailto:aniflix.00@gmail.com" className="text-white">
+            aniflix.00@gmail.com
           </Link>{" "}
           and the content will be immediately removed.
         </p>

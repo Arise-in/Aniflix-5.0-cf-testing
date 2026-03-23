@@ -1,98 +1,237 @@
-"use client"
-import React, { useState } from 'react'
-import styles from '../../styles/SegmentedControl.module.css'
-import Animecards from '../CardComponent/Animecards'
-import SectionHeading from './SectionHeading'
-import VerticalList from './VerticalList'
-import { motion, AnimatePresence } from 'framer-motion'
-import TopUpcomingSection from './TopUpcomingSection'
-import { usePerf } from '@/lib/store'
+"use client";
 
-const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, hindiIds }) => {
-    const [activeSegment, setActiveSegment] = useState('trending')
-    const perf = usePerf((state) => ({
-        motionEnabled: state.motionEnabled,
-        motionDurationFactor: state.motionDurationFactor,
-    }))
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
-    const segments = [
-        { id: 'trending', label: 'Trending', data: trending },
-        { id: 'popular', label: 'All Time Popular', data: popular },
-        { id: 'topRated', label: 'Top Rated', data: null },
-        { id: 'upcoming', label: 'Upcoming', data: upcoming }
-    ]
+import styles from '../../styles/SegmentedControl.module.css';
+import Animecards from '../CardComponent/Animecards';
+import SectionHeading from './SectionHeading';
+import TopUpcomingSection from './TopUpcomingSection';
+import VerticalList from './VerticalList';
+import { usePerf } from '@/lib/store';
 
-    const activeSegmentData = segments.find(s => s.id === activeSegment)
-
-    return (
-        <div className={styles.container}>
-            <div className='flex items-center justify-between px-1'>
-                <SectionHeading title="Explore Anime" />
-            </div>
-            
-            <div className={styles.segmentWrapper}>
-                {segments.map((segment) => (
-                    <button
-                        key={segment.id}
-                        className={`${styles.segmentButton} ${activeSegment === segment.id ? styles.active : ''}`}
-                        onClick={() => setActiveSegment(segment.id)}
-                    >
-                        {segment.label}
-                    </button>
-                ))}
-            </div>
-
-            <div className={styles.contentWrapper}>
-                {perf.motionEnabled ? (
-                    <AnimatePresence mode="wait">
-                        <motion.div
-                            key={activeSegment}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            transition={{ duration: 0.3 * (perf.motionDurationFactor || 1), ease: [0.23, 1, 0.32, 1] }}
-                        >
-                            {activeSegment === 'topRated' ? (
-                                <div className='lg:flex lg:flex-row justify-between lg:gap-20 mt-4'>
-                                    <VerticalList data={top100} mobiledata={seasonal} id="Top 10 Anime" />
-                                    <VerticalList data={seasonal} id="Seasonal Anime" />
-                                </div>
-                            ) : activeSegment === 'upcoming' ? (
-                                <TopUpcomingSection data={activeSegmentData.data || []} />
-                            ) : (
-                                <Animecards
-                                    data={activeSegmentData.data}
-                                    cardid={activeSegmentData.id}
-                                    show={false}
-                                    hindiIds={hindiIds}
-                                    compactPadding
-                                />
-                            )}
-                        </motion.div>
-                    </AnimatePresence>
-                ) : (
-                    <div key={activeSegment}>
-                        {activeSegment === 'topRated' ? (
-                            <div className='lg:flex lg:flex-row justify-between lg:gap-20 mt-4'>
-                                <VerticalList data={top100} mobiledata={seasonal} id="Top 10 Anime" />
-                                <VerticalList data={seasonal} id="Seasonal Anime" />
-                            </div>
-                        ) : activeSegment === 'upcoming' ? (
-                            <TopUpcomingSection data={activeSegmentData.data || []} />
-                        ) : (
-                            <Animecards
-                                data={activeSegmentData.data}
-                                cardid={activeSegmentData.id}
-                                show={false}
-                                hindiIds={hindiIds}
-                                compactPadding
-                            />
-                        )}
-                    </div>
-                )}
-            </div>
-        </div>
-    )
+function LoadingShell() {
+  return (
+    <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {Array.from({ length: 4 }).map((_, index) => (
+        <div key={index} className="h-[260px] rounded-[24px] border border-white/5 bg-white/[0.03] animate-pulse" />
+      ))}
+    </div>
+  );
 }
 
-export default SegmentedAnimeSection
+function EmptyState({ message }) {
+  return (
+    <div className="mt-4 rounded-[24px] border border-white/5 bg-white/[0.03] px-5 py-10 text-center text-sm text-white/60">
+      {message}
+    </div>
+  );
+}
+
+const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, hindiIds }) => {
+  const [activeSegment, setActiveSegment] = useState('trending');
+  const [popularData, setPopularData] = useState(popular || []);
+  const [upcomingData, setUpcomingData] = useState(upcoming || []);
+  const [topRatedData, setTopRatedData] = useState({
+    top100: top100 || [],
+    seasonal: seasonal || [],
+  });
+  const [remoteHindiIds, setRemoteHindiIds] = useState([]);
+  const [loadingSegment, setLoadingSegment] = useState('');
+  const [segmentErrors, setSegmentErrors] = useState({});
+  const requestedSegmentsRef = useRef(new Set());
+  const perf = usePerf((state) => ({
+    motionEnabled: state.motionEnabled,
+    motionDurationFactor: state.motionDurationFactor,
+  }));
+
+  useEffect(() => {
+    setPopularData(popular || []);
+  }, [popular]);
+
+  useEffect(() => {
+    setUpcomingData(upcoming || []);
+  }, [upcoming]);
+
+  useEffect(() => {
+    setTopRatedData({
+      top100: top100 || [],
+      seasonal: seasonal || [],
+    });
+  }, [seasonal, top100]);
+
+  const mergedHindiIds = useMemo(
+    () => Array.from(new Set([...(hindiIds || []), ...remoteHindiIds])),
+    [hindiIds, remoteHindiIds],
+  );
+
+  const fetchSegmentData = useCallback(async (segment, signal) => {
+    let routeName = '';
+    if (segment === 'popular') routeName = 'popular';
+    if (segment === 'topRated') routeName = 'top-rated';
+    if (segment === 'upcoming') routeName = 'upcoming';
+    if (!routeName) return;
+
+    requestedSegmentsRef.current.add(segment);
+    setLoadingSegment(segment);
+    setSegmentErrors((prev) => ({ ...prev, [segment]: '' }));
+
+    try {
+      const response = await fetch(`/api/home/section?name=${routeName}`, {
+        cache: 'force-cache',
+        signal,
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const json = await response.json();
+      const payload = json?.data || {};
+
+      if (segment === 'popular') {
+        setPopularData(Array.isArray(payload.popular) ? payload.popular : []);
+      } else if (segment === 'topRated') {
+        setTopRatedData({
+          top100: Array.isArray(payload.top100) ? payload.top100 : [],
+          seasonal: Array.isArray(payload.seasonal) ? payload.seasonal : [],
+        });
+      } else if (segment === 'upcoming') {
+        setUpcomingData(Array.isArray(payload.upcoming) ? payload.upcoming : []);
+      }
+
+      if (Array.isArray(payload.hindiIds) && payload.hindiIds.length > 0) {
+        setRemoteHindiIds((prev) => Array.from(new Set([...prev, ...payload.hindiIds.map(String)])));
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      setSegmentErrors((prev) => ({
+        ...prev,
+        [segment]: 'Failed to load this section right now.',
+      }));
+    } finally {
+      setLoadingSegment((current) => (current === segment ? '' : current));
+    }
+  }, []);
+
+  useEffect(() => {
+    const needsPopular = activeSegment === 'popular' && popularData.length === 0;
+    const needsTopRated = activeSegment === 'topRated'
+      && topRatedData.top100.length === 0
+      && topRatedData.seasonal.length === 0;
+    const needsUpcoming = activeSegment === 'upcoming' && upcomingData.length === 0;
+
+    if (!needsPopular && !needsTopRated && !needsUpcoming) return undefined;
+    if (requestedSegmentsRef.current.has(activeSegment)) return undefined;
+
+    const controller = new AbortController();
+    fetchSegmentData(activeSegment, controller.signal);
+    return () => controller.abort();
+  }, [activeSegment, fetchSegmentData, popularData.length, topRatedData.seasonal.length, topRatedData.top100.length, upcomingData.length]);
+
+  const renderSegmentContent = () => {
+    if (activeSegment === 'topRated') {
+      const isLoading = loadingSegment === 'topRated'
+        && topRatedData.top100.length === 0
+        && topRatedData.seasonal.length === 0;
+      if (isLoading) return <LoadingShell />;
+      if (!topRatedData.top100.length && !topRatedData.seasonal.length) {
+        return <EmptyState message={segmentErrors.topRated || 'Top rated anime will appear here.'} />;
+      }
+      return (
+        <div className="lg:flex lg:flex-row justify-between lg:gap-20 mt-4">
+          <VerticalList data={topRatedData.top100} mobiledata={topRatedData.seasonal} id="Top 10 Anime" />
+          <VerticalList data={topRatedData.seasonal} id="Seasonal Anime" />
+        </div>
+      );
+    }
+
+    if (activeSegment === 'upcoming') {
+      if (loadingSegment === 'upcoming' && upcomingData.length === 0) {
+        return <LoadingShell />;
+      }
+      if (!upcomingData.length) {
+        return <EmptyState message={segmentErrors.upcoming || 'Upcoming anime will appear here.'} />;
+      }
+      return <TopUpcomingSection data={upcomingData} />;
+    }
+
+    const activeData = activeSegment === 'popular' ? popularData : trending;
+    if (loadingSegment === 'popular' && activeSegment === 'popular' && activeData.length === 0) {
+      return <LoadingShell />;
+    }
+    if (!activeData?.length) {
+      return <EmptyState message={segmentErrors[activeSegment] || 'Anime will appear here.'} />;
+    }
+
+    return (
+      <Animecards
+        data={activeData}
+        cardid={activeSegment}
+        show={false}
+        hindiIds={mergedHindiIds}
+        compactPadding
+      />
+    );
+  };
+
+  const activateSegment = (segmentId) => {
+    const canRetryPopular = segmentId === 'popular' && popularData.length === 0;
+    const canRetryTopRated = segmentId === 'topRated'
+      && topRatedData.top100.length === 0
+      && topRatedData.seasonal.length === 0;
+    const canRetryUpcoming = segmentId === 'upcoming' && upcomingData.length === 0;
+    if (segmentErrors[segmentId] && (canRetryPopular || canRetryTopRated || canRetryUpcoming)) {
+      requestedSegmentsRef.current.delete(segmentId);
+    }
+    setActiveSegment(segmentId);
+  };
+
+  const segments = [
+    { id: 'trending', label: 'Trending' },
+    { id: 'popular', label: 'All Time Popular' },
+    { id: 'topRated', label: 'Top Rated' },
+    { id: 'upcoming', label: 'Upcoming' },
+  ];
+
+  return (
+    <div className={styles.container}>
+      <div className="flex items-center justify-between px-1">
+        <SectionHeading title="Explore Anime" />
+      </div>
+
+      <div className={styles.segmentWrapper}>
+        {segments.map((segment) => (
+          <button
+            key={segment.id}
+            className={`${styles.segmentButton} ${activeSegment === segment.id ? styles.active : ''}`}
+            onClick={() => activateSegment(segment.id)}
+          >
+            {segment.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={styles.contentWrapper}>
+        {perf.motionEnabled ? (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSegment}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3 * (perf.motionDurationFactor || 1), ease: [0.23, 1, 0.32, 1] }}
+            >
+              {renderSegmentContent()}
+            </motion.div>
+          </AnimatePresence>
+        ) : (
+          <div key={activeSegment}>
+            {renderSegmentContent()}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default SegmentedAnimeSection;

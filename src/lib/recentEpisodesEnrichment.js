@@ -1,5 +1,6 @@
 import { redis } from '@/lib/rediscache';
-import { getRandomServer, isZoroEnabled } from '@/utils/serverConfig';
+import { isZoroEnabled } from '@/utils/serverConfig';
+import { getRandomServer } from '@/utils/serverRuntimeConfig';
 import { GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions';
 import { fetchAnilistJson } from '@/lib/anilistFetch';
 

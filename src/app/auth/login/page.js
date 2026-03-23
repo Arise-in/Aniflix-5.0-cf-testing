@@ -1,14 +1,15 @@
 import LoginClient from './LoginClient';
+import { getAppBaseUrl } from '@/lib/appIdentity';
 
 export const runtime = 'edge';
 
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;
-  const baseUrl = process.env.NEXTAUTH_URL || 'https://arise.aniflix.in';
+  const baseUrl = getAppBaseUrl();
   
   let ogUrl = `${baseUrl}/api/og?type=default`;
-  let title = "Login | Arise";
-  let description = "Join Arise to track, watch, and share your anime journey.";
+  let title = "Login | Aniflix";
+  let description = "Join Aniflix to track, watch, and share your anime journey.";
 
   if (ref) {
     try {
@@ -44,8 +45,8 @@ export async function generateMetadata({ searchParams }) {
         const displayName = fields.name?.stringValue || username;
         const avatar = fields.avatarURL?.stringValue || '';
         
-        title = `${displayName} invited you to Arise`;
-        description = `@${username} wants you to join the Arise community. Sign up now to start your anime journey!`;
+        title = `${displayName} invited you to Aniflix`;
+        description = `@${username} wants you to join the Aniflix community. Sign up now to start your anime journey!`;
         
         const params = new URLSearchParams({
           type: 'referral',

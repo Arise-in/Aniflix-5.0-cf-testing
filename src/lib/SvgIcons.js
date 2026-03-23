@@ -43,6 +43,18 @@ export const MovieIcon = (props) => (
   </svg>
 )
 
+export const HindiDubIcon = (props) => (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" {...props}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12a8.25 8.25 0 0 1 16.5 0" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6.25 13.75v2.75A1.75 1.75 0 0 0 8 18.25h.25A1.75 1.75 0 0 0 10 16.5v-2.75A1.75 1.75 0 0 0 8.25 12H8a1.75 1.75 0 0 0-1.75 1.75Z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M14 13.75v2.75A1.75 1.75 0 0 0 15.75 18.25H16a1.75 1.75 0 0 0 1.75-1.75v-2.75A1.75 1.75 0 0 0 16 12h-.25A1.75 1.75 0 0 0 14 13.75Z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10.25 8.5h3.5" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 11h4.5" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 18.25v1.5" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10.25 20.25h3.5" />
+  </svg>
+)
+
 export const ScheduleIcon = (props) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" {...props}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />

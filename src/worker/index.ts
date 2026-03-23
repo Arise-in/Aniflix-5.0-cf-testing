@@ -1,5 +1,5 @@
 /**
- * index.ts — Cloudflare Worker: multi-layer cache proxy for Arise / Aniflix
+ * index.ts — Cloudflare Worker: multi-layer cache proxy for Aniflix
  *
  * Domains served:
  *   aniflix.in, aniflix.uno, arise.aniflix.uno

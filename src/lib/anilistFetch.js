@@ -3,7 +3,8 @@
 import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 
 const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
-const ANILIST_TIMEOUT_MS = 8000;
+const ANILIST_TIMEOUT_MS = 12000;
+const ANILIST_MAX_ATTEMPTS = 3;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 function delay(ms) {
@@ -12,6 +13,11 @@ function delay(ms) {
 
 function isAbortError(error) {
   return error?.name === "AbortError";
+}
+
+function isRetryableNetworkError(error) {
+  const code = error?.code || error?.cause?.code || "";
+  return code === "ECONNRESET" || code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT";
 }
 
 function getGraphQLError(json) {
@@ -85,7 +91,7 @@ export async function fetchAnilistJson({
   let json = null;
   let lastError = null;
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= ANILIST_MAX_ATTEMPTS; attempt += 1) {
     try {
       const res = await fetchAniListResponse(
         ANILIST_API,
@@ -124,13 +130,14 @@ export async function fetchAnilistJson({
       lastError = error;
       const status = Number(error?.status) || null;
       const shouldRetry =
-        attempt < 2 && (isAbortError(error) || (status && RETRYABLE_STATUSES.has(status)));
+        attempt < ANILIST_MAX_ATTEMPTS &&
+        (isAbortError(error) || isRetryableNetworkError(error) || (status && RETRYABLE_STATUSES.has(status)));
 
       if (!shouldRetry) {
         throw error;
       }
 
-      await delay(350 * attempt);
+      await delay(400 * attempt);
     }
   }
 

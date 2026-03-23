@@ -1,12 +1,15 @@
 "use client"
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import { motion } from "framer-motion";
+import { usePerf } from '@/lib/store';
 
 export default function Template({ children }) {
     let pathname = usePathname();
+    const perfReady = usePerf((state) => state.ready);
+    const motionEnabled = usePerf((state) => state.motionEnabled);
+    const motionDurationFactor = usePerf((state) => state.motionDurationFactor);
 
-    // Stabilize key for Arise Fast: 
+    // Stabilize key for Aniflix Fast:
     // - For watch/info of the same anime, keep key stable to prevent "blink"
     // - For other regions, use a slightly more stable key than full pathname
     const stableKey = React.useMemo(() => {
@@ -37,17 +40,32 @@ export default function Template({ children }) {
 
     return (
         <>
-            {/* <AnimatePresence mode={'wait'} initial={false}> */}
-            <motion.div
+            <div
                 key={stableKey}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.18, ease: "easeOut" }}
+                className={perfReady && motionEnabled ? 'route-template-enter' : undefined}
+                style={perfReady && motionEnabled ? { animationDuration: `${Math.max(80, Math.round(160 * (motionDurationFactor || 1)))}ms` } : undefined}
             >
-                {/* Completing page exit animation and load new page */}
                 {children}
-            </motion.div>
-            {/* </AnimatePresence>  */}
+            </div>
+            <style>{`
+                @keyframes route-template-fade {
+                    from { opacity: 0.001; }
+                    to { opacity: 1; }
+                }
+
+                .route-template-enter {
+                    animation-name: route-template-fade;
+                    animation-timing-function: ease-out;
+                    animation-fill-mode: both;
+                    will-change: opacity;
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .route-template-enter {
+                        animation: none !important;
+                    }
+                }
+            `}</style>
         </>
     )
 }

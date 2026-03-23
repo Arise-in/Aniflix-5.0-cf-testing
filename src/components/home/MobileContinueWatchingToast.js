@@ -8,6 +8,8 @@ import { useAuth } from '@/components/providers/AuthContext'
 import { useTransition } from '@/components/providers/TransitionContext'
 import { Play, ChevronRight, X } from 'lucide-react'
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl'
+import { useSettings } from '@/lib/store'
+import { filterContentList } from '@/lib/contentFilter'
 
 const MobileContinueWatchingToast = () => {
     const [history, setHistory] = useState([])
@@ -16,6 +18,7 @@ const MobileContinueWatchingToast = () => {
     const [direction, setDirection] = useState(0)
     const [isExpanding, setIsExpanding] = useState(false)
     const { user, userProfile } = useAuth()
+    const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false)
     const router = useRouter()
     const { triggerTransition } = useTransition()
     const toastRef = useRef(null)
@@ -53,13 +56,13 @@ const MobileContinueWatchingToast = () => {
             }
 
             if (data.length > 0) {
-                setHistory(data.slice(0, 5))
+                setHistory(filterContentList(data, hideAdultContent).slice(0, 5))
                 setTimeout(() => setIsVisible(true), 1500)
             }
         }
 
         fetchData()
-    }, [user, userProfile])
+    }, [user, userProfile, hideAdultContent])
 
     const handleNavigate = (anime) => {
         if (isExpanding) return

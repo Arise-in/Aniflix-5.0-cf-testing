@@ -9,6 +9,7 @@
  */
 export const runtime = 'edge';
 import { NextResponse } from 'next/server';
+import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent } from '@/lib/contentFilter';
 import { getAniflixDataById } from '@/utils/aniflixFetcher';
 
 export async function GET(req) {
@@ -20,10 +21,14 @@ export async function GET(req) {
   }
 
   const aid = parseInt(aidParam, 10);
+  const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   try {
     const anime = await getAniflixDataById(aid);
     if (!anime) {
+      return NextResponse.json({ anime: null }, { status: 404 });
+    }
+    if (hideAdultContent && isAdultContent(anime)) {
       return NextResponse.json({ anime: null }, { status: 404 });
     }
     return NextResponse.json(

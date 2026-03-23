@@ -1,6 +1,8 @@
 "use server"
 import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, movies, mediaByIds, topUpcoming, recentEpisodeExtrasByIds, topAnimeByGenre, homePageCombinedQuery, topAnimeByGenreCombined, schedule, megaHomePageQuery } from "./anilistqueries";
 import { fetchAnilistJson } from "./anilistFetch";
+import { cookies } from "next/headers";
+import { HIDE_ADULT_CONTENT_COOKIE, filterContentList, sanitizeAnilistMedia } from "./contentFilter";
 
 const ONE_HOUR = 60 * 60;
 const TWO_HOURS = 2 * ONE_HOUR;
@@ -17,8 +19,24 @@ function normalizeIdList(ids) {
     )].sort((a, b) => a - b);
 }
 
+function shouldHideAdultContent() {
+    try {
+        return cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
+    } catch {
+        return false;
+    }
+}
+
 export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
+    const hideAdultContent = shouldHideAdultContent();
     const includeSchedule = options?.includeSchedule !== false;
+    const includeTrending = options?.includeTrending !== false;
+    const includePopular = options?.includePopular !== false;
+    const includeTop100 = options?.includeTop100 !== false;
+    const includeSeasonal = options?.includeSeasonal !== false;
+    const includeMovies = options?.includeMovies !== false;
+    const includeUpcoming = options?.includeUpcoming !== false;
+    const includeGenres = options?.includeGenres !== false;
     const now = new Date();
     const todayFuzzy = Number(
         `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
@@ -52,7 +70,17 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
 
     try {
         const scheduleKey = includeSchedule ? `${scheduleFrom}-${scheduleTo}` : 'no-schedule';
-        const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleKey}`;
+        const flagsKey = [
+            includeTrending ? 't' : '-',
+            includePopular ? 'p' : '-',
+            includeTop100 ? 'r' : '-',
+            includeSeasonal ? 's' : '-',
+            includeMovies ? 'm' : '-',
+            includeUpcoming ? 'u' : '-',
+            includeGenres ? 'g' : '-',
+            includeSchedule ? 'c' : '-',
+        ].join('');
+        const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleKey}:${flagsKey}`;
         const data = await fetchAnilistJson({
             query: megaHomePageQuery,
             variables: {
@@ -62,6 +90,13 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
                 scheduleFrom,
                 scheduleTo,
                 includeSchedule,
+                includeTrending,
+                includePopular,
+                includeTop100,
+                includeSeasonal,
+                includeMovies,
+                includeUpcoming,
+                includeGenres,
                 ...genreVariables
             },
             cacheKey,
@@ -72,7 +107,7 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
         const res = data?.data || {};
 
         // Map schedule (only if requested)
-        const schedules = includeSchedule ? (res.schedule?.airingSchedules || []) : [];
+        const schedules = includeSchedule ? filterContentList(res.schedule?.airingSchedules || [], hideAdultContent) : [];
         const mappedSchedule = schedules.map((s) => {
             const airDate = new Date(s.airingAt * 1000);
             const time = airDate.toLocaleTimeString('en-US', {
@@ -93,8 +128,8 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
 
         // Map genres (dedupe anime across genre banners)
         const usedGenreIds = new Set();
-        const mappedGenres = genres.map((genre, index) => {
-            const list = res[`g${index + 1}`]?.media || [];
+        const mappedGenres = includeGenres ? genres.map((genre, index) => {
+            const list = filterContentList(res[`g${index + 1}`]?.media || [], hideAdultContent);
             const picked = list.find((item) => item?.id && !usedGenreIds.has(item.id)) || list[0] || null;
             if (picked?.id) usedGenreIds.add(picked.id);
             return {
@@ -104,15 +139,15 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
                 poster: picked?.bannerImage || picked?.coverImage?.extraLarge || picked?.coverImage?.large || null,
                 color: picked?.coverImage?.color || null,
             };
-        });
+        }) : [];
 
         return {
-            trending: res.trending?.media || [],
-            popular: res.popular?.media || [],
-            top100: res.top100?.media || [],
-            seasonal: res.seasonal?.media || [],
-            movies: res.movies?.media || [],
-            upcoming: res.upcoming?.media || [],
+            trending: includeTrending ? filterContentList(res.trending?.media || [], hideAdultContent) : [],
+            popular: includePopular ? filterContentList(res.popular?.media || [], hideAdultContent) : [],
+            top100: includeTop100 ? filterContentList(res.top100?.media || [], hideAdultContent) : [],
+            seasonal: includeSeasonal ? filterContentList(res.seasonal?.media || [], hideAdultContent) : [],
+            movies: includeMovies ? filterContentList(res.movies?.media || [], hideAdultContent) : [],
+            upcoming: includeUpcoming ? filterContentList(res.upcoming?.media || [], hideAdultContent) : [],
             schedule: mappedSchedule,
             genres: mappedGenres
         };
@@ -126,6 +161,7 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
 }
 
 export const GetScheduleAnilist = async (date) => {
+    const hideAdultContent = shouldHideAdultContent();
     // date: "YYYY-MM-DD"
     const targetDate = new Date(date);
     targetDate.setHours(0, 0, 0, 0);
@@ -146,7 +182,7 @@ export const GetScheduleAnilist = async (date) => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        const schedules = data?.data?.Page?.airingSchedules || [];
+        const schedules = filterContentList(data?.data?.Page?.airingSchedules || [], hideAdultContent);
 
         // Map AniList structure to the expected shape in EstimatedSchedule.js
         return {
@@ -177,6 +213,7 @@ export const GetScheduleAnilist = async (date) => {
 
 
 export const GetHomePageDataAnilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     const now = new Date();
     const todayFuzzy = Number(
         `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
@@ -208,12 +245,12 @@ export const GetHomePageDataAnilist = async () => {
         const res = data?.data || {};
 
         return {
-            trending: res.trending?.media || [],
-            popular: res.popular?.media || [],
-            top100: res.top100?.media || [],
-            seasonal: res.seasonal?.media || [],
-            movies: res.movies?.media || [],
-            upcoming: res.upcoming?.media || []
+            trending: filterContentList(res.trending?.media || [], hideAdultContent),
+            popular: filterContentList(res.popular?.media || [], hideAdultContent),
+            top100: filterContentList(res.top100?.media || [], hideAdultContent),
+            seasonal: filterContentList(res.seasonal?.media || [], hideAdultContent),
+            movies: filterContentList(res.movies?.media || [], hideAdultContent),
+            upcoming: filterContentList(res.upcoming?.media || [], hideAdultContent)
         };
     } catch (error) {
         console.error('Error fetching combined home page data from AniList:', error);
@@ -223,6 +260,7 @@ export const GetHomePageDataAnilist = async () => {
 
 
 export const GetMultipleAnimeInfoAnilist = async (ids) => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const normalizedIds = normalizeIdList(ids);
         if (normalizedIds.length === 0) return [];
@@ -237,7 +275,7 @@ export const GetMultipleAnimeInfoAnilist = async (ids) => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching multiple media data from AniList:', error);
         return [];
@@ -245,6 +283,7 @@ export const GetMultipleAnimeInfoAnilist = async (ids) => {
 }
 
 export const TrendingAnilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = 'anilist:trending:p1:pp15';
         const data = await fetchAnilistJson({
@@ -258,13 +297,14 @@ export const TrendingAnilist = async () => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
 }
 
 export const PopularAnilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = 'anilist:popular:p1:pp15';
         const data = await fetchAnilistJson({
@@ -278,13 +318,14 @@ export const PopularAnilist = async () => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching popular data from AniList:', error);
     }
 }
 
 export const Top100Anilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = 'anilist:top100:p1:pp10';
         const data = await fetchAnilistJson({
@@ -298,13 +339,14 @@ export const Top100Anilist = async () => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
 }
 
 export const SeasonalAnilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = 'anilist:seasonal:p1:pp10';
         const data = await fetchAnilistJson({
@@ -318,13 +360,14 @@ export const SeasonalAnilist = async () => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
 }
 
 export const MoviesAnilist = async () => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = 'anilist:movies:p1:pp15';
         const data = await fetchAnilistJson({
@@ -338,13 +381,14 @@ export const MoviesAnilist = async () => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching movies from AniList:', error);
     }
 }
 
 export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
+    const hideAdultContent = shouldHideAdultContent();
     const now = new Date();
     const todayFuzzy = Number(
         `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`
@@ -364,7 +408,7 @@ export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
             revalidateSeconds: TWO_HOURS,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching top upcoming from AniList:', error);
         return [];
@@ -372,6 +416,7 @@ export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
 }
 
 export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
+    const hideAdultContent = shouldHideAdultContent();
     if (!ids || !Array.isArray(ids) || ids.length === 0) return [];
 
     try {
@@ -388,7 +433,7 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
             revalidateSeconds: FOUR_HOURS,
         });
 
-        return data?.data?.Page?.media || [];
+        return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching recent episode extras from AniList:', error);
         return [];
@@ -396,6 +441,7 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
 }
 
 export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Mystery', 'Horror', 'Sci-Fi', 'Romance', 'Slice of Life']) => {
+    const hideAdultContent = shouldHideAdultContent();
     if (!Array.isArray(genres) || genres.length === 0) return [];
 
     const normalizedGenres = [...new Set(
@@ -424,7 +470,7 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
         const resList = data?.data || {};
 
         const candidatesByGenre = normalizedGenres.map((genre, index) => {
-            const list = resList[`g${index + 1}`]?.media;
+            const list = filterContentList(resList[`g${index + 1}`]?.media || [], hideAdultContent);
             return {
                 genre,
                 media: Array.isArray(list) ? list : [],
@@ -455,6 +501,7 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
 }
 
 export const AnimeInfoAnilist = async (animeid) => {
+    const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = `anilist:info:${animeid}`;
         const data = await fetchAnilistJson({
@@ -467,13 +514,14 @@ export const AnimeInfoAnilist = async (animeid) => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Media;
+        return sanitizeAnilistMedia(data?.data?.Media, hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
 }
 
 export const AdvancedSearch = async (searchvalue, selectedYear = null, seasonvalue = null, formatvalue = null, genrevalue = [], sortbyvalue = null, currentPage = 1) => {
+    const hideAdultContent = shouldHideAdultContent();
     const types = {};
 
     for (const item of genrevalue) {
@@ -523,7 +571,12 @@ export const AdvancedSearch = async (searchvalue, selectedYear = null, seasonval
             revalidateSeconds: ONE_HOUR,
         });
 
-        return data?.data?.Page;
+        const page = data?.data?.Page;
+        if (!page) return page;
+        return {
+            ...page,
+            media: filterContentList(page.media || [], hideAdultContent),
+        };
     } catch (error) {
         console.error('Error fetching search data from AniList:', error);
     }

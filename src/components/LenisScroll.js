@@ -1,49 +1,59 @@
 "use client";
 
 import { useEffect } from "react";
-import Lenis from "lenis";
 import { usePerf } from "@/lib/store";
 
 export default function LenisScroll() {
-  const { smoothScroll, motionDurationFactor, motionIntensity } = usePerf((state) => state);
+  const { ready, smoothScroll, motionDurationFactor } = usePerf((state) => ({
+    ready: state.ready,
+    smoothScroll: state.smoothScroll,
+    motionDurationFactor: state.motionDurationFactor,
+  }));
 
   useEffect(() => {
-    // If smoothScroll is disabled (low-end device), we don't need lenis at all.
-    // We'll still run the raf loop to avoid errors, but we can skip initializing lenis.
-    // However, we need to return a cleanup function. We'll conditionally create lenis.
+    if (!ready || !smoothScroll) {
+      return undefined;
+    }
+
     let lenis = null;
-    if (smoothScroll) {
+    let frameId = 0;
+    let cancelled = false;
+
+    const setupLenis = async () => {
+      const { default: Lenis } = await import("lenis");
+      if (cancelled) return;
+
       lenis = new Lenis({
-        // Base duration 0.4s for very snappier horizontal scroll, scaled by motionDurationFactor
         duration: 0.4 * motionDurationFactor,
-        // Easing that feels more responsive: slight ease-out
-        easing: (t) => t * (2 - t), // ease-out quadratic
-        direction: "horizontal", // only handle horizontal scrolling; vertical remains native for instant response
+        easing: (t) => t * (2 - t),
+        direction: "horizontal",
         gestureDirection: "horizontal",
         smooth: true,
         mouseMultiplier: 1.5,
-        smoothTouch: true, // let browser handle touch scrolling, lenis for wheel
-        touchMultiplier: 2.5, // increase touch responsiveness
+        smoothTouch: true,
+        touchMultiplier: 2.5,
         infinite: false,
       });
-    }
 
-    function raf(time) {
-      if (lenis) {
+      const raf = (time) => {
+        if (cancelled || !lenis) return;
         lenis.raf(time);
-      }
-      requestAnimationFrame(raf);
-    }
+        frameId = window.requestAnimationFrame(raf);
+      };
 
-    requestAnimationFrame(raf);
-
-    // cleanup
-    return () => {
-      if (lenis) {
-        lenis.destroy();
-      }
+      frameId = window.requestAnimationFrame(raf);
     };
-  }, [smoothScroll, motionDurationFactor, motionIntensity]);
+
+    setupLenis().catch(() => {
+      frameId = 0;
+    });
+
+    return () => {
+      cancelled = true;
+      if (frameId) window.cancelAnimationFrame(frameId);
+      lenis?.destroy();
+    };
+  }, [ready, smoothScroll, motionDurationFactor]);
 
   return null;
 }

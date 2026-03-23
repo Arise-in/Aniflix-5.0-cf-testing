@@ -32,6 +32,11 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
     const [activeTab, setActiveTab] = useState('schedule');
     // LatestComments (and the Firebase request) is only mounted after the user first opens the tab
     const [commentsEverOpened, setCommentsEverOpened] = useState(false);
+    const [localGenreData, setLocalGenreData] = useState(genreData || []);
+
+    useEffect(() => {
+        setLocalGenreData(genreData || []);
+    }, [genreData]);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -47,6 +52,36 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
         window.addEventListener('hashchange', syncFromHash);
         return () => window.removeEventListener('hashchange', syncFromHash);
     }, []);
+
+    const hasInitialGenres = Array.isArray(genreData) && genreData.length > 0;
+
+    useEffect(() => {
+        if (hasInitialGenres) return undefined;
+
+        const controller = new AbortController();
+
+        async function fetchGenres() {
+            try {
+                const response = await fetch('/api/home/section?name=genres', {
+                    cache: 'force-cache',
+                    signal: controller.signal,
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const json = await response.json();
+                const nextGenres = Array.isArray(json?.data?.genres) ? json.data.genres : [];
+                setLocalGenreData(nextGenres);
+            } catch (error) {
+                if (error?.name !== 'AbortError') {
+                    console.error('Failed to fetch home genres:', error);
+                }
+            }
+        }
+
+        fetchGenres();
+        return () => controller.abort();
+    }, [hasInitialGenres]);
 
     const handleTabClick = (tabId) => {
         setActiveTab(tabId);
@@ -112,9 +147,9 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
             </div>
 
             {/* ── Genre strip below — bare, no container ── */}
-            {genreData?.length > 0 && (
+            {localGenreData?.length > 0 && (
                 <div className="mt-10">
-                    <BrowseGenresStrip data={genreData} />
+                    <BrowseGenresStrip data={localGenreData} />
                 </div>
             )}
         </section>

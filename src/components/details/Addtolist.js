@@ -32,7 +32,7 @@ const inputCls = `
 
 const labelCls = "block text-[12px] font-medium text-white/55 mb-1.5";
 
-function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage }) {
+function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage, genres, isAdult }) {
     const { user } = useAuth();
     const [status, setStatus] = useState(list?.status || '');
     const [score, setScore] = useState(list?.score ?? 0);
@@ -89,6 +89,8 @@ function Addtolist({ list, eplength, Handlelist, id, setList, title, coverImage 
                 notes: notes || null,
                 title: title || list?.title || null,
                 coverImage: coverImage || list?.coverImage || null,
+                genres: Array.isArray(genres) ? genres : (Array.isArray(list?.genres) ? list.genres : []),
+                isAdult: Boolean(isAdult ?? list?.isAdult),
             };
             await firestoreService.markAnimeStatus(user.uid, id, status, data);
             setList({ id, ...data });

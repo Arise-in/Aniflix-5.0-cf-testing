@@ -849,7 +849,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (selectedType === 'aniflix') return true;
         return routeTypeParam === 'hindi';
     }, [routeTypeParam, selectedServer]);
-    const preferredBeruPlayerUI = settings?.playerUI || 'jwplayer-s1';
+    const preferredBeruPlayerUI = settings?.playerUI || 'vidstack';
     const animePaheHasDirectSource = useMemo(
         () => animePaheSources.some((source) => source?.streamUrl),
         [animePaheSources],
@@ -1152,10 +1152,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 duration: 0,
                 provider: srvAlias,
                 subtype: currentSubdub || 'sub',
+                genres: data?.genres || [],
+                isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
                 createdAt: new Date().toISOString()
             };
 
-            // 1. Update Arise-specific history (always)
+            // 1. Update Aniflix-specific history (always)
             try {
                 updateEp(historyData, username);
             } catch (err) {

@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { cacheHomePageData, getHomePageDataCache } from '@/lib/cacheManager';
+import { useSettings } from '@/lib/store';
+import { useStore } from 'zustand';
 
 const HomeDataContext = createContext(null);
 
@@ -16,6 +18,8 @@ export function useHomeData() {
  */
 export default function HomePersistence({ initialData, children }) {
     const [data, setData] = useState(initialData);
+    const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
+    const cacheVariant = hideAdultContent ? 'safe' : 'all';
 
     const hasMeaningfulHomeData = (payload) => {
         if (!payload || typeof payload !== 'object') return false;
@@ -36,7 +40,7 @@ export default function HomePersistence({ initialData, children }) {
         async function loadFromCache() {
             if (typeof window === 'undefined') return;
 
-            const cached = await getHomePageDataCache();
+            const cached = await getHomePageDataCache(cacheVariant);
             if (cached && !cancelled) {
                 console.log('[HomePersistence] Loading from cache');
                 setData(cached);
@@ -51,16 +55,16 @@ export default function HomePersistence({ initialData, children }) {
         return () => {
             cancelled = true;
         };
-    }, [initialData]);
+    }, [initialData, cacheVariant]);
 
     // 2. Sync server data to cache on change
     useEffect(() => {
         if (hasMeaningfulHomeData(initialData)) {
             console.log('[HomePersistence] Syncing server data to cache');
             setData(initialData);
-            cacheHomePageData(initialData);
+            cacheHomePageData(initialData, cacheVariant);
         }
-    }, [initialData]);
+    }, [initialData, cacheVariant]);
 
     // Provide data to children
     return (

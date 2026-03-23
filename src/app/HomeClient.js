@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import HomePersistence, { useHomeData } from './HomePersistence'
+import DeferredSection from '@/components/home/DeferredSection'
 import Herosection from '@/components/home/Herosection'
 import SocialPrompt from '@/components/SocialPrompt'
 import { useSettings } from '@/lib/store'
@@ -12,30 +13,27 @@ const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/
 
 const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
     loading: () => (
-        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8">
-            <div className="mb-4 flex items-end justify-between gap-4 px-1 sm:px-2">
-                <div className="flex items-center gap-3">
-                    <div className="h-9 w-1.5 rounded-full bg-gradient-to-b from-red-500 to-rose-500" />
-                    <div className="space-y-2">
-                        <div className="h-2 w-20 rounded-full bg-white/10" />
-                        <div className="h-6 w-40 rounded-full bg-white/10" />
-                    </div>
+        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-7 overflow-hidden pb-7">
+            <div className="mb-3 flex items-center gap-3">
+                <div className="h-10 w-[6px] rounded-full bg-red-500" />
+                <div className="space-y-2">
+                    <div className="h-6 w-44 rounded-full bg-white/10" />
                 </div>
             </div>
-            <div className="rounded-[32px] border border-white/10 bg-white/[0.03] px-3 py-4">
-                <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide">
-                    {Array.from({ length: 4 }).map((_, index) => (
-                        <div key={index} className="flex-none w-[280px] md:w-[320px]">
-                            <div className="overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04]">
-                                <div className="aspect-video animate-pulse bg-white/5" />
-                                <div className="space-y-2 p-4">
+            <div className="flex gap-4 overflow-x-auto scrollbar-hide">
+                {Array.from({ length: 4 }).map((_, index) => (
+                    <div key={index} className="w-[min(78vw,360px)] flex-none sm:w-[330px] lg:w-[350px] xl:w-[370px]">
+                        <div className="overflow-hidden rounded-[22px] bg-[#141414] shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
+                            <div className="relative aspect-[1.94/1] animate-pulse bg-white/5">
+                                <div className="absolute right-0 top-0 h-12 w-36 rounded-bl-[24px] bg-white/10" />
+                                <div className="absolute inset-x-0 bottom-0 p-4">
                                     <div className="h-4 w-3/4 rounded-full bg-white/10" />
-                                    <div className="h-3 w-1/2 rounded-full bg-white/8" />
+                                    <div className="mt-2 h-3.5 w-1/2 rounded-full bg-white/5" />
                                 </div>
                             </div>
                         </div>
-                    ))}
-                </div>
+                    </div>
+                ))}
             </div>
         </div>
     ),
@@ -44,7 +42,7 @@ const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
 const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/AniflixExclusivesCarousel'), {
     ssr: false,
     loading: () => (
-        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-6">
+        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4">
             <div className="h-[560px] rounded-[32px] border border-white/5 bg-white/[0.03] animate-pulse" />
         </div>
     ),
@@ -109,37 +107,72 @@ function HomeContent({ hindiIds, todayName }) {
             <Herosection data={heroSorted} hindiIds={hindiIds} />
             <NewOnAniflix />
             <div className="perf-section">
-                <AniflixExclusivesCarousel />
+                <DeferredSection
+                    rootMargin="160px 0px"
+                    fallback={<div className="h-[560px] rounded-[32px] border border-white/5 bg-white/[0.03] animate-pulse" />}
+                >
+                    <AniflixExclusivesCarousel />
+                </DeferredSection>
             </div>
             <div className='sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto flex flex-col md:gap-8 sm:gap-6 gap-4 mt-6'>
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
-                    <ContinueWatching />
+                    <DeferredSection
+                        rootMargin="180px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[360px]`} />}
+                    >
+                        <ContinueWatching />
+                    </DeferredSection>
                 </div>
                 <div className="perf-section">
-                    <SegmentedAnimeSection
-                        trending={heroSorted}
-                        popular={popularSorted}
-                        upcoming={upcomingSorted}
-                        top100={top100Sorted}
-                        seasonal={seasonalSorted}
-                        hindiIds={hindiIds}
-                    />
+                    <DeferredSection
+                        rootMargin="220px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[560px]`} />}
+                    >
+                        <SegmentedAnimeSection
+                            trending={heroSorted}
+                            popular={popularSorted}
+                            upcoming={upcomingSorted}
+                            top100={top100Sorted}
+                            seasonal={seasonalSorted}
+                            hindiIds={hindiIds}
+                        />
+                    </DeferredSection>
                 </div>
                 <div id="schedule" className="perf-section">
-                    <CommunityScheduleSection
-                        genreData={genreStripData}
-                        scheduleData={scheduleData}
-                        todayName={todayName}
-                    />
+                    <DeferredSection
+                        rootMargin="220px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[620px]`} />}
+                    >
+                        <CommunityScheduleSection
+                            genreData={genreStripData}
+                            scheduleData={scheduleData}
+                            todayName={todayName}
+                        />
+                    </DeferredSection>
                 </div>
                 <div id="movies" className="perf-section">
-                    <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
+                    <DeferredSection
+                        rootMargin="220px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[320px]`} />}
+                    >
+                        <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
+                    </DeferredSection>
                 </div>
                 <div className="perf-section">
-                    <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
+                    <DeferredSection
+                        rootMargin="240px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[360px]`} />}
+                    >
+                        <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
+                    </DeferredSection>
                 </div>
                 <div className="perf-section">
-                    <BentoGrid trending={heroSorted} popular={popularSorted} seasonal={seasonalSorted} movies={moviesdata} hindiIds={hindiIds} />
+                    <DeferredSection
+                        rootMargin="260px 0px"
+                        fallback={<div className={`${sectionShellClass} h-[920px]`} />}
+                    >
+                        <BentoGrid trending={heroSorted} popular={popularSorted} seasonal={seasonalSorted} movies={moviesdata} hindiIds={hindiIds} />
+                    </DeferredSection>
                 </div>
             </div>
             {showToastOnMobile && <MobileContinueWatchingToast />}

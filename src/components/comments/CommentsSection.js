@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import Image from 'next/image';
@@ -88,20 +89,67 @@ const CommentItem = ({
   const [inputFocused, setInputFocused] = useState(false);
   const [replyFocused, setReplyFocused] = useState(false);
   const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const [menuPosition, setMenuPosition] = useState(null);
 
   useEffect(() => {
     if (openMenu !== comment.id) return;
-    const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setOpenMenu(null); };
+    const h = (e) => {
+      const clickedInsideMenu = menuRef.current?.contains(e.target);
+      const clickedMenuButton = menuButtonRef.current?.contains(e.target);
+      if (!clickedInsideMenu && !clickedMenuButton) setOpenMenu(null);
+    };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
     }, [openMenu, comment.id, setOpenMenu]);
 
   const avatarSize = isReply ? 30 : 36;
+  const isMenuOpen = openMenu === comment.id;
+  const isCommentLayerRaised =
+    isMenuOpen ||
+    editingId === comment.id ||
+    reportingId === comment.id ||
+    replyingTo === comment.id;
+
+  useEffect(() => {
+    if (!isMenuOpen) {
+      setMenuPosition(null);
+      return;
+    }
+
+    const updateMenuPosition = () => {
+      const triggerRect = menuButtonRef.current?.getBoundingClientRect();
+      if (!triggerRect) return;
+
+      const menuWidth = 148;
+      const menuHeight = isOwner ? 112 : 60;
+      const gutter = 12;
+      const openBelow = triggerRect.bottom + 8 + menuHeight <= window.innerHeight - gutter;
+      const top = openBelow
+        ? triggerRect.bottom + 8
+        : Math.max(gutter, triggerRect.top - menuHeight - 8);
+      const left = Math.min(
+        window.innerWidth - menuWidth - gutter,
+        Math.max(gutter, triggerRect.right - menuWidth)
+      );
+
+      setMenuPosition({ top, left, width: menuWidth });
+    };
+
+    updateMenuPosition();
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
+
+    return () => {
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
+    };
+  }, [isMenuOpen, isOwner]);
 
   return (
     <div
-      className={`flex gap-3 ${isReply ? 'mt-2.5' : 'rounded-2xl px-4 py-3.5 mb-2 transition-all duration-300'}`}
-      style={!isReply ? glass.card : undefined}
+      className={`relative flex gap-3 overflow-visible ${isReply ? 'mt-2.5' : 'rounded-2xl px-4 py-3.5 mb-2 transition-all duration-300'} ${isCommentLayerRaised ? 'z-40' : 'z-0'}`}
+      style={!isReply ? { ...glass.card, position: 'relative', zIndex: isCommentLayerRaised ? 40 : 0 } : { position: 'relative', zIndex: isCommentLayerRaised ? 40 : 0 }}
     >
       {/* Avatar col */}
       <div className="flex flex-col items-center flex-shrink-0">
@@ -124,7 +172,7 @@ const CommentItem = ({
       </div>
 
       {/* Content col */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 overflow-visible">
         {/* Name + time */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-bold text-white text-[13px] leading-none">{profile.username || 'Anonymous'}</span>
@@ -200,7 +248,7 @@ const CommentItem = ({
         )}
 
         {/* Action row */}
-        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex items-center justify-between gap-2 overflow-visible">
           <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto no-scrollbar pr-2">
             {/* Like */}
             <button
@@ -232,47 +280,14 @@ const CommentItem = ({
           </div>
 
           {/* More */}
-          <div className="relative flex-shrink-0" ref={menuRef}>
+          <div className={`relative flex-shrink-0 ${isMenuOpen ? 'z-50' : 'z-10'}`}>
             <button
+              ref={menuButtonRef}
               onClick={() => setOpenMenu(openMenu === comment.id ? null : comment.id)}
               className="flex items-center justify-center w-[30px] h-[30px] rounded-full text-white/28 hover:text-white hover:bg-white/6 transition-all"
             >
               <DotsIcon />
             </button>
-            {openMenu === comment.id && (
-              <div
-                className="absolute right-0 top-[calc(100%+4px)] rounded-xl py-1.5 z-20 min-w-[120px] overflow-hidden"
-                style={glass.dropdown}
-              >
-                {isOwner && (
-                  <>
-                    <button
-                      onClick={() => { setEditingId(comment.id); setLocalEditText(comment.text); setOpenMenu(null); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
-                    >
-                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => { handleDelete(comment.id); setOpenMenu(null); }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-red-400 hover:bg-red-500/10 transition-colors"
-                    >
-                      <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2" /></svg>
-                      Delete
-                    </button>
-                  </>
-                )}
-                {!isOwner && user && (
-                  <button
-                    onClick={() => { setReportingId(comment.id); setOpenMenu(null); }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
-                  >
-                    <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
-                    Report
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </div>
 
@@ -414,6 +429,42 @@ const CommentItem = ({
           </div>
         )}
       </div>
+      {isMenuOpen && menuPosition && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          className="fixed rounded-xl py-1.5 overflow-hidden"
+          style={{ ...glass.dropdown, top: menuPosition.top, left: menuPosition.left, width: menuPosition.width, zIndex: 400 }}
+        >
+          {isOwner && (
+            <>
+              <button
+                onClick={() => { setEditingId(comment.id); setLocalEditText(comment.text); setOpenMenu(null); }}
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
+              >
+                <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
+                Edit
+              </button>
+              <button
+                onClick={() => { handleDelete(comment.id); setOpenMenu(null); }}
+                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-red-400 hover:bg-red-500/10 transition-colors"
+              >
+                <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2" /></svg>
+                Delete
+              </button>
+            </>
+          )}
+          {!isOwner && user && (
+            <button
+              onClick={() => { setReportingId(comment.id); setOpenMenu(null); }}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-white/65 hover:text-white hover:bg-white/5 transition-colors"
+            >
+              <svg className="w-[13px] h-[13px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>
+              Report
+            </button>
+          )}
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

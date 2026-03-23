@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { getWatchBundle } from "@/lib/watchBundle";
+import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
+  if (!isAuthorizedRequest(request)) {
+    return blockedInspectionResponse();
+  }
+
   const { searchParams } = new URL(request.url);
   const animeId = searchParams.get("id") || searchParams.get("animeId");
   const epNum = Number(searchParams.get("ep") || 1);

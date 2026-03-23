@@ -4,10 +4,14 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { buildPaheEpisodeLink } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
-import { findAniflixMatchByAnilistId, findAniflixMatchByTitles, fetchAniflixEpisodes } from "@/utils/aniflixFetcher";
+import { findAniflixMatchByAnilistId, findAniflixMatchByTitles } from "@/utils/aniflixFetcher";
+import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { normalizeServerName } from "@/utils/watchUrl";
+import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
+import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
+import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
@@ -388,41 +392,9 @@ async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = []) {
   }
 }
 
-function isAuthorizedRequest(req) {
-  const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
-  const headerSecret = req.headers.get("x-aniflix-secret") || "";
-  if (secret && headerSecret && secret === headerSecret) return true;
-
-  const origin = req.headers.get("origin");
-  const referer = req.headers.get("referer");
-  const host = req.headers.get("host");
-  const allowedHosts = new Set();
-
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL;
-  if (siteUrl) {
-    try {
-      allowedHosts.add(new URL(siteUrl).host);
-    } catch { }
-  }
-  if (host) allowedHosts.add(host);
-
-  const isAllowed = (value) => {
-    if (!value) return false;
-    try {
-      const h = new URL(value).host;
-      return allowedHosts.has(h);
-    } catch {
-      return false;
-    }
-  };
-
-  if (isAllowed(origin) || isAllowed(referer)) return true;
-  return false;
-}
-
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
-    return new NextResponse("Ī kokoromidatta ne, baka.", { status: 403 });
+    return blockedInspectionResponse();
   }
 
   const { searchParams } = new URL(req.url);
@@ -437,7 +409,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v8:${anilistId}`;
+  const cacheKey = `anime:bundle:v9:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -572,7 +544,7 @@ export async function GET(req) {
     anizipByNumber.set(num, ep);
   }
 
-  const episodes = episodeNumbers.map((num) => {
+  const episodes = await Promise.all(episodeNumbers.map(async (num) => {
     const ani = anizipByNumber.get(num);
     const meta = ani ? getAniZipMeta(ani) : null;
     const tmdb = tmdbMeta?.[String(num)] || null;
@@ -606,22 +578,27 @@ export async function GET(req) {
 
     const servers = { hindi: [], eng: [], jap: [] };
 
+    const rawHindiDownloads = [];
+
     if (toggles.igris) {
       const ep = aniflixEpisodesByServer.Filemoon.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("Filemoon", ep.embedUrl, false));
+        servers.hindi.push(mapServerEntry("Filemoon", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
     if (toggles.tusk) {
       const ep = aniflixEpisodesByServer.RpmShare.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("RpmShare", ep.embedUrl, false));
+        servers.hindi.push(mapServerEntry("RpmShare", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
     if (toggles.tank) {
       const ep = aniflixEpisodesByServer.Cloudio.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("Cloudio", ep.embedUrl, false));
+        servers.hindi.push(mapServerEntry("Cloudio", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
 
@@ -633,11 +610,16 @@ export async function GET(req) {
     }
     const beruEntries = beruByNumber.get(num) || [];
     const animePaheLinks = buildAnimePaheLinks(beruAnimeSession, beruEntries) || [];
+    const protectedAnimePaheLinks = await protectAnimePaheLinks(animePaheLinks);
 
     const availableCount = countAvailableServers(servers) + (animePaheLinks.length > 0 ? 1 : 0);
 
     const downloads = {
-      hindi: servers.hindi.map((s) => ({ link: s.link.replace('/e/', '/download/') })),
+      hindi: await Promise.all(
+        rawHindiDownloads.map(async ({ embedUrl }) => ({
+          link: await buildProtectedMediaUrl(embedUrl.replace("/e/", "/download/"), embedUrl),
+        })),
+      ),
       eng: [],
       jap: [],
     };
@@ -654,7 +636,7 @@ export async function GET(req) {
       available_in_servers: availableCount,
       servers,
       downloads,
-      animepahe_links: animePaheLinks,
+      animepahe_links: protectedAnimePaheLinks,
       animepahe_ids: beruIds,
       animepahe_mal_id: beruIds?.mal_id || null,
       animepahe_absolute_number: beruEntries[0]?.absoluteNumber || null,
@@ -668,7 +650,7 @@ export async function GET(req) {
         : null,
       zoro_episode_id: zoro?.id || null,
     };
-  });
+  }));
 
   const responsePayload = {
     anime: {

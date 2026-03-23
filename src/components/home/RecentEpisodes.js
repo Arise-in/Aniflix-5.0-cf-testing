@@ -273,11 +273,6 @@ function normalizeImageSource(value) {
   return null;
 }
 
-function toNumericId(value) {
-  const num = Number(value);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
-
 function TrailerPreview({ trailerId, posterCandidates, title, isActive }) {
   const mountRef = useRef(null);
   const playerRef = useRef(null);
@@ -954,68 +949,6 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       };
     });
   }, [items, animetitle, hindiSet]);
-
-  // Client-side fetch for missing Anizip titles/images
-  useEffect(() => {
-    if (!preparedItems || preparedItems.length === 0) return;
-
-    // Find items that didn't get Anizip data from the server limits
-    const missingAnizip = items.filter((item) => {
-      const anilistId = toNumericId(item.anilistId || item.id);
-      if (!anilistId) return false;
-      const needsTitle = !item.anizipEpisodeTitle;
-      const needsDuration = !item.anizipEpisodeDuration;
-      const needsImage = !item.anizipEpisodeImage && !item.animePaheEpisodeImage;
-      return needsTitle || needsDuration || needsImage;
-    });
-
-    if (missingAnizip.length === 0) return;
-
-    // Use a small delay to avoid blocking main thread render immediately
-    const timer = setTimeout(() => {
-      Promise.all(missingAnizip.map(async (item) => {
-        const idToFetch = toNumericId(item.anilistId || item.id);
-        if (!idToFetch) return;
-        try {
-          const res = await fetch(`https://api.ani.zip/mappings?anilist_id=${idToFetch}`);
-          const json = await res.json();
-          const epNumber =
-            Number(item.currentEpisode) ||
-            Number(item.episodes?.sub) ||
-            Number(item.episodes?.dub) ||
-            Number(item.episodeString?.split(' ')?.[1]) ||
-            Number(item.episode) ||
-            0;
-
-          if (json.episodes && json.episodes[epNumber]) {
-            const epData = json.episodes[epNumber];
-            const anizipImages = normalizeImageSource(epData.image || epData.img || epData.thumbnail || null);
-            const titleEn =
-              typeof epData.title === 'string'
-                ? epData.title
-                : epData.title?.en || epData.title?.['x-jat'] || null;
-            const duration = epData.runtime || null;
-
-            setItems((prevItems) => prevItems.map((prev) => {
-              if (prev.id === item.id) {
-                return {
-                  ...prev,
-                  anizipEpisodeImage: anizipImages || prev.anizipEpisodeImage,
-                  anizipEpisodeTitle: titleEn || prev.anizipEpisodeTitle,
-                  anizipEpisodeDuration: duration || prev.anizipEpisodeDuration,
-                };
-              }
-              return prev;
-            }));
-          }
-        } catch (err) {
-          // ignore fetching errors for single items
-        }
-      }));
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [items.length]); // only run when items array length changes (meaning new page loaded)
 
   const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);

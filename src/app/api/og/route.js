@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { APP_NAME, getAppBaseUrl, getAppDisplayHost } from '@/lib/appIdentity';
 
 export const runtime = 'edge';
 
@@ -6,13 +7,15 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
 
-    const title = searchParams.get('title') || 'Arise';
+    const title = searchParams.get('title') || APP_NAME;
     const description = searchParams.get('description') || 'Watch Anime Online without Interruptions';
     const image = searchParams.get('image');
 const type = searchParams.get('type') || 'default';
 const username = searchParams.get('username');
 const avatar = searchParams.get('avatar');
 const displayName = searchParams.get('displayName') || username || 'A user';
+const appBaseUrl = getAppBaseUrl();
+const appDisplayHost = getAppDisplayHost();
 
 if (type === 'referral') {
 return new ImageResponse(
@@ -64,7 +67,7 @@ boxShadow: '0 0 40px rgba(239, 68, 68, 0.5)',
 }}
 >
 <img
-src={avatar || 'https://arise.aniflix.in/ios/180.png'}
+src={avatar || `${appBaseUrl}/ios/180.png`}
 alt="User avatar"
 style={{
 width: '100%',
@@ -106,7 +109,7 @@ color: 'rgba(255, 255, 255, 0.5)',
 marginBottom: '40px',
 }}
 >
-@{username || 'arise_user'}
+@{username || 'aniflix_user'}
 </p>
 </div>
 
@@ -129,15 +132,15 @@ textAlign: 'center',
 margin: 0,
 }}
 >
-Invited you to join Arise
+Invited you to join Aniflix
 </p>
 </div>
 
 <div style={{ display: 'flex', alignItems: 'center' }}>
-<img src="https://arise.aniflix.in/ios/180.png" alt="ARISE logo" style={{ width: '60px', height: '60px', marginRight: '20px' }} />
+<img src={`${appBaseUrl}/ios/180.png`} alt="ANIFLIX logo" style={{ width: '60px', height: '60px', marginRight: '20px' }} />
 <div style={{ display: 'flex', flexDirection: 'column' }}>
-<span style={{ fontSize: '32px', fontWeight: 'bold', color: 'white', letterSpacing: '2px' }}>ARISE</span>
-<span style={{ fontSize: '18px', color: '#f8b133', fontWeight: 'bold' }}>arise.aniflix.in</span>
+<span style={{ fontSize: '32px', fontWeight: 'bold', color: 'white', letterSpacing: '2px' }}>ANIFLIX</span>
+<span style={{ fontSize: '18px', color: '#f8b133', fontWeight: 'bold' }}>{appDisplayHost}</span>
 </div>
 </div>
 </div>
@@ -197,7 +200,7 @@ return new ImageResponse(
               }}
             >
                 <img
-                  src={image || 'https://arise.aniflix.in/ios/180.png'}
+                  src={image || `${appBaseUrl}/ios/180.png`}
                   alt="Anime cover"
                   style={{
                   width: '100%',
@@ -283,7 +286,7 @@ return new ImageResponse(
                     color: '#f8b133',
                   }}
                 >
-                  arise.aniflix.in
+                  {appDisplayHost}
                 </div>
               </div>
             </div>

@@ -137,11 +137,11 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
     }
     const isEpisode = !!episodeData;
     const animeTitle = animeData.title?.english || animeData.title?.romaji || animeData.title?.native || 'Anime';
-    const shareText = `Check out ${animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ''} on Arise!\n${window.location.href}`;
+    const shareText = `Check out ${animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ''} on Aniflix!\n${window.location.href}`;
     
     if (navigator.share) {
       navigator.share({
-        title: 'Arise Anime',
+        title: 'Aniflix Anime',
         text: shareText,
         url: window.location.href,
       }).catch(console.error);
@@ -307,7 +307,7 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
             </div>
             
             <div className="p-4 bg-white/[0.02] border-t border-white/5 text-center">
-              <p className="text-[10px] text-white/20 uppercase font-bold tracking-widest">Powered by Arise Connect</p>
+              <p className="text-[10px] text-white/20 uppercase font-bold tracking-widest">Powered by Aniflix Connect</p>
             </div>
           </motion.div>
         </div>

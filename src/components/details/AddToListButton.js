@@ -41,7 +41,9 @@ export function AddToListButton({ animeId, animeData, variant = 'default' }) {
       } else {
         await firestoreService.addToWatchlist(user.uid, animeId, {
           title: animeData?.title?.english || animeData?.title?.romaji || animeData?.title,
-          coverImage: animeData?.coverImage?.extraLarge || animeData?.coverImage?.large || animeData?.coverImage
+          coverImage: animeData?.coverImage?.extraLarge || animeData?.coverImage?.large || animeData?.coverImage,
+          genres: animeData?.genres || [],
+          isAdult: Boolean(animeData?.isAdult),
         });
         setInWatchlist(true);
         toast.success('Added to watchlist');
@@ -69,7 +71,9 @@ export function AddToListButton({ animeId, animeData, variant = 'default' }) {
       } else {
         await firestoreService.addToFavorites(user.uid, animeId, {
           title: animeData?.title?.english || animeData?.title?.romaji || animeData?.title,
-          coverImage: animeData?.coverImage?.extraLarge || animeData?.coverImage?.large || animeData?.coverImage
+          coverImage: animeData?.coverImage?.extraLarge || animeData?.coverImage?.large || animeData?.coverImage,
+          genres: animeData?.genres || [],
+          isAdult: Boolean(animeData?.isAdult),
         });
         setInFavorites(true);
         toast.success('Added to favorites');

@@ -1,8 +1,8 @@
 {
   "id": "1",
-  "name": "Arise",
-  "short_name": "Arise",
-  "description": "Watch Anime Online for free without ads on Arise",
+  "name": "Aniflix",
+  "short_name": "Aniflix",
+  "description": "Watch Anime Online for free without ads on Aniflix",
   "icons": [
     {
       "src": "windows11/SmallTile.scale-100.png",

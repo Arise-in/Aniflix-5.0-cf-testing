@@ -15,7 +15,8 @@ import {
   serverTimestamp,
   increment,
   arrayUnion,
-  arrayRemove
+  arrayRemove,
+  writeBatch
 } from 'firebase/firestore';
 import { onValue, ref as rtdbRef, runTransaction } from 'firebase/database';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -619,6 +620,96 @@ export const firestoreService = {
     const q = query(statusRef, where('status', '==', status), orderBy('updatedAt', 'desc'));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async importAnimeStatuses(uid, entries = []) {
+    const normalizedEntries = entries
+      .filter((entry) => entry?.animeId && entry?.status)
+      .map((entry) => ({
+        animeId: String(entry.animeId),
+        status: String(entry.status),
+        progress: Number(entry.progress) || 0,
+        score: Number(entry.score) || 0,
+        repeat: Number(entry.repeat) || 0,
+        notes: entry.notes || null,
+        startDate: entry.startDate || null,
+        finishDate: entry.finishDate || null,
+        title: entry.title || null,
+        coverImage: entry.coverImage || null,
+        bannerImage: entry.bannerImage || null,
+        genres: Array.isArray(entry.genres) ? entry.genres : [],
+        format: entry.format || null,
+        episodes: Number(entry.episodes) || null,
+        isAdult: Boolean(entry.isAdult),
+      }));
+
+    if (normalizedEntries.length === 0) {
+      return { imported: 0, skipped: entries.length };
+    }
+
+    const chunkSize = 400;
+    for (let index = 0; index < normalizedEntries.length; index += chunkSize) {
+      const chunk = normalizedEntries.slice(index, index + chunkSize);
+      const batch = writeBatch(db);
+
+      chunk.forEach((entry) => {
+        const statusRef = doc(db, 'users', uid, 'animeStatus', entry.animeId);
+        batch.set(statusRef, {
+          ...entry,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      });
+
+      await batch.commit();
+    }
+
+    const statusSnapshot = await getDocs(collection(db, 'users', uid, 'animeStatus'));
+    const counts = {
+      watchingCount: 0,
+      plannedCount: 0,
+      completedCount: 0,
+      droppedCount: 0,
+      rewatchingCount: 0,
+      pausedCount: 0,
+    };
+
+    statusSnapshot.docs.forEach((item) => {
+      const status = String(item.data()?.status || '').toLowerCase();
+      if (status === 'watching') counts.watchingCount += 1;
+      if (status === 'planned') counts.plannedCount += 1;
+      if (status === 'completed') counts.completedCount += 1;
+      if (status === 'dropped') counts.droppedCount += 1;
+      if (status === 'rewatching') counts.rewatchingCount += 1;
+      if (status === 'paused') counts.pausedCount += 1;
+    });
+
+    const userRef = doc(db, 'users', uid);
+    try {
+      await updateDoc(userRef, {
+        'stats.watchingCount': counts.watchingCount,
+        'stats.plannedCount': counts.plannedCount,
+        'stats.completedCount': counts.completedCount,
+        'stats.droppedCount': counts.droppedCount,
+        'stats.rewatchingCount': counts.rewatchingCount,
+        'stats.pausedCount': counts.pausedCount,
+      });
+    } catch {
+      await setDoc(userRef, {
+        stats: {
+          watchingCount: counts.watchingCount,
+          plannedCount: counts.plannedCount,
+          completedCount: counts.completedCount,
+          droppedCount: counts.droppedCount,
+          rewatchingCount: counts.rewatchingCount,
+          pausedCount: counts.pausedCount,
+        },
+      }, { merge: true });
+    }
+
+    return {
+      imported: normalizedEntries.length,
+      skipped: Math.max(0, entries.length - normalizedEntries.length),
+    };
   },
 
   async addToWatchlist(uid, animeId, animeData) {

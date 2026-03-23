@@ -9,11 +9,13 @@
  */
 export const runtime = 'edge';
 import { NextResponse } from 'next/server';
+import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
 import { getAniflixData } from '@/utils/aniflixFetcher';
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get('q') || '').trim().toLowerCase();
+  const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   if (!q || q.length < 2) {
     return NextResponse.json({ results: [] }, { status: 200 });
@@ -25,12 +27,12 @@ export async function GET(req) {
     // Only return items where anilist_id is null (not on AniList — aniflix-only)
     const aniflixOnly = data.filter(item => item.anilist_id === null);
 
-    const results = aniflixOnly
+    const results = filterContentList(aniflixOnly
       .filter(item =>
         item._nameLower.includes(q) ||
         item._jnameLower.includes(q)
       )
-      .slice(0, 10)
+      .slice(0, 10), hideAdultContent)
       .map(item => ({
         aid: item.aid,
         name: item.name,

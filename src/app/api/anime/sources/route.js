@@ -5,6 +5,9 @@ import { NextResponse } from "next/server";
 import { redis } from "@/lib/rediscache";
 import { fetchPaheEpisodeDataByLink, parsePaheEpisodeLink } from "@/lib/pahe";
 import { inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
+import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
+import { protectAnimePahePayload } from "@/lib/protectedPlayback";
+import { unwrapProtectedAnimePaheLink } from "@/lib/playbackTokens";
 
 const SOURCE_CACHE_TTL = 60 * 15; // 15 minutes
 
@@ -137,44 +140,13 @@ async function fetchAnimePaheEpisodePayload(link) {
   return fetchPaheEpisodeDataByLink(link);
 }
 
-function isAuthorizedRequest(req) {
-  const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
-  if (!secret) return true;
-  const headerSecret = req.headers.get("x-aniflix-secret") || "";
-  if (secret && headerSecret && secret === headerSecret) return true;
-
-  const origin = req.headers.get("origin");
-  const referer = req.headers.get("referer");
-  const host = req.headers.get("host");
-  const allowedHosts = new Set();
-
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL;
-  if (siteUrl) {
-    try {
-      allowedHosts.add(new URL(siteUrl).host);
-    } catch { }
-  }
-  if (host) allowedHosts.add(host);
-
-  const isAllowed = (value) => {
-    if (!value) return false;
-    try {
-      return allowedHosts.has(new URL(value).host);
-    } catch {
-      return false;
-    }
-  };
-
-  return isAllowed(origin) || isAllowed(referer);
-}
-
 function parseAnimePaheLink(link) {
   return parsePaheEpisodeLink(link);
 }
 
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
-    return new NextResponse("Forbidden", { status: 403 });
+    return blockedInspectionResponse();
   }
 
   const { searchParams } = new URL(req.url);
@@ -187,7 +159,10 @@ export async function GET(req) {
     ...searchParams.getAll("link[]"),
   ].filter(Boolean);
 
-  const parsedLinks = [...new Set(rawLinks)]
+  const unwrappedLinks = await Promise.all(
+    [...new Set(rawLinks)].map((link) => unwrapProtectedAnimePaheLink(link)),
+  );
+  const parsedLinks = unwrappedLinks
     .map(parseAnimePaheLink)
     .filter(Boolean);
 
@@ -196,7 +171,7 @@ export async function GET(req) {
   }
 
   const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
-  const cacheKey = `anime:sources:v7:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+  const cacheKey = `anime:sources:v8:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
   try {
     if (redis) {
@@ -236,13 +211,15 @@ export async function GET(req) {
     }
   }
 
+  const protectedPayload = await protectAnimePahePayload(payload);
+
   try {
     if (redis) {
-      await redis.set(cacheKey, JSON.stringify(payload), "EX", SOURCE_CACHE_TTL);
+      await redis.set(cacheKey, JSON.stringify(protectedPayload), "EX", SOURCE_CACHE_TTL);
     }
   } catch { }
 
-  return NextResponse.json(payload, {
+  return NextResponse.json(protectedPayload, {
     status: 200,
     headers: {
       "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",

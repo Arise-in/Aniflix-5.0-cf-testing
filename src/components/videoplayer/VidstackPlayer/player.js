@@ -321,7 +321,9 @@ function Player({
           provider: provider,
           nextepId: nextep?.id || null,
           nextepNum: nextep?.number || null,
-          subtype: subtype
+          subtype: subtype,
+          genres: dataInfo?.genres || [],
+          isAdult: Boolean(dataInfo?.isAdult || dataInfo?._aniflixData?.isAdult),
         }, session?.user?.name || session?.user?.email)
 
         UpdateVideoProgress(dataInfo?.id || id, {
@@ -338,6 +340,8 @@ function Player({
           nextepId: nextep?.id || nextep?.episodeId || null,
           nextepNum: nextep?.number || null,
           subtype: subtype,
+          genres: dataInfo?.genres || [],
+          isAdult: Boolean(dataInfo?.isAdult || dataInfo?._aniflixData?.isAdult),
           createdAt: new Date().toISOString(),
         });
       }, 5000);

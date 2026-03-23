@@ -81,6 +81,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
   const { animeId: storedAnimeId, episodes: storedEpisodes, setEpisodes: setStoredEpisodes } = useEpisodeStore();
   const hasRefreshedRef = useRef(null); // Track if background refresh has run for current ID
+  const hydratedEpisodesRef = useRef(null); // Prevent hydrating the same cached payload in a loop
   // Core state
   const [loading, setloading] = useState(!(storedAnimeId === String(id) && storedEpisodes));
   const [providerChanged, setProviderChanged] = useState(false);
@@ -364,16 +365,18 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
     // 1. Check store first
     if (storedAnimeId === String(id) && storedEpisodes) {
-      console.log('[PlayerEpisodeList] Using stored episodes for', id);
-      setEpisodeData(storedEpisodes);
-      if (storedEpisodes) {
+      if (hydratedEpisodesRef.current !== storedEpisodes) {
+        console.log('[PlayerEpisodeList] Using stored episodes for', id);
+        hydratedEpisodesRef.current = storedEpisodes;
+        setEpisodeData(storedEpisodes);
         const { suboptions, dubLength } = ProvidersMap(storedEpisodes);
         setSuboptions(suboptions);
         setDubcount(dubLength);
       }
       setloading(false);
+      if (isAniflixOnly) return;
       // Background refresh only if RELEASING
-      if (data?.status !== 'RELEASING' && !isAniflixOnly) return;
+      if (data?.status !== 'RELEASING') return;
       if (hasRefreshedRef.current === id) return; // Prevent infinite loop of background refreshes
     }
 
@@ -394,6 +397,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
           providerId: 'aniflix',
           episodes: syntheticEps,
         }];
+        hydratedEpisodesRef.current = syntheticProvider;
         setEpisodeData(syntheticProvider);
         setStoredEpisodes(id, syntheticProvider);
         setdefaultProvider('aniflix');
@@ -417,6 +421,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         }
 
         const { providers } = buildLegacyEpisodeProviders(bundle);
+        hydratedEpisodesRef.current = providers;
         setEpisodeData(providers);
         setStoredEpisodes(id, providers);
         if (providers) {

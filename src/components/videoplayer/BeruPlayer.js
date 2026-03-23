@@ -1250,7 +1250,7 @@ function VidstackSurface({
 }
 
 export default function BeruPlayer({
-  variant = "jwplayer-s1",
+  variant = "vidstack",
   id,
   dataInfo,
   title,

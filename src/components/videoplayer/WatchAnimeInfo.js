@@ -314,6 +314,8 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
         notes: list?.notes || null,
         title: data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || null,
         coverImage: data?.coverImage?.extraLarge || data?.coverImage?.large || null,
+        genres: data?.genres || [],
+        isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
       };
       await firestoreService.markAnimeStatus(user.uid, data?.id, statusValue, animeListData);
       setList({ id: data?.id, ...animeListData });
@@ -601,26 +603,32 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
         <div className="px-3 pt-3 pb-4">
 
           {/* Row: thumbnail + title/users + Add to List */}
-          <div className="flex items-center gap-2.5 mb-3">
+          <div className="flex items-start gap-2.5 mb-3">
             {coverImage && (
               <Link href={`/anime/info/${data.id}`} className="flex-shrink-0">
-                <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
+                <div className="mt-0.5 w-9 h-9 rounded-full overflow-hidden border-2 border-white/15">
                   <Image src={coverImage} alt={title || ''} width={36} height={36} className="w-full h-full object-cover" />
                 </div>
               </Link>
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 pr-1 pt-0.5">
               <Link href={`/anime/info/${data.id}`}>
-                <p className="text-[13px] font-bold text-white truncate hover:underline leading-tight">{title}</p>
+                <p className="line-clamp-2 break-words text-[12.5px] min-[380px]:text-[13px] font-bold text-white hover:underline leading-[1.12]">
+                  {title}
+                </p>
               </Link>
-              <p className="text-[11px] text-white/45">{userCount !== null ? `${formatCount(userCount)} users` : '...'}</p>
+              <p className="mt-1 line-clamp-1 text-[10.5px] min-[380px]:text-[11px] text-white/45 leading-tight">
+                {userCount !== null ? `${formatCount(userCount)} users` : '...'}
+              </p>
             </div>
-            <AddToListDropdown
-              list={list}
-              onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
-              onQuickStatus={handleQuickStatus}
-              size="sm"
-            />
+            <div className="flex-shrink-0 pt-0.5">
+              <AddToListDropdown
+                list={list}
+                onOpenEditor={() => user ? setOpenlist(true) : openAuthModal()}
+                onQuickStatus={handleQuickStatus}
+                size="sm"
+              />
+            </div>
           </div>
 
           {/* Scrollable action pills row */}
@@ -803,6 +811,8 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
                   Handlelist={() => setOpenlist(o => !o)}
                   title={title}
                   coverImage={coverImage}
+                  genres={data?.genres || []}
+                  isAdult={Boolean(data?.isAdult || data?._aniflixData?.isAdult)}
                 />
               </ModalBody>
             )}
@@ -827,7 +837,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
                     className="font-semibold py-6 px-8 bg-[#ef4444] text-white rounded-xl flex items-center gap-2 w-full shadow-lg"
                     onPress={() => { setOpenlist(false); openAuthModal(); }}
                   >
-                    Sign In to Arise
+                    Sign In to Aniflix
                   </Button>
                 </div>
               </ModalBody>

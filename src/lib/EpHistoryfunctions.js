@@ -62,6 +62,8 @@ export const updateEp = async (
     nextepId,
     nextepNum,
     subtype,
+    genres,
+    isAdult,
   },
   username
 ) => {
@@ -83,6 +85,8 @@ export const updateEp = async (
     nextepId: nextepId || null,
     nextepNum: nextepNum || null,
     subtype: subtype || "sub",
+    genres: Array.isArray(genres) ? genres : [],
+    isAdult: Boolean(isAdult),
     createdAt: store[key]?.createdAt || new Date().toISOString(),
   };
   saveStore(store);

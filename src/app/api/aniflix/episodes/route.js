@@ -6,7 +6,7 @@
  */
 export const runtime = 'edge';
 import { NextResponse } from 'next/server';
-import { fetchAniflixEpisodes } from '@/utils/aniflixFetcher';
+import { fetchAniflixEpisodes } from '@/utils/aniflixEpisodeFetcher';
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);

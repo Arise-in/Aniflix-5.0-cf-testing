@@ -12,8 +12,12 @@ import { getAuthSessionEdge } from '@/lib/auth-edge'
 import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
-import { getRandomServer, isZoroEnabled } from '@/utils/serverConfig'
+import { isZoroEnabled } from '@/utils/serverConfig'
+import { getRandomServer } from '@/utils/serverRuntimeConfig'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
+import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
+import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from '@/lib/contentFilter'
 
 async function resolveAnilistId(slug) {
   if (!isZoroEnabled()) return null;
@@ -30,7 +34,7 @@ async function resolveAnilistId(slug) {
   }
 }
 
-async function getInfo(id) {
+async function getInfo(id, hideAdultContent = false) {
   try {
     let finalId = id;
     // Check if ID is a slug (contains non-digits)
@@ -57,14 +61,14 @@ async function getInfo(id) {
       }
     }
     if (cachedData) {
-      return JSON.parse(cachedData);
+      return sanitizeAnilistMedia(JSON.parse(cachedData), hideAdultContent);
     } else {
       const data = await AnimeInfoAnilist(finalId);
       const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
       if (redis && data !== null && data) {
         await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime);
       }
-      return data;
+      return sanitizeAnilistMedia(data, hideAdultContent);
     }
   } catch (error) {
     console.error("Error fetching info: ", error);
@@ -85,10 +89,14 @@ async function resolveAnilistIdFromTitle(title) {
 export async function generateMetadata({ params }) {
   const rawId = params.infoid[0];
   const isAniflixOnly = rawId.startsWith('a') && !isNaN(rawId.slice(1));
+  const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const aniflixData = await getAniflixDataById(aid);
+    if (hideAdultContent && isAdultContent(aniflixData)) {
+      return { title: 'Anime Info' };
+    }
     return {
       title: aniflixData?.name || 'Anime Info',
       description: aniflixData?.synopsis?.slice(0, 180) || '',
@@ -105,7 +113,10 @@ export async function generateMetadata({ params }) {
     };
   }
 
-  const data = await getInfo(rawId);
+  const data = await getInfo(rawId, hideAdultContent);
+  if (!data) {
+    return { title: 'Anime Info' };
+  }
   return {
     title: data?.title?.english || data?.title?.romaji || 'Loading...',
     description: data?.description?.slice(0, 180),
@@ -126,6 +137,7 @@ async function AnimeDetails({ params }) {
   const reqHeaders = headers();
   const session = await getAuthSessionEdge({ headers: reqHeaders });
   const rawId = params.infoid[0];
+  const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   // Detect aniflix-only route: starts with 'a' followed by a number (e.g. "a16")
   const isAniflixOnly = rawId.startsWith('a') && !isNaN(rawId.slice(1));
@@ -133,14 +145,17 @@ async function AnimeDetails({ params }) {
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const aniflixData = await getAniflixDataById(aid);
+    if (!aniflixData || (hideAdultContent && isAdultContent(aniflixData))) {
+      notFound();
+    }
     let anilistData = null;
     const anilistId = aniflixData?.anilist_id;
     if (anilistId) {
-      anilistData = await getInfo(anilistId);
+      anilistData = await getInfo(anilistId, hideAdultContent);
     } else if (aniflixData?.name) {
       const resolvedId = await resolveAnilistIdFromTitle(aniflixData.name);
       if (resolvedId) {
-        anilistData = await getInfo(resolvedId);
+        anilistData = await getInfo(resolvedId, hideAdultContent);
       }
     }
     return (
@@ -151,7 +166,10 @@ async function AnimeDetails({ params }) {
     );
   }
 
-  const data = await getInfo(rawId);
+  const data = await getInfo(rawId, hideAdultContent);
+  if (!data) {
+    notFound();
+  }
   return (
     <div className="">
       <Navbarcomponent />
