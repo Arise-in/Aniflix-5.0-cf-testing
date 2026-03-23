@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import styles from '../../styles/Herosection.module.css';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -8,6 +8,103 @@ import { useStore } from 'zustand';
 import { buildWatchUrl } from '@/utils/watchUrl';
 
 const SLIDE_INTERVAL = 45000;
+const HERO_LOGO_CACHE_PREFIX = 'hero-logo:v2:';
+const heroLogoMemoryCache = new Map();
+
+function getHeroTitle(item, titlePreference) {
+    return (
+        item?.title?.[titlePreference] ||
+        item?.title?.english ||
+        item?.title?.romaji ||
+        item?.title?.userPreferred ||
+        'Untitled'
+    );
+}
+
+function getHeroVisual(item) {
+    if (!item) return null;
+    return (
+        item?.bannerImage ||
+        item?.coverImage?.extraLarge ||
+        item?.coverImage?.large ||
+        '/default-banner.svg'
+    );
+}
+
+function buildHeroLogoTitleCandidates(item, titlePreference) {
+    if (!item) return [];
+
+    const collected = [
+        item?.title?.[titlePreference],
+        item?.title?.english,
+        item?.title?.romaji,
+        item?.title?.native,
+        item?.title?.userPreferred,
+        ...(Array.isArray(item?.synonyms) ? item.synonyms : []),
+    ].filter(Boolean);
+
+    const candidates = new Set();
+
+    for (const entry of collected) {
+        const title = String(entry).trim();
+        if (!title) continue;
+        candidates.add(title);
+
+        const noSeason = title
+            .replace(/\b(\d+)(st|nd|rd|th)\s+season\b/gi, '')
+            .replace(/\bseason\s*\d+\b/gi, '')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+        if (noSeason && noSeason !== title) {
+            candidates.add(noSeason);
+        }
+
+        if (title.includes(':')) {
+            const beforeColon = title.split(':')[0]?.trim();
+            if (beforeColon) candidates.add(beforeColon);
+        }
+
+        if (title.includes(' - ')) {
+            const beforeDash = title.split(' - ')[0]?.trim();
+            if (beforeDash) candidates.add(beforeDash);
+        }
+    }
+
+    return Array.from(candidates);
+}
+
+function readHeroLogoCache(id) {
+    if (!id) return undefined;
+    if (heroLogoMemoryCache.has(id)) return heroLogoMemoryCache.get(id);
+    if (typeof window === 'undefined') return undefined;
+
+    try {
+        const raw = window.sessionStorage.getItem(`${HERO_LOGO_CACHE_PREFIX}${id}`);
+        if (raw === null) return undefined;
+        const parsed = JSON.parse(raw);
+        const nextValue = parsed?.logo || '';
+        heroLogoMemoryCache.set(id, nextValue);
+        return nextValue;
+    } catch {
+        return undefined;
+    }
+}
+
+function writeHeroLogoCache(id, logo) {
+    if (!id) return;
+    const nextValue = logo || '';
+    heroLogoMemoryCache.set(id, nextValue);
+    if (typeof window === 'undefined') return;
+
+    try {
+        window.sessionStorage.setItem(
+            `${HERO_LOGO_CACHE_PREFIX}${id}`,
+            JSON.stringify({ logo: nextValue }),
+        );
+    } catch {
+        // Ignore storage failures.
+    }
+}
 
 function Herosection({ data, hindiIds = [] }) {
     const hindiSet = new Set(hindiIds);
@@ -31,8 +128,15 @@ function Herosection({ data, hindiIds = [] }) {
     const slideTimerRef = useRef(null);
     const playerInitialized = useRef(false);
     const [isVideoReady, setIsVideoReady] = useState(false);
+    const [heroLogo, setHeroLogo] = useState('');
 
     const populardata = filteredData[currentIndex] || null;
+    const displayTitle = getHeroTitle(populardata, animetitle);
+    const heroVisual = getHeroVisual(populardata);
+    const heroLogoCandidates = useMemo(
+        () => buildHeroLogoTitleCandidates(populardata, animetitle),
+        [animetitle, populardata],
+    );
 
     useEffect(() => {
         if (populardata?.color) {
@@ -58,7 +162,7 @@ function Herosection({ data, hindiIds = [] }) {
             const filtered = data.filter(item =>
                 item.trailer &&
                 item.trailer.id &&
-                item.bannerImage !== null &&
+                getHeroVisual(item) &&
                 item.status !== 'NOT_YET_RELEASED'
             ).slice(0, 10);
 
@@ -173,6 +277,56 @@ function Herosection({ data, hindiIds = [] }) {
     }, [populardata?.trailer?.id, settings.herotrailer, perf.allowHeroTrailer, isVisible, isMuted]);
 
     useEffect(() => {
+        const id = String(populardata?.id || '');
+        if (!id || heroLogoCandidates.length === 0) {
+            setHeroLogo('');
+            return undefined;
+        }
+
+        const cached = readHeroLogoCache(id);
+        if (cached !== undefined) {
+            setHeroLogo(cached);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+
+        async function fetchHeroLogo() {
+            try {
+                const query = new URLSearchParams();
+                query.set('title', heroLogoCandidates[0]);
+                query.set('format', String(populardata?.format || ''));
+                if (populardata?.startDate?.year) {
+                    query.set('year', String(populardata.startDate.year));
+                }
+                for (const title of heroLogoCandidates.slice(1, 6)) {
+                    query.append('alt', title);
+                }
+
+                const response = await fetch(`/api/anime/logo?${query.toString()}`, {
+                    signal: controller.signal,
+                    cache: 'force-cache',
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const result = await response.json();
+                const nextLogo = result?.logo || '';
+                writeHeroLogoCache(id, nextLogo);
+                setHeroLogo(nextLogo);
+            } catch (error) {
+                if (error?.name !== 'AbortError') {
+                    writeHeroLogoCache(id, '');
+                    setHeroLogo('');
+                }
+            }
+        }
+
+        fetchHeroLogo();
+        return () => controller.abort();
+    }, [heroLogoCandidates, populardata?.format, populardata?.id, populardata?.startDate?.year]);
+
+    useEffect(() => {
         if (playerRef.current && typeof playerRef.current.mute === 'function') {
             try {
                 if (isMuted) {
@@ -241,10 +395,10 @@ function Herosection({ data, hindiIds = [] }) {
         >
             <div className={styles.herogradient}></div>
             <span className={styles.heroimgcon}>
-                {populardata?.bannerImage && (
+                {heroVisual && (
                     <Image
-                        src={populardata.bannerImage}
-                        alt={populardata?.title?.[animetitle] || populardata?.title?.romaji || "Banner"}
+                        src={heroVisual}
+                        alt={displayTitle || "Banner"}
                         loading='eager'
                         priority={true}
                         width={1280}
@@ -281,7 +435,23 @@ function Herosection({ data, hindiIds = [] }) {
                             Hindi Dubbed
                         </div>
                     )}
-                    <h1 className={styles.herotitle}>{populardata?.title?.[animetitle] || populardata?.title?.romaji}</h1>
+                    {heroLogo ? (
+                        <div className={styles.logoWrapper}>
+                            <span className="sr-only">{displayTitle}</span>
+                            <Image
+                                src={heroLogo}
+                                alt={displayTitle}
+                                className={styles.heroLogo}
+                                loading="eager"
+                                decoding="async"
+                                unoptimized
+                                width={450}
+                                height={160}
+                                draggable="false"
+                            />
+                        </div>
+                    ) : null}
+                    <h1 className={heroLogo ? styles.herotitleSecondary : styles.herotitle}>{displayTitle}</h1>
 
                     <div className={styles.herocontent}>
                         <span className='flex items-center'>

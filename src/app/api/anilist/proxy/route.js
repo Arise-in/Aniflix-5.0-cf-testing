@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { requestAniList } from "@/lib/anilistGateway";
 
-const ANILIST_API = "https://graphql.anilist.co";
+export const runtime = "edge";
 
 export async function POST(request) {
   let body = null;
@@ -14,20 +15,11 @@ export async function POST(request) {
     return NextResponse.json({ error: "Missing AniList query" }, { status: 400 });
   }
 
-  const headers = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-
   const authHeader = request.headers.get("authorization");
-  if (authHeader) {
-    headers.Authorization = authHeader;
-  }
-
-  const res = await fetch(ANILIST_API, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
+  const res = await requestAniList({
+    query: body.query,
+    variables: body.variables,
+    authorization: authHeader || null,
   });
 
   const text = await res.text();

@@ -10,6 +10,48 @@ const FOUR_HOURS = 4 * ONE_HOUR;
 const SIX_HOURS = 6 * ONE_HOUR;
 const TWELVE_HOURS = 12 * ONE_HOUR;
 
+function normalizeHomeMedia(item) {
+    if (!item || typeof item !== "object") return item;
+
+    const coverLarge =
+        item?.coverImage?.large ||
+        item?.coverImage?.extraLarge ||
+        item?.bannerImage ||
+        "/default-banner.svg";
+    const coverExtraLarge =
+        item?.coverImage?.extraLarge ||
+        item?.coverImage?.large ||
+        item?.bannerImage ||
+        coverLarge;
+
+    return {
+        ...item,
+        title: item?.title || {},
+        description: item?.description || "",
+        genres: Array.isArray(item?.genres) ? item.genres : [],
+        studios: item?.studios || { nodes: [] },
+        coverImage: {
+            ...(item?.coverImage || {}),
+            large: coverLarge,
+            extraLarge: coverExtraLarge,
+            medium: item?.coverImage?.medium || coverLarge,
+            color: item?.coverImage?.color || null,
+        },
+        bannerImage: item?.bannerImage || coverExtraLarge || coverLarge,
+    };
+}
+
+function parseCalendarDate(dateString) {
+    if (!dateString || typeof dateString !== "string") return null;
+    const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    return {
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+    };
+}
+
 function normalizeIdList(ids) {
     if (!Array.isArray(ids)) return [];
     return [...new Set(
@@ -142,12 +184,12 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
         }) : [];
 
         return {
-            trending: includeTrending ? filterContentList(res.trending?.media || [], hideAdultContent) : [],
-            popular: includePopular ? filterContentList(res.popular?.media || [], hideAdultContent) : [],
-            top100: includeTop100 ? filterContentList(res.top100?.media || [], hideAdultContent) : [],
-            seasonal: includeSeasonal ? filterContentList(res.seasonal?.media || [], hideAdultContent) : [],
-            movies: includeMovies ? filterContentList(res.movies?.media || [], hideAdultContent) : [],
-            upcoming: includeUpcoming ? filterContentList(res.upcoming?.media || [], hideAdultContent) : [],
+            trending: includeTrending ? filterContentList(res.trending?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
+            popular: includePopular ? filterContentList(res.popular?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
+            top100: includeTop100 ? filterContentList(res.top100?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
+            seasonal: includeSeasonal ? filterContentList(res.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
+            movies: includeMovies ? filterContentList(res.movies?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
+            upcoming: includeUpcoming ? filterContentList(res.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia) : [],
             schedule: mappedSchedule,
             genres: mappedGenres
         };
@@ -160,12 +202,20 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     }
 }
 
-export const GetScheduleAnilist = async (date) => {
+export const GetScheduleAnilist = async (date, timezoneOffsetMinutes = 0) => {
     const hideAdultContent = shouldHideAdultContent();
-    // date: "YYYY-MM-DD"
-    const targetDate = new Date(date);
-    targetDate.setHours(0, 0, 0, 0);
-    const from = Math.floor(targetDate.getTime() / 1000);
+    const parts = parseCalendarDate(date);
+    if (!parts) {
+        return { scheduledAnimes: [] };
+    }
+
+    const offsetMinutes = Number.isFinite(Number(timezoneOffsetMinutes))
+        ? Number(timezoneOffsetMinutes)
+        : 0;
+    const startMs =
+        Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0) +
+        offsetMinutes * 60 * 1000;
+    const from = Math.floor(startMs / 1000);
     const to = from + 86400;
 
     try {
@@ -198,7 +248,7 @@ export const GetScheduleAnilist = async (date) => {
                     id: String(s.media?.id),
                     anilistId: s.media?.id,
                     name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
-                    poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge,
+                    poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge || s.media?.bannerImage || '/default-banner.svg',
                     time,
                     episode: s.episode,
                     airingAt: s.airingAt,
@@ -245,12 +295,12 @@ export const GetHomePageDataAnilist = async () => {
         const res = data?.data || {};
 
         return {
-            trending: filterContentList(res.trending?.media || [], hideAdultContent),
-            popular: filterContentList(res.popular?.media || [], hideAdultContent),
-            top100: filterContentList(res.top100?.media || [], hideAdultContent),
-            seasonal: filterContentList(res.seasonal?.media || [], hideAdultContent),
-            movies: filterContentList(res.movies?.media || [], hideAdultContent),
-            upcoming: filterContentList(res.upcoming?.media || [], hideAdultContent)
+            trending: filterContentList(res.trending?.media || [], hideAdultContent).map(normalizeHomeMedia),
+            popular: filterContentList(res.popular?.media || [], hideAdultContent).map(normalizeHomeMedia),
+            top100: filterContentList(res.top100?.media || [], hideAdultContent).map(normalizeHomeMedia),
+            seasonal: filterContentList(res.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia),
+            movies: filterContentList(res.movies?.media || [], hideAdultContent).map(normalizeHomeMedia),
+            upcoming: filterContentList(res.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia)
         };
     } catch (error) {
         console.error('Error fetching combined home page data from AniList:', error);

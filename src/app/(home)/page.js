@@ -11,7 +11,7 @@ import HomeClient from '../HomeClient';
 
 async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
-  const cacheKey = `homepage_v16:critical:${hideAdultContent ? 'safe' : 'all'}`;
+  const cacheKey = `homepage_v17:critical:${hideAdultContent ? 'safe' : 'all'}`;
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
   try {
@@ -62,7 +62,6 @@ async function getHomePage() {
 }
 
 async function Home() {
-  const today = new Date();
   const pageData = await getHomePage();
 
   const {
@@ -76,10 +75,6 @@ async function Home() {
     genreStripData = [],
     scheduleData = [],
   } = pageData || {};
-
-  const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-  const adjustedToday = today.getDay() === 0 ? 6 : today.getDay() - 1;
-  const todayName = DAYS[adjustedToday];
 
   const hindiIdsSet = await buildHindiIds([herodata]);
   const hindiIds = Array.from(hindiIdsSet);
@@ -117,7 +112,6 @@ async function Home() {
       <HomeClient
         initialData={initialData}
         hindiIds={hindiIds}
-        todayName={todayName}
       />
     </div>
   );

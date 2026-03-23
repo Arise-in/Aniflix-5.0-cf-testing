@@ -19,6 +19,8 @@ const YT_NOCOOKIE_HOST = 'https://www.youtube-nocookie.com';
 const YT_MAIN_HOST = 'https://www.youtube.com';
 const YT_API_TIMEOUT_MS = 6000;
 const trailerResumeTimes = new Map();
+const ambientRgbCache = new Map();
+const ambientRgbPromiseCache = new Map();
 
 function getPreferredYouTubeHost() {
   if (typeof window !== 'undefined') {
@@ -271,6 +273,137 @@ function normalizeImageSource(value) {
     );
   }
   return null;
+}
+
+function parseColorToRgbString(value) {
+  if (!value || typeof value !== 'string') return null;
+  const input = value.trim();
+  if (!input) return null;
+
+  const hex = input.match(/^#([\da-f]{3,8})$/i);
+  if (hex) {
+    const raw = hex[1];
+    const normalized = raw.length === 3 || raw.length === 4
+      ? raw.slice(0, 3).split('').map((char) => char + char).join('')
+      : raw.slice(0, 6);
+    const parsed = Number.parseInt(normalized, 16);
+    if (Number.isNaN(parsed)) return null;
+    return `${(parsed >> 16) & 255}, ${(parsed >> 8) & 255}, ${parsed & 255}`;
+  }
+
+  const rgb = input.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgb) {
+    const [r, g, b] = rgb[1]
+      .split(',')
+      .slice(0, 3)
+      .map((part) => Number.parseFloat(part.trim()))
+      .map((channel) => Math.max(0, Math.min(255, Math.round(channel))));
+
+    if ([r, g, b].every((channel) => Number.isFinite(channel))) {
+      return `${r}, ${g}, ${b}`;
+    }
+  }
+
+  return null;
+}
+
+function resolveAmbientSampleSource(candidates) {
+  const list = Array.isArray(candidates) ? candidates : [candidates];
+  for (const candidate of list) {
+    const normalized = normalizeImageSource(candidate);
+    if (!normalized || normalized === '/default-banner.svg' || normalized === '/default-avatar.svg') continue;
+    if (normalized.startsWith('/api/imgproxy?') || normalized.startsWith('/') || normalized.startsWith('data:')) {
+      return normalized;
+    }
+    if (/^https?:\/\//i.test(normalized)) {
+      return `/api/imgproxy?url=${encodeURIComponent(normalized)}`;
+    }
+    return normalized;
+  }
+  return null;
+}
+
+async function extractAmbientRgb(source) {
+  if (!source || typeof window === 'undefined') return null;
+  if (ambientRgbCache.has(source)) return ambientRgbCache.get(source);
+  if (ambientRgbPromiseCache.has(source)) return ambientRgbPromiseCache.get(source);
+
+  const pending = new Promise((resolve) => {
+    const image = new window.Image();
+    image.crossOrigin = 'anonymous';
+    image.decoding = 'async';
+
+    const finish = (value) => {
+      ambientRgbPromiseCache.delete(source);
+      if (value) ambientRgbCache.set(source, value);
+      resolve(value);
+    };
+
+    image.onload = () => {
+      try {
+        const width = 24;
+        const height = 14;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context) {
+          finish(null);
+          return;
+        }
+
+        context.drawImage(image, 0, 0, width, height);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let totalWeight = 0;
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+
+        for (let index = 0; index < pixels.length; index += 4) {
+          const r = pixels[index];
+          const g = pixels[index + 1];
+          const b = pixels[index + 2];
+          const alpha = pixels[index + 3] / 255;
+          if (alpha < 0.65) continue;
+
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const saturation = max === 0 ? 0 : (max - min) / max;
+          const luminance = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+          const balance = 1 - Math.min(1, Math.abs(luminance - 0.5) * 1.6);
+          const weight = Math.max(0, saturation * 0.8 + balance * 0.6) * alpha;
+          if (weight <= 0.08) continue;
+
+          red += r * weight;
+          green += g * weight;
+          blue += b * weight;
+          totalWeight += weight;
+        }
+
+        if (totalWeight <= 0) {
+          let count = 0;
+          for (let index = 0; index < pixels.length; index += 4) {
+            red += pixels[index];
+            green += pixels[index + 1];
+            blue += pixels[index + 2];
+            count += 1;
+          }
+          totalWeight = count || 1;
+        }
+
+        const clamp = (channel) => Math.max(32, Math.min(224, Math.round(channel / totalWeight)));
+        finish(`${clamp(red)}, ${clamp(green)}, ${clamp(blue)}`);
+      } catch {
+        finish(null);
+      }
+    };
+
+    image.onerror = () => finish(null);
+    image.src = source;
+  });
+
+  ambientRgbPromiseCache.set(source, pending);
+  return pending;
 }
 
 function TrailerPreview({ trailerId, posterCandidates, title, isActive }) {
@@ -742,6 +875,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const hindiSet = useMemo(() => new Set((hindiIds || []).map((id) => String(id))), [hindiIds]);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const [items, setItems] = useState([]);
+  const [ambientColors, setAmbientColors] = useState({});
   const [activePreviewId, setActivePreviewId] = useState(null);
   const [nextPage, setNextPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -855,7 +989,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       setLoadingMore(false);
       loadMoreInFlightRef.current = false;
     }
-  }, [dedupeEpisodes, hasMore, loadingMore, nextPage, pageSize]);
+  }, [dedupeEpisodes, getRecentCacheKey, hasMore, loadingMore, nextPage, pageSize]);
 
   useEffect(() => {
     if (items.length === 0 && !loadingMore && hasMore && !loadError) {
@@ -919,6 +1053,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       ];
       const episodeTitle = item?.anizipEpisodeTitle ? String(item.anizipEpisodeTitle) : '';
       const durationLabel = formatEpisodeDuration(item?.anizipEpisodeDuration);
+      const baseTint = item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c';
 
       return {
         ...item,
@@ -945,10 +1080,55 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         poster: displayPoster,
         posterCandidates,
         durationLabel,
-        tint: item?.coverImageColor || item?.anilistExtra?.coverImage?.color || '#6ee06c',
+        tint: baseTint,
+        tintRgb: parseColorToRgbString(baseTint) || '110, 224, 108',
+        ambientSource: resolveAmbientSampleSource([
+          displayPoster,
+          ...posterCandidates,
+        ]),
       };
     });
   }, [items, animetitle, hindiSet]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || preparedItems.length === 0) return undefined;
+
+    const pendingItems = preparedItems.filter(
+      (item) => item.ambientSource && !ambientColors[item.previewId]
+    );
+    if (!pendingItems.length) return undefined;
+
+    let cancelled = false;
+    const scheduleIdle = window.requestIdleCallback
+      ? (callback) => window.requestIdleCallback(callback, { timeout: 500 })
+      : (callback) => window.setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 0 }), 80);
+    const cancelIdle = window.cancelIdleCallback || window.clearTimeout;
+
+    const handle = scheduleIdle(async () => {
+      const resolved = await Promise.all(
+        pendingItems.map(async (item) => [item.previewId, await extractAmbientRgb(item.ambientSource)])
+      );
+
+      if (cancelled) return;
+
+      setAmbientColors((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const [previewId, rgb] of resolved) {
+          if (rgb && next[previewId] !== rgb) {
+            next[previewId] = rgb;
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      cancelIdle(handle);
+    };
+  }, [ambientColors, preparedItems]);
 
   const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -1019,7 +1199,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
               onTouchMove={clearHold}
               onTouchEnd={clearHold}
               onTouchCancel={clearHold}
-              style={{ '--tile-tint': item.tint }}
+              style={{ '--tile-rgb': ambientColors[item.previewId] || item.tintRgb || '110, 224, 108' }}
             >
               <div className={styles.mediaBox}>
                 <span className={styles.ambientGlow} aria-hidden="true" />

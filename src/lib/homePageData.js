@@ -147,9 +147,26 @@ export function sortByHindi(list, hindiIds) {
 }
 
 function mapUpcomingItem(item) {
+  const coverLarge =
+    item?.coverImage?.large ||
+    item?.coverImage?.extraLarge ||
+    item?.bannerImage ||
+    '/default-banner.svg';
+  const coverExtraLarge =
+    item?.coverImage?.extraLarge ||
+    item?.coverImage?.large ||
+    item?.bannerImage ||
+    coverLarge;
+
   return {
     ...item,
-    coverImage: item?.coverImage || {},
+    coverImage: {
+      ...(item?.coverImage || {}),
+      large: coverLarge,
+      extraLarge: coverExtraLarge,
+      medium: item?.coverImage?.medium || coverLarge,
+      color: item?.coverImage?.color || null,
+    },
     title: item?.title || {},
     genres: item?.genres || [],
     studios: item?.studios || { nodes: [] },

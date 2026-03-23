@@ -117,10 +117,7 @@ function NextAiringDate({ nextAiringEpisode }) {
     margin: '10px auto',
     padding: '8px 14px',
     borderRadius: '10px',
-    border: '1px solid rgba(var(--primary-color),0.16)',
-    background: 'linear-gradient(180deg,rgba(14,14,20,0.93) 0%,rgba(9,9,14,0.9) 100%)',
-    boxShadow: '0 6px 20px rgba(0,0,0,0.28),inset 0 1px 0 rgba(255,255,255,0.04)',
-    /* always column — predictable stacking */
+    background: 'rgba(22, 18, 18, 0.51)',
     display: 'flex',
     flexDirection: 'column',
     gap: '6px',

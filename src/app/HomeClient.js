@@ -83,7 +83,7 @@ const MobileContinueWatchingToast = dynamic(() => import('@/components/home/Mobi
     loading: () => null,
 })
 
-function HomeContent({ hindiIds, todayName }) {
+function HomeContent({ hindiIds }) {
     const data = useHomeData();
     const continueLayout = useStore(useSettings, (state) => state.settings?.continueWatchingLayout) || 'toast';
     const showStackedOnMobile = continueLayout === 'stacked' || continueLayout === 'both';
@@ -146,7 +146,6 @@ function HomeContent({ hindiIds, todayName }) {
                         <CommunityScheduleSection
                             genreData={genreStripData}
                             scheduleData={scheduleData}
-                            todayName={todayName}
                         />
                     </DeferredSection>
                 </div>
@@ -180,7 +179,7 @@ function HomeContent({ hindiIds, todayName }) {
     );
 }
 
-export default function HomeClient({ initialData, hindiIds, todayName }) {
+export default function HomeClient({ initialData, hindiIds }) {
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
@@ -222,7 +221,7 @@ export default function HomeClient({ initialData, hindiIds, todayName }) {
 
     return (
         <HomePersistence initialData={initialData}>
-            <HomeContent hindiIds={hindiIds} todayName={todayName} />
+            <HomeContent hindiIds={hindiIds} />
         </HomePersistence>
     );
 }

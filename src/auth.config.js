@@ -1,3 +1,5 @@
+import { requestAniListJson } from "@/lib/anilistGateway";
+
 const log = (level, message, data = null) => {
   const timestamp = new Date().toISOString();
   const prefix = `[AniList Auth ${timestamp}]`;
@@ -7,16 +9,6 @@ const log = (level, message, data = null) => {
     console[level](`${prefix} ${message}`);
   }
 };
-
-const DEFAULT_BASE_URL = `http://localhost:${process.env.PORT || 3000}`;
-const BASE_URL =
-  process.env.ORIGIN_URL ||
-  process.env.NEXTAUTH_URL ||
-  process.env.AUTH_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
-  DEFAULT_BASE_URL;
-const ANILIST_PROXY_URL = `${String(BASE_URL).replace(/\/$/, "")}/api/anilist/proxy`;
 
 /** @type {import("next-auth").NextAuthConfig} */
 export const authConfig = {
@@ -89,7 +81,6 @@ export const authConfig = {
         },
       },
       userinfo: {
-        url: ANILIST_PROXY_URL,
         async request(context) {
           log("info", "=== USER INFO FETCH START ===");
 
@@ -108,15 +99,7 @@ export const authConfig = {
           }
 
           try {
-            const response = await fetch(ANILIST_PROXY_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${accessToken}`,
-                Accept: "application/json",
-              },
-              body: JSON.stringify({
-                query: `
+            const viewerQuery = `
                   query {
                     Viewer {
                       id
@@ -134,28 +117,28 @@ export const authConfig = {
                       }
                     }
                   }
-                `,
-              }),
+                `;
+            const result = await requestAniListJson({
+              query: viewerQuery,
+              authorization: `Bearer ${accessToken}`,
             });
 
-            const result = await response.json();
-
-            if (!response.ok) {
+            if (!result.ok) {
               log("error", "GRAPHQL REQUEST FAILED", {
-                status: response.status,
-                errors: result.errors,
+                status: result.status,
+                errors: result.json?.errors,
               });
               throw new Error("Failed to fetch user data from AniList");
             }
 
-            if (result.errors) {
-              log("error", "GRAPHQL ERRORS", { errors: result.errors });
+            if (result.json?.errors) {
+              log("error", "GRAPHQL ERRORS", { errors: result.json.errors });
               throw new Error(
-                `GraphQL Error: ${result.errors[0]?.message || "Unknown error"}`
+                `GraphQL Error: ${result.json.errors[0]?.message || "Unknown error"}`
               );
             }
 
-            const { data } = result;
+            const { data } = result.json || {};
 
             if (!data?.Viewer) {
               log("error", "NO VIEWER DATA", { result });
@@ -177,27 +160,19 @@ export const authConfig = {
               customLists.push("Watched Via Aniflix");
 
               try {
-                const updateResponse = await fetch(ANILIST_PROXY_URL, {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${accessToken}`,
-                    Accept: "application/json",
-                  },
-                  body: JSON.stringify({
-                    query: `
+                const updateResult = await requestAniListJson({
+                  query: `
                       mutation($lists: [String]) {
                         UpdateUser(animeListOptions: { customLists: $lists }) {
                           id
                         }
                       }
                     `,
-                    variables: { lists: customLists },
-                  }),
+                  variables: { lists: customLists },
+                  authorization: `Bearer ${accessToken}`,
                 });
-                const updateResult = await updateResponse.json();
-                if (updateResult.errors) {
-                  log("warn", "CUSTOM LIST UPDATE FAILED", { errors: updateResult.errors });
+                if (updateResult.json?.errors) {
+                  log("warn", "CUSTOM LIST UPDATE FAILED", { errors: updateResult.json.errors });
                 } else {
                   log("info", "Custom list updated successfully");
                 }

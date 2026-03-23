@@ -9,6 +9,13 @@ import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
+function formatLocalDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 export default function EstimatedSchedule({ initialData = null, initialActiveTab = null, hideHeading = false }) {
     const defaultTab = initialActiveTab || (() => {
         const today = new Date().getDay();
@@ -30,7 +37,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         const diff = targetDayIndex - currentDayIndex;
         const targetDate = new Date(today);
         targetDate.setDate(today.getDate() + diff);
-        return targetDate.toISOString().split('T')[0];
+        return formatLocalDateKey(targetDate);
     }, [activeTab]);
 
     const useInitialData = Boolean(initialData && initialData.length > 0 && activeTab === initialTab);
@@ -38,12 +45,16 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
 
     const fetchSchedule = useCallback(async () => {
         if (!formattedDate) return [];
-        const response = await fetch(`/api/schedule?date=${formattedDate}`);
+        const tzOffset = new Date().getTimezoneOffset();
+        const response = await fetch(`/api/schedule?date=${formattedDate}&tzOffset=${tzOffset}`);
+        if (!response.ok) {
+            throw new Error(`Schedule request failed with HTTP ${response.status}`);
+        }
         const result = await response.json();
         if (result.success && result.data?.scheduledAnimes) {
             return result.data.scheduledAnimes;
         }
-        return [];
+        throw new Error(result?.message || 'Schedule request failed');
     }, [formattedDate]);
 
     useEffect(() => {
@@ -54,7 +65,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
         }
     }, [activeTab, initialTab, initialData, formattedDate]);
 
-    const { data: swrData, isValidating } = useSWR(swrKey, fetchSchedule, {
+    const { data: swrData, isValidating, error, revalidate } = useSWR(swrKey, fetchSchedule, {
         ttl: CACHE_TTL.HOME_PAGE,
         category: 'schedule',
     });
@@ -110,13 +121,15 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
             {/* ── Day tabs ── */}
             <div className={styles.tabsContainer}>
                 {DAYS.map((day) => (
-                    <div
+                    <button
+                        type="button"
                         key={day}
                         className={`${styles.tab} ${activeTab === day ? styles.activeTab : ''}`}
                         onClick={() => setActiveTab(day)}
+                        aria-pressed={activeTab === day}
                     >
                         {day}
-                    </div>
+                    </button>
                 ))}
             </div>
 
@@ -212,6 +225,13 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
                             </button>
                         )}
                     </>
+                ) : error ? (
+                    <div className={styles.emptyState}>
+                        Schedule is temporarily unavailable.
+                        <button className={styles.moreBtn} onClick={revalidate} style={{ marginTop: 16 }}>
+                            Retry
+                        </button>
+                    </div>
                 ) : (
                     <div className={styles.emptyState}>
                         Nothing airing this day

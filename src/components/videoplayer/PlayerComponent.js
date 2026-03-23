@@ -2081,7 +2081,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     return (
         <div className='relative z-20 overflow-visible xl:w-[99%]' id="player-container">
             <div>
-                <div className="relative w-full aspect-video rounded-[8px] overflow-visible bg-black shadow-[0_12px_32px_rgba(0,0,0,0.6)]">
+                <div className="relative w-full aspect-video rounded-[8px] overflow-visible">
 
                     {/* â”€â”€ Zoro Vidstack player â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                     {!error && playerMode === 'zoro' && src && (

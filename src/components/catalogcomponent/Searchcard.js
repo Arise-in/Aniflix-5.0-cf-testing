@@ -10,6 +10,24 @@ import UseDebounce from '@/utils/UseDebounce';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 
+const FALLBACK_POSTER = '/default-banner.svg';
+
+function resolvePosterSrc(item) {
+    const candidates = [
+        item?.coverImage?.extraLarge,
+        item?.coverImage?.large,
+        item?.image,
+    ];
+
+    for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+            return candidate.trim();
+        }
+    }
+
+    return FALLBACK_POSTER;
+}
+
 function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const [currentPage, setCurrentPage] = useState(1);
@@ -84,17 +102,21 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                     ))
                 )}
                 {!loading && (
-                    searchdata?.map((item) => (
+                    searchdata?.map((item) => {
+                        const imageSrc = resolvePosterSrc(item);
+                        const useBlur = imageSrc !== FALLBACK_POSTER;
+
+                        return (
                         <Link href={`/anime/info/${item.id}`} key={item.id}>
                             <div key={item.id} className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
                                     <Image
-                                        src={item.coverImage?.extraLarge ?? item.image}
+                                        src={imageSrc}
                                         alt={item.title.english ?? item.title.romaji}
                                         width={155}
                                         height={230}
-                                        placeholder="blur"
-                                        blurDataURL={item.coverImage?.extraLarge ?? item.image}
+                                        placeholder={useBlur ? "blur" : "empty"}
+                                        blurDataURL={useBlur ? imageSrc : undefined}
                                         className={styles.cardimage}
                                     />
                                 </div>
@@ -114,7 +136,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                                 </span> */}
                             </div>
                         </Link>
-                    ))
+                    )})
                 )}
 
             </div>

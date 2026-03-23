@@ -27,7 +27,7 @@ const TABS = [
     { id: 'schedule', label: 'Airing Schedule' },
 ];
 
-function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName }) {
+function CommunityScheduleSection({ genreData = [], scheduleData = [] }) {
     // Default to schedule so users see the schedule first (no Firebase request needed)
     const [activeTab, setActiveTab] = useState('schedule');
     // LatestComments (and the Firebase request) is only mounted after the user first opens the tab
@@ -138,7 +138,6 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [], todayName
                         ) : (
                             <EstimatedSchedule
                                 initialData={scheduleData}
-                                initialActiveTab={todayName}
                                 hideHeading={true}
                             />
                         )}

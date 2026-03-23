@@ -1,22 +1,28 @@
 import React from 'react';
+import Image from 'next/image';
 
-export default function BrandBufferLoader({ label = 'Loading' }) {
+export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) {
+  const isOverlay = mode === 'overlay';
+
   return (
     <div
-      className="flex w-full items-center justify-center bg-black px-6"
+      className={`${isOverlay ? 'pointer-events-none fixed inset-0 z-[99998] flex items-center justify-center px-6' : 'flex w-full items-center justify-center bg-black px-6'}`}
       style={{
-        minHeight: 'calc(100vh - 70px)',
-        backgroundImage:
-          'radial-gradient(circle at 50% 38%, rgba(239, 17, 12, 0.14), transparent 28%), linear-gradient(180deg, rgba(10,10,12,0.98), rgba(0,0,0,1))',
+        minHeight: isOverlay ? undefined : 'calc(100vh - 70px)',
+        backgroundImage: isOverlay
+          ? 'none'
+          : 'linear-gradient(180deg, rgba(10,10,12,0.98), rgba(0,0,0,1))',
       }}
     >
-      <div className="flex w-full max-w-[240px] flex-col items-center gap-7">
+      <div className={`flex w-full flex-col items-center gap-7 ${isOverlay ? 'max-w-[184px] rounded-[28px] bg-black/55 px-7 py-6 backdrop-blur-2xl shadow-[0_22px_60px_rgba(0,0,0,0.42)]' : 'max-w-[240px]'}`}>
         <div className="brand-buffer-logo-wrap">
-          <img
-            src="/aniflix.svg"
+          <Image
+            src="/windows11/LargeTile.scale-100.png"
             alt="Aniflix"
             className="brand-buffer-logo"
             fetchPriority="high"
+            width={132}
+            height={132}
             draggable="false"
           />
         </div>
@@ -41,10 +47,10 @@ export default function BrandBufferLoader({ label = 'Loading' }) {
         }
 
         .brand-buffer-logo {
-          width: min(50vw, 176px);
+          width: min(44vw, 132px);
           height: auto;
           user-select: none;
-          filter: drop-shadow(0 0 22px rgba(239, 17, 12, 0.14));
+          filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.32));
         }
 
         .brand-buffer-track {
@@ -53,7 +59,7 @@ export default function BrandBufferLoader({ label = 'Loading' }) {
           height: 5px;
           overflow: hidden;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.14);
+          background: rgba(255, 255, 255, 0.12);
         }
 
         .brand-buffer-runner {
@@ -63,8 +69,8 @@ export default function BrandBufferLoader({ label = 'Loading' }) {
           left: 0;
           width: 40%;
           border-radius: inherit;
-          background: linear-gradient(90deg, rgba(239, 17, 12, 0), rgba(239, 17, 12, 0.94), rgba(255, 255, 255, 0.95), rgba(239, 17, 12, 0.94), rgba(239, 17, 12, 0));
-          box-shadow: 0 0 18px rgba(239, 17, 12, 0.3);
+          background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
+          box-shadow: none;
           transform-origin: left center;
           animation: brand-buffer-sweep 1.1s ease-in-out infinite;
           will-change: transform;
