@@ -97,7 +97,7 @@ export function VisualEngine({
       currentTime={ambientState.currentTime}
       paused={ambientState.paused}
       anchorRef={pR}
-      className="pointer-events-none z-0 blur-[64px] saturate-[1.28] brightness-[1.08] opacity-0"
+      className="pointer-events-none z-0 blur-[64px] saturate-[1.28] brightness-[1.08] opacity-0 transition-opacity duration-1000 ease-in-out"
       readyClassName="opacity-[0.36] md:opacity-[0.44]"
       inactiveClassName="opacity-0"
     />

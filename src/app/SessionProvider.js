@@ -14,13 +14,14 @@ const APP_PROGRESS_STYLE = `
 }
 
 #nprogress .bar {
-  background: #ca1313;
+  background: transparent;
   position: fixed;
   z-index: 99999;
   top: 0;
   left: 0;
   width: 100%;
-  height: 3px;
+  height: 0;
+  opacity: 0;
 }
 
 #nprogress .peg,

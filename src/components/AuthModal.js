@@ -6,10 +6,11 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { NeonLogo } from './NeonLogo';
 import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
-import { X, Mail, User, Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { X, Mail, User, Lock, ArrowRight } from 'lucide-react';
 import { create } from 'zustand';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { useSearchParams } from 'next/navigation';
+import BrandSpinner from './BrandSpinner';
 
 export const useAuthModal = create((set) => ({
     isOpen: false,
@@ -341,7 +342,7 @@ export default function AuthModal() {
                                       disabled={loading}
                                       className="w-full bg-[#ef4444] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:hover:scale-100 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.3)] mt-2"
                                   >
-                                      {loading ? <Loader2 className="animate-spin" size={20} /> : (
+                                      {loading ? <BrandSpinner size={20} /> : (
                                           <>
                                               {isSignUp ? 'Create Account' : 'Sign In'}
                                               <ArrowRight size={18} />

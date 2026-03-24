@@ -1,12 +1,42 @@
-import React from 'react';
-import Image from 'next/image';
+'use client';
+import React, { useEffect, useState } from 'react';
+import { BRAND_ICON_SRC } from '@/lib/themeBrand';
+
+// ✅ Start fetching immediately when the module is first imported
+// This runs before any component mounts, so by the time React renders,
+// the SVG is already in-flight or fully cached
+let _svgCache = '';
+const _svgPromise = fetch(BRAND_ICON_SRC)
+  .then((r) => r.text())
+  .then((text) => { _svgCache = text; })
+  .catch(() => {});
+
+function useInlineSvg() {
+  const [svg, setSvg] = useState(_svgCache); // ✅ sync read — instant if already cached
+
+  useEffect(() => {
+    if (_svgCache) {
+      setSvg(_svgCache); // already done, sync update
+      return;
+    }
+    // Still in-flight — wait for the existing promise, don't re-fetch
+    _svgPromise.then(() => setSvg(_svgCache));
+  }, []);
+
+  return svg;
+}
 
 export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) {
   const isOverlay = mode === 'overlay';
+  const svgMarkup = useInlineSvg();
 
   return (
     <div
-      className={`${isOverlay ? 'pointer-events-none fixed inset-0 z-[99998] flex items-center justify-center px-6' : 'flex w-full items-center justify-center bg-black px-6'}`}
+      className={`${
+        isOverlay
+          ? 'pointer-events-none fixed inset-0 z-[99998] flex items-center justify-center px-6'
+          : 'flex w-full items-center justify-center bg-black px-6'
+      }`}
       style={{
         minHeight: isOverlay ? undefined : 'calc(100vh - 70px)',
         backgroundImage: isOverlay
@@ -14,17 +44,22 @@ export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) 
           : 'linear-gradient(180deg, rgba(10,10,12,0.98), rgba(0,0,0,1))',
       }}
     >
-      <div className={`flex w-full flex-col items-center gap-7 ${isOverlay ? 'max-w-[184px] rounded-[28px] bg-black/55 px-7 py-6 backdrop-blur-2xl shadow-[0_22px_60px_rgba(0,0,0,0.42)]' : 'max-w-[240px]'}`}>
+      <div
+        className={`flex w-full flex-col items-center gap-7 ${
+          isOverlay
+            ? 'max-w-[184px] rounded-[28px] bg-black/55 px-7 py-6 backdrop-blur-2xl shadow-[0_22px_60px_rgba(0,0,0,0.42)]'
+            : 'max-w-[240px]'
+        }`}
+      >
         <div className="brand-buffer-logo-wrap">
-          <Image
-            src="/windows11/LargeTile.scale-100.png"
-            alt="Aniflix"
-            className="brand-buffer-logo"
-            fetchPriority="high"
-            width={132}
-            height={132}
-            draggable="false"
-          />
+          {svgMarkup ? (
+            <div
+              className="brand-buffer-logo"
+              dangerouslySetInnerHTML={{ __html: svgMarkup }}
+            />
+          ) : (
+            <div className="brand-buffer-logo brand-buffer-logo--placeholder" />
+          )}
         </div>
 
         <div
@@ -50,7 +85,19 @@ export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) 
           width: min(44vw, 132px);
           height: auto;
           user-select: none;
-          filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.32));
+          filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.32))
+                  drop-shadow(0 0 26px rgba(239, 68, 68, 0.22));
+        }
+
+        .brand-buffer-logo svg {
+          width: 100%;
+          height: auto;
+          display: block;
+        }
+
+        .brand-buffer-logo--placeholder {
+          width: min(44vw, 132px);
+          height: 60px;
         }
 
         .brand-buffer-track {
@@ -60,51 +107,43 @@ export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) 
           overflow: hidden;
           border-radius: 999px;
           background: rgba(255, 255, 255, 0.12);
+          box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.1);
         }
 
         .brand-buffer-runner {
           position: absolute;
           top: 0;
           bottom: 0;
-          left: 0;
+          left: -40%;
           width: 40%;
           border-radius: inherit;
-          background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
-          box-shadow: none;
-          transform-origin: left center;
-          animation: brand-buffer-sweep 1.1s ease-in-out infinite;
+          background: linear-gradient(
+            90deg,
+            rgba(239, 68, 68, 0),
+            rgba(239, 68, 68, 0.35),
+            rgba(255, 30, 30, 1),
+            rgba(239, 68, 68, 0.35),
+            rgba(239, 68, 68, 0)
+          );
+          box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+          animation: brand-buffer-sweep 1.4s ease-in-out infinite;
           will-change: transform;
         }
 
         @keyframes brand-buffer-sweep {
-          0% {
-            transform: translateX(-120%) scaleX(0.75);
-          }
-          50% {
-            transform: translateX(78%) scaleX(1);
-          }
-          100% {
-            transform: translateX(260%) scaleX(0.78);
-          }
+          0%   { transform: translateX(0%); }
+          50%  { transform: translateX(350%); }
+          100% { transform: translateX(0%); }
         }
 
         @keyframes brand-buffer-breathe {
-          0%, 100% {
-            opacity: 0.86;
-            transform: scale(0.985);
-          }
-          50% {
-            opacity: 1;
-            transform: scale(1);
-          }
+          0%, 100% { opacity: 0.86; transform: scale(0.985); }
+          50%       { opacity: 1;    transform: scale(1); }
         }
 
         @media (prefers-reduced-motion: reduce) {
           .brand-buffer-logo-wrap,
-          .brand-buffer-runner {
-            animation: none;
-          }
-
+          .brand-buffer-runner { animation: none; }
           .brand-buffer-runner {
             width: 32%;
             transform: translateX(108%);

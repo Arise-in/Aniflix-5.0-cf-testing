@@ -17,6 +17,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { getRolePermissions } from '@/lib/rbac';
+import { BRAND_TILE_ICON_SRC } from '@/lib/themeBrand';
 
 function Navbarcomponent() {
     const pathname = usePathname();
@@ -371,7 +372,7 @@ function Navbarcomponent() {
                             <div className={styles.desktopMenuTopCard}>
                                 <span className={styles.desktopMenuTopIcon}>
                                     <Image
-                                        src="/windows11/LargeTile.scale-100.png"
+                                        src={BRAND_TILE_ICON_SRC}
                                         alt="Aniflix app icon"
                                         width={42}
                                         height={42}

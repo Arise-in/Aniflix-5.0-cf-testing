@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { resolveSource } from '@/actions/source';
 import Player from './VidstackPlayer/player';
 import BeruPlayer from './BeruPlayer';
-import { Spinner } from '@vidstack/react';
 import { toast } from 'sonner';
 import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability, useWatchRoute, useEpisodeBundleStore, useSubtype } from '../../lib/store';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -14,6 +13,7 @@ import { getServers, getMyServerAlias } from '@/utils/serverConfig';
 import { updateEp } from '@/lib/EpHistoryfunctions';
 import { buildWatchUrl, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import { getBundleEpisode, buildServerAvailability } from '@/lib/episodeBundleClient';
+import BrandSpinner from '@/components/BrandSpinner';
 
 const PLAYER_TIPS = [
     "Press F for fullscreen",
@@ -2369,10 +2369,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 ) : (
                                     <div className="relative z-30 flex flex-col items-center gap-6">
                                         <div className="relative">
-                                            <Spinner.Root className="animate-spin" style={{ color: activeServerTheme }} size={64}>
-                                                <Spinner.Track className="opacity-25" width={6} />
-                                                <Spinner.TrackFill className="opacity-100" width={6} />
-                                            </Spinner.Root>
+                                            <BrandSpinner size={64} />
                                         </div>
                                         <div className="text-center space-y-2">
                                             <p className="text-white font-medium text-lg animate-pulse">

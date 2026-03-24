@@ -1171,16 +1171,18 @@ function VidstackSurface({
   groupedEp,
   session,
   savedep,
-  track = "sub",
-  sources,
-  downloads,
   skiptimes,
+  onTrackChange,
   onReady,
   onPlaybackError,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [currentResolution, setCurrentResolution] = useState(null);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  
+  const hasSub = sources.some((entry) => entry?.isDub !== true);
+  const hasDub = sources.some((entry) => entry?.isDub === true);
   const playableEntries = useMemo(() => {
     const seen = new Set();
     return [...trackSources, ...trackDownloads].filter((entry) => {
@@ -1227,6 +1229,30 @@ function VidstackSurface({
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
+      <SurfaceHeader
+        track={track}
+        hasSub={hasSub}
+        hasDub={hasDub}
+        onTrackChange={onTrackChange}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        currentResolution={currentResolution}
+        compact
+      />
+
+      <div className="pointer-events-none absolute right-3 top-14 z-30">
+        <div className="pointer-events-auto">
+          <SettingsMenu
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            track={track}
+            trackSources={trackSources}
+            downloads={trackDownloads}
+            currentResolution={currentResolution}
+            onResolutionChange={setCurrentResolution}
+          />
+        </div>
+      </div>
+
       <VidstackPlayerSurface
         key={directUrl || "beru-vidstack-empty"}
         dataInfo={dataInfo}

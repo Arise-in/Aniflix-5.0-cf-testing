@@ -28,7 +28,7 @@ export const useSettings = create(
                 audio: false,
                 herotrailer: true,
                 ambilight: true,
-                playerUI: 'vidstack',
+                playerUI: 'jwplayer-s2',
                 playerUIPinned: false,
                 nextDelay: 5,
                 continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)

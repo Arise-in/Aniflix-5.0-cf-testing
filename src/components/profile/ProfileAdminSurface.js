@@ -1,9 +1,10 @@
 "use client";
 
 import Link from 'next/link';
-import { Loader2, ShieldAlert } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { RoleBadge } from '@/components/admin/RoleBadge';
 import { getAssignableRoles, ROLE_LABELS } from '@/lib/rbac';
+import BrandSpinner from '@/components/BrandSpinner';
 
 export default function ProfileAdminSurface({
   canManageTargetProfile,
@@ -233,7 +234,7 @@ export default function ProfileAdminSurface({
                 disabled={sendingAdminBroadcast}
                 className="mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {sendingAdminBroadcast ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {sendingAdminBroadcast ? <BrandSpinner size={16} className="mr-2" /> : null}
                 Send broadcast
               </button>
             </form>

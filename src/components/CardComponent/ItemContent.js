@@ -8,6 +8,9 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useThemeStore } from '@/utils/themeStore';
+import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
+import BrandSpinner from '@/components/BrandSpinner';
 
 let youtubeApiPromise;
 const YT_MAIN_HOST = 'https://www.youtube.com';
@@ -52,6 +55,7 @@ const trailerResumeTimes = new Map();
 
 function ItemContent({ anime, cardid, landscape, isHindi }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const currentTheme = useThemeStore((state) => state.theme);
     const { user } = useAuth();
     const [imageLoaded, setImageLoaded] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
@@ -99,7 +103,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                 const watchCover =
                     typeof anime?.coverImage === 'string'
                         ? anime.coverImage
-                        : (anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.coverImage?.medium) || anime?.image || '/default-banner.svg';
+                        : (anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.coverImage?.medium) || anime?.image || posterFallback;
                 await firestoreService.addToWatchlist(user.uid, anime.id, {
                     title: watchTitle,
                     coverImage: watchCover,
@@ -146,13 +150,21 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
     const statusLabel = anime?.status ? String(anime.status).replace(/_/g, ' ') : null;
     const rawSynopsis = anime?.description ? anime.description.replace(/<[^>]*>?/gm, '').trim() : '';
     const synopsis = rawSynopsis ? `${rawSynopsis.slice(0, 120)}...` : 'No description available.';
-    const fallbackImage = '/default-banner.svg';
+    const posterFallback = React.useMemo(
+        () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'poster', subtitle: 'CURATED . BRANDED . FAST' }),
+        [currentTheme]
+    );
+    const bannerFallback = React.useMemo(
+        () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'landscape', subtitle: 'WATCH . TRACK . SHARE' }),
+        [currentTheme]
+    );
+    const fallbackImage = landscape ? bannerFallback : posterFallback;
     const coverImageValue = anime?.coverImage;
     const coverImageSrc = typeof coverImageValue === 'string'
         ? coverImageValue
         : (coverImageValue?.extraLarge || coverImageValue?.large || coverImageValue?.medium);
-    const bannerSrc = anime?.bannerImage || coverImageSrc || anime?.image || fallbackImage;
-    const posterSrc = coverImageSrc || anime?.image || anime?.bannerImage || fallbackImage;
+    const bannerSrc = anime?.bannerImage || coverImageSrc || anime?.image || bannerFallback;
+    const posterSrc = coverImageSrc || anime?.image || anime?.bannerImage || posterFallback;
 
     const getDaysLeft = (airingAt) => {
         const now = Math.floor(Date.now() / 1000);
@@ -621,7 +633,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                                     disabled={loadingWatchlist}
                                 >
                                     {loadingWatchlist ? (
-                                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <BrandSpinner size={16} className="mx-auto" />
                                     ) : (
                                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill={inWatchlist ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                             <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>

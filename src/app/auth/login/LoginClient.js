@@ -5,10 +5,12 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { Mail, User, Lock, ArrowRight, Loader2, ChevronLeft } from 'lucide-react';
+import { Mail, User, Lock, ArrowRight, ChevronLeft } from 'lucide-react';
 import { MotionDiv } from '@/utils/MotionDiv';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import { NeonLogo } from '@/components/NeonLogo';
+import BrandBufferLoader from '@/components/BrandBufferLoader';
+import BrandSpinner from '@/components/BrandSpinner';
 
 const animePosters = [
     'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21459-RoPwgrZ32gM3.jpg',
@@ -166,11 +168,7 @@ function LoginForm() {
   };
 
   if (authLoading) {
-    return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-      <Loader2 className="animate-spin text-[#ef4444]" size={40} />
-    </div>
-    );
+    return <BrandBufferLoader label="Checking session" />;
   }
 
   return (
@@ -247,7 +245,7 @@ function LoginForm() {
                   <div className="bg-[#ef4444]/10 border border-[#96daf0]/20 rounded-2xl p-3 lg:p-4 mb-6">
                     {validatingReferral ? (
                       <div className="flex items-center gap-3">
-                        <Loader2 className="animate-spin text-[#96daf0]" size={16} />
+                        <BrandSpinner size={16} />
                         <p className="text-xs lg:text-sm text-[#96daf0]">Validating referral...</p>
                       </div>
                     ) : referrerInfo ? (
@@ -321,7 +319,7 @@ function LoginForm() {
                                         />
                                         {checkingUsername && (
                                             <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                                                <Loader2 className="animate-spin text-white/30" size={16} />
+                                                <BrandSpinner size={16} />
                                             </div>
                                         )}
                                     </div>
@@ -371,7 +369,7 @@ function LoginForm() {
                           disabled={loading}
                           className="w-full bg-[#ef4444] text-white font-bold py-3.5 lg:py-4 rounded-2xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(239,68,68,0.3)] mt-2 lg:mt-4"
                       >
-                          {loading ? <Loader2 className="animate-spin" size={20} /> : (
+                          {loading ? <BrandSpinner size={20} /> : (
                               <>
                                   {isSignUp ? 'Create Account' : 'Sign In'}
                                   <ArrowRight size={20} />
@@ -401,9 +399,7 @@ function LoginForm() {
 export default function LoginClient() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <Loader2 className="animate-spin text-[#ef4444]" size={40} />
-      </div>
+      <BrandBufferLoader label="Loading sign in" />
     }>
       <LoginForm />
     </Suspense>

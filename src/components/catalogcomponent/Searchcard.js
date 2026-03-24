@@ -9,10 +9,10 @@ import styles from '../../styles/Catalog.module.css'
 import UseDebounce from '@/utils/UseDebounce';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
+import { useThemeStore } from '@/utils/themeStore';
+import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
 
-const FALLBACK_POSTER = '/default-banner.svg';
-
-function resolvePosterSrc(item) {
+function resolvePosterSrc(item, fallbackPoster) {
     const candidates = [
         item?.coverImage?.extraLarge,
         item?.coverImage?.large,
@@ -25,16 +25,21 @@ function resolvePosterSrc(item) {
         }
     }
 
-    return FALLBACK_POSTER;
+    return fallbackPoster;
 }
 
 function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const currentTheme = useThemeStore((state) => state.theme);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchdata, setsearchdata] = useState(null);
     const [lastpage, setlastpage] = useState();
     const [loading, setLoading] = useState(true);
     const debouncedSearch = UseDebounce(searchvalue, 500)
+    const fallbackPoster = React.useMemo(
+        () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'poster', subtitle: 'DISCOVER . TRACK . WATCH' }),
+        [currentTheme]
+    );
 
     useEffect(() => {
         const fetchsearch = async () => {
@@ -103,8 +108,8 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                 )}
                 {!loading && (
                     searchdata?.map((item) => {
-                        const imageSrc = resolvePosterSrc(item);
-                        const useBlur = imageSrc !== FALLBACK_POSTER;
+                        const imageSrc = resolvePosterSrc(item, fallbackPoster);
+                        const useBlur = !imageSrc.startsWith('data:image/svg+xml');
 
                         return (
                         <Link href={`/anime/info/${item.id}`} key={item.id}>

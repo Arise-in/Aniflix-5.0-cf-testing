@@ -10,7 +10,6 @@ import {
   ChevronUp,
   Film,
   Image as ImageIcon,
-  Loader2,
   Plus,
   Play,
   RefreshCw,
@@ -23,6 +22,7 @@ import {
 } from 'lucide-react';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import { firestoreService } from '@/lib/firestoreService';
+import BrandSpinner from '@/components/BrandSpinner';
 
 function getStudioName(targetProfile, fallback = 'Studio') {
   return String(targetProfile?.studioName || targetProfile?.username || targetProfile?.name || fallback).trim() || fallback;
@@ -421,7 +421,7 @@ function CrewCard({ member, canManageStudio = false, onRemoveCrewMember, removin
           disabled={removingCrewId === member.id}
           className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-100 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {removingCrewId === member.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+          {removingCrewId === member.id ? <BrandSpinner size={14} /> : <Trash2 className="h-3.5 w-3.5" />}
           Remove
         </button>
       ) : null}
@@ -847,7 +847,7 @@ export default function CreatorStudioPanel({
                   disabled={!orderHasChanges || savingOrder}
                   className="inline-flex items-center gap-2 rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {savingOrder ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                  {savingOrder ? <BrandSpinner size={16} /> : <ShieldCheck className="h-4 w-4" />}
                   Save order
                 </button>
               </div>
@@ -992,7 +992,7 @@ export default function CreatorStudioPanel({
               disabled={addingCrew}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-red-500 px-5 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {addingCrew ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+              {addingCrew ? <BrandSpinner size={16} /> : <ImageIcon className="h-4 w-4" />}
               Add crew member
             </button>
           </form>

@@ -81,6 +81,7 @@ export const authConfig = {
         },
       },
       userinfo: {
+        url: "https://anilist.co/api/v2/user",
         async request(context) {
           log("info", "=== USER INFO FETCH START ===");
 

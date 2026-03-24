@@ -6,8 +6,9 @@ import { firestoreService } from '@/lib/firestoreService';
 import { getAssignableRoles, getRolePermissions, hasAtLeastRole, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
 import { RoleBadge } from './RoleBadge';
 import { toast } from 'sonner';
-import { Loader2, Send, Search, ShieldAlert } from 'lucide-react';
+import { Send, Search, ShieldAlert } from 'lucide-react';
 import Image from 'next/image';
+import BrandSpinner from '@/components/BrandSpinner';
 
 function StatCard({ label, value, tone = 'text-white' }) {
   return (
@@ -142,7 +143,7 @@ export default function AdminDashboard() {
   if (loading) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
-        <Loader2 className="h-10 w-10 animate-spin text-white/70" />
+        <BrandSpinner size={40} />
       </div>
     );
   }
@@ -207,7 +208,7 @@ export default function AdminDashboard() {
 
           {loadingUsers ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="h-8 w-8 animate-spin text-white/55" />
+              <BrandSpinner size={32} />
             </div>
           ) : (
             <div className="space-y-3">
@@ -378,7 +379,7 @@ export default function AdminDashboard() {
               disabled={sendingBroadcast}
               className="mt-5 inline-flex items-center justify-center rounded-full bg-white px-5 py-3 text-sm font-semibold text-black transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {sendingBroadcast ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {sendingBroadcast ? <BrandSpinner size={16} className="mr-2" /> : null}
               Send broadcast
             </button>
           </form>

@@ -6,6 +6,7 @@ import { firestoreService } from '@/lib/firestoreService';
 import { useAuth } from '@/components/providers/AuthContext';
 import { toast } from 'sonner';
 import Image from 'next/image';
+import BrandSpinner from '@/components/BrandSpinner';
 
 const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
   const { user, userProfile } = useAuth();
@@ -215,7 +216,7 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
                       <label className="text-xs text-white/40 uppercase font-bold tracking-wider">Share with friends</label>
                       {loading ? (
                         <div className="flex justify-center py-8">
-                          <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                          <BrandSpinner size={24} />
                         </div>
                       ) : friends.length > 0 ? (
                         <div className="space-y-2">

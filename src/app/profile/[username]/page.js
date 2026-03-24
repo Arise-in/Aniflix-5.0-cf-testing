@@ -11,13 +11,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import { Loader2, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { RoleBadge } from '@/components/admin/RoleBadge';
 import { getAssignableRoles, getRolePermissions, normalizeRole, normalizeUserProfile, ROLE_LABELS } from '@/lib/rbac';
 import ProfileAdminSurface from '@/components/profile/ProfileAdminSurface';
 import CreatorStudioPanel from '@/components/profile/CreatorStudioPanel';
 import { useSettings } from '@/lib/store';
 import { filterContentList, isAdultContent } from '@/lib/contentFilter';
+import BrandBufferLoader from '@/components/BrandBufferLoader';
+import BrandSpinner from '@/components/BrandSpinner';
 
 const AVATAR_CATEGORIES = {
   default: [], // Handled dynamically in component
@@ -1011,11 +1013,7 @@ export default function UserProfilePage() {
   const visibleWatchHistory = useMemo(() => filterContentList(watchHistory, hideAdultContent), [watchHistory, hideAdultContent]);
 
   if (loadingData && !targetProfile) {
-    return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <Loader2 className="animate-spin text-red-500 w-12 h-12" />
-      </div>
-    );
+    return <BrandBufferLoader label="Loading profile" />;
   }
 
   const stats = {
@@ -1287,7 +1285,7 @@ export default function UserProfilePage() {
                   }`}
                 >
                   {followingLoading ? (
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto" />
+                    <BrandSpinner size={20} className="mx-auto" />
                   ) : isFollowing ? (
                     mutualFriends.some(f => f.uid === currentUser?.uid) ? 'Remove Friend' : 'Unfollow'
                   ) : isRequestSent ? (
@@ -1460,7 +1458,7 @@ export default function UserProfilePage() {
                 />
                 {searchingFriends && (
                   <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                    <Loader2 className="animate-spin text-red-500" size={20} />
+                    <BrandSpinner size={20} />
                   </div>
                 )}
               </div>
@@ -1566,7 +1564,7 @@ export default function UserProfilePage() {
 
         {loadingData ? (
           <div className="text-center py-12">
-            <Loader2 className="animate-spin text-red-500 mx-auto w-8 h-8" />
+            <BrandSpinner size={32} className="mx-auto" />
           </div>
         ) : !isCreatorProfile ? (
           <div className="pb-12">
@@ -1922,7 +1920,7 @@ export default function UserProfilePage() {
                       />
                       {checkingUsername && (
                         <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                          <Loader2 className="animate-spin text-white/35" size={16} />
+                          <BrandSpinner size={16} />
                         </div>
                       )}
                     </div>
@@ -1974,7 +1972,7 @@ export default function UserProfilePage() {
                         >
                           {uploadingAvatar ? (
                             <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <BrandSpinner size={16} />
                               Uploading...
                             </>
                           ) : (
@@ -2050,7 +2048,7 @@ export default function UserProfilePage() {
                               disabled={searchingAvatarAnime}
                               className="inline-flex items-center justify-center gap-2 rounded-[18px] bg-red-500/10 px-4 py-3 text-sm font-medium text-red-100 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {searchingAvatarAnime ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                              {searchingAvatarAnime ? <BrandSpinner size={16} /> : null}
                               Search anime
                             </button>
                           </div>
@@ -2114,7 +2112,7 @@ export default function UserProfilePage() {
                                 <p className="text-xs uppercase tracking-[0.25em] text-white/45">
                                   Available characters
                                 </p>
-                                {loadingAvatarCharacters && <Loader2 className="h-4 w-4 animate-spin text-red-200" />}
+                                {loadingAvatarCharacters && <BrandSpinner size={16} />}
                               </div>
 
                               {animeAvatars.length > 0 ? (

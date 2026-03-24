@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import Navbarcomponent from "@/components/navbar/Navbar";
+import BrandBufferLoader from "@/components/BrandBufferLoader";
 
 function ErrorContent() {
   const searchParams = useSearchParams();
@@ -84,11 +85,7 @@ function ErrorContent() {
 export default function AuthErrorPage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-white"></div>
-        </div>
-      }
+      fallback={<BrandBufferLoader label="Loading error state" />}
     >
       <ErrorContent />
     </Suspense>

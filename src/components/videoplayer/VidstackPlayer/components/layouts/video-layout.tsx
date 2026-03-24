@@ -4,11 +4,12 @@ import captionStyles from '../../styles/captions.module.css';
 import chapterTitleStyles from '../../styles/chapter-title.module.css';
 import styles from '../../styles/video-layout.module.css';
 
-import { Captions, ChapterTitle, Controls, Gesture, Spinner } from '@vidstack/react';
+import { Captions, ChapterTitle, Controls, Gesture } from '@vidstack/react';
 import * as Buttons from '../buttons';
 import { Settings } from '../menus';
 import * as Sliders from '../sliders';
 import { TimeGroup } from '../time-group';
+import BrandSpinner from '@/components/BrandSpinner';
 
 export interface VideoLayoutProps {
   groupedEp?: any;
@@ -46,14 +47,9 @@ export function VideoLayout({ groupedEp, thumbnails, subtitles, poster }: VideoL
 
         {/* LOADING */}
         <div className="pointer-events-none absolute inset-0 z-[100] flex h-full w-full items-center justify-center">
-          <Spinner.Root
-            className="opacity-0 transition-opacity duration-200 ease-linear media-buffering:animate-spin media-buffering:opacity-100"
-            style={{ color: 'var(--media-brand, white)' }}
-            size={88}
-          >
-            <Spinner.Track className="opacity-25" width={8} />
-            <Spinner.TrackFill className="opacity-75" width={8} />
-          </Spinner.Root>
+          <div className="opacity-0 transition-opacity duration-200 ease-linear media-buffering:opacity-100">
+            <BrandSpinner size={88} />
+          </div>
         </div>
 
         {/* Desktop Display */}

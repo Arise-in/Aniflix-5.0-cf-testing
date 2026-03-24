@@ -8,6 +8,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
+import BrandSpinner from '@/components/BrandSpinner';
 
 export default function NotificationPanel({ user, onClose, notificationType }) {
   const [notifications, setNotifications] = useState([]);
@@ -234,12 +235,7 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
         <div className="max-h-[480px] overflow-y-auto custom-scrollbar">
           {loading ? (
             <div className="p-8 text-center">
-              <div className={`w-6 h-6 border-2 border-t-transparent rounded-full mx-auto animate-spin ${
-                accentColor === 'green' ? 'border-green-500' :
-                accentColor === 'yellow' ? 'border-yellow-500' :
-                accentColor === 'red' ? 'border-red-500' :
-                'border-purple-500'
-              }`}></div>
+              <BrandSpinner size={24} className="mx-auto" />
             </div>
           ) : notifications.length > 0 ? (
             <div className="p-2 space-y-1">

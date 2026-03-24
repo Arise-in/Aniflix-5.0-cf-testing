@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
+import BrandSpinner from "@/components/BrandSpinner";
 
 const GIPHY_KEY = process.env.NEXT_PUBLIC_GIPHY_API_KEY;
 const LIMIT = 24;
@@ -169,7 +170,7 @@ export default function GifPicker({ onSelect, onClose }) {
 
           {loading && (
             <div className="flex justify-center py-4">
-              <div className="w-5 h-5 border-2 border-white/20 border-t-white/70 rounded-full animate-spin" />
+              <BrandSpinner size={20} />
             </div>
           )}
 
