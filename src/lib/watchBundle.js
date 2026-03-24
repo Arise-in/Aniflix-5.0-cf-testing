@@ -1,8 +1,6 @@
 import { cache } from "react";
 import { redis } from "@/lib/rediscache";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
-import { isZoroEnabled } from "@/utils/serverConfig";
-import { getRandomServer } from "@/utils/serverRuntimeConfig";
 import {
   findAniflixMatchByTitles,
   findAniflixMatchByAnilistId,
@@ -16,6 +14,8 @@ import {
   resolveAnimePaheEpisodeNumber,
 } from "@/utils/animePaheFetcher";
 import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
+import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
+import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 
 const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
@@ -130,13 +130,7 @@ export function buildSyntheticData(af) {
 
 export async function getAniflixInfo(aid) {
   try {
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-    const resp = await fetch(`${siteUrl}/api/aniflix/info?aid=${aid}`, {
-      next: { revalidate: 21600 },
-    });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    return json?.anime || null;
+    return await getAniflixDataById(aid);
   } catch (e) {
     console.error("[watch bundle] getAniflixInfo error:", e.message);
     return null;
@@ -145,15 +139,8 @@ export async function getAniflixInfo(aid) {
 
 export async function resolveAnilistId(rawId) {
   if (!rawId) return null;
-  if (!isNaN(rawId)) return String(rawId);
-  if (!isZoroEnabled()) return null;
-  const baseUrl = getRandomServer()?.url;
-  if (!baseUrl) return null;
-  const url = `${baseUrl}/api/v2/hianime/anime/${rawId}`;
   try {
-    const resp = await fetch(url);
-    const json = await resp.json();
-    return json?.data?.anime?.info?.anilistId || null;
+    return await resolveAnilistIdFromSlug(rawId);
   } catch (err) {
     console.error("[watch bundle] resolveAnilistId error:", err);
     return null;
@@ -250,7 +237,7 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
             canonicalName,
             cname,
             available: true,
-            embedUrl: await buildProtectedFrameUrl(embedUrl),
+            embedUrl: await protectAniflixEmbedUrl(embedUrl),
             serverName: canonicalName,
           };
         }

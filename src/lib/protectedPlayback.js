@@ -6,8 +6,28 @@ import {
   buildProtectedMediaUrl,
 } from "@/lib/playbackTokens";
 
+const DIRECT_ANIFLIX_FRAME_HOSTS = new Set([
+  "bysedikamoum.com",
+  "www.bysedikamoum.com",
+  "rpmshare.com",
+  "www.rpmshare.com",
+  "aniflix.rpmvip.com",
+]);
+
+function shouldBypassAniflixFrameProtection(embedUrl) {
+  try {
+    const hostname = new URL(embedUrl).hostname.toLowerCase();
+    return DIRECT_ANIFLIX_FRAME_HOSTS.has(hostname);
+  } catch {
+    return false;
+  }
+}
+
 export async function protectAniflixEmbedUrl(embedUrl) {
   if (!embedUrl) return null;
+  if (shouldBypassAniflixFrameProtection(embedUrl)) {
+    return embedUrl;
+  }
   return buildProtectedFrameUrl(embedUrl);
 }
 

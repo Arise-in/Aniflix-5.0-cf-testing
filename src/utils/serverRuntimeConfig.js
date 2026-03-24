@@ -19,7 +19,7 @@ export const ANIFLIX_SERVER_CONFIGS = {
     apiUrlTemplate:
       process.env.ANIFLIX_RPMSHARE_AURL ||
       "https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}",
-    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || "https://rpmshare.com/e/",
+    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || "https://rpmshare.com/e/#",
     apiKey: process.env.ANIFLIX_RPMSHARE_API || "",
     language: "hindi",
     priority: 2,
@@ -46,6 +46,38 @@ const CNAME_ALIAS_MAP = {
   cloudio: "Cloudio",
 };
 
+function sanitizeRuntimeUrl(value) {
+  return String(value || "").trim().replace(/^['"]+|['"]+$/g, "");
+}
+
+function normalizeAniflixEmbedBase(serverConfig) {
+  const fallbackByServer = {
+    Filemoon: "https://bysedikamoum.com/e/",
+    RpmShare: "https://rpmshare.com/e/#",
+    Cloudio: "https://cloudi0.pages.dev/embed/master/",
+  };
+
+  const rawBase = sanitizeRuntimeUrl(serverConfig?.embedUrl);
+  if (!rawBase) return fallbackByServer[serverConfig?.name] || "";
+
+  if (serverConfig?.name === "RpmShare") {
+    if (/aniflix\.rpmvip\.com/i.test(rawBase) || !/\/e\/?#?$/i.test(rawBase)) {
+      return fallbackByServer.RpmShare;
+    }
+    return rawBase.endsWith("#") ? rawBase : `${rawBase}#`;
+  }
+
+  if (serverConfig?.name === "Filemoon" && !/\/e\/?$/i.test(rawBase)) {
+    return fallbackByServer.Filemoon;
+  }
+
+  if (serverConfig?.name === "Cloudio" && !/\/embed\/master\/?$/i.test(rawBase)) {
+    return fallbackByServer.Cloudio;
+  }
+
+  return rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+}
+
 export function resolveAniflixServerConfig(cname) {
   if (!cname) return null;
   const key = CNAME_ALIAS_MAP[String(cname).trim().toLowerCase()];
@@ -54,14 +86,14 @@ export function resolveAniflixServerConfig(cname) {
 }
 
 export function buildAniflixApiUrl(serverConfig, folderId, page = 1) {
-  return serverConfig.apiUrlTemplate
+  return sanitizeRuntimeUrl(serverConfig.apiUrlTemplate)
     .replace("{API_KEY}", serverConfig.apiKey || "")
     .replace("{FOLDER_ID}", folderId)
     .replace("{PAGE}", String(page));
 }
 
 export function buildAniflixEmbedUrl(serverConfig, fileCode) {
-  return `${serverConfig.embedUrl}${fileCode}`;
+  return `${normalizeAniflixEmbedBase(serverConfig)}${fileCode}`;
 }
 
 let cachedZoroKeys = null;

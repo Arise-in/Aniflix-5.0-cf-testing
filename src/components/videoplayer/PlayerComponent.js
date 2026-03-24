@@ -783,6 +783,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const prefetchKeyRef = useRef(null);
     const setGlobalAvailability = useServerAvailability((s) => s.setAvailability);
     const resetGlobalAvailability = useServerAvailability((s) => s.resetAvailability);
+    const aniflixIframeTimeoutRef = useRef(null);
+    const aniflixReadyRef = useRef(false);
 
     // Aniflix match (from prefetch)
     const [aniflixMatch, setAniflixMatch] = useState(null);
@@ -873,6 +875,51 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     );
     const canUseZoroForEpisode = Boolean(zoroServerConfig && resolvedEpId);
 
+    const clearAniflixIframeTimeout = useCallback(() => {
+        if (aniflixIframeTimeoutRef.current) {
+            clearTimeout(aniflixIframeTimeoutRef.current);
+            aniflixIframeTimeoutRef.current = null;
+        }
+    }, []);
+
+    const handleAniflixIframeFailure = useCallback(() => {
+        clearAniflixIframeTimeout();
+        const allServers = getServers();
+        const nextHindiServer = allServers.find(
+            (srv) =>
+                srv.type === 'aniflix' &&
+                srv.name !== serverName &&
+                serverAvailability[srv.name] === true,
+        );
+
+        if (nextHindiServer) {
+            console.warn(`[PlayerComponent] ${serverName || 'Aniflix'} iframe failed; switching to ${nextHindiServer.name}`);
+            setSelectedServer(nextHindiServer);
+            setLoading(false);
+            return;
+        }
+
+        if (serverAvailability['AnimePahe'] === true) {
+            console.warn('[PlayerComponent] Hindi iframe failed; switching to AnimePahe');
+            setSelectedServer(animePaheServerConfig);
+            setDubLanguage('english');
+            setCurrentSubdub('dub');
+            setLoading(false);
+            return;
+        }
+
+        console.warn('[PlayerComponent] Hindi iframe failed; no fallback available');
+        setError(true);
+        setLoading(false);
+    }, [
+        animePaheServerConfig,
+        clearAniflixIframeTimeout,
+        serverAvailability,
+        serverName,
+        setDubLanguage,
+        setSelectedServer,
+    ]);
+
     const syncAnimePaheTrack = useCallback((nextTrack) => {
         const normalizedTrack = nextTrack === 'dub' ? 'dub' : 'sub';
 
@@ -905,6 +952,29 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             server: animePaheServerConfig?.name || 'AnimePahe',
         });
     }, [animePaheDownloads, animePaheIds, animePaheServerConfig, animePaheSourceHint?.ids, animePaheSources, epId, epNum, id, resolvedEpId, selectedServer, setDubLanguage, setSelectedServer, setWatchRoute]);
+
+    useEffect(() => {
+        aniflixReadyRef.current = isPlayerReady;
+    }, [isPlayerReady]);
+
+    useEffect(() => {
+        clearAniflixIframeTimeout();
+
+        if (playerMode !== 'aniflix' || !aniflixEmbedUrl) {
+            return undefined;
+        }
+
+        aniflixReadyRef.current = false;
+        aniflixIframeTimeoutRef.current = setTimeout(() => {
+            if (!aniflixReadyRef.current) {
+                handleAniflixIframeFailure();
+            }
+        }, 15000);
+
+        return () => {
+            clearAniflixIframeTimeout();
+        };
+    }, [aniflixEmbedUrl, clearAniflixIframeTimeout, handleAniflixIframeFailure, playerMode]);
 
     const titles = useMemo(() => {
         if (!data) return [];
@@ -2237,7 +2307,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 allowFullScreen
                                 allow="autoplay; fullscreen; picture-in-picture"
                                 title={`Episode ${epNum} - Hindi Dub (${aniflixServerName})`}
-                                onLoad={() => setIsPlayerReady(true)}
+                                onLoad={() => {
+                                    aniflixReadyRef.current = true;
+                                    clearAniflixIframeTimeout();
+                                    setIsPlayerReady(true);
+                                }}
+                                onError={handleAniflixIframeFailure}
                             />
                             <div
                                 className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border"

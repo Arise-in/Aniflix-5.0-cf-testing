@@ -6,6 +6,7 @@ import { requestAniList } from "./anilistGateway";
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 const ANILIST_TIMEOUT_MS = 12000;
 const ANILIST_MAX_ATTEMPTS = 3;
+const ANILIST_STALE_MULTIPLIER = 12;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 function delay(ms) {
@@ -77,6 +78,33 @@ function coerceTtl(ttlSeconds) {
   return Math.max(60, Math.floor(ttlSeconds));
 }
 
+function parseCachedPayload(value) {
+  if (!value) return null;
+
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "data" in value &&
+    ("cachedAt" in value || "__anilistCache" in value)
+  ) {
+    return {
+      data: value.data || null,
+      cachedAt: Number(value.cachedAt) || null,
+    };
+  }
+
+  return {
+    data: value,
+    cachedAt: null,
+  };
+}
+
+function isFreshCacheEntry(entry, freshTtlSeconds) {
+  if (!entry?.data) return false;
+  if (!entry.cachedAt || !freshTtlSeconds) return true;
+  return Date.now() - entry.cachedAt <= freshTtlSeconds * 1000;
+}
+
 /**
  * Fetch AniList GraphQL JSON with optional Cloudflare KV caching.
  */
@@ -89,11 +117,21 @@ export async function fetchAnilistJson({
   useProxy = true,
 }) {
   const kvContext = cacheKey ? getKvContext() : null;
+  const freshTtl = coerceTtl(ttlSeconds ?? revalidateSeconds);
+  const staleTtl = coerceTtl(
+    Math.max((freshTtl || 60) * ANILIST_STALE_MULTIPLIER, freshTtl || 60),
+  );
+  let staleFallback = null;
 
   if (cacheKey && kvContext?.kv) {
     try {
-      const cached = await kvContext.kv.get(cacheKey, { type: "json" });
-      if (cached) return cached;
+      const cached = parseCachedPayload(await kvContext.kv.get(cacheKey, { type: "json" }));
+      if (isFreshCacheEntry(cached, freshTtl)) {
+        return cached.data;
+      }
+      if (cached?.data) {
+        staleFallback = cached.data;
+      }
     } catch {
       // KV read failure: fall through to origin fetch
     }
@@ -141,6 +179,9 @@ export async function fetchAnilistJson({
         (isAbortError(error) || isRetryableNetworkError(error) || (status && RETRYABLE_STATUSES.has(status)));
 
       if (!shouldRetry) {
+        if (staleFallback) {
+          return staleFallback;
+        }
         throw error;
       }
 
@@ -149,14 +190,20 @@ export async function fetchAnilistJson({
   }
 
   if (!json) {
+    if (staleFallback) {
+      return staleFallback;
+    }
     throw lastError || new Error("[AniList] Empty response");
   }
 
-  const ttl = coerceTtl(ttlSeconds ?? revalidateSeconds);
-
-  if (cacheKey && kvContext?.kv && ttl && json?.data) {
-    const write = kvContext.kv.put(cacheKey, JSON.stringify(json), {
-      expirationTtl: ttl,
+  if (cacheKey && kvContext?.kv && staleTtl && json?.data) {
+    const payload = JSON.stringify({
+      __anilistCache: 1,
+      cachedAt: Date.now(),
+      data: json,
+    });
+    const write = kvContext.kv.put(cacheKey, payload, {
+      expirationTtl: staleTtl,
     });
     if (kvContext.ctx?.waitUntil) {
       kvContext.ctx.waitUntil(write);

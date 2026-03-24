@@ -70,6 +70,7 @@ const nextConfig = {
       { protocol: "https", hostname: "api.dicebear.com" },
       { protocol: "https", hostname: "cdn.myanimelist.net" },
       { protocol: "https", hostname: "i.ytimg.com" },
+      { protocol: "https", hostname: "a.storyblok.com" },
       { protocol: "https", hostname: "img.ani.zip" },
       { protocol: "https", hostname: "ani.zip" },
       { protocol: "https", hostname: "ani-zip.com" },

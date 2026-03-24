@@ -12,34 +12,19 @@ import { getAuthSessionEdge } from '@/lib/auth-edge'
 import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
-import { isZoroEnabled } from '@/utils/serverConfig'
-import { getRandomServer } from '@/utils/serverRuntimeConfig'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from '@/lib/contentFilter'
-
-async function resolveAnilistId(slug) {
-  if (!isZoroEnabled()) return null;
-  const baseUrl = getRandomServer()?.url;
-  if (!baseUrl) return null;
-  const url = `${baseUrl}/api/v2/hianime/anime/${slug}`;
-  try {
-    const resp = await fetch(url);
-    const json = await resp.json();
-    return json?.data?.anime?.info?.anilistId || null;
-  } catch (err) {
-    console.error('Error resolving AniList ID:', err);
-    return null;
-  }
-}
+import { resolveAnilistIdFromSlug } from '@/lib/anilistResolver'
+import { buildAnimeFallbackData, buildAnimeFallbackTitle } from '@/lib/animeFallbackData'
 
 async function getInfo(id, hideAdultContent = false) {
   try {
     let finalId = id;
     // Check if ID is a slug (contains non-digits)
     if (isNaN(id)) {
-      const resolvedId = await resolveAnilistId(id);
+      const resolvedId = await resolveAnilistIdFromSlug(id);
       if (resolvedId) {
         finalId = resolvedId;
       } else {
@@ -115,7 +100,7 @@ export async function generateMetadata({ params }) {
 
   const data = await getInfo(rawId, hideAdultContent);
   if (!data) {
-    return { title: 'Anime Info' };
+    return { title: buildAnimeFallbackTitle(rawId, 'Anime Info') };
   }
   return {
     title: data?.title?.english || data?.title?.romaji || 'Loading...',
@@ -167,13 +152,11 @@ async function AnimeDetails({ params }) {
   }
 
   const data = await getInfo(rawId, hideAdultContent);
-  if (!data) {
-    notFound();
-  }
+  const displayData = data || buildAnimeFallbackData({ id: rawId, rawId });
   return (
     <div className="">
       <Navbarcomponent />
-      <DetailsContainer data={data} aniflixData={null} id={data?.id || rawId} session={session} />
+      <DetailsContainer data={displayData} aniflixData={null} id={displayData?.id || rawId} session={session} />
     </div>
   )
 }

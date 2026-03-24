@@ -178,7 +178,7 @@ function SettingsPage() {
     return (
         <div>
             <div className='relative h-[240px] md:h-[340px]'>
-                <div className='absolute w-full h-full' style={{ backgroundImage: `url('https://s4.anilist.co/file/anilistcdn/media/anime/banner/21-wf37VakJmZqs.jpg')`, backgroundPosition: "center", backgroundSize: "cover", height: "100%" }}></div>
+                <div className='absolute w-full h-full' style={{ backgroundImage: `url('https://a.storyblok.com/f/178900/1920x1080/9dc6a9d44e/jujutsu-kaisen-sukuna.jpg')`, backgroundPosition: "center", backgroundSize: "cover", height: "100%" }}></div>
                 <div className='bg-gradient-to-t from-black from-2% to-transparent absolute h-[101%] w-full z-[4] bottom-[-1px] inset-0'></div>
                 <div className='absolute left-[2%] lg:left-[7%] xl:left-[9.5%] bottom-6 lg:bottom-10  z-[6] text-[35px] text-bold flex flex-row items-center'>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-8 h-8 mr-2 hover:animate-spin">

@@ -1,6 +1,6 @@
 import React from "react";
 import dynamic from "next/dynamic";
-import { getAniflixInfo, getAnilistInfo, buildSyntheticData, resolveAnilistId } from "@/lib/watchBundle";
+import { getAniflixInfo, getWatchBundle, buildSyntheticData } from "@/lib/watchBundle";
 
 export const runtime = 'edge';
 
@@ -12,6 +12,7 @@ import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
 import { notFound } from "next/navigation";
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from "@/lib/contentFilter";
+import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFallbackData";
 
 import { Suspense } from "react";
 import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
@@ -91,10 +92,18 @@ export async function generateMetadata({ params, searchParams }) {
     };
   }
 
-  const resolvedId = await resolveAnilistId(rawId);
-  const data = sanitizeAnilistMedia(await getAnilistInfo(resolvedId), hideAdultContent);
+  const bundle = await getWatchBundle({
+    animeId: rawId,
+    episodeNumber: epnum,
+    includePrefetch: false,
+    includeAnimePahe: false,
+  });
+  const data = sanitizeAnilistMedia(
+    bundle?.anilist || buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId }),
+    hideAdultContent,
+  );
   if (!data) {
-    return { title: 'Watch Anime' };
+    return { title: buildAnimeFallbackTitle(rawId, 'Watch Anime') };
   }
   const title = "Episode " + epnum + ' - ' + (data?.title?.english || data?.title?.romaji || 'Loading...');
 
@@ -139,7 +148,13 @@ async function AnimeWatchContent({ params, searchParams, session }) {
 
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
-    const af = await getAniflixInfo(aid);
+    const bundle = await getWatchBundle({
+      animeId: rawId,
+      episodeNumber: epNum,
+      includePrefetch: true,
+      includeAnimePahe: true,
+    });
+    const af = bundle?.aniflix || await getAniflixInfo(aid);
     if (!af || (hideAdultContent && isAdultContent(af))) {
       notFound();
     }
@@ -157,11 +172,11 @@ async function AnimeWatchContent({ params, searchParams, session }) {
             provider={provider}
             epNum={epNum}
             data={data}
-            episodeData={null}
+            episodeData={bundle?.anizipEpisodes || null}
             subdub={subdub}
             session={session}
             savedep={null}
-            prefetchSeed={null}
+            prefetchSeed={bundle?.prefetch || null}
           />
           <div className="lg:px-0 mt-0">
             <WatchInfoSection
@@ -195,11 +210,16 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     );
   }
 
-  const resolvedId = await resolveAnilistId(rawId);
-  const data = sanitizeAnilistMedia(await getAnilistInfo(resolvedId), hideAdultContent);
-  if (!data) {
-    notFound();
-  }
+  const bundle = await getWatchBundle({
+    animeId: rawId,
+    episodeNumber: epNum,
+    includePrefetch: true,
+    includeAnimePahe: true,
+  });
+  const data = sanitizeAnilistMedia(
+    bundle?.anilist || buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId }),
+    hideAdultContent,
+  );
 
   return (
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
@@ -215,11 +235,11 @@ async function AnimeWatchContent({ params, searchParams, session }) {
             provider={provider}
             epNum={epNum}
             data={data}
-            episodeData={null}
+            episodeData={bundle?.anizipEpisodes || null}
             subdub={subdub}
             session={session}
             savedep={null}
-            prefetchSeed={null}
+            prefetchSeed={bundle?.prefetch || null}
           />
         </Suspense>
 

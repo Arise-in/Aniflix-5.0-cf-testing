@@ -5,6 +5,7 @@ import { getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/uti
 import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
+import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -225,7 +226,7 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
         const canonicalName = resolveAniflixServerConfig(cn)?.name || cn;
         return {
           type: 'aniflix',
-          embedUrl: await buildProtectedFrameUrl(embedUrl),
+          embedUrl: await protectAniflixEmbedUrl(embedUrl),
           serverName: canonicalName,
         };
       }

@@ -7,11 +7,11 @@ const inFlight = new Map();
 
 export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], forceRefresh = false } = {}) {
   if (!anilistId || !animeTitle) return null;
-  const cacheKey = `bundle:v2:${String(anilistId)}`;
+  const cacheKey = String(anilistId);
+  const staleBundle = await getEpisodeBundleCache(cacheKey);
 
   if (!forceRefresh) {
-    const cached = await getEpisodeBundleCache(cacheKey);
-    if (cached) return cached;
+    if (staleBundle) return staleBundle;
   }
 
   if (inFlight.has(cacheKey)) {
@@ -25,13 +25,14 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], f
 
   const promise = fetch(`/api/anime/episodes?${params.toString()}`)
     .then(async (res) => {
-      if (!res.ok) return null;
+      if (!res.ok) return staleBundle;
       const json = await res.json();
       if (json) {
         await cacheEpisodeBundle(cacheKey, json);
       }
-      return json;
+      return json || staleBundle;
     })
+    .catch(() => staleBundle)
     .finally(() => {
       inFlight.delete(cacheKey);
     });
