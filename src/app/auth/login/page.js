@@ -1,5 +1,6 @@
 import LoginClient from './LoginClient';
 import { getAppBaseUrl } from '@/lib/appIdentity';
+import { getPublicUserProfile } from '@/lib/publicUserProfile';
 
 export const runtime = 'edge';
 
@@ -13,37 +14,13 @@ export async function generateMetadata({ searchParams }) {
 
   if (ref) {
     try {
-      // Fetch referrer info via Firestore REST API (server-side friendly)
-      const projectId = "arise-crew";
-      const response = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            structuredQuery: {
-              from: [{ collectionId: 'users' }],
-              where: {
-                fieldFilter: {
-                  field: { fieldPath: 'username' },
-                  op: 'EQUAL',
-                  value: { stringValue: ref.toLowerCase() }
-                }
-              },
-              limit: 1
-            }
-          }),
-          next: { revalidate: 3600 } // Cache for 1 hour
-        }
-      );
-
-      const data = await response.json();
+      const profile = await getPublicUserProfile(ref);
       
-      if (data && data[0] && data[0].document) {
-        const fields = data[0].document.fields;
-        const username = fields.username?.stringValue || ref;
-        const displayName = fields.name?.stringValue || username;
-        const avatar = fields.avatarURL?.stringValue || '';
+      if (profile) {
+        const username = profile.username || ref;
+        const displayName = profile.name || profile.displayName || username;
+        const avatar = profile.avatarURL || '';
+        const stats = profile.stats || {};
         
         title = `${displayName} invited you to Aniflix`;
         description = `@${username} wants you to join the Aniflix community. Sign up now to start your anime journey!`;
@@ -52,7 +29,11 @@ export async function generateMetadata({ searchParams }) {
           type: 'referral',
           username: username,
           displayName: displayName,
-          avatar: avatar
+          avatar: avatar,
+          verified: profile.isVerified ? '1' : '0',
+          role: profile.role || 'user',
+          referrals: String(stats.referralCount || 0),
+          points: String(profile.points ?? profile.tokens ?? stats.points ?? 0),
         });
         ogUrl = `${baseUrl}/api/og?${params.toString()}`;
       }

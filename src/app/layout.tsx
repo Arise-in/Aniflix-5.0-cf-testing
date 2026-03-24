@@ -102,9 +102,10 @@ export const metadata = {
   },
   icons: {
     icon: [
-      { url: '/ios/32.png', sizes: '32x32', type: 'image/png' },
-      { url: '/android/android-launchericon-192-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/android/launchericon-192x192.png', sizes: '192x192', type: 'image/png' },
     ],
+    shortcut: ['/favicon.ico'],
     apple: [
       { url: '/ios/180.png', sizes: '180x180', type: 'image/png' },
     ],

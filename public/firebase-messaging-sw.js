@@ -12,14 +12,55 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-    icon: '/arise.png', // Update with your logo path
-    data: payload.data
-  };
+function buildNotificationOptions(payload) {
+  const notification = payload && payload.notification ? payload.notification : {};
+  const data = payload && payload.data ? payload.data : {};
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  return {
+    title: notification.title || data.title || 'Aniflix',
+    options: {
+      body: notification.body || data.body || data.message || 'You have a new notification.',
+      icon: notification.icon || data.icon || '/favicon.ico',
+      badge: '/favicon.ico',
+      tag: data.tag || undefined,
+      data: {
+        link: data.link || '/user/notifications',
+        notificationId: data.notificationId || null,
+      },
+    },
+  };
+}
+
+messaging.onBackgroundMessage((payload) => {
+  const { title, options } = buildNotificationOptions(payload);
+  self.registration.showNotification(title, options);
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const target = event.notification && event.notification.data && event.notification.data.link
+    ? event.notification.data.link
+    : '/user/notifications';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({
+            type: 'aniflix-notification-click',
+            link: target,
+          });
+          return client.navigate ? client.navigate(target) : client;
+        }
+      }
+
+      if (clients.openWindow) {
+        return clients.openWindow(target);
+      }
+
+      return null;
+    }),
+  );
 });

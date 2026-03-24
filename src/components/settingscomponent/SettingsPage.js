@@ -12,6 +12,7 @@ import { useAuth } from '@/components/providers/AuthContext';
 import { clearCategoryCache } from '@/lib/cacheManager';
 import { syncHideAdultContentCookie } from '@/lib/contentFilter';
 import { firestoreService } from '@/lib/firestoreService';
+import { getNotificationPermissionState, isSystemNotificationSupported, requestNotificationAccess } from '@/lib/browserNotifications';
 
 const themes = [
     { id: 'default', name: 'Aniflix Red', color: '#ef4444', description: 'The default Aniflix experience' },
@@ -78,13 +79,15 @@ const SwitchSetting = ({ value, onValueChange }) => {
 
 function SettingsPage() {
     const router = useRouter();
-    const { user } = useAuth();
+    const { user, userProfile, refreshUserProfile } = useAuth();
     const settings = useStore(useSettings, (state) => state.settings);
     const { theme: currentTheme, setTheme } = useThemeStore();
     const [loading, setLoading] = useState(false);
     const [importUsername, setImportUsername] = useState('');
     const [selectedImportStatuses, setSelectedImportStatuses] = useState(importStatusOptions.map((option) => option.value));
     const [importing, setImporting] = useState(false);
+    const [notificationPermission, setNotificationPermission] = useState('default');
+    const [savingNotificationPrefs, setSavingNotificationPrefs] = useState(false);
     const priorityLabel = (settings.playbackPriority || 'hindi-english-sub')
         .split('-')
         .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
@@ -174,6 +177,94 @@ function SettingsPage() {
             setImporting(false);
         }
     };
+
+    useEffect(() => {
+        if (!isSystemNotificationSupported()) {
+            setNotificationPermission('unsupported');
+            return;
+        }
+
+        setNotificationPermission(getNotificationPermissionState());
+    }, []);
+
+    const saveNotificationPreferences = async (patch) => {
+        if (!user?.uid) {
+            toast.error('Please sign in to update notification preferences');
+            return;
+        }
+
+        setSavingNotificationPrefs(true);
+
+        try {
+            await firestoreService.updateUserProfile(user.uid, {
+                notificationPreferences: {
+                    ...(userProfile?.notificationPreferences || {}),
+                    ...patch,
+                },
+            });
+            await refreshUserProfile?.();
+            toast.success('Notification preferences updated');
+        } catch (error) {
+            toast.error(error?.message || 'Failed to update notification preferences');
+        } finally {
+            setSavingNotificationPrefs(false);
+        }
+    };
+
+    const handleEnableSystemNotifications = async () => {
+        if (!user?.uid) {
+            toast.error('Please sign in to enable system notifications');
+            return;
+        }
+
+        setSavingNotificationPrefs(true);
+
+        try {
+            const result = await requestNotificationAccess({ prompt: true });
+            setNotificationPermission(result.permission);
+
+            if (result.permission === 'granted') {
+                await firestoreService.updateUserProfile(user.uid, {
+                    notificationPreferences: {
+                        ...(userProfile?.notificationPreferences || {}),
+                        push: true,
+                        browserPermission: result.permission,
+                        ...(result.token ? { fcmToken: result.token } : {}),
+                    },
+                });
+                await refreshUserProfile?.();
+                toast.success('System notifications enabled');
+                return;
+            }
+
+            if (result.permission === 'denied') {
+                await firestoreService.updateUserProfile(user.uid, {
+                    notificationPreferences: {
+                        ...(userProfile?.notificationPreferences || {}),
+                        push: false,
+                        browserPermission: result.permission,
+                    },
+                });
+                await refreshUserProfile?.();
+                toast.error('Notifications are blocked in your browser settings');
+                return;
+            }
+
+            toast.message('Notification permission was not changed');
+        } catch (error) {
+            toast.error(error?.message || 'Unable to enable system notifications');
+        } finally {
+            setSavingNotificationPrefs(false);
+        }
+    };
+
+    const systemNotificationStatus = notificationPermission === 'unsupported'
+        ? 'Unsupported'
+        : notificationPermission === 'granted'
+            ? 'Enabled'
+            : notificationPermission === 'denied'
+                ? 'Blocked'
+                : 'Not enabled';
 
     return (
         <div>
@@ -329,10 +420,55 @@ function SettingsPage() {
                                   </div>
                                   <div>
                                       <p className='text-[18px] md:text-[21px] font-medium text-white'>Notification Policies</p>
-                                      <p className='text-[11px] text-gray-400'>How notifications work on Aniflix</p>
+                                      <p className='text-[11px] text-gray-400'>Realtime social alerts, browser permission, and inbox behavior.</p>
                                   </div>
                               </div>
                               <div className='space-y-3'>
+                                  {!user && (
+                                      <div className='rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-[11px] text-white/55'>
+                                          Sign in to receive personal share, friend request, and browser alerts.
+                                      </div>
+                                  )}
+                                  <div className='rounded-2xl border border-white/10 bg-white/[0.03] p-4'>
+                                      <div className='flex items-center justify-between gap-4'>
+                                          <div className='min-w-0'>
+                                              <p className='text-sm font-medium text-white'>In-app alerts</p>
+                                              <p className='text-[11px] text-gray-400'>Show live toast alerts when friends share anime or send requests.</p>
+                                          </div>
+                                          <SwitchSetting
+                                              value={Boolean(user?.uid) && userProfile?.notificationPreferences?.inApp !== false}
+                                              onValueChange={(value) => saveNotificationPreferences({ inApp: value })}
+                                          />
+                                      </div>
+                                  </div>
+                                  <div className='rounded-2xl border border-white/10 bg-white/[0.03] p-4'>
+                                      <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+                                          <div className='min-w-0'>
+                                              <p className='text-sm font-medium text-white'>System notifications</p>
+                                              <p className='text-[11px] text-gray-400'>Uses browser permission and Firebase web messaging when available.</p>
+                                          </div>
+                                          <div className='flex items-center gap-2'>
+                                              <span className={cn(
+                                                  'rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em]',
+                                                  systemNotificationStatus === 'Enabled'
+                                                      ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300'
+                                                      : systemNotificationStatus === 'Blocked'
+                                                          ? 'border-red-400/20 bg-red-400/10 text-red-300'
+                                                          : 'border-white/10 bg-white/5 text-white/55'
+                                              )}>
+                                                  {systemNotificationStatus}
+                                              </span>
+                                              <button
+                                                  type="button"
+                                                  onClick={handleEnableSystemNotifications}
+                                                  disabled={!user?.uid || savingNotificationPrefs || notificationPermission === 'unsupported'}
+                                                  className='rounded-full bg-white px-4 py-2 text-[11px] font-semibold text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50'
+                                              >
+                                                  {savingNotificationPrefs ? 'Saving...' : notificationPermission === 'granted' ? 'Refresh Access' : 'Enable'}
+                                              </button>
+                                          </div>
+                                      </div>
+                                  </div>
                                   <div className='flex items-start gap-3 p-3 rounded-xl bg-white/5'>
                                       <div className='w-2 h-2 rounded-full bg-green-500 mt-1.5 shrink-0'></div>
                                       <div>

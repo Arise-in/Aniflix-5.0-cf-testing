@@ -87,7 +87,11 @@ function Navbarcomponent() {
             } else {
                 const hasFriendRequest = notifications.some(n => n.type === 'friend_request');
                 const hasRecommendation = notifications.some(n => 
-                    n.type === 'recommendation' || n.type === 'anime_recommendation' || n.type === 'video_recommendation'
+                    n.type === 'recommendation' ||
+                    n.type === 'anime_recommendation' ||
+                    n.type === 'video_recommendation' ||
+                    n.type === 'episode_recommendation' ||
+                    n.type === 'share'
                 );
                 
                 if (hasFriendRequest && hasRecommendation) {

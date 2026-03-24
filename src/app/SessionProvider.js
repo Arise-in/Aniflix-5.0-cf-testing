@@ -3,6 +3,8 @@ import React from "react";
 import { AuthProvider } from "@/components/providers/AuthContext";
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
 import RouteProgressOverlay from "@/components/providers/RouteProgressOverlay";
+import PushNotificationsBridge from "@/components/providers/PushNotificationsBridge";
+import NotificationPermissionPrompt from "@/components/NotificationPermissionPrompt";
 import "react-loading-skeleton/dist/skeleton.css";
 import { SkeletonTheme } from "react-loading-skeleton";
 
@@ -30,6 +32,8 @@ const APP_PROGRESS_STYLE = `
 export function FirebaseAuthProvider({ children }) {
     return (
         <AuthProvider>
+            <PushNotificationsBridge />
+            <NotificationPermissionPrompt />
             <SkeletonTheme baseColor="#18181b" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
                 {children}
             </SkeletonTheme>

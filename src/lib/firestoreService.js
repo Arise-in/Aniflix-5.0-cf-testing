@@ -1337,6 +1337,20 @@ export const firestoreService = {
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   },
 
+  subscribeToNotifications(uid, callback, limitCount = 20) {
+    if (!uid || typeof callback !== 'function') return () => {};
+
+    const notificationsRef = collection(db, 'users', uid, 'notifications');
+    const q = query(notificationsRef, orderBy('createdAt', 'desc'), limit(limitCount));
+
+    return onSnapshot(q, (snapshot) => {
+      callback(
+        snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })),
+        snapshot.docChanges(),
+      );
+    });
+  },
+
   async markNotificationAsRead(uid, notificationId) {
     const notificationRef = doc(db, 'users', uid, 'notifications', notificationId);
     await updateDoc(notificationRef, {

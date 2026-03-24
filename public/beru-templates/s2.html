@@ -67,7 +67,6 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 #overlay.hidden{opacity:0;pointer-events:none}
 #bottom{padding:0 clamp(8px,2vw,18px) clamp(10px,2.5vw,16px);position:relative;z-index:12}
 
-/* seekbar */
 #seek-wrap{padding:0 2px clamp(8px,1.6vw,13px);position:relative}
 #seekbar{width:100%;height:4px;background:rgba(255,255,255,.2);border-radius:4px;position:relative;cursor:pointer;transition:height .18s cubic-bezier(.22,1,.36,1)}
 #seekbar:hover,#seekbar.drag{height:6px}
@@ -78,10 +77,8 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 #seekbar:hover #s-thumb,#seekbar.drag #s-thumb{transform:translateY(-50%) scale(1)}
 #s-tip{position:absolute;bottom:18px;background:rgba(0,0,0,.88);backdrop-filter:blur(10px);color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:7px;display:none;white-space:nowrap;z-index:99;transform:translateX(-50%);pointer-events:none}
 
-/* control bar */
 #cbar{display:flex;align-items:center;gap:clamp(4px,0.8vw,8px);flex-wrap:nowrap}
 
-/* individual icon pills */
 .cb{
   height:var(--pill-h);width:var(--pill-h);
   border:none;outline:none;
@@ -96,7 +93,6 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 .cb:active{transform:scale(.88)}
 .cb svg{width:var(--ico);height:var(--ico);flex-shrink:0}
 
-/* volume pill */
 #vol-pill{
   height:var(--pill-h);padding:0 clamp(10px,1.5vw,15px);
   border:none;outline:none;
@@ -116,7 +112,6 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 #vol-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;cursor:pointer;transition:transform .18s cubic-bezier(.34,1.56,.64,1)}
 #vol-range:hover::-webkit-slider-thumb,#vol-range:active::-webkit-slider-thumb{transform:scale(1.3)}
 
-/* time pill */
 #time-pill{
   height:var(--pill-h);padding:0 clamp(10px,1.5vw,16px);
   border:none;outline:none;
@@ -133,7 +128,6 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 
 #sp{flex:1;min-width:0}
 
-/* right unified pill */
 #right-pill{
   height:var(--pill-h);
   padding:0 clamp(4px,0.8vw,9px);
@@ -157,15 +151,13 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 #right-pill .ib:active{transform:scale(.85)}
 #right-pill .ib svg{width:clamp(14px,2vw,19px);height:clamp(14px,2vw,19px);flex-shrink:0;display:block}
 
-/* panels */
 .pan{
   position:absolute;z-index:9000;
-  background:rgba(10,10,10,0.80);
-  backdrop-filter:blur(48px) saturate(1.6);
-  -webkit-backdrop-filter:blur(48px) saturate(1.6);
+  background:rgba(10,10,10,0.395);
+  backdrop-filter:blur(5px) saturate(1.6);
+  -webkit-backdrop-filter:blur(5px) saturate(1.6);
   border-radius:clamp(14px,2vw,20px);
   border:none;
-  box-shadow:0 20px 60px rgba(0,0,0,.7),0 4px 16px rgba(0,0,0,.4);
   overflow:hidden;
   transform:translateY(12px) scale(.97);
   opacity:0;pointer-events:none;
@@ -229,6 +221,209 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
 @media(max-width:520px){.hide-sm{display:none!important}}
 @media(max-width:400px){#time-pill{display:none}}
 @media(max-width:360px){#vol-pill{display:none}}
+
+/* ═══════════════════════════════════════════
+   MOBILE PROGRESSIVE DESIGN  ≤ 640px
+═══════════════════════════════════════════ */
+@media (max-width:640px) {
+
+  /* hide desktop overlay */
+  #overlay { display:none !important; }
+  #center-btn { display:none !important; }
+
+  /* mobile overlay */
+  #mob-overlay {
+    display:flex !important;
+    position:absolute;
+    inset:0;
+    z-index:10;
+    flex-direction:column;
+    justify-content:space-between;
+    opacity:1;
+    transition:opacity .28s ease;
+    pointer-events:all;
+  }
+  #mob-overlay.hidden {
+    opacity:0;
+    pointer-events:none;
+  }
+
+  /* ── top bar ── */
+  #mob-top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 14px 0;
+    z-index:12;
+    position:relative;
+  }
+  #mob-top-left { display:flex; align-items:center; gap:10px; }
+
+  #mob-back-btn {
+    width:34px; height:34px;
+    background:rgba(0,0,0,.38);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:none; border-radius:50%;
+    color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s,transform .1s; flex-shrink:0;
+  }
+  #mob-back-btn:active { transform:scale(.88); }
+  #mob-back-btn svg { width:17px; height:17px; }
+
+  #mob-ep-title {
+    color:#fff; font-size:13px; font-weight:600;
+    text-shadow:0 1px 8px rgba(0,0,0,.9);
+    max-width:155px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+
+  #mob-top-right { display:flex; align-items:center; gap:8px; }
+
+  .mob-icon-btn {
+    width:34px; height:34px;
+    background:rgba(0,0,0,.38);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:none; border-radius:50%;
+    color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s,transform .1s; flex-shrink:0;
+  }
+  .mob-icon-btn:active { transform:scale(.88); }
+  .mob-icon-btn svg { width:17px; height:17px; }
+
+  /* ── center controls ── */
+  #mob-center {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:28px;
+    position:absolute;
+    top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    z-index:13;
+  }
+
+  #mob-prev-btn, #mob-next-btn {
+    width:50px; height:50px;
+    background:rgba(0,0,0,.4);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:none; border-radius:50%;
+    color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s,transform .12s;
+  }
+  #mob-prev-btn:active, #mob-next-btn:active { transform:scale(.86); }
+  #mob-prev-btn svg, #mob-next-btn svg { width:22px; height:22px; }
+
+  #mob-play-btn {
+    width:66px; height:66px;
+    background:rgba(255,255,255,.13);
+    backdrop-filter:blur(20px) saturate(2); -webkit-backdrop-filter:blur(20px) saturate(2);
+    color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s,transform .13s; flex-shrink:0;
+  }
+  #mob-play-btn:active { transform:scale(.88); background:rgba(255,255,255,.22); }
+  #mob-play-btn svg { width:28px; height:28px; }
+  #mob-play-btn.is-playing svg { margin-left:0; }
+  #mob-play-btn:not(.is-playing) svg { margin-left:3px; }
+
+  /* ── bottom: time + seekbar ── */
+  #mob-bottom {
+    position:absolute;
+    bottom:0; left:0; right:0;
+    z-index:12;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  #mob-bottom::before {
+    content:'';
+    position:absolute;
+    inset:-70px 0 0;
+    background:linear-gradient(to top,rgba(0,0,0,.78) 0%,transparent 100%);
+    pointer-events:none; z-index:-1;
+  }
+
+  #mob-time-row {
+    display:flex; align-items:center;
+    justify-content:space-between;
+    padding:0 16px 5px;
+  }
+  #mob-time-display {
+    color:#fff; font-size:13px; font-weight:700;
+    background: #00000071;
+    border-radius: 24px;
+    padding: 4px 10px;
+    backdrop-filter: blur(2px);
+    letter-spacing:.02em;
+    text-shadow:0 1px 6px rgba(0,0,0,.8);
+  }
+  #mob-time-display .sep { color:rgba(255,255,255,.4); font-weight:400; margin:0 2px; }
+  #mob-time-display .dur { color:rgba(255,255,255,.5); font-weight:500; }
+
+  #mob-fs-btn {
+    width:30px; height:30px;
+    background:transparent; border:none;
+    color:rgba(255,255,255,.75); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #mob-fs-btn svg { width:18px; height:18px; }
+
+  /* mobile seekbar */
+  #mob-seek-wrap {
+    padding:0 0 8px;
+    position:relative;
+    touch-action:none;
+  }
+  #mob-seekbar {
+    width:100%; height:3px;
+    background:rgba(255,255,255,.18);
+    position:relative; cursor:pointer;
+    transition:height .2s cubic-bezier(.22,1,.36,1);
+  }
+  #mob-seekbar.drag { height:5px; }
+  #mob-buf-fill {
+    position:absolute; left:0; top:0;
+    height:100%; background:rgba(255,255,255,.2);
+    pointer-events:none;
+  }
+  #mob-prog-fill {
+    position:absolute; left:0; top:0;
+    height:100%; background:#fff;
+    pointer-events:none;
+    transition:width .18s cubic-bezier(.22,1,.36,1);
+  }
+  #mob-prog-fill.instant { transition:none; }
+  #mob-s-thumb {
+    position:absolute; top:50%; right:-8px;
+    transform:translateY(-50%) scale(0);
+    width:15px; height:15px; border-radius:50%;
+    background:#fff;
+    box-shadow:0 0 0 4px rgba(255,255,255,.15),0 2px 10px rgba(0,0,0,.6);
+    pointer-events:none;
+    transition:transform .2s cubic-bezier(.34,1.56,.64,1);
+  }
+  #mob-seekbar.drag #mob-s-thumb { transform:translateY(-50%) scale(1); }
+
+  /* panels slide up from bottom on mobile */
+  .pan {
+    position:fixed !important;
+    bottom:0 !important; left:0 !important; right:0 !important;
+    top:auto !important;
+    width:100% !important;
+    max-height:80vh;
+    overflow-y:auto;
+    border-radius:20px 20px 0 0 !important;
+    transform:translateY(100%) !important;
+    opacity:1 !important;
+  }
+  .pan.show { transform:translateY(0) !important; }
+}
+
+/* desktop: hide mobile overlay */
+@media (min-width:641px) {
+  #mob-overlay { display:none !important; }
+}
 </style>
 </head>
 <body>
@@ -250,8 +445,9 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
 
   <div id="cast-msg">Cast not available on this device</div>
 
+  <!-- ═══ DESKTOP OVERLAY (unchanged) ═══ -->
   <div id="overlay">
-    <div id="title-bar"><span id="ep-title">Jujutsu Kaisen — Episode 01</span></div>
+    <div id="title-bar"></div>
     <div id="bottom">
       <div id="seek-wrap">
         <div id="seekbar">
@@ -261,27 +457,15 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
         </div>
       </div>
       <div id="cbar">
-
         <button class="cb" id="b-play">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play-icon lucide-play"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
+          <svg id="play-ico" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg>
         </button>
-
-        <!-- skip back -->
         <button class="cb" id="b-prev">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-skip-back-icon lucide-skip-back">
-            <path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/>
-            <path d="M3 20V4"/>
-          </svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg>
         </button>
-
-        <!-- skip forward -->
         <button class="cb" id="b-next">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-skip-forward-icon lucide-skip-forward">
-            <path d="M21 4v16"/>
-            <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>
-          </svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
         </button>
-
         <div id="vol-pill">
           <div id="vol-ico-wrap" onclick="toggleMute()">
             <svg id="vol-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -294,77 +478,88 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
             <input type="range" id="vol-range" min="0" max="100" value="100"/>
           </div>
         </div>
-
         <div id="time-pill">
           <span id="t-cur">0:00</span><span id="t-sep">/</span><span id="t-dur">0:00</span>
         </div>
-
         <div id="sp"></div>
-
         <div id="right-pill">
-
-          <!-- settings gear -->
           <button class="ib" id="ib-set">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-
-          <!-- cast -->
           <button class="ib" id="ib-cast">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/>
-              <path d="M2 12a9 9 0 0 1 8 8"/>
-              <path d="M2 16a5 5 0 0 1 4 4"/>
-              <line x1="2" x2="2.01" y1="20" y2="20"/>
-            </svg>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>
           </button>
-
-          <!-- pip — mini screen -->
           <button class="ib" id="ib-pip">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-picture-in-picture-icon lucide-picture-in-picture">
-              <path d="M2 10h6V4"/>
-              <path d="m2 4 6 6"/>
-              <path d="M21 10V7a2 2 0 0 0-2-2h-7"/>
-              <path d="M3 14v2a2 2 0 0 0 2 2h3"/>
-              <rect x="12" y="14" width="10" height="7" rx="1"/>
-            </svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10h6V4"/><path d="m2 4 6 6"/><path d="M21 10V7a2 2 0 0 0-2-2h-7"/><path d="M3 14v2a2 2 0 0 0 2 2h3"/><rect x="12" y="14" width="10" height="7" rx="1"/></svg>
           </button>
-
-          <!-- aspect ratio — expand arrows -->
           <button class="ib hide-sm" id="ib-ar">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rectangle-horizontal-icon lucide-rectangle-horizontal">
-              <rect width="20" height="12" x="2" y="6" rx="2"/>
-            </svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
           </button>
-
-          <!-- download -->
           <button class="ib hide-sm" id="ib-dl">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
-
-          <!-- fullscreen -->
           <button class="ib" id="ib-fs">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-fullscreen-icon lucide-fullscreen">
-              <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
-              <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
-              <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-              <rect width="10" height="8" x="7" y="8" rx="1"/>
-            </svg>
+            <svg id="fs-ico" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="8" x="7" y="8" rx="1"/></svg>
           </button>
-
         </div>
       </div>
     </div>
   </div>
 
-  <!-- SETTINGS PANEL -->
+  <!-- ═══ MOBILE OVERLAY (new design) ═══ -->
+  <div id="mob-overlay" style="display:none;">
+
+    <!-- top bar -->
+    <div id="mob-top">
+      <div id="mob-top-left">
+        <button id="mob-back-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+      <div id="mob-top-right">
+        <button class="mob-icon-btn" id="mob-cast-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg>
+        </button>
+        <button class="mob-icon-btn" id="mob-set-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- center playback controls -->
+    <div id="mob-center">
+      <button id="mob-prev-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg>
+      </button>
+      <button id="mob-play-btn">
+        <svg id="mob-play-ico" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21"/></svg>
+      </button>
+      <button id="mob-next-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg>
+      </button>
+    </div>
+
+    <!-- bottom: time + seekbar pinned to bottom -->
+    <div id="mob-bottom">
+      <div id="mob-time-row">
+        <span id="mob-time-display">
+          <span id="mob-t-cur">0:00</span><span class="sep"> / </span><span class="dur" id="mob-t-dur">0:00</span>
+        </span>
+        <button id="mob-fs-btn">
+          <svg id="mob-fs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="8" x="7" y="8" rx="1"/></svg>
+        </button>
+      </div>
+      <div id="mob-seek-wrap">
+        <div id="mob-seekbar">
+          <div id="mob-buf-fill" style="width:0%"></div>
+          <div id="mob-prog-fill" style="width:0%"><div id="mob-s-thumb"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /mob-overlay -->
+
+  <!-- SHARED PANELS -->
   <div class="pan" id="sp-settings">
     <div id="main-menu"><div class="sp-body">
       <div class="sr" id="r-dub">
@@ -426,7 +621,7 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
   </div>
   <div class="pan" id="sp-dl"><div class="p-ttl">Download Episode</div><div id="dl-links"></div></div>
 
-</div>
+</div><!-- /wrap -->
 
 <script>
 const MOCK={
@@ -445,21 +640,23 @@ const MOCK={
 let isDub=false,curRes="1080",curSpd=1,ccOn=false;
 let openPanel=null,overlayTimer=null,ambTimer=null,lastVol=1;
 let audioCtx=null,gainNode=null,boostVal=1;
+let mobOverlayTimer=null;
+
+function isMobile(){return window.innerWidth<=640}
 
 function ensureAudioCtx(){
   if(audioCtx)return;
   try{
     audioCtx=new(window.AudioContext||window.webkitAudioContext)();
     const src=audioCtx.createMediaElementSource(vid);
-    gainNode=audioCtx.createGain();
-    gainNode.gain.value=boostVal;
-    src.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
+    gainNode=audioCtx.createGain();gainNode.gain.value=boostVal;
+    src.connect(gainNode);gainNode.connect(audioCtx.destination);
   }catch(e){audioCtx=null;}
 }
 
 const vid=document.getElementById("vid");
 const overlay=document.getElementById("overlay");
+const mobOverlay=document.getElementById("mob-overlay");
 const ambient=document.getElementById("ambient");
 const seekbar=document.getElementById("seekbar");
 const progFill=document.getElementById("prog-fill");
@@ -469,6 +666,12 @@ const tCur=document.getElementById("t-cur");
 const tDur=document.getElementById("t-dur");
 const volR=document.getElementById("vol-range");
 const skipBtn=document.getElementById("skip-btn");
+
+const mobProgFill=document.getElementById("mob-prog-fill");
+const mobBufFill=document.getElementById("mob-buf-fill");
+const mobTCur=document.getElementById("mob-t-cur");
+const mobTDur=document.getElementById("mob-t-dur");
+const mobSeekbar=document.getElementById("mob-seekbar");
 
 function getUrl(){return(MOCK[isDub?"eng":"jap"].find(x=>x.res===curRes)||MOCK[isDub?"eng":"jap"][0]).mp4}
 function loadVideo(pos=0){
@@ -489,6 +692,9 @@ function setPlayIco(p){
   const pause='<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
   document.getElementById("play-ico").innerHTML=p?play:pause;
   document.getElementById("c-ico").innerHTML=p?play:pause;
+  document.getElementById("mob-play-ico").innerHTML=p?play:pause;
+  const mb=document.getElementById("mob-play-btn");
+  p?mb.classList.remove("is-playing"):mb.classList.add("is-playing");
 }
 function togglePlay(){
   ensureAudioCtx();
@@ -497,6 +703,8 @@ function togglePlay(){
 }
 vid.addEventListener("play",()=>setPlayIco(false));
 vid.addEventListener("pause",()=>{setPlayIco(true);showUI()});
+
+// Desktop controls
 document.getElementById("b-play").addEventListener("click",togglePlay);
 document.getElementById("center-btn").addEventListener("click",function(){
   togglePlay();
@@ -506,16 +714,42 @@ document.getElementById("center-btn").addEventListener("click",function(){
 document.getElementById("b-prev").addEventListener("click",()=>vid.currentTime=Math.max(0,vid.currentTime-10));
 document.getElementById("b-next").addEventListener("click",()=>vid.currentTime=Math.min(vid.duration||0,vid.currentTime+10));
 
-let isSeeking=false;
+// Mobile controls
+document.getElementById("mob-play-btn").addEventListener("click",()=>{
+  togglePlay();
+  const r=document.createElement("div");r.className="ripple";
+  document.getElementById("wrap").appendChild(r);setTimeout(()=>r.remove(),500);
+});
+document.getElementById("mob-prev-btn").addEventListener("click",()=>vid.currentTime=Math.max(0,vid.currentTime-10));
+document.getElementById("mob-next-btn").addEventListener("click",()=>vid.currentTime=Math.min(vid.duration||0,vid.currentTime+10));
+document.getElementById("mob-back-btn").addEventListener("click",()=>{});
+document.getElementById("mob-cast-btn").addEventListener("click",()=>{
+  const t=document.getElementById("cast-msg");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2500);
+});
+document.getElementById("mob-set-btn").addEventListener("click",e=>{
+  e.stopPropagation();
+  document.getElementById("main-menu").classList.remove("hide");
+  document.getElementById("more-sub").classList.remove("on");
+  togglePan("settings");
+});
+document.getElementById("mob-fs-btn").addEventListener("click",e=>{e.stopPropagation();toggleFS()});
+
+// Progress
+let isSeeking=false,isMobSeeking=false;
 function fmt(s){if(!s||isNaN(s))return"0:00";return Math.floor(s/60)+":"+(("0"+Math.floor(s%60)).slice(-2))}
 function updateProgress(){
-  if(isSeeking)return;
   const d=vid.duration||0,c=vid.currentTime;
-  progFill.style.width=(d?c/d*100:0)+"%";
-  tCur.textContent=fmt(c);tDur.textContent=fmt(d);
-  if(vid.buffered.length)bufFill.style.width=(d?vid.buffered.end(vid.buffered.length-1)/d*100:0)+"%";
+  const pct=(d?c/d*100:0)+"%";
+  if(!isSeeking){progFill.style.width=pct;tCur.textContent=fmt(c);tDur.textContent=fmt(d);}
+  if(!isMobSeeking){mobProgFill.style.width=pct;mobTCur.textContent=fmt(c);mobTDur.textContent=fmt(d);}
+  if(vid.buffered.length){
+    const bp=(d?vid.buffered.end(vid.buffered.length-1)/d*100:0)+"%";
+    bufFill.style.width=bp;mobBufFill.style.width=bp;
+  }
 }
 vid.addEventListener("timeupdate",updateProgress);
+
+// Desktop seek
 function seekFrom(e){
   const r=seekbar.getBoundingClientRect(),pct=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
   vid.currentTime=pct*(vid.duration||0);progFill.style.width=(pct*100)+"%";tCur.textContent=fmt(pct*(vid.duration||0));
@@ -532,9 +766,34 @@ document.addEventListener("mousemove",e=>{
 document.addEventListener("mouseup",e=>{if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");seekFrom(e);requestAnimationFrame(()=>progFill.classList.remove("instant"))}});
 seekbar.addEventListener("mouseleave",()=>{if(!isSeeking)sTip.style.display="none"});
 seekbar.addEventListener("touchstart",e=>{isSeeking=true;seekbar.classList.add("drag");progFill.classList.add("instant");seekFrom(e.touches[0]);e.preventDefault()},{passive:false});
-document.addEventListener("touchmove",e=>{if(isSeeking)seekFrom(e.touches[0])});
-document.addEventListener("touchend",()=>{if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");requestAnimationFrame(()=>progFill.classList.remove("instant"))}});
 
+// Mobile seek
+function mobSeekFrom(e){
+  const r=mobSeekbar.getBoundingClientRect();
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const pct=Math.max(0,Math.min(1,(cx-r.left)/r.width));
+  vid.currentTime=pct*(vid.duration||0);
+  mobProgFill.style.width=(pct*100)+"%";mobTCur.textContent=fmt(pct*(vid.duration||0));
+}
+mobSeekbar.addEventListener("touchstart",e=>{
+  isMobSeeking=true;mobSeekbar.classList.add("drag");
+  mobProgFill.classList.add("instant");mobSeekFrom(e);e.stopPropagation();
+},{passive:true});
+document.addEventListener("touchmove",e=>{if(isMobSeeking)mobSeekFrom(e);});
+document.addEventListener("touchend",()=>{
+  if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");requestAnimationFrame(()=>progFill.classList.remove("instant"));}
+  if(isMobSeeking){isMobSeeking=false;mobSeekbar.classList.remove("drag");requestAnimationFrame(()=>mobProgFill.classList.remove("instant"));}
+});
+mobSeekbar.addEventListener("mousedown",e=>{
+  isMobSeeking=true;mobSeekbar.classList.add("drag");
+  mobProgFill.classList.add("instant");mobSeekFrom(e);e.preventDefault();
+});
+document.addEventListener("mouseup",e=>{
+  if(isMobSeeking){isMobSeeking=false;mobSeekbar.classList.remove("drag");mobSeekFrom(e);requestAnimationFrame(()=>mobProgFill.classList.remove("instant"));}
+  if(isSeeking){isSeeking=false;seekbar.classList.remove("drag");seekFrom(e);requestAnimationFrame(()=>progFill.classList.remove("instant"));}
+});
+
+// Volume
 function syncVol(){
   const m=vid.muted||vid.volume===0,v=m?0:vid.volume;
   volR.value=v*100;
@@ -562,17 +821,34 @@ function toggleMute(){
 volR.addEventListener("input",()=>{vid.volume=volR.value/100;vid.muted=false;syncVol()});
 syncVol();
 
+// UI visibility
 function showUI(){
+  if(isMobile()){
+    mobOverlay.classList.remove("hidden");
+    clearTimeout(mobOverlayTimer);
+    if(!vid.paused&&!openPanel)mobOverlayTimer=setTimeout(()=>mobOverlay.classList.add("hidden"),3500);
+    return;
+  }
   overlay.classList.remove("hidden");clearTimeout(overlayTimer);
   if(!vid.paused&&!openPanel)overlayTimer=setTimeout(()=>overlay.classList.add("hidden"),3500);
 }
+
 document.getElementById("wrap").addEventListener("mousemove",showUI);
-document.getElementById("wrap").addEventListener("touchstart",showUI,{passive:true});
-document.getElementById("wrap").addEventListener("mouseleave",()=>{if(!vid.paused&&!openPanel)overlay.classList.add("hidden")});
+document.getElementById("wrap").addEventListener("touchstart",e=>{
+  if(!isMobile())return showUI();
+  if(e.target.closest(".pan")||e.target.closest("#mob-top")||e.target.closest("#mob-center")||e.target.closest("#mob-seek-wrap")||e.target.closest("#mob-time-row"))return;
+  if(mobOverlay.classList.contains("hidden")){showUI();}
+  else if(!openPanel){mobOverlay.classList.add("hidden");}
+},{passive:true});
+document.getElementById("wrap").addEventListener("mouseleave",()=>{
+  if(isMobile())return;
+  if(!vid.paused&&!openPanel)overlay.classList.add("hidden");
+});
 vid.addEventListener("waiting",()=>document.getElementById("spinner").style.display="flex");
 vid.addEventListener("playing",()=>document.getElementById("spinner").style.display="none");
 vid.addEventListener("canplay",()=>document.getElementById("spinner").style.display="none");
 
+// Keyboard
 document.addEventListener("keydown",e=>{
   if(document.activeElement.tagName==="INPUT")return;
   if(e.code==="Space"){e.preventDefault();togglePlay()}
@@ -584,23 +860,33 @@ document.addEventListener("keydown",e=>{
   if(e.code==="KeyM")toggleMute();
 });
 
+// Fullscreen
 function toggleFS(){document.fullscreenElement?document.exitFullscreen():document.getElementById("wrap").requestFullscreen?.()}
-document.getElementById("wrap").addEventListener("dblclick",e=>{if(e.target.closest(".pan")||e.target.closest("#cbar"))return;toggleFS()});
+document.getElementById("wrap").addEventListener("dblclick",e=>{
+  if(e.target.closest(".pan")||e.target.closest("#cbar")||e.target.closest("#mob-top")||e.target.closest("#mob-bottom")||e.target.closest("#mob-center"))return;
+  toggleFS();
+});
 document.getElementById("ib-fs").addEventListener("click",e=>{e.stopPropagation();toggleFS()});
 document.addEventListener("fullscreenchange",()=>{
   const fs=!!document.fullscreenElement;
-  document.getElementById("fs-ico").innerHTML=fs
-    ?'<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>'
-    :'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+  const fsOn='<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/>';
+  const fsOff='<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+  document.getElementById("fs-ico").innerHTML=fs?fsOn:fsOff;
+  document.getElementById("mob-fs-ico").innerHTML=fs
+    ?fsOn
+    :'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect width="10" height="8" x="7" y="8" rx="1"/>';
 });
 
+// Panels
 const PANELS={settings:"sp-settings",ar:"sp-ar",dl:"sp-dl",spd:"sp-spd",ql:"sp-ql"};
 function closeAll(){Object.values(PANELS).forEach(id=>document.getElementById(id).classList.remove("show"));openPanel=null;showUI()}
 function togglePan(key){
   const el=document.getElementById(PANELS[key]),was=el.classList.contains("show");
   closeAll();if(!was){el.classList.add("show");openPanel=key;showUI()}
 }
-document.addEventListener("click",e=>{if(!e.target.closest(".pan")&&!e.target.closest("#right-pill"))closeAll()});
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".pan")&&!e.target.closest("#right-pill")&&!e.target.closest("#mob-set-btn"))closeAll();
+});
 
 document.getElementById("ib-set").addEventListener("click",e=>{
   e.stopPropagation();
@@ -680,8 +966,7 @@ document.getElementById("tog-pip").addEventListener("change",function(){
 
 document.getElementById("boost-rng").addEventListener("input",function(){
   document.getElementById("boost-val").textContent=this.value+"%";
-  boostVal=this.value/100;
-  ensureAudioCtx();
+  boostVal=this.value/100;ensureAudioCtx();
   if(gainNode)gainNode.gain.value=boostVal;
 });
 
