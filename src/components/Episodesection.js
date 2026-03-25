@@ -273,7 +273,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       fetchepisodes();
     }
   }, [
-    data,
+    data?._aniflixData?.total_episodes,
     data?.id,
     data?.genres,
     data?.season,
@@ -285,9 +285,9 @@ function Episodesection({ data, id, progress, setUrl }) {
     data?.title?.native,
     data?.title?.romaji,
     data?.type,
-    defaultProvider,
     id,
-    subtype,
+    storedAnimeId,
+    storedEpisodes,
   ])
 
   const handleProviderChange = (event) => {
@@ -370,6 +370,7 @@ function Episodesection({ data, id, progress, setUrl }) {
 
       const { providers } = buildLegacyEpisodeProviders(bundle);
       setEpisodeData(providers);
+      setStoredEpisodes(id, providers);
       if (providers && providers.length > 0) {
         const { suboptions, dubLength } = ProvidersMap(providers, defaultProvider, setdefaultProvider);
         setSuboptions(suboptions);

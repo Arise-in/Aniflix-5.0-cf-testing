@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import styles from '@/styles/AniflixExclusivesCarousel.module.css';
 import { usePerf } from '@/lib/store';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 const AUTO_SCROLL_MS = 10000;
 const LOCAL_CACHE_KEY = 'aniflix_exclusives_cache_v1';
@@ -734,8 +734,9 @@ export default function AniflixExclusivesCarousel() {
                           <span className={styles.metaText}>{item.total_episodes || 0} eps</span>
                         </div>
                         <div className={styles.actions}>
-                          <Link
+                          <AnimeRouteLink
                             href={`/anime/info/${getInfoId(item)}`}
+                            anime={item}
                             className={styles.infoIcon}
                           >
                             <svg
@@ -753,13 +754,13 @@ export default function AniflixExclusivesCarousel() {
                               <path d="M12 7h.01" />
                             </svg>
                             <span className={styles.infoLabel}>Details</span>
-                          </Link>
-                          <Link href={getWatchUrl(item)} className={styles.watchButton}>
+                          </AnimeRouteLink>
+                          <AnimeRouteLink href={getWatchUrl(item)} anime={item} className={styles.watchButton}>
                             <svg viewBox="0 0 24 24" aria-hidden="true" className={styles.watchIcon}>
                               <path d="M5 4.8c0-1.6 1.7-2.6 3.1-1.8l10.9 6.1c1.4.8 1.4 2.9 0 3.7l-10.9 6.1C6.7 19.7 5 18.7 5 17.2V4.8Z" />
                             </svg>
                             <span className={styles.watchLabel}>Watch Now</span>
-                          </Link>
+                          </AnimeRouteLink>
                         </div>
                       </div>
                     </>

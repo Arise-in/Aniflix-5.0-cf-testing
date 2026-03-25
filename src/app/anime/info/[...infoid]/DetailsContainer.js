@@ -5,7 +5,10 @@ import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'
 import Animecards from '@/components/CardComponent/Animecards'
 import AniflixRelatedCards from '@/components/AniflixRelatedCards'
+import BrandBufferLoader from '@/components/BrandBufferLoader'
 import { firestoreService } from '@/lib/firestoreService'
+import { cacheAnimeInfo, getAnimeInfoCache } from '@/lib/cacheManager'
+import { normalizeAnimePreview, readAnimeRoutePreview } from '@/lib/routePayloadCache'
 import { useAuth } from '@/components/providers/AuthContext'
 
 /**
@@ -111,26 +114,109 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   const { user } = useAuth();
   const [list, setList] = useState(null);
   const [url, setUrl] = useState(null);
+  const [resolvedData, setResolvedData] = useState(data || null);
+  const [previewData, setPreviewData] = useState(() => {
+    if (data || aniflixData) return null;
+    return readAnimeRoutePreview(id);
+  });
+  const [isResolvingData, setIsResolvingData] = useState(!data && !aniflixData);
+
+  useEffect(() => {
+    setResolvedData(data || null);
+    if (data) {
+      cacheAnimeInfo(String(data?.id || id), data).catch(() => {});
+      setPreviewData(normalizeAnimePreview(data, data?.id || id));
+      setIsResolvingData(false);
+    }
+  }, [data, id]);
+
+  useEffect(() => {
+    if (aniflixData || data) return undefined;
+
+    let cancelled = false;
+
+    async function hydrateAnimeInfo() {
+      try {
+        const cached = await getAnimeInfoCache(String(id));
+        if (!cancelled && cached) {
+          setPreviewData((current) => current || cached);
+        }
+
+        const response = await fetch(`/api/anime/info?id=${encodeURIComponent(String(id))}`, {
+          cache: 'no-store',
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const json = await response.json();
+        const nextData = json?.data || null;
+        if (!cancelled && nextData) {
+          setResolvedData(nextData);
+          cacheAnimeInfo(String(nextData?.id || id), nextData).catch(() => {});
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to recover anime details:', error);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsResolvingData(false);
+        }
+      }
+    }
+
+    hydrateAnimeInfo();
+    return () => {
+      cancelled = true;
+    };
+  }, [aniflixData, data, id]);
 
   // When aniflixData is provided (aniflix-only route), build synthetic AniList-shape
   const displayData = useMemo(() => {
-    if (aniflixData && data) return mergeAniflixIntoAnilist(data, aniflixData);
+    const baseData = resolvedData || previewData;
+    if (aniflixData && baseData) return mergeAniflixIntoAnilist(baseData, aniflixData);
     if (aniflixData) return buildSyntheticData(aniflixData);
-    return data;
-  }, [data, aniflixData]);
+    if (baseData) return baseData;
+    return null;
+  }, [resolvedData, previewData, aniflixData]);
 
   const isAniflixOnly = !!aniflixData;
   const aid = isAniflixOnly ? aniflixData?.aid : null;
+  const animeId = displayData?.id || id;
+
+  useEffect(() => {
+    if (!displayData || aniflixData) return;
+    cacheAnimeInfo(String(displayData?.id || id), displayData).catch(() => {});
+  }, [aniflixData, displayData, id]);
 
   useEffect(() => {
     const fetchlist = async () => {
-      if (user) {
-        const listData = await firestoreService.getAnimeStatus(user.uid, id);
+      if (user && animeId) {
+        const listData = await firestoreService.getAnimeStatus(user.uid, animeId);
         setList(listData);
       }
     }
     fetchlist();
-  }, [user, id]);
+  }, [user, animeId]);
+
+  if (!displayData && isResolvingData) {
+    return <BrandBufferLoader label="Loading anime" />;
+  }
+
+  if (!displayData) {
+    return (
+      <div className="min-h-[calc(100vh-70px)] flex items-center justify-center px-6 text-center">
+        <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.03] px-6 py-8">
+          <h2 className="text-xl font-semibold text-white">Could not load this anime right now</h2>
+          <p className="mt-3 text-sm leading-6 text-white/60">
+            The details request did not return a usable payload. Try opening it again in a moment.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const progress = list !== null ? list?.status === 'COMPLETED' ? 0 : list?.progress : 0;
 
@@ -140,7 +226,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
         <AnimeDetailsTop data={displayData} list={list} session={session} setList={setList} url={url} />
       </div>
       <AnimeDetailsBottom data={displayData} />
-      <Episodesection data={displayData} id={id} setUrl={setUrl} progress={progress} />
+      <Episodesection data={displayData} id={animeId} setUrl={setUrl} progress={progress} />
 
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (

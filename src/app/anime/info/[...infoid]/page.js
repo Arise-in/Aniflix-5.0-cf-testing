@@ -17,7 +17,13 @@ import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from '@/lib/contentFilter'
 import { resolveAnilistIdFromSlug } from '@/lib/anilistResolver'
-import { buildAnimeFallbackData, buildAnimeFallbackTitle } from '@/lib/animeFallbackData'
+import { buildAnimeFallbackTitle } from '@/lib/animeFallbackData'
+
+const INFO_RETRY_DELAYS_MS = [0, 180, 420];
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 async function getInfo(id, hideAdultContent = false) {
   try {
@@ -37,24 +43,40 @@ async function getInfo(id, hideAdultContent = false) {
       }
     }
 
-    let cachedData;
+    let cachedData = null;
     if (redis) {
-      cachedData = await redis.get(`info:${finalId}`); 
-      if (!JSON.parse(cachedData)) {
-        await redis.del(`info:${finalId}`);
-        cachedData = null;
+      try {
+        cachedData = await redis.get(`info:${finalId}`);
+        if (cachedData) {
+          const parsed = typeof cachedData === 'string' ? JSON.parse(cachedData) : cachedData;
+          if (parsed) {
+            return sanitizeAnilistMedia(parsed, hideAdultContent);
+          }
+        }
+      } catch {
+        await redis.del(`info:${finalId}`).catch(() => {});
       }
     }
-    if (cachedData) {
-      return sanitizeAnilistMedia(JSON.parse(cachedData), hideAdultContent);
-    } else {
-      const data = await AnimeInfoAnilist(finalId);
-      const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
-      if (redis && data !== null && data) {
-        await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime);
+
+    let data = null;
+    for (const delayMs of INFO_RETRY_DELAYS_MS) {
+      if (delayMs > 0) {
+        await wait(delayMs);
       }
-      return sanitizeAnilistMedia(data, hideAdultContent);
+      data = await AnimeInfoAnilist(finalId);
+      if (data) break;
     }
+
+    if (!data) {
+      return null;
+    }
+
+    const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
+    if (redis) {
+      await redis.set(`info:${finalId}`, JSON.stringify(data), "EX", cacheTime).catch(() => {});
+    }
+
+    return sanitizeAnilistMedia(data, hideAdultContent);
   } catch (error) {
     console.error("Error fetching info: ", error);
     return null;
@@ -152,11 +174,10 @@ async function AnimeDetails({ params }) {
   }
 
   const data = await getInfo(rawId, hideAdultContent);
-  const displayData = data || buildAnimeFallbackData({ id: rawId, rawId });
   return (
     <div className="">
       <Navbarcomponent />
-      <DetailsContainer data={displayData} aniflixData={null} id={displayData?.id || rawId} session={session} />
+      <DetailsContainer data={data || null} aniflixData={null} id={rawId} session={session} />
     </div>
   )
 }

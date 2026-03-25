@@ -2,11 +2,11 @@
 import React, { useRef, useState } from 'react';
 import styles from '../../styles/Animecard.module.css';
 import { useDraggable } from 'react-use-draggable-scroll';
-import Link from 'next/link';
 import ItemContent from './ItemContent';
 import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
 import { buildWatchUrl } from '@/utils/watchUrl';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding = false }) {
   const hindiSet = new Set(hindiIds);
@@ -68,9 +68,9 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
           >
             {cardid === 'upcoming' ? (
               data?.map((item) => (
-                <Link href={`/anime/info/${item.id}`} key={item.id}>
+                <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
                   <UpcomingCard anime={item} />
-                </Link>
+                </AnimeRouteLink>
               ))
             ) : cardid === 'Recent Episodes' ? (
               data?.map((item) => {
@@ -95,17 +95,18 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                 const hindiKey = anime.anilistId || anime.id;
                 const isHindi = hindiSet.has(String(hindiKey));
                   return (
-                      <Link
+                      <AnimeRouteLink
                         href={buildWatchUrl({
                           animeId: anime.id,
                           episodeNumber: item?.currentEpisode,
                           type: isHindi ? 'hindi' : 'sub',
                           server: isHindi ? 'filemoon' : null,
                         })}
+                        anime={anime}
                         key={anime.id}
                       >
                         <ItemContent anime={anime} cardid={cardid} isHindi={isHindi} />
-                      </Link>
+                      </AnimeRouteLink>
                   );
 
               })
@@ -129,9 +130,9 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                   trailer: item?.mediaRecommendation?.trailer || null,
                 };
                 return (
-                  <Link href={`/anime/info/${anime.id}`} key={anime.id}>
+                  <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
                     <ItemContent anime={anime} cardid={cardid} />
-                  </Link>
+                  </AnimeRouteLink>
                 );
               })
             ) : (
@@ -155,9 +156,9 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                   trailer: item?.node?.trailer || null,
                 };
                 return (
-                  <Link href={`/anime/info/${anime.id}`} key={anime.id}>
+                  <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
                     <ItemContent anime={anime} cardid={cardid} />
-                  </Link>
+                  </AnimeRouteLink>
                 );
               })
             ) : (
@@ -179,9 +180,9 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                     trailer: item.trailer || null,
                   };
                   return (
-                    <Link href={`/anime/info/${anime.id}`} key={anime.id}>
+                    <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
                       <ItemContent anime={anime} cardid={cardid} isHindi={hindiSet.has(String(anime.id))} />
-                    </Link>
+                    </AnimeRouteLink>
                   );
                 })
             )

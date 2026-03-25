@@ -3,9 +3,9 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useTitle } from '../../lib/store';
 import { useStore } from "zustand";
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function PlayerAnimeCard({ data, id }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -126,7 +126,9 @@ function PlayerAnimeCard({ data, id }) {
                 {isMangaOrNovel ? (
                   cardInner
                 ) : (
-                  <Link href={`/anime/info/${nodeId}`}>{cardInner}</Link>
+                  <AnimeRouteLink href={`/anime/info/${nodeId}`} anime={node}>
+                    {cardInner}
+                  </AnimeRouteLink>
                 )}
               </div>
             );

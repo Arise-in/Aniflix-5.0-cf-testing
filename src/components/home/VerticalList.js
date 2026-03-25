@@ -1,11 +1,11 @@
 "use client"
 import React, { useState, useEffect } from 'react';
 import styles from '../../styles/VerticalList.module.css';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import SectionHeading from './SectionHeading';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 const VerticalList = ({ data, id, mobiledata }) => {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -77,15 +77,16 @@ const VerticalList = ({ data, id, mobiledata }) => {
                 />
               <div className={styles.vcardinfo}>
                 <div className={styles.linktitle}>
-                  <Link
+                  <AnimeRouteLink
                     href={`/anime/info/${anime.id}`}
+                    anime={anime}
                     onMouseOver={(e) =>
                       (e.target.style.color = `${anime.coverImage.color}`)
                     }
                     onMouseOut={(e) => (e.target.style.color = 'white')}
                   >
                     {anime.title[animetitle] || anime.title.romaji}
-                  </Link>
+                  </AnimeRouteLink>
                 </div>
                 <div className={styles.vcardleftb}>
                   <span className={styles.score}>

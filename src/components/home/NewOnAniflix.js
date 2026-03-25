@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useSettings } from '@/lib/store';
 import { useStore } from 'zustand';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 const CACHE_TTL_MS = 1000 * 60 * 3;
 
@@ -87,10 +87,30 @@ export default function NewOnAniflix() {
       <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
         {data.map((item) => {
           const infoId = item.anilist_id ? item.anilist_id : `a${item.aid}`;
+          const previewAnime = {
+            id: infoId,
+            anilistId: item.anilist_id || null,
+            aid: item.aid || null,
+            name: item.name,
+            title: {
+              english: item.name,
+              romaji: item.name,
+              native: item.jname || '',
+            },
+            bannerImage: item.banner || item.poster || null,
+            coverImage: item.poster || item.banner || null,
+            description: item.synopsis || '',
+            genres: item.genre || [],
+            status: item.status || null,
+            format: item.type || null,
+            episodes: item.ep || item.total_episodes || null,
+            studios: { nodes: item.studio ? [{ name: item.studio }] : [] },
+          };
           return (
-            <Link
+            <AnimeRouteLink
               href={`/anime/info/${infoId}`}
               key={`${item.fld_id}-${item.last_updated || item.name}`}
+              anime={previewAnime}
               className="flex-none w-[280px] md:w-[320px]"
             >
               <div className="relative group rounded-lg overflow-hidden bg-[#18181b] aspect-video">
@@ -114,7 +134,7 @@ export default function NewOnAniflix() {
                   <p className="text-gray-300 text-xs truncate">{(item.genre || []).slice(0, 2).join(' | ')}</p>
                 </div>
               </div>
-            </Link>
+            </AnimeRouteLink>
           );
         })}
       </div>

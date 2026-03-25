@@ -1,0 +1,12 @@
+[Cloudflare] Dev platform setup skipped: Cannot find module 'wrangler'
+Require stack:
+- C:\Users\mohap\Desktop\PROJECTS\Arise\node_modules\@cloudflare\next-on-pages\dist\next-dev\index.cjs
+  ▲ Next.js 14.2.13
+  - Local:        http://localhost:3101
+  - Environments: .env
+
+ ✓ Starting...
+[Cloudflare] Dev platform setup skipped: Cannot find module 'wrangler'
+Require stack:
+- C:\Users\mohap\Desktop\PROJECTS\Arise\node_modules\@cloudflare\next-on-pages\dist\next-dev\index.cjs
+[?25h

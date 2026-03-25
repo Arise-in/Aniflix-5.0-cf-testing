@@ -129,6 +129,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           src="https://www.googletagmanager.com/gtag/js?id=G-W661D2QCV3"
           strategy="afterInteractive"
         />
+        <Script
+          id="figma-capture"
+          src="https://mcp.figma.com/mcp/html-to-design/capture.js"
+          strategy="afterInteractive"
+        />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
               window.dataLayer = window.dataLayer || [];

@@ -13,6 +13,7 @@ import { clearCategoryCache } from '@/lib/cacheManager';
 import { syncHideAdultContentCookie } from '@/lib/contentFilter';
 import { firestoreService } from '@/lib/firestoreService';
 import { getNotificationPermissionState, isSystemNotificationSupported, requestNotificationAccess } from '@/lib/browserNotifications';
+import LibraryImportPanel from './LibraryImportPanel';
 
 const themes = [
     { id: 'default', name: 'Aniflix Red', color: '#ef4444', description: 'The default Aniflix experience' },
@@ -42,15 +43,6 @@ const playerUIs = [
         label: 'Compact',
         description: 'Minimal and efficient, designed for faster navigation and tighter controls.',
     },
-];
-
-const importStatusOptions = [
-    { value: 'planned', label: 'Plan to watch' },
-    { value: 'watching', label: 'Watching' },
-    { value: 'paused', label: 'On hold' },
-    { value: 'dropped', label: 'Dropped' },
-    { value: 'completed', label: 'Finished' },
-    { value: 'rewatching', label: 'Rewatching' },
 ];
 
 const SwitchSetting = ({ value, onValueChange }) => {
@@ -83,9 +75,6 @@ function SettingsPage() {
     const settings = useStore(useSettings, (state) => state.settings);
     const { theme: currentTheme, setTheme } = useThemeStore();
     const [loading, setLoading] = useState(false);
-    const [importUsername, setImportUsername] = useState('');
-    const [selectedImportStatuses, setSelectedImportStatuses] = useState(importStatusOptions.map((option) => option.value));
-    const [importing, setImporting] = useState(false);
     const [notificationPermission, setNotificationPermission] = useState('default');
     const [savingNotificationPrefs, setSavingNotificationPrefs] = useState(false);
     const priorityLabel = (settings.playbackPriority || 'hindi-english-sub')
@@ -102,14 +91,6 @@ function SettingsPage() {
         });
     };
 
-    const toggleImportStatus = (value) => {
-        setSelectedImportStatuses((current) => (
-            current.includes(value)
-                ? current.filter((entry) => entry !== value)
-                : [...current, value]
-        ));
-    };
-
     const handleAdultToggle = async (value) => {
         updateSettings({ hideAdultContent: value });
         syncHideAdultContentCookie(value);
@@ -118,64 +99,6 @@ function SettingsPage() {
             clearCategoryCache('search'),
         ]);
         router.refresh();
-    };
-
-    const handleImportList = async () => {
-        const username = importUsername.trim();
-
-        if (!user) {
-            toast.error('Please sign in to import your AniList list');
-            return;
-        }
-
-        if (!username) {
-            toast.error('Enter an AniList username');
-            return;
-        }
-
-        if (selectedImportStatuses.length === 0) {
-            toast.error('Select at least one AniList status to import');
-            return;
-        }
-
-        setImporting(true);
-
-        try {
-            const response = await fetch('/api/anilist/import-list', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    username,
-                    statuses: selectedImportStatuses,
-                }),
-            });
-
-            const json = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(json?.error || 'Failed to fetch AniList library');
-            }
-
-            const entries = Array.isArray(json?.entries) ? json.entries : [];
-            if (entries.length === 0) {
-                toast.message('No matching AniList titles were found for the selected statuses');
-                return;
-            }
-
-            const result = await firestoreService.importAnimeStatuses(user.uid, entries);
-            const hidden = Number(json?.hiddenCount || 0);
-            const skipped = Number(result?.skipped || 0);
-            const imported = Number(result?.imported || 0);
-
-            toast.success(
-                `Imported ${imported} anime${hidden > 0 || skipped > 0 ? `, skipped ${hidden + skipped}` : ''}`
-            );
-        } catch (error) {
-            toast.error(error?.message || 'Failed to import AniList list');
-        } finally {
-            setImporting(false);
-        }
     };
 
     useEffect(() => {
@@ -355,61 +278,7 @@ function SettingsPage() {
                               </div>
                           </div>
 
-                          <div className='backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-5 mb-2'>
-                              <div className='flex items-center gap-3 mb-4'>
-                                  <div className='w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center'>
-                                      <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7h16M4 12h10m-10 5h16" />
-                                      </svg>
-                                  </div>
-                                  <div>
-                                      <p className='text-[18px] md:text-[21px] font-medium text-white'>Import AniList Library</p>
-                                      <p className='text-[11px] text-gray-400'>Bring your AniList statuses into your Aniflix profile lists.</p>
-                                  </div>
-                              </div>
-
-                              <div className='space-y-4'>
-                                  <p className='text-[12px] text-white/70'>Here you can import your list from AniList.</p>
-                                  <div className='rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3'>
-                                      <input
-                                          value={importUsername}
-                                          onChange={(event) => setImportUsername(event.target.value)}
-                                          placeholder="AniList username"
-                                          className='w-full bg-transparent text-white outline-none placeholder:text-white/35'
-                                          autoComplete='off'
-                                      />
-                                  </div>
-
-                                  <div className='grid gap-3 sm:grid-cols-2'>
-                                      {importStatusOptions.map((option) => {
-                                          const checked = selectedImportStatuses.includes(option.value);
-                                          return (
-                                              <label
-                                                  key={option.value}
-                                                  className='flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-white/85'
-                                              >
-                                                  <span className='text-[15px] font-medium'>{option.label}</span>
-                                                  <input
-                                                      type="checkbox"
-                                                      checked={checked}
-                                                      onChange={() => toggleImportStatus(option.value)}
-                                                      className='h-4 w-4 accent-white'
-                                                  />
-                                              </label>
-                                          );
-                                      })}
-                                  </div>
-
-                                  <button
-                                      type="button"
-                                      onClick={handleImportList}
-                                      disabled={importing}
-                                      className='w-full rounded-2xl bg-white py-3 text-base font-bold text-black transition-colors hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50'
-                                  >
-                                      {importing ? 'Importing...' : 'Import'}
-                                  </button>
-                              </div>
-                          </div>
+                          <LibraryImportPanel user={user} refreshUserProfile={refreshUserProfile} />
 
                           <div className='backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-5 mb-2'>
                               <div className='flex items-center gap-3 mb-4'>

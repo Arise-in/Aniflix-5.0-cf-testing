@@ -17,6 +17,12 @@ import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFall
 import { Suspense } from "react";
 import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
 
+const WATCH_BUNDLE_RETRY_DELAYS_MS = [0, 180, 420];
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 const panelSkeleton = (className, height = 240) => (
   <div className={className}>
     <div
@@ -67,6 +73,36 @@ const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/
   ),
 });
 
+async function getWatchBundleWithRetry(options) {
+  let bundle = null;
+
+  for (const delayMs of WATCH_BUNDLE_RETRY_DELAYS_MS) {
+    if (delayMs > 0) {
+      await wait(delayMs);
+    }
+
+    bundle = await getWatchBundle(options);
+    if (bundle?.isAniflixOnly || bundle?.anilist) {
+      return bundle;
+    }
+  }
+
+  return bundle;
+}
+
+function WatchUnavailableState() {
+  return (
+    <div className="min-h-[calc(100vh-70px)] flex items-center justify-center px-6">
+      <div className="max-w-lg rounded-[28px] border border-white/10 bg-white/[0.03] px-6 py-8 text-center">
+        <h2 className="text-xl font-semibold text-white">Could not load this watch page yet</h2>
+        <p className="mt-3 text-sm leading-6 text-white/60">
+          Episode metadata is still unavailable after retrying. Open it again in a moment.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export async function generateMetadata({ params, searchParams }) {
   const route = parseWatchRoute({
     watchSegments: params?.watchid,
@@ -92,7 +128,7 @@ export async function generateMetadata({ params, searchParams }) {
     };
   }
 
-  const bundle = await getWatchBundle({
+  const bundle = await getWatchBundleWithRetry({
     animeId: rawId,
     episodeNumber: epnum,
     includePrefetch: false,
@@ -148,7 +184,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
 
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
-    const bundle = await getWatchBundle({
+    const bundle = await getWatchBundleWithRetry({
       animeId: rawId,
       episodeNumber: epNum,
       includePrefetch: true,
@@ -210,16 +246,17 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     );
   }
 
-  const bundle = await getWatchBundle({
+  const bundle = await getWatchBundleWithRetry({
     animeId: rawId,
     episodeNumber: epNum,
     includePrefetch: true,
     includeAnimePahe: true,
   });
-  const data = sanitizeAnilistMedia(
-    bundle?.anilist || buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId }),
-    hideAdultContent,
-  );
+  const data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
+
+  if (!data) {
+    return <WatchUnavailableState />;
+  }
 
   return (
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">

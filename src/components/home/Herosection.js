@@ -1,11 +1,11 @@
 "use client"
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import styles from '../../styles/Herosection.module.css';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useSettings, useTitle, useAccentColor, usePerf } from '@/lib/store';
 import { useStore } from 'zustand';
 import { buildWatchUrl } from '@/utils/watchUrl';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 const SLIDE_INTERVAL = 45000;
 const HERO_LOGO_CACHE_PREFIX = 'hero-logo:v2:';
@@ -469,12 +469,15 @@ function Herosection({ data, hindiIds = [] }) {
                     </div>
                     <p className={styles.herodescription}>{populardata?.description?.replace(/<.*?>/g, '')}</p>
                     <div className={styles.herobuttons}>
-                        <Link href={`/anime/info/${populardata.id}`}>
+                        <AnimeRouteLink href={`/anime/info/${populardata.id}`} anime={populardata}>
                             <button className={styles.detailsbuttonSecondary}>
                                 <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5' viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                             </button>
-                        </Link>
-                        <Link href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}>
+                        </AnimeRouteLink>
+                        <AnimeRouteLink
+                            href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}
+                            anime={populardata}
+                        >
                             <button
                                 className={styles.watchnowbutton}
                                 style={{ '--accent-color': populardata?.color || 'rgb(var(--primary-color))' }}
@@ -482,7 +485,7 @@ function Herosection({ data, hindiIds = [] }) {
                                 <svg xmlns="http://www.w3.org/2000/svg" className='w-5 h-5 mr-1' viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14.72a1 1 0 0 0 1.5.86l11-7.36a1 1 0 0 0 0-1.72l-11-7.36A1 1 0 0 0 8 5.14Z" /></svg>
                                 Play Now
                             </button>
-                        </Link>
+                        </AnimeRouteLink>
 
                     </div>
                     {filteredData.length > 1 && (

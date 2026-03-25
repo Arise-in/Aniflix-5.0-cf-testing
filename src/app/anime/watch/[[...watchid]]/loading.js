@@ -1,6 +1,5 @@
-import React from "react";
-import PlayerSkeleton from "@/components/videoplayer/PlayerSkeleton";
+import BrandBufferLoader from "@/components/BrandBufferLoader";
 
 export default function Loading() {
-  return <PlayerSkeleton />;
+  return <BrandBufferLoader label="Loading watch page" />;
 }

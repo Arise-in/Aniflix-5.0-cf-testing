@@ -9,6 +9,7 @@ import { MotionDiv } from '@/utils/MotionDiv';
 import { useTitle } from '@/lib/store';
 import ImageWithFallback from '@/components/ImageWithFallback';
 import SectionHeading from './SectionHeading';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function sanitizeDescription(value) {
   return String(value || '')
@@ -139,7 +140,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
             transition={{ delay: index * 0.1 }}
             className={`relative group rounded-3xl overflow-hidden cursor-pointer shadow-2xl ${item.className}`}
           >
-            <Link href={`/anime/info/${item.id}`} className="block w-full h-full">
+            <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} className="block w-full h-full">
               <ImageWithFallback
                 src={item.type === 'poster' ? item.poster : item.image}
                 alt={item.title}
@@ -186,9 +187,9 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
                       <Info size={16} />
                     </div>
                   </div>
+                  </div>
                 </div>
-              </div>
-            </Link>
+            </AnimeRouteLink>
           </MotionDiv>
         ))}
       </div>

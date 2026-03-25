@@ -3,11 +3,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from '../../styles/Animecard.module.css';
 import movieStyles from '../../styles/MovieCards.module.css';
 import { useDraggable } from 'react-use-draggable-scroll';
-import Link from 'next/link';
 import Image from 'next/image';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import SectionHeading from './SectionHeading';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function MovieCards({ cardid, data, hindiIds = [] }) {
     const [items, setItems] = useState(data || []);
@@ -115,7 +115,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                         const shouldPrioritize = index < 2;
                         
                         return (
-                            <Link href={`/anime/info/${item.id}`} key={item.id}>
+                            <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
                                 <div 
                                     className={movieStyles.movieCard}
                                     onMouseEnter={() => trailerId && setActiveTrailerId(item.id)}
@@ -183,7 +183,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                         )}
                                     </div>
                                 </div>
-                            </Link>
+                            </AnimeRouteLink>
                         );
                     })}
                     {!items?.length && (

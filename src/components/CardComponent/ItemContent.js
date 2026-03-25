@@ -466,7 +466,8 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                     width={landscape ? 280 : 155}
                     height={landscape ? 155 : 230}
                     placeholder="blur"
-                    loading='eager'
+                    loading={landscape ? 'eager' : 'lazy'}
+                    fetchPriority={landscape ? 'high' : 'auto'}
                     blurDataURL={fallbackImage}
                     className={`${styles.cardimage} opacity-0 transition-all duration-500`}
                     onLoad={(e) => e.target.classList.remove('opacity-0')}

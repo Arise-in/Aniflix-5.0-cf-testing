@@ -19,6 +19,7 @@ import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 
 const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
+const ANILIST_INFO_RETRY_DELAYS_MS = [0, 180, 420];
 
 const ANIFLIX_PRIORITY = ["Cloudio", "Filemoon", "RpmShare"];
 const ANIFLIX_CNAME_ALIAS_MAP = {
@@ -28,6 +29,10 @@ const ANIFLIX_CNAME_ALIAS_MAP = {
   aniflix: "Cloudio",
   cloudio: "Cloudio",
 };
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function resolveEpisodeTitle(title) {
   if (!title) return null;
@@ -186,7 +191,15 @@ export const getAnilistInfo = cache(async (anilistId) => {
       }
     }
 
-    const data = await AnimeInfoAnilist(anilistId);
+    let data = null;
+    for (const delayMs of ANILIST_INFO_RETRY_DELAYS_MS) {
+      if (delayMs > 0) {
+        await wait(delayMs);
+      }
+      data = await AnimeInfoAnilist(anilistId);
+      if (data) break;
+    }
+
     const cacheTime = data?.nextAiringEpisode?.episode ? ONE_HOUR * 2 : ONE_DAY * 45;
     if (redis && data) {
       await redis.set(cacheKey, JSON.stringify(data), "EX", cacheTime);

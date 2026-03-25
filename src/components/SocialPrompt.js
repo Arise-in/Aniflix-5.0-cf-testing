@@ -76,7 +76,7 @@ export default function SocialPrompt() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100] flex items-end justify-center p-3 sm:items-center sm:p-4"
           onClick={handleClose}
         >
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
@@ -87,7 +87,7 @@ export default function SocialPrompt() {
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-[420px] overflow-hidden rounded-[30px] border border-white/10 bg-[#0a0a0f]/95 shadow-[0_30px_110px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
+            className="relative flex w-full max-w-[440px] max-h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#0a0a0f]/95 shadow-[0_30px_110px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:max-h-[min(720px,calc(100vh-2rem))] sm:rounded-[30px]"
           >
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(239,68,68,0.16),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_35%)]" />
 
@@ -100,20 +100,20 @@ export default function SocialPrompt() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="relative px-6 pb-6 pt-7 sm:px-7">
+            <div className="relative overflow-y-auto px-4 pb-4 pt-5 sm:px-7 sm:pb-6 sm:pt-7">
               <div className="flex items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary/80">
                 <Sparkles className="h-3.5 w-3.5" />
                 Community
               </div>
 
-              <h2 className="mx-auto mt-3 max-w-[260px] text-center text-[30px] font-semibold leading-[1.05] tracking-[-0.04em] text-white">
+              <h2 className="mx-auto mt-3 max-w-[260px] text-center text-[26px] font-semibold leading-[1.05] tracking-[-0.04em] text-white sm:text-[30px]">
                 Stay in the Aniflix loop
               </h2>
               <p className="mx-auto mt-3 max-w-[290px] text-center text-sm leading-6 text-white/55">
                 Follow the channels we actually update for release notes, stream fixes, and community drops.
               </p>
 
-              <div className="mt-7 space-y-3">
+              <div className="mt-6 space-y-3 sm:mt-7">
                 {socialLinks.map((social, index) => (
                   <motion.a
                     key={social.name}
@@ -123,11 +123,11 @@ export default function SocialPrompt() {
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.08 + index * 0.05 }}
-                    className={`group relative flex items-center gap-4 overflow-hidden rounded-[24px] border ${social.border} bg-white/[0.03] px-4 py-4 transition hover:bg-white/[0.06]`}
+                    className={`group relative flex items-center gap-3 overflow-hidden rounded-[22px] border ${social.border} bg-white/[0.03] px-3.5 py-3.5 transition hover:bg-white/[0.06] sm:gap-4 sm:rounded-[24px] sm:px-4 sm:py-4`}
                   >
                     <div className={`absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 bg-gradient-to-r ${social.accent}`} />
 
-                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] border border-white/10 bg-white/5 text-white">
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] border border-white/10 bg-white/5 text-white sm:h-12 sm:w-12 sm:rounded-[18px]">
                       {social.icon}
                     </div>
 
@@ -150,13 +150,13 @@ export default function SocialPrompt() {
                 ))}
               </div>
 
-              <div className="mt-6 flex items-center gap-2 rounded-[22px] border border-white/8 bg-white/[0.03] px-4 py-3 text-xs leading-5 text-white/45">
+              <div className="mt-5 flex items-start gap-2 rounded-[22px] border border-white/8 bg-white/[0.03] px-4 py-3 text-xs leading-5 text-white/45 sm:mt-6 sm:items-center">
                 <span className="inline-flex h-2 w-2 rounded-full bg-primary" />
                 Social links only. Friend alerts now show separately as live in-app and system notifications.
               </div>
             </div>
 
-            <div className="relative flex border-t border-white/6 bg-white/[0.02]">
+            <div className="relative flex flex-col border-t border-white/6 bg-white/[0.02] sm:flex-row">
               <button
                 type="button"
                 onClick={handleClose}
@@ -164,7 +164,7 @@ export default function SocialPrompt() {
               >
                 Maybe later
               </button>
-              <div className="w-px bg-white/6" />
+              <div className="h-px bg-white/6 sm:h-auto sm:w-px" />
               <button
                 type="button"
                 onClick={handleClose}

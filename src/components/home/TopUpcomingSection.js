@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useDraggable } from 'react-use-draggable-scroll';
 import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
 import styles from '@/styles/TopUpcoming.module.css';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 const UPCOMING_PAGE_SIZE = 50;
 
@@ -196,7 +196,7 @@ function TopUpcomingSection({ data = [] }) {
             };
 
             return (
-              <Link href={`/anime/info/${anime.id}`} key={anime.id} className={styles.card} style={cardStyle}>
+              <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id} className={styles.card} style={cardStyle}>
                 <div className={styles.posterWrap}>
                   <Image
                     src={anime?.coverImage?.extraLarge || anime?.coverImage?.large || '/default-banner.svg'}
@@ -231,7 +231,7 @@ function TopUpcomingSection({ data = [] }) {
                     ))}
                   </div>
                 </div>
-              </Link>
+              </AnimeRouteLink>
             );
           })}
 
