@@ -50,6 +50,48 @@ function getStatusMeta(status) {
   return importStatusOptions.find((entry) => entry.value === status) || importStatusOptions[0];
 }
 
+function getEntryListMeta(entry) {
+  const statusMeta = getStatusMeta(entry?.status);
+  return {
+    key: String(entry?.sourceListKey || entry?.status || "library"),
+    label: String(entry?.sourceListLabel || statusMeta.label || "Library").trim(),
+    status: entry?.status || "planned",
+  };
+}
+
+function buildPreviewListOptions(entries = []) {
+  const map = new Map();
+  const statusOrder = importStatusOptions.map((option) => option.value);
+
+  entries.forEach((entry) => {
+    const meta = getEntryListMeta(entry);
+    const existing = map.get(meta.key);
+
+    if (existing) {
+      existing.count += 1;
+      return;
+    }
+
+    map.set(meta.key, {
+      ...meta,
+      count: 1,
+    });
+  });
+
+  return Array.from(map.values()).sort((left, right) => {
+    const leftIndex = statusOrder.indexOf(left.status);
+    const rightIndex = statusOrder.indexOf(right.status);
+    const normalizedLeft = leftIndex === -1 ? Number.MAX_SAFE_INTEGER : leftIndex;
+    const normalizedRight = rightIndex === -1 ? Number.MAX_SAFE_INTEGER : rightIndex;
+
+    if (normalizedLeft !== normalizedRight) {
+      return normalizedLeft - normalizedRight;
+    }
+
+    return left.label.localeCompare(right.label);
+  });
+}
+
 function formatDetailCount(progress, episodes) {
   const watched = Number(progress) || 0;
   const total = Number(episodes) || 0;
@@ -85,19 +127,21 @@ function SummaryBadge({ label, value, tone = "default" }) {
 
 function PreviewSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-      {Array.from({ length: 8 }).map((_, index) => (
-        <div
-          key={index}
-          className="overflow-hidden rounded-[22px] border border-white/8 bg-white/[0.04]"
-        >
-          <div className="aspect-[0.72] animate-pulse bg-white/10" />
-          <div className="space-y-2 p-3">
-            <div className="h-3 animate-pulse rounded-full bg-white/10" />
-            <div className="h-3 w-2/3 animate-pulse rounded-full bg-white/10" />
+    <div className="overflow-x-auto pb-2">
+      <div className="flex min-w-max gap-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div
+            key={index}
+            className="w-[138px] flex-none overflow-hidden rounded-[22px] border border-white/8 bg-white/[0.04] sm:w-[154px] md:w-[168px]"
+          >
+            <div className="aspect-[0.72] animate-pulse bg-white/10" />
+            <div className="space-y-2 p-3">
+              <div className="h-3 animate-pulse rounded-full bg-white/10" />
+              <div className="h-3 w-2/3 animate-pulse rounded-full bg-white/10" />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -114,14 +158,14 @@ function EmptyPreviewState({ source, hasLoadedPreview }) {
         </h4>
         <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-white/62">
           {hasLoadedPreview
-            ? "Try enabling more statuses or checking whether the profile is public."
+            ? "Try re-enabling one of the list filters or widening your import statuses."
             : source === "mal"
               ? "Preview posters, progress, and status ribbons before you sync a public MyAnimeList profile."
               : "Preview the AniList statuses you picked before they get written into your Aniflix library."}
         </p>
       </div>
       <div className="mt-6 grid grid-cols-3 gap-3">
-        {["Poster wall", "Status badges", "Ready to import"].map((item) => (
+        {["Poster rail", "List filter", "Ready to import"].map((item) => (
           <div
             key={item}
             className="rounded-2xl border border-white/8 bg-black/20 px-3 py-4 text-center text-[11px] font-medium text-white/55"
@@ -140,6 +184,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
   const [selectedImportStatuses, setSelectedImportStatuses] = useState(
     importStatusOptions.map((option) => option.value),
   );
+  const [selectedPreviewLists, setSelectedPreviewLists] = useState([]);
   const [fetchingPreview, setFetchingPreview] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importEntries, setImportEntries] = useState([]);
@@ -150,12 +195,28 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
     [importSource],
   );
   const currentImportInput = importInputs[importSource] || "";
-  const previewEntries = importEntries.slice(0, 12);
-  const remainingPreviewCount = Math.max(0, importEntries.length - previewEntries.length);
+  const previewListOptions = useMemo(() => buildPreviewListOptions(importEntries), [importEntries]);
+  const filteredImportEntries = useMemo(() => {
+    if (!importEntries.length || selectedPreviewLists.length === 0) {
+      return [];
+    }
+
+    const activeListKeys = new Set(selectedPreviewLists);
+    return importEntries.filter((entry) => activeListKeys.has(getEntryListMeta(entry).key));
+  }, [importEntries, selectedPreviewLists]);
+  const previewEntries = filteredImportEntries.slice(0, 10);
+  const remainingPreviewCount = Math.max(0, filteredImportEntries.length - previewEntries.length);
+  const allPreviewListsSelected =
+    previewListOptions.length > 0 && selectedPreviewLists.length === previewListOptions.length;
 
   const resetPreview = () => {
     setImportEntries([]);
     setImportSummary(null);
+    setSelectedPreviewLists([]);
+  };
+
+  const syncSelectedPreviewLists = (entries) => {
+    setSelectedPreviewLists(buildPreviewListOptions(entries).map((option) => option.key));
   };
 
   const toggleImportStatus = (value) => {
@@ -165,6 +226,14 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
         : [...current, value]
     ));
     resetPreview();
+  };
+
+  const togglePreviewList = (value) => {
+    setSelectedPreviewLists((current) => (
+      current.includes(value)
+        ? current.filter((entry) => entry !== value)
+        : [...current, value]
+    ));
   };
 
   const updateImportInput = (value) => {
@@ -217,6 +286,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
 
     const entries = Array.isArray(json?.entries) ? json.entries : [];
     setImportEntries(entries);
+    syncSelectedPreviewLists(entries);
     setImportSummary({
       source: importSource,
       accountLabel:
@@ -245,12 +315,13 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
 
       const hiddenCount = Number(summary?.hiddenCount || 0);
       const unmatchedCount = Number(summary?.unmatchedCount || 0);
+      const listCount = buildPreviewListOptions(entries).length;
       const suffixParts = [];
       if (hiddenCount > 0) suffixParts.push(`${hiddenCount} hidden`);
       if (unmatchedCount > 0) suffixParts.push(`${unmatchedCount} unmatched`);
 
       toast.success(
-        `Loaded ${entries.length} anime${suffixParts.length ? `, ${suffixParts.join(", ")}` : ""}`,
+        `Loaded ${entries.length} anime across ${listCount} list${listCount === 1 ? "" : "s"}${suffixParts.length ? `, ${suffixParts.join(", ")}` : ""}`,
       );
     } catch (error) {
       toast.error(error?.message || "Failed to fetch import preview");
@@ -268,20 +339,22 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
     setImporting(true);
 
     try {
-      let entries = importEntries;
+      let entries = filteredImportEntries;
       let summary = importSummary;
 
-      if (!entries.length) {
+      if (!importEntries.length) {
         const result = await fetchImportPreview();
         entries = result.entries;
         summary = {
           hiddenCount: Number(result.summary?.hiddenCount || 0),
           unmatchedCount: Number(result.summary?.unmatchedCount || 0),
         };
+      } else if (selectedPreviewLists.length === 0) {
+        throw new Error("Choose at least one list to import");
       }
 
       if (!entries.length) {
-        toast.message("No anime are ready to import");
+        toast.message("No anime are currently selected for import");
         return;
       }
 
@@ -406,6 +479,15 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
               })}
             </div>
 
+            <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/44">
+                After preview
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-white/56">
+                You can narrow the import again by specific list on the right before anything is written to Aniflix.
+              </p>
+            </div>
+
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
@@ -425,7 +507,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                 {importing
                   ? "Importing..."
                   : importEntries.length > 0
-                    ? `Import ${importEntries.length} anime`
+                    ? `Import ${filteredImportEntries.length} anime`
                     : "Import to Aniflix"}
               </button>
             </div>
@@ -437,15 +519,15 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
             </p>
             <div className="mt-3 grid gap-3 md:grid-cols-3">
               <div className="rounded-2xl border border-white/8 bg-black/20 px-3 py-3">
-                <p className="text-sm font-medium text-white">Poster-backed preview</p>
+                <p className="text-sm font-medium text-white">Horizontal poster rail</p>
                 <p className="mt-1 text-[12px] text-white/52">
-                  See the actual anime tiles before you commit anything.
+                  Scan your import visually without tall stacked cards breaking the layout.
                 </p>
               </div>
               <div className="rounded-2xl border border-white/8 bg-black/20 px-3 py-3">
-                <p className="text-sm font-medium text-white">Status-safe mapping</p>
+                <p className="text-sm font-medium text-white">List-safe import filter</p>
                 <p className="mt-1 text-[12px] text-white/52">
-                  MAL imports resolve onto AniList ids so the rest of the app still works.
+                  Preview everything first, then decide exactly which lists should actually be written.
                 </p>
               </div>
               <div className="rounded-2xl border border-white/8 bg-black/20 px-3 py-3">
@@ -471,7 +553,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                     : "Poster-ready selection"}
                 </h4>
                 <p className="mt-1 text-[12px] leading-relaxed text-white/56">
-                  Visual confirmation before your list lands in Aniflix.
+                  Review the preview, then keep only the lists you want to write into Aniflix.
                 </p>
               </div>
               {hasLoadedPreview && (
@@ -481,11 +563,15 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
               )}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <SummaryBadge
-                label="Ready"
-                value={importSummary?.total ?? importEntries.length}
+                label="Selected"
+                value={filteredImportEntries.length}
                 tone="accent"
+              />
+              <SummaryBadge
+                label="Lists"
+                value={previewListOptions.length ? `${selectedPreviewLists.length}/${previewListOptions.length}` : "0"}
               />
               <SummaryBadge
                 label="Hidden"
@@ -498,6 +584,61 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
               />
             </div>
 
+            {previewListOptions.length > 0 && (
+              <div className="rounded-[22px] border border-white/10 bg-white/[0.03] p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/44">
+                      Choose lists to import
+                    </p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-white/56">
+                      Toggle any list off to keep it out of your final import.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPreviewLists(previewListOptions.map((option) => option.key))}
+                      disabled={allPreviewListsSelected}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] font-semibold text-white/72 transition hover:border-white/15 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Select all
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPreviewLists([])}
+                      disabled={selectedPreviewLists.length === 0}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[11px] font-semibold text-white/58 transition hover:border-white/15 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  {previewListOptions.map((option) => {
+                    const isActive = selectedPreviewLists.includes(option.key);
+                    return (
+                      <button
+                        key={option.key}
+                        type="button"
+                        onClick={() => togglePreviewList(option.key)}
+                        className={cn(
+                          "rounded-full border px-3.5 py-2 text-left text-[12px] font-medium transition-all duration-300",
+                          isActive
+                            ? statusToneMap[option.status] || "border-primary/25 bg-primary/12 text-white"
+                            : "border-white/10 bg-white/[0.03] text-white/48 hover:border-white/15 hover:bg-white/[0.06]",
+                        )}
+                      >
+                        <span>{option.label}</span>
+                        <span className="ml-2 text-[11px] opacity-75">{option.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <AnimatePresence mode="wait">
               {fetchingPreview ? (
                 <motion.div
@@ -508,7 +649,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                 >
                   <PreviewSkeleton />
                 </motion.div>
-              ) : importEntries.length > 0 ? (
+              ) : filteredImportEntries.length > 0 ? (
                 <motion.div
                   key="preview"
                   initial={{ opacity: 0, y: 10 }}
@@ -516,16 +657,18 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                   exit={{ opacity: 0, y: -10 }}
                   className="space-y-4"
                 >
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                  <div className="overflow-x-auto pb-2">
+                    <div className="flex min-w-max gap-3">
                     {previewEntries.map((entry, index) => {
                       const statusMeta = getStatusMeta(entry.status);
+                      const listMeta = getEntryListMeta(entry);
                       return (
                         <motion.article
                           key={`${entry.animeId}-${entry.status}-${index}`}
                           initial={{ opacity: 0, y: 12 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: index * 0.03 }}
-                          className="group overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04]"
+                          className="group w-[138px] flex-none overflow-hidden rounded-[24px] border border-white/10 bg-white/[0.04] sm:w-[154px] md:w-[168px]"
                         >
                           <div className="relative aspect-[0.72] overflow-hidden bg-white/5">
                             {entry.coverImage ? (
@@ -533,7 +676,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                                 src={entry.coverImage}
                                 alt={entry.title || "Anime cover"}
                                 fill
-                                sizes="(min-width: 1280px) 180px, (min-width: 640px) 30vw, 45vw"
+                                sizes="168px"
                                 className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                               />
                             ) : (
@@ -554,7 +697,10 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                               <p className="line-clamp-2 text-[13px] font-semibold leading-tight text-white">
                                 {entry.title || "Untitled anime"}
                               </p>
-                              <p className="mt-1 text-[11px] text-white/62">
+                              <p className="mt-1 line-clamp-1 text-[11px] text-white/62">
+                                {listMeta.label}
+                              </p>
+                              <p className="mt-1 text-[11px] text-white/56">
                                 {formatDetailCount(entry.progress, entry.episodes)}
                               </p>
                             </div>
@@ -562,28 +708,23 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                         </motion.article>
                       );
                     })}
-
-                    {remainingPreviewCount > 0 && (
-                      <div className="flex aspect-[0.72] flex-col justify-between rounded-[24px] border border-white/10 bg-white/[0.04] p-4">
-                        <div className="rounded-full border border-primary/20 bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
-                          More titles
-                        </div>
-                        <div>
-                          <p className="text-3xl font-semibold text-white">+{remainingPreviewCount}</p>
-                          <p className="mt-2 text-[12px] leading-relaxed text-white/55">
-                            Additional anime are already queued for import even if they are not shown in this poster wall.
-                          </p>
-                        </div>
-                      </div>
-                    )}
+                    </div>
                   </div>
 
                   <div className="rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-3 text-[12px] text-white/58">
                     {importSummary?.sourceTotal > 0 ? (
                       <>
                         <span className="font-medium text-white/78">{importSummary.sourceTotal}</span> source
-                        entries checked, <span className="font-medium text-white/78">{importSummary?.total ?? importEntries.length}</span> ready
-                        for import.
+                        entries checked, <span className="font-medium text-white/78">{filteredImportEntries.length}</span> currently
+                        selected for import from <span className="font-medium text-white/78">{selectedPreviewLists.length}</span> list
+                        {selectedPreviewLists.length === 1 ? "" : "s"}.
+                        {remainingPreviewCount > 0 ? (
+                          <>
+                            {" "}The poster rail shows the first <span className="font-medium text-white/78">{previewEntries.length}</span>,
+                            with <span className="font-medium text-white/78">+{remainingPreviewCount}</span> more still included in this
+                            filtered selection.
+                          </>
+                        ) : null}
                       </>
                     ) : (
                       "Your preview is ready."

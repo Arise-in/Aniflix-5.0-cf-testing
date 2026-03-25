@@ -74,12 +74,28 @@ function toAppDate(date) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function toSourceListKey(value, fallback) {
+  const normalized = String(value || fallback || 'library')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return normalized || String(fallback || 'library').toLowerCase();
+}
+
+function getStatusKey(entryStatus) {
+  return Array.from(IMPORTABLE_STATUSES.entries()).find(([, anilistStatus]) => anilistStatus === entryStatus)?.[0] || null;
+}
+
 function normalizeEntries(lists = []) {
   return lists.flatMap((list) => {
     const entries = Array.isArray(list?.entries) ? list.entries : [];
     return entries.map((entry) => ({
+      sourceListKey: toSourceListKey(list?.name, entry?.status),
+      sourceListLabel: String(list?.name || getStatusKey(entry?.status) || 'Library').trim(),
       animeId: String(entry?.mediaId || entry?.media?.id || ''),
-      status: Array.from(IMPORTABLE_STATUSES.entries()).find(([, anilistStatus]) => anilistStatus === entry?.status)?.[0] || null,
+      status: getStatusKey(entry?.status),
       progress: Number(entry?.progress) || 0,
       score: Number(entry?.score) || 0,
       repeat: Number(entry?.repeat) || 0,

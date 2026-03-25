@@ -22,6 +22,15 @@ const MAL_STATUS_TO_APP_STATUS = new Map([
   [6, "planned"],
 ]);
 
+const APP_STATUS_LABELS = new Map([
+  ["planned", "Plan to watch"],
+  ["watching", "Watching"],
+  ["paused", "On hold"],
+  ["dropped", "Dropped"],
+  ["completed", "Finished"],
+  ["rewatching", "Rewatching"],
+]);
+
 const MAL_PAGE_SIZE = 300;
 const ANILIST_CHUNK_SIZE = 50;
 const ANILIST_CONCURRENCY = 4;
@@ -280,6 +289,7 @@ function normalizeMalEntries(entries, mediaByMalId) {
     .map((entry) => {
       const media = mediaByMalId.get(Number(entry?.anime_id));
       if (!media) return null;
+      const status = toAppStatus(entry);
 
       const title =
         media?.title?.english ||
@@ -290,8 +300,10 @@ function normalizeMalEntries(entries, mediaByMalId) {
         null;
 
       return {
+        sourceListKey: `status:${status || "library"}`,
+        sourceListLabel: APP_STATUS_LABELS.get(status) || "Library",
         animeId: String(media.id),
-        status: toAppStatus(entry),
+        status,
         progress: Number(entry?.num_watched_episodes) || 0,
         score: Number(entry?.score) || 0,
         repeat: Number(entry?.is_rewatching) > 0 ? 1 : 0,
