@@ -61,12 +61,6 @@ export function buildServerAvailability(bundleEpisode) {
   if (Array.isArray(bundleEpisode?.animepahe_links) && bundleEpisode.animepahe_links.length > 0) {
     availability.AnimePahe = true;
   }
-  if (!availability.Anikai && bundleEpisode?.zoro_episode_id) {
-    availability.Anikai = true;
-  }
-  if (!availability.animekai && bundleEpisode?.zoro_episode_id) {
-    availability.animekai = true;
-  }
   return availability;
 }
 
@@ -160,7 +154,16 @@ export function buildLegacyEpisodeProviders(bundle) {
   }
 
   const providers = [];
-  if (zoroSub.length || zoroDub.length) {
+  const hasZoro = zoroSub.length || zoroDub.length;
+
+  if (beruEpisodes.length > 0) {
+    providers.push({
+      providerId: "AnimePahe",
+      episodes: beruEpisodes,
+    });
+  }
+
+  if (hasZoro) {
     providers.push({
       providerId: "Anikai",
       episodes: {
@@ -175,11 +178,6 @@ export function buildLegacyEpisodeProviders(bundle) {
       providers.push({
         providerId: serverName,
         episodes: hindiByServer[serverName],
-      });
-    } else if (beruEpisodes.length > 0) {
-      providers.push({
-        providerId: "AnimePahe",
-        episodes: beruEpisodes,
       });
     }
   }

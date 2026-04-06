@@ -13,6 +13,7 @@ import { clearCategoryCache } from '@/lib/cacheManager';
 import { syncHideAdultContentCookie } from '@/lib/contentFilter';
 import { firestoreService } from '@/lib/firestoreService';
 import { getNotificationPermissionState, isSystemNotificationSupported, requestNotificationAccess } from '@/lib/browserNotifications';
+import { resetAppClientState } from '@/lib/clientReset';
 import LibraryImportPanel from './LibraryImportPanel';
 
 const themes = [
@@ -77,6 +78,7 @@ function SettingsPage() {
     const [loading, setLoading] = useState(false);
     const [notificationPermission, setNotificationPermission] = useState('default');
     const [savingNotificationPrefs, setSavingNotificationPrefs] = useState(false);
+    const [resettingClientData, setResettingClientData] = useState(false);
     const priorityLabel = (settings.playbackPriority || 'hindi-english-sub')
         .split('-')
         .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
@@ -131,6 +133,26 @@ function SettingsPage() {
             toast.error(error?.message || 'Failed to update notification preferences');
         } finally {
             setSavingNotificationPrefs(false);
+        }
+    };
+
+    const handleResetClientData = async () => {
+        if (typeof window === 'undefined') return;
+
+        const confirmed = window.confirm(
+            'Reset all app settings, cached episodes, and client-side site data on this browser? This will reload the app.',
+        );
+        if (!confirmed) return;
+
+        setResettingClientData(true);
+
+        try {
+            await resetAppClientState();
+            toast.success('App data cleared. Reloading...');
+            window.setTimeout(() => window.location.reload(), 250);
+        } catch (error) {
+            setResettingClientData(false);
+            toast.error(error?.message || 'Failed to reset app data');
         }
     };
 
@@ -586,6 +608,39 @@ function SettingsPage() {
                                     value={settings.load === 'eager'}
                                     onValueChange={(value) => useSettings.setState({ settings: { ...useSettings.getState().settings,  load: value ? 'eager' : settings.load } })                            }
                                 />
+                            </div>
+                        </div>
+                        <div className='backdrop-blur-md bg-white/5 border border-red-500/15 rounded-2xl p-5 mb-2'>
+                            <div className='flex items-center gap-3 mb-4'>
+                                <div className='w-10 h-10 rounded-xl bg-red-500/15 flex items-center justify-center'>
+                                    <svg className="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2.25m0 3.75h.007v.008H12v-.008Zm-6.364 2.364 12.728-12.728M4.93 19.07A10 10 0 1119.07 4.93 10 10 0 014.93 19.07Z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p className='text-[18px] md:text-[21px] font-medium text-white'>Reset Client Data</p>
+                                    <p className='text-[11px] text-gray-400'>Clears app settings, caches, route state, and browser-stored site data.</p>
+                                </div>
+                            </div>
+                            <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
+                                <div className='max-w-2xl'>
+                                    <p className='text-[13px] text-white/75 leading-relaxed'>
+                                        Use this when the player feels stale, a deployment ships old data, or you want to start fresh on this device.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleResetClientData}
+                                    disabled={resettingClientData}
+                                    className={cn(
+                                        'inline-flex items-center justify-center rounded-2xl border px-4 py-3 text-[13px] font-semibold transition-colors',
+                                        resettingClientData
+                                            ? 'cursor-wait border-red-500/20 bg-red-500/10 text-red-200/70'
+                                            : 'border-red-500/30 bg-red-500/15 text-red-100 hover:bg-red-500/25 hover:border-red-400/40',
+                                    )}
+                                >
+                                    {resettingClientData ? 'Resetting...' : 'Reset All Data'}
+                                </button>
                             </div>
                         </div>
                     </>

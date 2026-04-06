@@ -208,11 +208,87 @@ async function clearCategoryCache(category) {
             MEMORY_CACHE.delete(entry.cacheKey);
             store.delete(entry.cacheKey);
           });
+          clearLocalStorageCategory(category);
           resolve(entries.length);
         };
       });
     } catch (err) {
       console.warn('[Cache] IndexedDB category clear failed:', err);
+    }
+  }
+
+  return clearLocalStorageCategory(category);
+}
+
+function clearLocalStorageCategory(category) {
+  if (typeof localStorage === 'undefined') return 0;
+
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith('arise_') || key.endsWith('_meta')) continue;
+
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+
+      try {
+        const entry = JSON.parse(raw);
+        if (entry?.category === category) {
+          keysToRemove.push(key);
+        }
+      } catch {
+        // Ignore malformed cache payloads.
+      }
+    }
+
+    keysToRemove.forEach((key) => {
+      localStorage.removeItem(key);
+      localStorage.removeItem(`${key}_meta`);
+    });
+
+    return keysToRemove.length;
+  } catch (err) {
+    console.warn('[Cache] localStorage category clear failed:', err);
+    return 0;
+  }
+}
+
+async function clearAllCache() {
+  MEMORY_CACHE.clear();
+
+  const db = await initDB();
+  if (db) {
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(['cache'], 'readwrite');
+        const store = tx.objectStore('cache');
+        const req = store.clear();
+
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => resolve();
+      });
+    } catch (err) {
+      console.warn('[Cache] IndexedDB clear-all failed:', err);
+    }
+  }
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('arise_')) {
+          keysToRemove.push(key);
+        }
+      }
+
+      keysToRemove.forEach((key) => {
+        localStorage.removeItem(key);
+        localStorage.removeItem(`${key}_meta`);
+      });
+    } catch (err) {
+      console.warn('[Cache] localStorage clear-all failed:', err);
     }
   }
 }
@@ -461,6 +537,7 @@ export {
   getCacheItem,
   deleteCacheItem,
   clearCategoryCache,
+  clearAllCache,
   getCacheStats,
   cleanupExpiredCache,
   // High-level APIs

@@ -2,6 +2,23 @@ import { create } from "zustand";
 import { persist } from 'zustand/middleware'
 import { serverNameToSegment } from "@/utils/watchUrl";
 
+export const DEFAULT_SETTINGS = {
+    autoplay: false,
+    autoskip: false,
+    autonext: false,
+    load: 'idle',
+    audio: false,
+    herotrailer: true,
+    ambilight: true,
+    playerUI: 'jwplayer-s2',
+    playerUIPinned: false,
+    nextDelay: 5,
+    continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
+    playbackPriority: 'hindi-english-sub',
+    collapseLanguageUI: true,
+    hideAdultContent: false,
+};
+
 const normalizeServerIdentity = (server) => {
     if (!server) return null;
     return {
@@ -21,23 +38,9 @@ const isSameServerSelection = (a, b) => {
 export const useSettings = create(
     persist(
         (set) => ({
-            settings: {
-                autoplay: false,
-                autoskip: false,
-                autonext: false,
-                load: 'idle',
-                audio: false,
-                herotrailer: true,
-                ambilight: true,
-                playerUI: 'jwplayer-s2',
-                playerUIPinned: false,
-                nextDelay: 5,
-                continueWatchingLayout: 'toast', // 'toast' | 'stacked' | 'both' (mobile only)
-                playbackPriority: 'hindi-english-sub',
-                collapseLanguageUI: true,
-                hideAdultContent: false,
-            },
+            settings: { ...DEFAULT_SETTINGS },
             setSettings: (settings) => set({ settings }),
+            resetSettings: () => set({ settings: { ...DEFAULT_SETTINGS } }),
         }),
         {
             name: "settings",

@@ -929,6 +929,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     }, [playerMode, resolvedEpId, epNum, titles, currentSubdub, epId, id, setDubLanguage, setSelectedServer]);
 
     useEffect(() => {
+        const hasVisibleZoro =
+            serverAvailabilityRef.current['Anikai'] === true ||
+            serverAvailabilityRef.current['animekai'] === true ||
+            serverAvailabilityRef.current['Zoro'] === true;
+
+        if (!hasVisibleZoro) {
+            if (resolvedEpId !== null) setResolvedEpId(null);
+            return;
+        }
+
         if (!epId && episodeData && epNum) {
             const targetEpNum = Number.parseInt(epNum, 10);
             const currentEp = episodeData.find(e => getEpisodeNumber(e) === targetEpNum);
@@ -1225,8 +1235,22 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     if (!playUrl && !embedUrl) {
                         console.warn(`[PlayerComponent][AnimePahe] No playable source for ep${epNum}`);
                         lastAnimePaheLoadRef.current = null; // allow retry
-                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: 'dub', server: 'Bellion' });
-                        setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
+                        const zoroVisible =
+                            serverAvailabilityRef.current['Anikai'] === true ||
+                            serverAvailabilityRef.current['animekai'] === true ||
+                            serverAvailabilityRef.current['Zoro'] === true;
+                        if (zoroVisible && zoroServerConfig) {
+                            setWatchRoute({
+                                animeId: id,
+                                epNum: String(epNum || 1),
+                                epId: null,
+                                type: 'dub',
+                                server: zoroServerConfig.alias || zoroServerConfig.name || null,
+                            });
+                            setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
+                            return;
+                        }
+                        setError(true); setLoading(false);
                         return;
                     }
 
