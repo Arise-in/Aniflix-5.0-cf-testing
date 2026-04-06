@@ -353,7 +353,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
           img: data?._aniflixData?.poster?.[0] || data?.coverImage?.extraLarge || null,
           description: '',
         }));
-        // Wrap in provider shape expected by the derive-episodes effect
+        // Wrap in provider shape expected by the derive-episodes effec
         const syntheticProvider = [{
           providerId: 'aniflix',
           episodes: syntheticEps,
