@@ -79,7 +79,8 @@ function getServerToggles() {
     tusk: envBool(process.env.SERVER_TUSK_ENABLED, true),
     tank: envBool(process.env.SERVER_TANK_ENABLED, true),
     beru: envBool(process.env.SERVER_BERU_ENABLED, true),
-    bellion: envBool(process.env.SERVER_BELLION_ENABLED, true),
+    // Always probe Bellion and let the returned bundle decide if it renders.
+    bellion: true,
     zoro: envBool(process.env.SERVER_ZORO_ENABLED, false),
   };
 }
@@ -419,7 +420,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v11:${anilistId}`;
+  const cacheKey = `anime:bundle:v12:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -452,7 +453,7 @@ export async function GET(req) {
     ? withTiming("AnimeKai info", () => findAnimeKaiInfoByTitles(titleVariants, anilistId))
     : Promise.resolve(null);
 
-  const zoroPromise = !toggles.bellion && toggles.zoro
+  const zoroPromise = toggles.zoro
     ? withTiming("Zoro episodes", () => fetchZoroEpisodes(anilistId, animeTitle, titleVariants))
     : Promise.resolve([]);
 
