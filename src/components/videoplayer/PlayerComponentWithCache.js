@@ -12,27 +12,63 @@
 "use client"
 
 import React, { useEffect, useCallback, useMemo, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import {
   getEpisodeDataCache,
   cacheEpisodeData,
-  getEmbedUrlCache,
-  cacheEmbedUrl,
   getPlayerStateCache,
   cachePlayerState,
-  getCacheStats,
   getEpisodeBundleCache,
 } from '@/lib/cacheManager';
 import {
-  getEpisodeWithCache,
   prefetchAdjacentEpisodes,
 } from '@/lib/partialRender';
 import { getRouter, useClientRouter } from '@/lib/clientRouter';
-import { buildWatchUrl, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
+import { buildWatchUrl, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import PlayerComponent from './PlayerComponent';
 import PlayerErrorBoundary from './PlayerErrorBoundary';
-import { useWatchRoute, useEpisodeBundleStore } from '@/lib/store';
+import { useEpisodeBundleStore, useServerConfig, useSubtype, useWatchRoute } from '@/lib/store';
 import { fetchEpisodeBundle } from '@/lib/episodeBundleClient';
+
+function deriveScopedDefaults(animeId, provider, subdub) {
+  const routeType = normalizeWatchType(subdub || 'sub');
+  const canonicalProvider = normalizeServerName(provider || null);
+
+  if (routeType === 'hindi') {
+    return {
+      subtype: 'dub',
+      serverConfig: {
+        currentAnimeId: animeId == null ? null : String(animeId),
+        selectedServer: canonicalProvider
+          ? { name: canonicalProvider, type: 'aniflix' }
+          : null,
+        dubLanguage: 'hindi',
+        manualHindiServer: canonicalProvider || null,
+      },
+    };
+  }
+
+  if (canonicalProvider === 'AnimePahe') {
+    return {
+      subtype: routeType === 'sub' ? 'sub' : 'dub',
+      serverConfig: {
+        currentAnimeId: animeId == null ? null : String(animeId),
+        selectedServer: { name: 'AnimePahe', type: 'animepahe' },
+        dubLanguage: routeType === 'dub' ? 'english' : 'sub',
+        manualHindiServer: null,
+      },
+    };
+  }
+
+  return {
+    subtype: routeType === 'sub' ? 'sub' : 'dub',
+    serverConfig: {
+      currentAnimeId: animeId == null ? null : String(animeId),
+      selectedServer: null,
+      dubLanguage: routeType === 'dub' ? 'english' : 'sub',
+      manualHindiServer: null,
+    },
+  };
+}
 
 /**
  * Caching wrapper for PlayerComponent
@@ -49,16 +85,16 @@ export function PlayerComponentWithCache({
   savedep,
   prefetchSeed,
 }) {
-  const searchParams = useSearchParams();
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
-  const [cacheStats, setCacheStats] = React.useState(null);
   const [isPrefetching, setIsPrefetching] = React.useState(false);
   const routeAnimeId = useWatchRoute((s) => s.animeId);
   const routeEpNum = useWatchRoute((s) => s.epNum);
   const routeType = useWatchRoute((s) => s.type);
   const routeServer = useWatchRoute((s) => s.server);
   const setBundle = useEpisodeBundleStore((s) => s.setBundle);
+  const syncServerScope = useServerConfig((s) => s.syncAnimeScope);
+  const syncSubtypeScope = useSubtype((s) => s.syncAnimeScope);
 
   /**
    * Initialize episode cache on mount
@@ -68,7 +104,6 @@ export function PlayerComponentWithCache({
       try {
         // Cache initial episode data
         if (initialEpisodeData && initialEpisodeData.length > 0) {
-          console.log('[PlayerCache] Caching episode data:', initialEpisodeData.length);
           await cacheEpisodeData(id, initialEpisodeData);
           episodeDataRef.current = initialEpisodeData;
         }
@@ -97,10 +132,6 @@ export function PlayerComponentWithCache({
           }
         }
 
-        // Log cache stats
-        const stats = await getCacheStats();
-        setCacheStats(stats);
-        console.log('[PlayerCache] Cache stats:', stats);
       } catch (err) {
         console.warn('[PlayerCache] Error initializing cache:', err);
       }
@@ -189,16 +220,21 @@ export function PlayerComponentWithCache({
   const [currentProvider, setCurrentProvider] = React.useState(propProvider);
   const [currentSubdub, setCurrentSubdub] = React.useState(propSubdub);
   const [currentEpId, setCurrentEpId] = React.useState(propEpId);
-  const playerKey = useMemo(() => {
-    const keyAnime = routeAnimeId ?? id ?? "";
-    const keyType = routeType ?? currentSubdub ?? propSubdub ?? "";
-    const keyServer = routeServer ?? currentProvider ?? propProvider ?? "";
-    return `${keyAnime}:${keyType}:${keyServer}`;
-  }, [routeAnimeId, routeType, routeServer, id, currentSubdub, currentProvider, propSubdub, propProvider]);
   const resetKey = useMemo(() => {
+    const keyAnime = routeAnimeId ?? id ?? "";
     const keyEpisode = routeEpNum ?? currentEpNum ?? propEpNum ?? "";
-    return `${playerKey}:${keyEpisode}`;
-  }, [playerKey, routeEpNum, currentEpNum, propEpNum]);
+    return `${keyAnime}:${keyEpisode}`;
+  }, [routeAnimeId, id, routeEpNum, currentEpNum, propEpNum]);
+
+  useEffect(() => {
+    const scopedDefaults = deriveScopedDefaults(id, propProvider, propSubdub);
+    syncServerScope(id, scopedDefaults.serverConfig);
+    syncSubtypeScope(id, scopedDefaults.subtype);
+    setCurrentEpNum(propEpNum);
+    setCurrentProvider(propProvider);
+    setCurrentSubdub(propSubdub);
+    setCurrentEpId(propEpId);
+  }, [id, propEpId, propEpNum, propProvider, propSubdub, syncServerScope, syncSubtypeScope]);
 
   useEffect(() => {
     if (!currentRoute) return;
@@ -214,8 +250,8 @@ export function PlayerComponentWithCache({
     setCurrentEpNum(parsed.episodeNumber || propEpNum);
     setCurrentProvider(parsed.provider || propProvider);
     setCurrentSubdub(parsed.type || propSubdub);
-    setCurrentEpId(parsed.episodeId || propEpId);
-  }, [currentRoute, id, propEpId, propEpNum, propProvider, propSubdub, clientRouter]);
+    setCurrentEpId(parsed.episodeId || null);
+  }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
 
   /**
    * Handle episode change with partial rendering
@@ -223,17 +259,13 @@ export function PlayerComponentWithCache({
   const handleEpisodeChange = useCallback((newEpNum) => {
     if (!clientRouter) return;
     const watchType = normalizeWatchType(currentSubdub || propSubdub || 'sub');
-    const providerForRoute =
-      watchType === 'hindi'
-        ? (currentProvider || propProvider || 'Filemoon')
-        : null;
+    const providerForRoute = currentProvider || propProvider || null;
 
     const newUrl = buildWatchUrl({
       animeId: id,
       episodeNumber: newEpNum,
       type: watchType,
       server: providerForRoute,
-      episodeId: watchType === 'hindi' ? null : (currentEpId || null),
     });
 
     if (typeof window !== 'undefined') {
@@ -243,7 +275,7 @@ export function PlayerComponentWithCache({
 
     // Use shallow routing to update URL without full page reload.
     clientRouter?.navigate(newUrl, { shallow: true });
-  }, [id, currentEpId, currentProvider, currentSubdub, propProvider, propSubdub, clientRouter]);
+  }, [id, currentProvider, currentSubdub, propProvider, propSubdub, clientRouter]);
 
   /**
    * Load enhanced episode data with cache awareness
@@ -280,21 +312,10 @@ export function PlayerComponentWithCache({
     })();
   }, [id, initialEpisodeData]);
 
-  // Debug info
-  useEffect(() => {
-    console.log('[PlayerCache]', {
-      animeId: id,
-      epNum: currentEpNum,
-      cacheStats,
-      isPrefetching,
-    });
-  }, [id, currentEpNum, cacheStats, isPrefetching]);
-
   // Render original player with enhanced caching capabilities
   return (
     <PlayerErrorBoundary resetKey={resetKey}>
       <PlayerComponent
-        key={playerKey}
         id={id}
         epId={currentEpId}
         provider={currentProvider}

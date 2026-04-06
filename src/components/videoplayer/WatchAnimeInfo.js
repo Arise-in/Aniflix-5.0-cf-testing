@@ -9,8 +9,9 @@ import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { useAuth } from '@/components/providers/AuthContext';
 import { firestoreService } from '@/lib/firestoreService';
-import { useServerConfig } from '@/lib/store';
+import { useServerConfig, useWatchRoute } from '@/lib/store';
 import { getServers } from '@/utils/serverConfig';
+import { normalizeServerName } from '@/utils/watchUrl';
 import ShareButton from '@/components/ShareButton';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -160,7 +161,7 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
   const serverDescriptions = {
     Filemoon: 'Hindi dub, Fast',
     RpmShare: 'Hindi dub, Multi quality',
-    Zoro: 'Soft sub, Multi quality',
+    Anikai: 'Bellion · Soft sub, Multi quality',
     Pahe: 'Hard sub, Fast, Multi quality',
     Zaza: 'Hard sub',
     Kite: 'Soft sub, Multi quality',
@@ -173,26 +174,25 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end justify-center pb-6 px-4 sm:hidden">
+    <div className="fixed inset-0 z-[10040] flex items-center justify-center px-4 py-6 sm:hidden">
       {/* backdrop */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div
         ref={ref}
-        className="relative w-full max-w-sm rounded-2xl overflow-hidden"
+        className="relative w-full max-w-[min(92vw,26rem)] max-h-[min(78vh,42rem)] overflow-hidden rounded-[28px] border border-sky-400/25"
         style={{
-          background: 'rgba(22,22,30,0.85)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.7)',
+          background: 'linear-gradient(180deg, rgba(11,18,32,0.98), rgba(5,9,16,0.96))',
+          backdropFilter: 'blur(28px)',
+          WebkitBackdropFilter: 'blur(28px)',
+          boxShadow: '0 28px 90px rgba(12,72,160,0.18), 0 20px 60px rgba(0,0,0,0.72)',
         }}
       >
-        {/* Handle */}
+        <div className="h-1 w-full bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
         <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full bg-white/20" />
+          <div className="w-10 h-1 rounded-full bg-sky-300/30" />
         </div>
-        <p className="text-center text-[13px] font-semibold text-white/50 uppercase tracking-wider pb-3 px-4">Select Server</p>
-        <div className="pb-4">
+        <p className="text-center text-[13px] font-semibold text-sky-100/55 uppercase tracking-wider pb-3 px-4">Select Server</p>
+        <div className="max-h-[min(62vh,34rem)] overflow-y-auto pb-4">
           {allServers.map((server) => {
             const isActive = activeServer === server.name;
             return (
@@ -201,16 +201,16 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
                 onClick={() => { onSelect(server); onClose(); }}
                 className="w-full flex items-center gap-3 px-5 py-3.5 text-left active:bg-white/5 transition-colors"
               >
-                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center transition-all ${isActive ? 'border-white bg-white/20' : 'border-white/25'}`}>
+                <div className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center transition-all ${isActive ? 'border-sky-300 bg-sky-300/20' : 'border-white/25'}`}>
                   {isActive && (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-white">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="w-3 h-3 text-sky-100">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   )}
                 </div>
                 <div>
-                  <p className={`text-[15px] font-semibold leading-tight ${isActive ? 'text-white' : 'text-white/75'}`}>{server.name}</p>
-                  <p className="text-[12px] text-white/40 leading-tight mt-0.5">{serverDescriptions[server.name] || 'Multi quality'}</p>
+                  <p className={`text-[15px] font-semibold leading-tight ${isActive ? 'text-sky-50' : 'text-white/75'}`}>{server.name}</p>
+                  <p className="text-[12px] text-white/42 leading-tight mt-0.5">{serverDescriptions[server.name] || 'Multi quality'}</p>
                 </div>
               </button>
             );
@@ -237,7 +237,7 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
   const serverDescriptions = {
     Filemoon: 'Hindi dub, Fast',
     RpmShare: 'Hindi dub, Multi quality',
-    Zoro: 'Soft sub, Multi quality',
+    Anikai: 'Bellion · Soft sub, Multi quality',
   };
 
   const allServers = [
@@ -290,6 +290,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   const { openAuthModal } = useAuthModal();
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const { selectedServer, setSelectedServer } = useServerConfig();
+  const watchRouteServer = useWatchRoute((state) => state.server);
   const servers = getServers();
 
   const [list, setList] = useState(null);
@@ -396,11 +397,15 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   };
 
   const handleServerSelect = useCallback((server) => {
-    if (server.type === 'zoro') setSelectedServer(null);
-    else setSelectedServer({ name: server.name, type: 'aniflix' });
-  }, [setSelectedServer]);
+    if (server.type === 'zoro') {
+      setSelectedServer(null, data?.id);
+      return;
+    }
+    setSelectedServer({ name: server.name, type: server.type }, data?.id);
+  }, [data?.id, setSelectedServer]);
 
-  const activeServerName = selectedServer?.name || 'Zoro';
+  const routeServerCanonical = normalizeServerName(watchRouteServer) || watchRouteServer || null;
+  const activeServerName = selectedServer?.name || routeServerCanonical || 'Anikai';
   const COLLAPSE_LIMIT = 300;
   const needsToggle = description.length > COLLAPSE_LIMIT;
 
@@ -483,7 +488,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
               <button
                 onClick={() => {
                   if (selectedServer?.type === 'aniflix') {
-                    setSelectedServer(null); // Switch back to Sub
+                    setSelectedServer(null, data?.id); // Switch back to Sub
                   } else {
                     const s = servers.find(s => s.type === 'aniflix');
                     if (s) handleServerSelect(s); // Switch to Dub
@@ -654,7 +659,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
               <button
                 onClick={() => {
                   if (selectedServer?.type === 'aniflix') {
-                    setSelectedServer(null); // Switch back to Sub
+                    setSelectedServer(null, data?.id); // Switch back to Sub
                   } else {
                     const s = servers.find(s => s.type === 'aniflix');
                     if (s) handleServerSelect(s); // Switch to Dub

@@ -28,14 +28,16 @@ import {
   FastForward, 
   Play, 
   StepForward, 
-  Timer
+  Timer,
+  Download as DownloadIcon,
 } from "lucide-react";
 import { AmbientIcon } from "@/components/AmbientIcon";
+import { useMobilePortrait } from "@/components/videoplayer/useMobilePortrait";
 
 import buttonStyles from '../styles/button.module.css';
 import styles from '../styles/menu.module.css';
 import tooltipStyles from '../styles/tooltip.module.css';
-import { useSettings } from '@/lib/store';
+import { useNowPlaying, useSettings } from '@/lib/store';
 import { useStore } from 'zustand';
 
 export interface SettingsProps {
@@ -49,6 +51,24 @@ export const menuClass =
 'z-30 flex cust-scroll h-[var(--menu-height)] max-h-[180px] lg:max-h-[400px] min-w-[260px] flex-col overflow-y-auto overscroll-y-contain rounded-md border border-white/10 bg-black p-1 font-sans text-[15px] font-medium outline-none backdrop-blur-sm transition-[height] duration-300 will-change-[height] data-[resizing]:overflow-hidden';
 
 export function Settings({ placement, tooltipPlacement, subtitles }: SettingsProps) {
+  const isMobilePortrait = useMobilePortrait();
+  const contentStyle = isMobilePortrait
+    ? {
+        position: "fixed",
+        left: "50%",
+        right: "auto",
+        top: "auto",
+        bottom: "max(16px, calc(env(safe-area-inset-bottom, 0px) + 16px))",
+        transform: "translateX(-50%)",
+        width: "min(92vw, 380px)",
+        maxHeight: "72vh",
+        borderRadius: "28px",
+        background:
+          "linear-gradient(180deg, rgba(24,24,31,0.92) 0%, rgba(8,8,12,0.88) 100%)",
+        boxShadow: "0 20px 60px rgba(0, 0, 0, 0.55)",
+        padding: "8px",
+      }
+    : undefined;
 
   return (
     <Menu.Root className="parent">
@@ -64,13 +84,18 @@ export function Settings({ placement, tooltipPlacement, subtitles }: SettingsPro
         >
         Settings
       </Tooltip.Content>
-    </Tooltip.Root>
+      </Tooltip.Root>
       <Menu.Portal>
-      <Menu.Content className={`${styles.menu} ${menuClass}`} placement={placement}>
+      <Menu.Content
+          className={`${styles.menu} ${menuClass} ${isMobilePortrait ? "w-[min(92vw,380px)] max-h-[72vh] rounded-[28px]" : ""}`}
+          placement={placement}
+          style={contentStyle}
+        >
           <AmbientSubmenu />
           <QualitySubmenu />
           {subtitles?.length > 0 && <CaptionSubmenu />}
           <SpeedSubmenu />
+          <DownloadAction />
           <AutoSkipToggle />
           <AutoPlayToggle />
           <AutoNextToggle />
@@ -249,6 +274,40 @@ function AutoSkipToggle() {
       <FastForward className={styles.submenuIcon} />
       <span className={styles.submenuLabel}>AutoSkip</span>
       <span className={styles.submenuHint}>{isSelected ? "On" : "Off"}</span>
+    </div>
+  );
+}
+
+function DownloadAction() {
+  const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
+  const downloadUrl =
+    nowPlaying?.directDownload ||
+    nowPlaying?.download ||
+    nowPlaying?.downloads?.[0]?.directDownload ||
+    nowPlaying?.downloads?.[0]?.download ||
+    nowPlaying?.src ||
+    null;
+
+  if (!downloadUrl) return null;
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={styles.submenuButton}
+      onClick={() => {
+        if (typeof window === "undefined") return;
+        window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if (typeof window === "undefined") return;
+        window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      }}
+    >
+      <DownloadIcon className={styles.submenuIcon} />
+      <span className={styles.submenuLabel}>Download</span>
+      <span className={styles.submenuHint}>Open</span>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client"
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAccentColor } from "@/lib/store";
 
 const GoToTop = () => {
   const [isVisible, setIsVisible] = useState(false);
   const accentColor = useAccentColor((state) => state.accentColor);
+  const pathname = usePathname();
 
   const goToBtn = () => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -23,13 +25,21 @@ const GoToTop = () => {
   };
 
   useEffect(() => {
+    if (pathname?.startsWith("/ai")) {
+      setIsVisible(false);
+      return;
+    }
     if (window.matchMedia && window.matchMedia("(max-width: 767px)").matches) {
       setIsVisible(false);
       return;
     }
     window.addEventListener("scroll", listenToScroll);
     return () => window.removeEventListener("scroll", listenToScroll);
-  }, []);
+  }, [pathname]);
+
+  if (pathname?.startsWith("/ai")) {
+    return null;
+  }
 
   return (
     <section className="gototop hidden md:block">

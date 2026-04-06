@@ -1,8 +1,8 @@
 "use client"
-import React, { useMemo, useState, useRef } from 'react'
+import React, { useState, useRef } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon } from '@/lib/SvgIcons';
+import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon, SenseIcon } from '@/lib/SvgIcons';
 import { genreOptions } from '@/components/catalogcomponent/options';
 import { Send, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -30,7 +30,7 @@ function FloatingButton() {
     React.useEffect(() => {
         if (typeof router.prefetch !== 'function') return;
 
-        const routes = ['/', '/anime/catalog', '/settings'];
+        const routes = ['/', '/anime/catalog', '/settings', '/ai'];
 
         if (!loading) {
             if (user) {
@@ -45,6 +45,13 @@ function FloatingButton() {
             void router.prefetch(route);
         });
     }, [router, user, userProfile, loading]);
+
+    React.useEffect(() => {
+        if (!pathname?.startsWith('/ai')) return;
+        toast.dismiss('quick-menu');
+        quickMenuToastRef.current = null;
+        setIsQuickMenuOpen(false);
+    }, [pathname]);
 
     const scrollToSection = (id) => {
         if (pathname !== '/') return false;
@@ -69,6 +76,10 @@ function FloatingButton() {
 
     const goSchedule = () => {
         if (!scrollToSection('schedule')) router.push('/#schedule');
+    };
+
+    const goAi = () => {
+        router.push('/ai');
     };
 
     const goMyList = () => {
@@ -101,45 +112,45 @@ function FloatingButton() {
         toast.dismiss('quick-menu');
     };
 
-    const floatingFeatures = useMemo(() => {
-        const base = [
-            { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
-            { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: () => { goHome(); toast.dismiss('quick-menu'); } },
-            { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); toast.dismiss('quick-menu'); } },
-            { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
-            { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },
-            { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: () => { goSchedule(); toast.dismiss('quick-menu'); } },
-            { key: 'telegram', icon: <Send className="w-4 h-4 pointer-events-none" />, label: 'Telegram', action: () => { window.open('https://t.me/aniflix_official', '_blank'); toast.dismiss('quick-menu'); } },
-            { key: 'help', icon: <HelpCircle className="w-5 h-5 pointer-events-none" />, label: 'Feedback', action: () => { router.push('/contact'); toast.dismiss('quick-menu'); } },
-            { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } },
-        ];
+    const floatingFeatures = [
+        { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
+        { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: () => { goHome(); toast.dismiss('quick-menu'); } },
+        { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); toast.dismiss('quick-menu'); } },
+        { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
+        { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },
+        { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: () => { goSchedule(); toast.dismiss('quick-menu'); } },
+        { key: 'sense', icon: <SenseIcon className="w-5 h-5" />, label: 'Sense AI', action: () => { goAi(); toast.dismiss('quick-menu'); } },
+        { key: 'telegram', icon: <Send className="w-4 h-4 pointer-events-none" />, label: 'Telegram', action: () => { window.open('https://t.me/aniflix_official', '_blank'); toast.dismiss('quick-menu'); } },
+        { key: 'help', icon: <HelpCircle className="w-5 h-5 pointer-events-none" />, label: 'Feedback', action: () => { router.push('/contact'); toast.dismiss('quick-menu'); } },
+        { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } },
+    ];
 
-        if (deferredPrompt) {
-            base.push({
-                key: 'download',
-                icon: (
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                ),
-                label: 'Get App',
-                action: async () => {
-                    toast.dismiss('quick-menu');
-                    deferredPrompt.prompt();
-                    const { outcome } = await deferredPrompt.userChoice;
-                    if (outcome === 'accepted') setDeferredPrompt(null);
-                }
-            });
-        }
+    if (deferredPrompt) {
+        floatingFeatures.push({
+            key: 'download',
+            icon: (
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+            ),
+            label: 'Get App',
+            action: async () => {
+                toast.dismiss('quick-menu');
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') setDeferredPrompt(null);
+            }
+        });
+    }
 
-        if (user) {
-            return [...base,
+    if (user) {
+        floatingFeatures.push(
             { key: 'profile', icon: <ProfileIcon className="w-5 h-5" />, label: 'My Profile', action: () => { goYou(); toast.dismiss('quick-menu'); } },
             { key: 'logout', icon: <LogoutIcon className="w-5 h-5" />, label: 'Log Out', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } }
-            ];
-        }
-        return [...base, { key: 'login', icon: <LoginIcon className="w-5 h-5" />, label: 'Sign In', action: () => { router.push('/auth/login'); toast.dismiss('quick-menu'); } }];
-    }, [user, userProfile, router, pathname, deferredPrompt]);
+        );
+    } else {
+        floatingFeatures.push({ key: 'login', icon: <LoginIcon className="w-5 h-5" />, label: 'Sign In', action: () => { router.push('/auth/login'); toast.dismiss('quick-menu'); } });
+    }
 
     const toggleQuickMenu = () => {
         const toastOpen = Boolean(document.getElementById('quick-menu-toast-content')) || Boolean(quickMenuToastRef.current);
@@ -169,7 +180,7 @@ function FloatingButton() {
                                             setIsQuickMenuOpen(false);
                                             item.action();
                                         }}
-                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 transition-colors backdrop-blur-[3px] shadow-[0_8px_18px_rgba(0,0,0,0.25)]"
+                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 transition-colors backdrop-blur-md shadow-[0_8px_18px_rgba(0,0,0,0.25)]"
                                     >
                                         {item.icon}
                                         <span className="leading-tight pointer-events-none">{item.label}</span>
@@ -201,7 +212,7 @@ function FloatingButton() {
                                                 setIsQuickMenuOpen(false);
                                                 goGenre(genre.value);
                                             }}
-                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 transition-colors text-center backdrop-blur-[1px] shadow-[0_6px_14px_rgba(0,0,0,0.22)]"
+                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 transition-colors text-center backdrop-blur-md shadow-[0_6px_14px_rgba(0,0,0,0.22)]"
                                         >
                                             {genre.name}
                                         </button>
@@ -228,10 +239,14 @@ function FloatingButton() {
         quickMenuToastRef.current = toastId || 'quick-menu';
     };
 
+    if (pathname?.startsWith('/ai')) {
+        return null;
+    }
+
     return (
         <>
-            <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,370px)]">
-                <div className="grid grid-cols-5 h-[50px] rounded-2xl border border-white/10 bg-black/90 backdrop-blur-xl shadow-2xl px-2">
+            <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,420px)] transition-all duration-300">
+                <div className="grid grid-cols-6 h-[50px] rounded-2xl border border-white/10 bg-black/75 backdrop-blur-2xl shadow-2xl px-2">
                     <button
                         type="button"
                         onClick={goHome}
@@ -248,6 +263,15 @@ function FloatingButton() {
                     >
                         <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
                         <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={goAi}
+                        className="flex flex-col items-center justify-center text-white/80"
+                    >
+                        <SenseIcon className="w-[16px] h-[16px] pointer-events-none" />
+                        <span className="text-[9px] mt-0.5 pointer-events-none">Sense AI</span>
                     </button>
 
                     <button

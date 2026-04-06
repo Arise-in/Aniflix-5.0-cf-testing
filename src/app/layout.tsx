@@ -1,6 +1,6 @@
 export const runtime = 'edge';
 
-import { Inter, Space_Grotesk } from 'next/font/google'
+import { Inter, Space_Grotesk, Rajdhani, Outfit } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
 import Search from '@/components/search/Search'
@@ -25,6 +25,15 @@ const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
   variable: '--font-space-grotesk',
+})
+const rajdhani = Rajdhani({
+  weight: ['500', '600', '700'],
+  subsets: ['latin'],
+  variable: '--font-rajdhani',
+})
+const outfit = Outfit({
+  subsets: ['latin'],
+  variable: '--font-outfit',
 })
 
 const APP_NAME = BRAND_NAME;
@@ -118,7 +127,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         <meta name="google-site-verification" content="9Cj5Gd0-OuGDtGb4HpRqNfBXy3FuFCcFNWSvTPOlTzE" />
       </head>
-      <body className={`${inter.className} ${spaceGrotesk.variable}`}>
+      <body className={`${inter.className} ${spaceGrotesk.variable} ${rajdhani.variable} ${outfit.variable}`}>
         <Script
           id="orchids-browser-logs"
           src="https://slelguoygbfzlpylpxfs.supabase.co/storage/v1/object/public/scripts/orchids-browser-logs.js"

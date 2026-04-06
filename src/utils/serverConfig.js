@@ -32,6 +32,14 @@ export function isZoroEnabled() {
   return isServerEnabled("SERVER_ZORO_ENABLED", false);
 }
 
+export function isAnikaiEnabled() {
+  return isServerEnabled("SERVER_BELLION_ENABLED", true);
+}
+
+export function isBellionEnabled() {
+  return isAnikaiEnabled();
+}
+
 let cachedAnimePaheKeys = null;
 
 export function getAnimePaheKeys() {
@@ -111,18 +119,18 @@ export function getServers() {
       accentBg: `rgba(${rgb},0.18)`,
       accentBorder: `rgba(${rgb},0.45)`,
       accentText: theme,
-      mode: "iframe",
+      mode: "direct",
     });
   }
 
-  if (isZoroEnabled()) {
+  if (isAnikaiEnabled()) {
     const theme = (process.env.NEXT_PUBLIC_SERVER_4_THEME || process.env.NEXT_PUBLIC_ZORO_THEME || "#e1a023").replace(
       /"/g,
       "",
     );
     const rgb = hexToRgb(theme);
     servers.push({
-      name: "Zoro",
+      name: "Anikai",
       alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
       type: "zoro",
       language: "english",
@@ -178,8 +186,8 @@ export function recordServerRequest() {
 export function getServerHealth() {
   return [
     {
-      name: "Zoro",
-      info: "Runtime-only provider routing",
+      name: "Bellion",
+      info: "Anikai-backed English streaming",
     },
   ];
 }

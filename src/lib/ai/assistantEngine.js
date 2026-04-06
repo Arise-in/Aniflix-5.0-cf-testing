@@ -5,9 +5,36 @@ import { getAniflixData } from "@/utils/aniflixFetcher";
 import { buildAssistantSystemPrompt, assistantBrand, assistantSkillDefinitions } from "@/lib/ai/assistantSkills";
 
 const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const CLOUDFLARE_AI_MODEL = process.env.CLOUDFLARE_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct";
 const MAX_CARD_COUNT = 8;
-const TRACE_MOE_MIN_CONFIDENCE = 0.86;
+const TRACE_MOE_MIN_CONFIDENCE = 0.78;
+const TRACE_MOE_SOFT_CONFIDENCE = 0.62;
 const MODEL_HISTORY_LIMIT = 6;
+const SEARCH_STOPWORDS = new Set([
+  "anime",
+  "show",
+  "shows",
+  "something",
+  "really",
+  "actually",
+  "please",
+  "want",
+  "need",
+  "with",
+  "that",
+  "this",
+  "like",
+  "good",
+  "best",
+  "give",
+  "make",
+  "watch",
+  "watching",
+  "tonight",
+  "today",
+  "hits",
+]);
+let cachedAniflixContextPromise = null;
 
 const genreLookup = new Map(
   genreOptions.map((entry) => [normalizeSearchText(entry.value), entry.value]),
@@ -22,6 +49,46 @@ function normalizeSearchText(value) {
     .replace(/[^a-z0-9]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function detectResponseLanguage(prompt, history = []) {
+  const sample = [prompt, ...(Array.isArray(history) ? history.slice(-2).map((entry) => entry?.content) : [])]
+    .join(" ")
+    .trim();
+
+  if (!sample) {
+    return { code: "en", label: "English" };
+  }
+
+  if (/[\u0900-\u097F]/.test(sample)) return { code: "hi", label: "Hindi" };
+  if (/\b(kya|mujhe|chahiye|batao|dekhna|dekhne|wala|waali|kaunsa|kaun sa|acha|accha|hindi dub)\b/i.test(sample)) {
+    return { code: "hi-en", label: "Hinglish" };
+  }
+  if (/[\u0600-\u06FF]/.test(sample)) return { code: "ar", label: "Arabic" };
+  if (/[\u3040-\u30FF\u4E00-\u9FFF]/.test(sample)) return { code: "ja", label: "Japanese" };
+  if (/\b(hola|quiero|recomienda|busca|anime de|muestrame|muestrame)\b/i.test(sample)) return { code: "es", label: "Spanish" };
+  if (/\b(salut|bonjour|cherche|recommande|anime avec)\b/i.test(sample)) return { code: "fr", label: "French" };
+  if (/\b(ola|olá|quero|procura|recomenda)\b/i.test(sample)) return { code: "pt", label: "Portuguese" };
+  if (/\b(halo|cari|rekomendasi|anime yang)\b/i.test(sample)) return { code: "id", label: "Indonesian" };
+
+  return { code: "en", label: "English" };
+}
+
+function getCachedAniflixContext() {
+  if (!cachedAniflixContextPromise) {
+    cachedAniflixContextPromise = (async () => {
+      const data = await getAniflixData();
+      return {
+        data,
+        indexes: buildAniflixIndexes(data),
+      };
+    })().catch((error) => {
+      cachedAniflixContextPromise = null;
+      throw error;
+    });
+  }
+
+  return cachedAniflixContextPromise;
 }
 
 function stripHtml(value) {
@@ -112,7 +179,7 @@ function detectGenres(prompt) {
 
   for (const [normalized, value] of genreLookup.entries()) {
     if (!normalized) continue;
-    const matcher = new RegExp(`(^| )${normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+    const matcher = new RegExp(`(^| )${normalized.replace(/[.*+?^${}()|[\]]/g, "$&")}( |$)`);
     if (matcher.test(text)) {
       matches.push(value);
     }
@@ -127,7 +194,7 @@ function detectTags(prompt) {
 
   for (const [normalized, value] of tagLookup.entries()) {
     if (!normalized || normalized.length < 4) continue;
-    const matcher = new RegExp(`(^| )${normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+    const matcher = new RegExp(`(^| )${normalized.replace(/[.*+?^${}()|[\]]/g, "$&")}( |$)`);
     if (matcher.test(text)) {
       matches.push(value);
     }
@@ -168,8 +235,39 @@ function wantsHindiResults(prompt) {
   return /\b(hindi|dub|dubbed|english dub)\b/.test(text);
 }
 
+function isGeneralChatPrompt(prompt) {
+  const text = normalizeSearchText(prompt);
+  if (!text) return false;
+
+  if (/^(hi|hello|hey|yo|sup|namaste|salam|hola|bonjour)\b/.test(text)) {
+    return true;
+  }
+
+  return /\b(what('?s| is)?\s+(your|ur|yr)\s+name|who are you|introduce yourself|what can you do|how can you help|how do you work|what do you do|help me use|are you (real|an ai)|thanks|thank you)\b/.test(
+    text,
+  );
+}
+
+function isUserLibraryPrompt(prompt) {
+  const text = normalizeSearchText(prompt);
+  if (!text) return false;
+
+  const patterns = [
+    /\b(my\s+(saved|saved list|saved lists|saved shelf|watchlist|watch list|favorites|favourites|library|anime list|history|recently watched|taste|interests))\b/,
+    /\b(what\s+(is|are)\s+in\s+my\s+(saved list|saved lists|watchlist|watch list|favorites|favourites|library))\b/,
+    /\b(what\s+am\s+i\s+watching)\b/,
+    /\b(what\s+did\s+i\s+save)\b/,
+    /\b(show\s+me\s+my\s+(watchlist|favorites|favourites|saved list|library|history))\b/,
+    /\b(which\s+anime\s+do\s+i\s+have\s+saved)\b/,
+  ];
+
+  return patterns.some((pattern) => pattern.test(text));
+}
+
 function inferIntent({ prompt, hasImage, sceneSearch }) {
   if (hasImage || sceneSearch) return "scene-search";
+  if (isUserLibraryPrompt(prompt)) return "user-library";
+  if (isGeneralChatPrompt(prompt)) return "general-chat";
 
   const text = normalizeSearchText(prompt);
   const genres = detectGenres(prompt);
@@ -275,6 +373,173 @@ function createAniflixOnlyCard(item) {
   };
 }
 
+function splitCatalogValues(value) {
+  if (Array.isArray(value)) {
+    return value.map((entry) => String(entry || "").trim()).filter(Boolean);
+  }
+
+  return String(value || "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+function createCatalogCard(item) {
+  const posterImage = splitCatalogValues(item?.poster)[0] || null;
+  const bannerImage = splitCatalogValues(item?.banner)[0] || null;
+  const anilistId = item?.anilist_id ? String(item.anilist_id) : null;
+  const aniflixAid = item?.aid ? String(item.aid) : null;
+
+  return {
+    key: aniflixAid ? `a${aniflixAid}` : `i${anilistId || normalizeSearchText(item?.name || item?.jname || "unknown")}`,
+    title: item?.name || item?.jname || "Untitled anime",
+    subtitle: anilistId && aniflixAid ? "AniList + Aniflix" : aniflixAid ? "Aniflix" : "Catalog",
+    posterImage,
+    bannerImage,
+    description: stripHtml(item?.synopsis || "").slice(0, 220),
+    genres: splitCatalogValues(item?.genre).slice(0, 4),
+    format: item?.type || null,
+    episodes: Number(item?.total_episodes) || null,
+    status: item?.status || null,
+    score: item?.imdb_rating ? Number(item.imdb_rating).toFixed(1) : null,
+    anilistId,
+    aniflixAid,
+    infoHref: aniflixAid ? `/anime/info/a${aniflixAid}` : anilistId ? `/anime/info/${anilistId}` : null,
+    watchHref: aniflixAid
+      ? buildWatchUrl({
+          animeId: `a${aniflixAid}`,
+          episodeNumber: 1,
+          type: "hindi",
+        })
+      : anilistId
+        ? buildWatchUrl({
+            animeId: anilistId,
+            episodeNumber: 1,
+            type: "sub",
+          })
+        : null,
+    sourceLabel: aniflixAid ? "Available on Aniflix" : "Catalog match",
+    hindiReady: Boolean(aniflixAid),
+  };
+}
+
+function buildPromptKeywords(prompt) {
+  return normalizeSearchText(prompt)
+    .split(" ")
+    .filter((keyword) => keyword.length > 2 && !SEARCH_STOPWORDS.has(keyword));
+}
+
+function inferCatalogMoodBuckets(prompt) {
+  const text = normalizeSearchText(prompt);
+  const buckets = [];
+
+  if (/\b(sad|cry|emotional|heartbreak|hurt|tearjerker|tears?)\b/.test(text)) buckets.push("sad");
+  if (/\b(hype|adrenaline|intense|exciting|pump(ed)?|battle)\b/.test(text)) buckets.push("hype");
+  if (/\b(cozy|comfort|chill|relax|warm|feel good)\b/.test(text)) buckets.push("cozy");
+  if (/\b(dark|gritty|serious|mature|twisted|psychological)\b/.test(text)) buckets.push("dark");
+  if (/\b(lofi|rainy|late night|night drive)\b/.test(text)) buckets.push("lofi");
+
+  return [...new Set(buckets)];
+}
+
+function scoreCatalogCandidate(item, { keywords = [], genres = [], tags = [], moodBuckets = [], format = null, preferHindi = false }) {
+  const titleBlob = normalizeSearchText(`${item?.name || ""} ${item?.jname || ""}`);
+  const synopsisBlob = normalizeSearchText(item?.synopsis || "");
+  const genreBlob = normalizeSearchText(splitCatalogValues(item?.genre).join(" "));
+  const typeBlob = normalizeSearchText(item?.type || "");
+  const moodMap = {
+    sad: ["drama", "romance", "tragedy", "slice of life"],
+    hype: ["action", "sports", "shounen", "adventure"],
+    cozy: ["slice of life", "comedy", "iyashikei"],
+    dark: ["psychological", "thriller", "horror", "seinen"],
+    lofi: ["mystery", "drama", "psychological", "seinen"],
+  };
+
+  let score = 0;
+
+  genres.forEach((genre) => {
+    const normalized = normalizeSearchText(genre);
+    if (genreBlob.includes(normalized)) score += 5;
+  });
+
+  tags.forEach((tag) => {
+    const normalized = normalizeSearchText(tag);
+    if (synopsisBlob.includes(normalized) || genreBlob.includes(normalized) || titleBlob.includes(normalized)) {
+      score += 3;
+    }
+  });
+
+  moodBuckets.forEach((bucket) => {
+    (moodMap[bucket] || []).forEach((term) => {
+      const normalized = normalizeSearchText(term);
+      if (genreBlob.includes(normalized)) score += 3;
+      if (synopsisBlob.includes(normalized)) score += 1.25;
+    });
+  });
+
+  keywords.forEach((keyword) => {
+    if (titleBlob.includes(keyword)) score += 6;
+    else if (genreBlob.includes(keyword)) score += 2.5;
+    else if (synopsisBlob.includes(keyword)) score += 2;
+  });
+
+  if (format && typeBlob.includes(normalizeSearchText(format.replace(/_/g, " ")))) {
+    score += 2;
+  }
+
+  if (preferHindi && item?.aid) {
+    score += 2;
+  }
+
+  const rating = Number(item?.imdb_rating);
+  if (Number.isFinite(rating)) {
+    score += Math.min(rating, 10) * 0.22;
+  }
+
+  return score;
+}
+
+function buildCatalogFallbackCards({
+  prompt,
+  aniflixContext,
+  preferHindi,
+  count,
+  genres = [],
+  tags = [],
+  format = null,
+}) {
+  const { data: aniflixData } = aniflixContext;
+  const keywords = buildPromptKeywords(prompt);
+  const moodBuckets = inferCatalogMoodBuckets(prompt);
+
+  const ranked = aniflixData
+    .map((item) => ({
+      item,
+      score: scoreCatalogCandidate(item, {
+        keywords,
+        genres,
+        tags,
+        moodBuckets,
+        format,
+        preferHindi,
+      }),
+    }))
+    .filter(({ score, item }) => score > 0 || (moodBuckets.length > 0 && Number(item?.imdb_rating) > 0))
+    .sort((left, right) => {
+      if (right.score !== left.score) return right.score - left.score;
+      return (Number(right.item?.imdb_rating) || 0) - (Number(left.item?.imdb_rating) || 0);
+    })
+    .slice(0, count * 2)
+    .map(({ item }) => createCatalogCard(item));
+
+  const deduped = dedupeCards(ranked);
+  if (preferHindi) {
+    deduped.sort((left, right) => Number(Boolean(right.hindiReady)) - Number(Boolean(left.hindiReady)));
+  }
+
+  return deduped.slice(0, count);
+}
+
 function dedupeCards(cards) {
   const seen = new Set();
   const output = [];
@@ -287,7 +552,8 @@ function dedupeCards(cards) {
   return output;
 }
 
-async function fetchCatalogCards({ prompt, aniflixData, preferHindi }) {
+async function fetchCatalogCards({ prompt, aniflixContext, preferHindi }) {
+  const { data: aniflixData, indexes } = aniflixContext;
   const genres = detectGenres(prompt);
   const tags = detectTags(prompt);
   const moods = detectMoodSignals(prompt);
@@ -311,9 +577,13 @@ async function fetchCatalogCards({ prompt, aniflixData, preferHindi }) {
     ...enrichedTags.map((tag) => ({ type: "tags", value: tag })),
   ];
 
-  const searchResult = await AdvancedSearch("", null, null, format, filterList, sortby, 1);
+  let searchResult = null;
+  try {
+    searchResult = await AdvancedSearch("", null, null, format, filterList, sortby, 1);
+  } catch (error) {
+    console.error("[assistantEngine] fetchCatalogCards AdvancedSearch failed", error);
+  }
   const media = Array.isArray(searchResult?.media) ? searchResult.media.slice(0, count) : [];
-  const indexes = buildAniflixIndexes(aniflixData);
 
   let cards = media.map((item) => {
     const directMatch = indexes.byAnilistId.get(String(item?.id || ""));
@@ -337,7 +607,17 @@ async function fetchCatalogCards({ prompt, aniflixData, preferHindi }) {
     .slice(0, 2)
     .map(createAniflixOnlyCard);
 
-  cards = dedupeCards([...cards, ...extraCards]);
+  const fallbackCards = buildCatalogFallbackCards({
+    prompt,
+    aniflixContext,
+    preferHindi,
+    count,
+    genres: enrichedGenres,
+    tags: enrichedTags,
+    format,
+  });
+
+  cards = dedupeCards([...cards, ...extraCards, ...fallbackCards]);
   if (preferHindi) {
     cards.sort((left, right) => Number(Boolean(right.hindiReady)) - Number(Boolean(left.hindiReady)));
   }
@@ -354,11 +634,16 @@ async function fetchCatalogCards({ prompt, aniflixData, preferHindi }) {
   };
 }
 
-async function fetchSearchCards({ prompt, aniflixData, preferHindi }) {
+async function fetchSearchCards({ prompt, aniflixContext, preferHindi }) {
+  const { data: aniflixData, indexes } = aniflixContext;
   const query = extractSearchCore(prompt);
   const count = detectRequestedCount(prompt);
-  const indexes = buildAniflixIndexes(aniflixData);
-  const result = await AdvancedSearch(query);
+  let result = null;
+  try {
+    result = await AdvancedSearch(query);
+  } catch (error) {
+    console.error("[assistantEngine] fetchSearchCards AdvancedSearch failed", error);
+  }
   const aniListCards = (Array.isArray(result?.media) ? result.media : [])
     .slice(0, count)
     .map((media) => {
@@ -375,7 +660,14 @@ async function fetchSearchCards({ prompt, aniflixData, preferHindi }) {
     .slice(0, 3)
     .map(createAniflixOnlyCard);
 
-  const cards = dedupeCards([...aniListCards, ...aniflixExtras]);
+  const fallbackCards = buildCatalogFallbackCards({
+    prompt: query || prompt,
+    aniflixContext,
+    preferHindi,
+    count,
+  });
+
+  const cards = dedupeCards([...aniListCards, ...aniflixExtras, ...fallbackCards]);
   if (preferHindi) {
     cards.sort((left, right) => Number(Boolean(right.hindiReady)) - Number(Boolean(left.hindiReady)));
   }
@@ -408,6 +700,7 @@ async function traceMoeLookup({ fileBytes, contentType, imageUrl }) {
   const json = await response.json();
   return {
     top: Array.isArray(json?.result) ? json.result[0] || null : null,
+    matches: Array.isArray(json?.result) ? json.result : [],
     raw: json,
   };
 }
@@ -458,36 +751,119 @@ async function identifyImageWithModel({ imageDataUrl, prompt }) {
   return parsed;
 }
 
-async function buildSceneSearchResult({ prompt, fileBytes, contentType, imageUrl, aniflixData }) {
+function guessTitleFromTraceFilename(filename) {
+  return String(filename || "")
+    .replace(/\.[a-z0-9]{2,4}$/i, "")
+    .replace(/\[[^\]]+\]/g, " ")
+    .replace(/\([^)]+\)/g, " ")
+    .replace(/[_+.]/g, " ")
+    .replace(/\b(episode|ep|e)\s*\d+\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractSceneCandidates(sceneLookup) {
+  const results = Array.isArray(sceneLookup?.matches) ? sceneLookup.matches : [];
+  const seen = new Set();
+  const candidates = [];
+
+  for (const item of results.sort((left, right) => Number(right?.similarity || 0) - Number(left?.similarity || 0))) {
+    const anilistId = item?.anilist || item?.anilist_id;
+    if (!anilistId || seen.has(anilistId)) continue;
+    seen.add(anilistId);
+    candidates.push(item);
+    if (candidates.length >= 3) break;
+  }
+
+  return candidates;
+}
+
+async function buildSceneSearchResult({ prompt, fileBytes, contentType, imageUrl, aniflixContext }) {
+  const { indexes } = aniflixContext;
   const imageDataUrl = fileBytes ? arrayBufferToDataUrl(fileBytes, contentType || "image/jpeg") : imageUrl;
   let sceneLookup = null;
-  let topResult = null;
+  let sceneCandidates = [];
 
   try {
     sceneLookup = await traceMoeLookup({ fileBytes, contentType, imageUrl });
-    topResult = sceneLookup.top;
+    sceneCandidates = extractSceneCandidates(sceneLookup);
   } catch (error) {
-    sceneLookup = { error: error?.message || "Scene search failed", raw: null };
+    sceneLookup = { error: error?.message || "Scene search failed", raw: null, matches: [] };
   }
 
-  let media = null;
   let usedVisionFallback = false;
   let visionGuess = null;
+  let filenameGuess = null;
+  const resolvedSceneCards = [];
+  const resolvedSceneMatches = [];
 
-  if (topResult?.anilist && Number(topResult.similarity) >= TRACE_MOE_MIN_CONFIDENCE) {
-    media = await AnimeInfoAnilist(String(topResult.anilist));
+  for (const candidate of sceneCandidates) {
+    let media = null;
+    let guessedTitle = null;
+
+    if (candidate?.anilist && Number(candidate.similarity) >= TRACE_MOE_SOFT_CONFIDENCE) {
+      media = await AnimeInfoAnilist(String(candidate.anilist)).catch(() => null);
+    }
+
+    if (!media && candidate?.filename) {
+      guessedTitle = guessTitleFromTraceFilename(candidate.filename);
+      if (!filenameGuess && guessedTitle) filenameGuess = guessedTitle;
+      if (guessedTitle) {
+        const searchResult = await AdvancedSearch(guessedTitle).catch(() => null);
+        media = searchResult?.media?.[0] || null;
+      }
+    }
+
+    if (!media) continue;
+
+    const aniflixMatch =
+      indexes.byAnilistId.get(String(media?.id || "")) ||
+      indexes.byTitle.get(normalizeSearchText(titleFromMedia(media))) ||
+      null;
+    const card = createAniListCard(media, aniflixMatch);
+
+    resolvedSceneCards.push(card);
+    resolvedSceneMatches.push({
+      animeTitle: card.title,
+      episode: candidate?.episode || null,
+      timestamp: formatTimestamp(candidate?.from ?? candidate?.at),
+      previewImage: candidate?.image || null,
+      previewVideo: candidate?.video || null,
+      confidence: Number(candidate?.similarity) || 0,
+      filename: candidate?.filename || guessedTitle || null,
+      flavorText: card.subtitle || "",
+    });
   }
 
-  if (!media && imageDataUrl) {
+  if (!resolvedSceneCards.length && imageDataUrl) {
     visionGuess = await identifyImageWithModel({ imageDataUrl, prompt });
-    if (visionGuess?.title && Number(visionGuess?.confidence || 0) >= 0.45) {
+    if (visionGuess?.title && Number(visionGuess?.confidence || 0) >= 0.3) {
       usedVisionFallback = true;
-      const searchResult = await AdvancedSearch(visionGuess.title);
-      media = searchResult?.media?.[0] || null;
+      const searchResult = await AdvancedSearch(visionGuess.title).catch(() => null);
+      const media = searchResult?.media?.[0] || null;
+      if (media) {
+        const aniflixMatch =
+          indexes.byAnilistId.get(String(media?.id || "")) ||
+          indexes.byTitle.get(normalizeSearchText(titleFromMedia(media))) ||
+          null;
+        const card = createAniListCard(media, aniflixMatch);
+        resolvedSceneCards.push(card);
+        resolvedSceneMatches.push({
+          animeTitle: card.title,
+          episode: null,
+          timestamp: null,
+          previewImage: null,
+          previewVideo: null,
+          confidence: Number(visionGuess?.confidence) || 0,
+          filename: visionGuess?.title || null,
+          flavorText: "Visual fallback match",
+        });
+      }
     }
   }
 
-  if (!media) {
+  if (!resolvedSceneCards.length) {
+    const topResult = sceneCandidates[0] || null;
     return {
       cards: [],
       sceneMatch: topResult
@@ -503,60 +879,292 @@ async function buildSceneSearchResult({ prompt, fileBytes, contentType, imageUrl
       meta: {
         usedVisionFallback,
         visionGuess,
+        filenameGuess,
         sceneLookupError: sceneLookup?.error || null,
       },
     };
   }
 
-  const aniflixMatch = aniflixData.find((item) => item?.anilist_id === String(media?.id)) || null;
-  const card = createAniListCard(media, aniflixMatch);
+  const [primaryCard, ...otherCards] = dedupeCards(resolvedSceneCards);
+  const [primaryMatch, ...otherMatches] = resolvedSceneMatches;
 
   return {
-    cards: [card],
+    cards: [primaryCard, ...otherCards],
     sceneMatch: {
-      animeTitle: card.title,
-      similarity: topResult ? toPercent(topResult.similarity) : null,
-      episode: topResult?.episode || null,
-      timestamp: topResult ? formatTimestamp(topResult.at) : null,
-      previewImage: topResult?.image || null,
-      previewVideo: topResult?.video || null,
-      confidence: Number(topResult?.similarity) || 0,
-      filename: topResult?.filename || null,
+      animeTitle: primaryCard.title,
+      similarity: primaryMatch ? toPercent(primaryMatch.confidence) : null,
+      episode: primaryMatch?.episode || null,
+      timestamp: primaryMatch?.timestamp || null,
+      previewImage: primaryMatch?.previewImage || null,
+      previewVideo: primaryMatch?.previewVideo || null,
+      confidence: Number(primaryMatch?.confidence) || 0,
+      filename: primaryMatch?.filename || null,
+      flavorText: primaryMatch?.flavorText || "",
       usedVisionFallback,
       visionGuess,
+      confident: Number(primaryMatch?.confidence || 0) >= TRACE_MOE_MIN_CONFIDENCE,
+      otherMatches,
     },
     meta: {
       usedVisionFallback,
       visionGuess,
+      filenameGuess,
       sceneLookupError: sceneLookup?.error || null,
     },
   };
 }
 
-function buildFallbackReply({ intent, prompt, cards, sceneMatch, meta, preferHindi }) {
+function buildGeneralChatFallback({ prompt, responseLanguage }) {
+  const text = normalizeSearchText(prompt);
+  const isNamePrompt = /\b(what('?s| is)?\s+(your|ur|yr)\s+name|who are you|introduce yourself)\b/.test(text);
+  const isHelpPrompt = /\b(what can you do|how can you help|how do you work|what do you do|help me use)\b/.test(text);
+  const isThanksPrompt = /\b(thanks|thank you)\b/.test(text);
+
+  const copy = responseLanguage === "hi"
+    ? {
+        helloTitle: "## Aniflix Sense",
+        helloBody:
+          "à¤®à¥ˆà¤‚ **Aniflix Sense** à¤¹à¥‚à¤, Aniflix à¤•à¤¾ anime-first AI buddy.",
+        helpLine:
+          "à¤®à¥ˆà¤‚ genre/mood recommendations, title search, scene search, à¤”à¤° watch-ready routes à¤®à¥‡à¤‚ help à¤•à¤° à¤¸à¤•à¤¤à¤¾ à¤¹à¥‚à¤.",
+        thanksLine: "à¤•à¤­à¥€ à¤­à¥€. à¤®à¥à¤¡, genre, title, à¤¯à¤¾ anime image bhejo.",
+        promptLine:
+          "Action comedy, dark mystery, Hindi dub, ya kisi anime poster/scene se shuru karo.",
+      }
+    : responseLanguage === "hi-en"
+      ? {
+          helloTitle: "## Aniflix Sense",
+          helloBody: "Main **Aniflix Sense** hoon, Aniflix ke andar baitha hua tumhara anime buddy.",
+          helpLine:
+            "Main mood picks, genre search, scene search, aur watch-ready Aniflix routes sab handle kar leta hoon.",
+          thanksLine: "Any time. Mood, genre, title, ya anime image bhejo, hum wahi se pick karte hain.",
+          promptLine:
+            "Action comedy tonight, dark mystery, Hindi dub, ya kisi anime poster/scene se start karo.",
+        }
+      : {
+          helloTitle: "## Aniflix Sense",
+          helloBody: "I’m **Aniflix Sense**, the anime buddy tucked inside Aniflix.",
+          helpLine:
+            "I can handle mood picks, title search, scene search, and watch-ready routes without making it feel like a database chore.",
+          thanksLine: "Any time. Drop a mood, a title, or an anime image and we’ll build from there.",
+          promptLine:
+            "Try something like `action comedy for tonight`, `find this anime scene`, or `best romance with Hindi dub`.",
+        };
+
+  if (isThanksPrompt) {
+    return [copy.helloTitle, copy.thanksLine].join("\n\n");
+  }
+
+  if (isNamePrompt || isHelpPrompt) {
+    return [copy.helloTitle, copy.helloBody, copy.helpLine, copy.promptLine].join("\n\n");
+  }
+
+  return [copy.helloTitle, copy.helloBody, copy.promptLine].join("\n\n");
+}
+
+function formatShelfTitles(items = [], emptyText) {
+  if (!Array.isArray(items) || items.length === 0) return emptyText;
+  return items.map((entry) => `**${entry.title}**`).join(", ");
+}
+
+function buildUserLibraryFallback({ prompt, userLibrary, responseLanguage }) {
+  const name = String(userLibrary?.profile?.displayName || "friend").trim().split(" ")[0] || "friend";
+  const counts = userLibrary?.counts || {};
+  const shelves = userLibrary?.shelves || {};
+  const topGenres = Array.isArray(userLibrary?.interests?.topGenres) ? userLibrary.interests.topGenres.slice(0, 3) : [];
+  const text = normalizeSearchText(prompt);
+  const askingFavorites = /\b(favorites|favourites)\b/.test(text);
+  const askingWatchlist = /\b(saved|watchlist|watch list|saved shelf|library)\b/.test(text);
+  const askingWatching = /\b(what am i watching|watching)\b/.test(text);
+  const askingHistory = /\b(history|recently watched)\b/.test(text);
+
+  const copy = responseLanguage === "hi"
+    ? {
+        heading: "## Tumhari shelf",
+        favorites: "## Tumhare favorites",
+        watchlist: "## Tumhari saved list",
+        watching: "## Abhi tum kya dekh rahe ho",
+        history: "## Recent watch trail",
+        intro: `Theek hai ${name}, yeh abhi tumhare account se dikh raha hai.`,
+        empty: "Abhi yahan kuch saved nahi hai.",
+        taste: topGenres.length ? `Tumhari recent vibe zyada **${topGenres.join(", ")}** side ja rahi hai.` : null,
+      }
+    : responseLanguage === "hi-en"
+      ? {
+          heading: "## Tumhari shelf",
+          favorites: "## Tumhare favorites",
+          watchlist: "## Tumhari saved list",
+          watching: "## Abhi tum kya dekh rahe ho",
+          history: "## Recent watch trail",
+          intro: `Theek hai ${name}, yeh abhi tumhare account se dikh raha hai.`,
+          empty: "Abhi yahan kuch saved nahi pada hai.",
+          taste: topGenres.length ? `Tumhari recent vibe abhi **${topGenres.join(", ")}** side lean kar rahi hai.` : null,
+        }
+      : {
+          heading: "## Your shelf",
+          favorites: "## Your favorites",
+          watchlist: "## Your saved list",
+          watching: "## What you're watching now",
+          history: "## Your recent watch trail",
+          intro: `Alright ${name}, here’s what I can see from your account right now.`,
+          empty: "Nothing is saved there yet.",
+          taste: topGenres.length ? `Your recent taste trail leans **${topGenres.join(", ")}**.` : null,
+        };
+
+  if (!userLibrary) {
+    return responseLanguage === "en"
+      ? "## Your shelf\n\nI couldn't read your saved list just yet. Try again in a moment."
+      : "## Tumhari shelf\n\nMain abhi tumhari saved list read nahi kar pa raha. Ek baar phir try karo.";
+  }
+
+  if (askingFavorites) {
+    return [
+      copy.favorites,
+      copy.intro,
+      `- Favorites (${counts.favorites || 0}): ${formatShelfTitles(shelves.favorites, copy.empty)}`,
+      copy.taste,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  if (askingWatchlist) {
+    return [
+      copy.watchlist,
+      copy.intro,
+      `- Watchlist (${counts.watchlist || 0}): ${formatShelfTitles(shelves.watchlist, copy.empty)}`,
+      `- Saved to watch now: ${formatShelfTitles(shelves.watching, copy.empty)}`,
+      copy.taste,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  if (askingWatching) {
+    return [
+      copy.watching,
+      copy.intro,
+      `- Watching (${counts.watching || 0}): ${formatShelfTitles(shelves.watching, copy.empty)}`,
+      `- Planned next (${counts.planned || 0}): ${formatShelfTitles(shelves.planned, copy.empty)}`,
+      copy.taste,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  if (askingHistory) {
+    return [
+      copy.history,
+      copy.intro,
+      `- Recent history (${counts.watchHistory || 0}): ${formatShelfTitles(shelves.recentHistory, copy.empty)}`,
+      copy.taste,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return [
+    copy.heading,
+    copy.intro,
+    `- Watchlist (${counts.watchlist || 0}): ${formatShelfTitles(shelves.watchlist, copy.empty)}`,
+    `- Favorites (${counts.favorites || 0}): ${formatShelfTitles(shelves.favorites, copy.empty)}`,
+    `- Watching now (${counts.watching || 0}): ${formatShelfTitles(shelves.watching, copy.empty)}`,
+    `- Planned (${counts.planned || 0}): ${formatShelfTitles(shelves.planned, copy.empty)}`,
+    copy.taste,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildFallbackReply({ intent, prompt, cards, sceneMatch, meta, preferHindi, userLibrary }) {
+  const responseLanguage = meta?.responseLanguage?.code || "en";
+  if (intent === "user-library") {
+    return buildUserLibraryFallback({ prompt, userLibrary, responseLanguage });
+  }
+
+  if (intent === "general-chat") {
+    return buildGeneralChatFallback({ prompt, responseLanguage });
+  }
+
+  const copy = responseLanguage === "hi"
+    ? {
+        sceneHeading: "## सीन सर्च",
+        sceneNoMatch: "मुझे इस इमेज से पक्का anime match नहीं मिला।",
+        sceneWeakGuess: (title) => `मुझे **${title}** के आसपास एक weak visual guess मिला, लेकिन confidence काफी नहीं था।`,
+        sceneTryAgain: "एक cleaner frame, कम subtitles, या full poster image try करो.",
+        sceneMatched: (title) => `मैंने इस image को **${title}** से match किया।`,
+        noMatchHeading: "## अभी strong match नहीं मिला",
+        noMatchBody: (value) => `मुझे **${value || "इस request"}** के लिए solid result नहीं मिला।`,
+        noMatchHint: "Title को थोड़ा साफ लिखो, genre add करो, या mood-based request करो.",
+        picksHeading: "## Watch picks",
+        searchHeading: "## Search results",
+        checkedGenres: (genres) => `मैंने AniList पर **${genres.join(", ")}** check किया और फिर direct Aniflix support cross-check किया।`,
+        checkedSearch: "मैंने AniList search किया और फिर Aniflix-ready matches ऊपर रखे।",
+        hindiBoost: "मैंने Hindi-ready picks को ऊपर push किया जहाँ possible था।",
+        directRoute: "- Direct Aniflix route available है।",
+        detailRoute: "- AniList detail match ready है।",
+      }
+    : responseLanguage === "hi-en"
+      ? {
+          sceneHeading: "## Scene search",
+          sceneNoMatch: "Is image se mujhe abhi confident anime match nahi mila.",
+          sceneWeakGuess: (title) => `Mujhe **${title}** ke around ek weak visual guess mila, but confidence enough nahi tha.`,
+          sceneTryAgain: "Cleaner frame, kam subtitles, ya full poster try karo.",
+          sceneMatched: (title) => `Maine image ko **${title}** se match kiya.`,
+          noMatchHeading: "## Main usko abhi lock nahi kar paaya",
+          noMatchBody: (value) => `Mujhe **${value || "is request"}** ke liye clean hit nahi mila.`,
+          noMatchHint: "Title ko thoda clean likho, genre add karo, ya mood-based stack maango.",
+          picksHeading: "## Yeh stack try karo",
+          searchHeading: "## Jo sabse zyada fit laga",
+          checkedGenres: (genres) => `Maine AniList par **${genres.join(", ")}** check kiya, phir direct Aniflix support cross-check kiya.`,
+          checkedSearch: "Maine AniList search kiya aur jo Aniflix ke andar zyada kaam aayenge unko upar rakha.",
+          hindiBoost: "Hindi-ready picks ko maine upar push kiya jahan possible tha.",
+          directRoute: "- Direct Aniflix route available hai.",
+          detailRoute: "- AniList detail match ready hai.",
+        }
+      : {
+          sceneHeading: "## Scene search",
+          sceneNoMatch: "I could not get a confident anime match from that image.",
+          sceneWeakGuess: (title) => `I got a weak visual guess around **${title}**, but not enough to lock it in confidently.`,
+          sceneTryAgain: "Try a cleaner frame, avoid heavy subtitles, or upload a full poster with model vision enabled.",
+          sceneMatched: (title) => `I matched the image to **${title}**.`,
+          noMatchHeading: "## I couldn't lock that one in yet",
+          noMatchBody: (value) => `I didn't get a clean hit for **${value || "that request"}**.`,
+          noMatchHint: "Try a cleaner title, add a genre like `Action` or `Comedy`, or ask for a mood-based stack.",
+          picksHeading: "## Here's the stack",
+          searchHeading: "## Best fit from the room",
+          checkedGenres: (genres) => `I checked AniList for **${genres.join(", ")}** and then cross-checked direct Aniflix support.`,
+          checkedSearch: "I searched AniList first, then floated the matches that make the most sense inside Aniflix.",
+          hindiBoost: "I also pushed Hindi-ready matches upward where possible.",
+          directRoute: "- Direct Aniflix route is available.",
+          detailRoute: "- AniList detail match is ready.",
+        };
+
   if (intent === "scene-search") {
     if (!cards.length) {
       const note = meta?.usedVisionFallback && meta?.visionGuess?.title
-        ? `I got a weak visual guess around **${meta.visionGuess.title}**, but not enough to lock it in confidently.`
-        : "I could not get a confident anime match from that image.";
+        ? copy.sceneWeakGuess(meta.visionGuess.title)
+        : meta?.filenameGuess
+          ? `${copy.sceneNoMatch}\n- Filename clue: **${meta.filenameGuess}**`
+          : copy.sceneNoMatch;
 
       return [
-        "## Scene search",
+        copy.sceneHeading,
         note,
         sceneMatch?.similarity
           ? `- Best trace.moe similarity: **${sceneMatch.similarity}**`
           : "- No confident trace.moe hit was available.",
-        "Try a cleaner frame, avoid heavy subtitles, or upload a full poster with model vision enabled.",
+        copy.sceneTryAgain,
       ].join("\n");
     }
 
     return [
-      "## Scene search",
-      `I matched the image to **${cards[0].title}**.`,
+      copy.sceneHeading,
+      copy.sceneMatched(cards[0].title),
       sceneMatch?.similarity ? `- Similarity: **${sceneMatch.similarity}**` : null,
       sceneMatch?.episode ? `- Episode: **${sceneMatch.episode}**` : null,
       sceneMatch?.timestamp ? `- Timestamp: **${sceneMatch.timestamp}**` : null,
-      cards[0].hindiReady ? "- Direct Aniflix route is available." : "- AniList detail match is ready.",
+      cards[0].hindiReady ? copy.directRoute : copy.detailRoute,
     ]
       .filter(Boolean)
       .join("\n");
@@ -564,19 +1172,19 @@ function buildFallbackReply({ intent, prompt, cards, sceneMatch, meta, preferHin
 
   if (!cards.length) {
     return [
-      "## No strong match yet",
-      `I could not find a solid result for **${prompt || "that request"}**.`,
-      "Try a cleaner title, add a genre like `Action` or `Comedy`, or ask for a mood-based stack.",
+      copy.noMatchHeading,
+      copy.noMatchBody(prompt),
+      copy.noMatchHint,
     ].join("\n");
   }
 
   const intro = intent === "recommend"
-    ? "## Watch picks"
-    : "## Search results";
+    ? copy.picksHeading
+    : copy.searchHeading;
 
   const detailLine = meta?.genres?.length
-    ? `I checked AniList for **${meta.genres.join(", ")}** and then cross-checked direct Aniflix support.`
-    : `I searched AniList and then checked which matches are ready inside Aniflix.`;
+    ? copy.checkedGenres(meta.genres)
+    : copy.checkedSearch;
 
   const lines = cards.slice(0, 4).map((card) => {
     const parts = [
@@ -591,7 +1199,7 @@ function buildFallbackReply({ intent, prompt, cards, sceneMatch, meta, preferHin
   return [
     intro,
     detailLine,
-    preferHindi ? "I also pushed Hindi-ready matches upward where possible." : null,
+    preferHindi ? copy.hindiBoost : null,
     ...lines,
   ]
     .filter(Boolean)
@@ -608,7 +1216,89 @@ function mapHistoryForModel(history = []) {
     }));
 }
 
-async function generateModelReply({ prompt, history, context }) {
+function buildCloudflarePrompt({ prompt, history, context, responseLanguage }) {
+  const historyText = mapHistoryForModel(history)
+    .map((entry) => `${entry.role === "assistant" ? assistantBrand.name : "User"}: ${entry.content}`)
+    .join("\n\n");
+
+  return [
+    buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user" }),
+    `Context JSON:\n${JSON.stringify(context, null, 2)}`,
+    historyText ? `Conversation so far:\n${historyText}` : null,
+    `Latest user request:\n${prompt || "Help me with anime discovery and Aniflix guidance."}`,
+    "Reply in compact markdown. If the user is asking about their account or saved shelf, answer from the userLibrary context first. If anime facts are requested, stay grounded in the provided context.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function collectModelText(value, buffer = []) {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed) buffer.push(trimmed);
+    return buffer;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((entry) => collectModelText(entry, buffer));
+    return buffer;
+  }
+
+  if (!value || typeof value !== "object") {
+    return buffer;
+  }
+
+  ["response", "text", "output_text", "generated_text"].forEach((key) => {
+    if (key in value) {
+      collectModelText(value[key], buffer);
+    }
+  });
+
+  if (Array.isArray(value.content)) {
+    value.content.forEach((entry) => collectModelText(entry, buffer));
+  }
+
+  if (Array.isArray(value.output)) {
+    value.output.forEach((entry) => collectModelText(entry, buffer));
+  }
+
+  return buffer;
+}
+
+function extractModelText(payload) {
+  const text = collectModelText(payload, []).join("\n\n").trim();
+  return text || null;
+}
+
+async function generateWorkersAiReply({ prompt, history, context, responseLanguage, aiBinding }) {
+  if (!aiBinding || typeof aiBinding.run !== "function") return null;
+
+  try {
+    const payload = await aiBinding.run(CLOUDFLARE_AI_MODEL, {
+      prompt: buildCloudflarePrompt({
+        prompt,
+        history,
+        context,
+        responseLanguage,
+      }),
+    });
+
+    const content = extractModelText(payload);
+    if (!content) return null;
+
+    return {
+      content,
+      label: "Sense AI",
+      model: CLOUDFLARE_AI_MODEL,
+      provider: "cloudflare",
+    };
+  } catch (error) {
+    console.error("[assistantEngine] Workers AI failed", error);
+    return null;
+  }
+}
+
+async function generateOpenAiReply({ prompt, history, context, responseLanguage }) {
   if (!process.env.OPENAI_API_KEY) return null;
 
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -624,7 +1314,7 @@ async function generateModelReply({ prompt, history, context }) {
       messages: [
         {
           role: "system",
-          content: buildAssistantSystemPrompt(),
+          content: buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user" }),
         },
         ...mapHistoryForModel(history),
         {
@@ -644,7 +1334,48 @@ async function generateModelReply({ prompt, history, context }) {
 
   if (!response.ok) return null;
   const json = await response.json().catch(() => null);
-  return json?.choices?.[0]?.message?.content || null;
+  const content = json?.choices?.[0]?.message?.content || null;
+  if (!content) return null;
+
+  return {
+    content,
+    label: "Sense Core",
+    model: OPENAI_MODEL,
+    provider: "openai",
+  };
+}
+
+async function generateModelReply({ prompt, history, context, responseLanguage, aiBinding }) {
+  const workersAiReply = await generateWorkersAiReply({
+    prompt,
+    history,
+    context,
+    responseLanguage,
+    aiBinding,
+  });
+  if (workersAiReply) return workersAiReply;
+
+  return generateOpenAiReply({
+    prompt,
+    history,
+    context,
+    responseLanguage,
+  });
+}
+
+function choosePresentation(intent, cards, sceneMatch) {
+  if (intent === "general-chat" || intent === "user-library") {
+    return "plain";
+  }
+
+  if (intent === "scene-search") {
+    return cards.length > 0 ? "scene-focus" : "scene-detect";
+  }
+
+  if (cards.length <= 1) return "spotlight";
+  if (cards.length === 2) return "duo";
+  if (intent === "recommend") return "bento";
+  return "rail";
 }
 
 export async function runAssistantRequest({
@@ -653,6 +1384,12 @@ export async function runAssistantRequest({
   sceneSearch = false,
   imageUrl = "",
   imageFile = null,
+  aiBinding = null,
+  liveContext = null,
+  conversationMemory = "",
+  userPreferences = [],
+  requester = null,
+  userLibrary = null,
 }) {
   const textPrompt = String(prompt || "").trim();
   const cleanedImageUrl = String(imageUrl || "").trim();
@@ -665,19 +1402,31 @@ export async function runAssistantRequest({
     sceneSearch,
   });
   const preferHindi = wantsHindiResults(textPrompt);
-  const aniflixData = await getAniflixData();
+  const responseLanguage = detectResponseLanguage(textPrompt, history);
+  const aniflixContext = intent === "general-chat" || intent === "user-library" ? null : await getCachedAniflixContext();
 
   let cards = [];
   let sceneMatch = null;
   let meta = {};
 
-  if (intent === "scene-search") {
+  if (intent === "general-chat") {
+    meta = {
+      mode: "assistant-chat",
+      skills: assistantSkillDefinitions.map((skill) => skill.name),
+    };
+  } else if (intent === "user-library") {
+    meta = {
+      mode: "user-library",
+      available: Boolean(userLibrary),
+      topGenres: userLibrary?.interests?.topGenres || [],
+    };
+  } else if (intent === "scene-search") {
     const sceneResult = await buildSceneSearchResult({
       prompt: textPrompt,
       fileBytes,
       contentType,
       imageUrl: cleanedImageUrl,
-      aniflixData,
+      aniflixContext,
     });
     cards = sceneResult.cards || [];
     sceneMatch = sceneResult.sceneMatch || null;
@@ -685,7 +1434,7 @@ export async function runAssistantRequest({
   } else if (intent === "recommend") {
     const result = await fetchCatalogCards({
       prompt: textPrompt,
-      aniflixData,
+      aniflixContext,
       preferHindi,
     });
     cards = result.cards || [];
@@ -693,19 +1442,34 @@ export async function runAssistantRequest({
   } else {
     const result = await fetchSearchCards({
       prompt: textPrompt,
-      aniflixData,
+      aniflixContext,
       preferHindi,
     });
     cards = result.cards || [];
     meta = result.meta || {};
   }
 
+  const presentation = choosePresentation(intent, cards, sceneMatch);
+
   const context = {
     brand: assistantBrand.name,
     intent,
+    responseLanguage,
     preferHindi,
     prompt: textPrompt,
     meta,
+    liveContext,
+    conversationMemory: conversationMemory || null,
+    userPreferences: Array.isArray(userPreferences) ? userPreferences : [],
+    requester: requester
+      ? {
+          uid: requester.uid,
+          email: requester.email,
+          displayName: requester.displayName,
+          providerIds: requester.providerIds,
+        }
+      : null,
+    userLibrary,
     cards: cards.map((card) => ({
       title: card.title,
       subtitle: card.subtitle,
@@ -725,17 +1489,23 @@ export async function runAssistantRequest({
     prompt: textPrompt || (intent === "scene-search" ? "Identify this anime image." : "Help me find anime."),
     history,
     context,
+    responseLanguage,
+    aiBinding,
   });
 
   const reply =
-    String(modelReply || "").trim() ||
+    String(modelReply?.content || "").trim() ||
     buildFallbackReply({
       intent,
       prompt: textPrompt,
       cards,
       sceneMatch,
-      meta,
+      meta: {
+        ...meta,
+        responseLanguage,
+      },
       preferHindi,
+      userLibrary,
     });
 
   return {
@@ -744,9 +1514,11 @@ export async function runAssistantRequest({
     reply,
     cards,
     sceneMatch,
+    presentation,
+    responseLanguage,
     engine: {
-      label: process.env.OPENAI_API_KEY ? "Hybrid AI + retrieval" : "Retrieval mode",
-      model: process.env.OPENAI_API_KEY ? OPENAI_MODEL : null,
+      label: modelReply?.label || "Sense Retrieval",
+      model: modelReply?.model || null,
       skills: assistantSkillDefinitions.map((skill) => ({
         id: skill.id,
         name: skill.name,

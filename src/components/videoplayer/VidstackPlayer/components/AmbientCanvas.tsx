@@ -93,7 +93,7 @@ export function VisualEngine({
   return (
     <JwAmbientCanvas
       enabled={Boolean(settings?.ambilight)}
-      source={ambientState.source}
+      source={ambientState.source as any}
       currentTime={ambientState.currentTime}
       paused={ambientState.paused}
       anchorRef={pR}

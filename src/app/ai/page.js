@@ -1,20 +1,18 @@
 import React from "react";
-import Navbarcomponent from "@/components/navbar/Navbar";
-import AIConsole from "@/components/ai/AIConsole";
+import AIPage from "@/components/ai/AIPage";
+import { AniflixProvider } from "@/lib/ai/context/AniflixContext";
 
 export const runtime = "edge";
 
 export const metadata = {
-  title: "Aniflix AI",
-  description:
-    "An anime concierge that blends AniList discovery, Aniflix availability, and scene search in one place.",
+  title: "Aniflix Sense",
+  description: "Your intelligent anime companion with scene search, genre discovery, and deep metadata matching.",
 };
 
-export default function AIPage() {
+export default function Page() {
   return (
-    <div>
-      <Navbarcomponent home={false} />
-      <AIConsole />
-    </div>
+    <AniflixProvider>
+      <AIPage />
+    </AniflixProvider>
   );
 }

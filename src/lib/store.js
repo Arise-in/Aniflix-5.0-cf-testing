@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from 'zustand/middleware'
+import { serverNameToSegment } from "@/utils/watchUrl";
 
 const normalizeServerIdentity = (server) => {
     if (!server) return null;
@@ -59,8 +60,30 @@ export const useTitle = create(
 export const useSubtype = create(
     persist(
         (set) => ({
+            currentAnimeId: null,
             subtype: 'sub',
-            setSubType: (subtype) => set({ subtype }),
+            setSubType: (subtype, animeId = null) => set((state) => {
+                const nextAnimeId = animeId === null || animeId === undefined
+                    ? state.currentAnimeId
+                    : String(animeId);
+                if (state.subtype === subtype && state.currentAnimeId === nextAnimeId) {
+                    return state;
+                }
+                return { subtype, currentAnimeId: nextAnimeId };
+            }),
+            syncAnimeScope: (animeId, initialSubtype = 'sub') => set((state) => {
+                const nextAnimeId = animeId === null || animeId === undefined
+                    ? null
+                    : String(animeId);
+                const normalizedSubtype = initialSubtype === 'sub' ? 'sub' : 'dub';
+                if (state.currentAnimeId === nextAnimeId) {
+                    return state;
+                }
+                return {
+                    currentAnimeId: nextAnimeId,
+                    subtype: normalizedSubtype,
+                };
+            }),
         }),
         {
             name: "selectedType",
@@ -84,25 +107,108 @@ export const useNowPlaying = create(
 
 export const useServerConfig = create(
     (set) => ({
+        currentAnimeId: null,
         selectedServer: null,
-        setSelectedServer: (selectedServer) => set((state) => (
-            isSameServerSelection(state.selectedServer, selectedServer)
-                ? state
-                : { selectedServer }
-        )),
+        setSelectedServer: (selectedServer, animeId = null) => set((state) => {
+            const nextAnimeId = animeId === null || animeId === undefined
+                ? state.currentAnimeId
+                : String(animeId);
+            if (isSameServerSelection(state.selectedServer, selectedServer)) {
+                if (state.currentAnimeId === nextAnimeId) {
+                    return state;
+                }
+                // Keep the existing server object stable when only the anime scope changes.
+                // This avoids rerunning effects that depend on selectedServer identity.
+                return {
+                    currentAnimeId: nextAnimeId,
+                };
+            }
+            return {
+                currentAnimeId: nextAnimeId,
+                selectedServer,
+            };
+        }),
         // 'sub' | 'dub' | 'hindi' — desired audio track for the Zoro path
         dubLanguage: 'sub',
-        setDubLanguage: (dubLanguage) => set((state) => (
-            state.dubLanguage === dubLanguage ? state : { dubLanguage }
-        )),
+        setDubLanguage: (dubLanguage, animeId = null) => set((state) => {
+            const nextAnimeId = animeId === null || animeId === undefined
+                ? state.currentAnimeId
+                : String(animeId);
+            if (state.dubLanguage === dubLanguage && state.currentAnimeId === nextAnimeId) {
+                return state;
+            }
+            return {
+                currentAnimeId: nextAnimeId,
+                dubLanguage,
+            };
+        }),
         // Manual Hindi server preference (keeps user choice from snapping back)
         manualHindiServer: null,
-        setManualHindiServer: (serverName) => set((state) => (
-            state.manualHindiServer === serverName ? state : { manualHindiServer: serverName }
-        )),
+        setManualHindiServer: (serverName, animeId = null) => set((state) => {
+            const nextAnimeId = animeId === null || animeId === undefined
+                ? state.currentAnimeId
+                : String(animeId);
+            if (state.manualHindiServer === serverName && state.currentAnimeId === nextAnimeId) {
+                return state;
+            }
+            return {
+                currentAnimeId: nextAnimeId,
+                manualHindiServer: serverName,
+            };
+        }),
         clearManualHindiServer: () => set((state) => (
             state.manualHindiServer ? { manualHindiServer: null } : state
         )),
+        syncAnimeScope: (animeId, defaults = {}) => set((state) => {
+            const nextAnimeId = animeId === null || animeId === undefined
+                ? null
+                : String(animeId);
+            const nextSelectedServer = defaults.selectedServer ?? null;
+            const resolvedSelectedServer = isSameServerSelection(state.selectedServer, nextSelectedServer)
+                ? state.selectedServer
+                : nextSelectedServer;
+            const nextDubLanguage = defaults.dubLanguage ?? 'sub';
+            const nextManualHindiServer = defaults.manualHindiServer ?? null;
+            if (
+                state.currentAnimeId === nextAnimeId &&
+                state.dubLanguage === nextDubLanguage &&
+                state.manualHindiServer === nextManualHindiServer &&
+                isSameServerSelection(state.selectedServer, resolvedSelectedServer)
+            ) {
+                return state;
+            }
+            return {
+                currentAnimeId: nextAnimeId,
+                selectedServer: resolvedSelectedServer,
+                dubLanguage: nextDubLanguage,
+                manualHindiServer: nextManualHindiServer,
+            };
+        }),
+        resetServerConfig: (animeId = null, defaults = {}) => set((state) => {
+            const nextAnimeId = animeId === null || animeId === undefined
+                ? null
+                : String(animeId);
+            const nextSelectedServer = defaults.selectedServer ?? null;
+            const resolvedSelectedServer = isSameServerSelection(state.selectedServer, nextSelectedServer)
+                ? state.selectedServer
+                : nextSelectedServer;
+            const nextDubLanguage = defaults.dubLanguage ?? 'sub';
+            const nextManualHindiServer = defaults.manualHindiServer ?? null;
+            if (
+                state.currentAnimeId === nextAnimeId &&
+                state.dubLanguage === nextDubLanguage &&
+                state.manualHindiServer === nextManualHindiServer &&
+                isSameServerSelection(state.selectedServer, resolvedSelectedServer)
+            ) {
+                return state;
+            }
+            return {
+                currentAnimeId: nextAnimeId,
+                selectedServer: resolvedSelectedServer,
+                dubLanguage: nextDubLanguage,
+                manualHindiServer: nextManualHindiServer,
+            };
+        }),
     })
 );
 
@@ -174,7 +280,11 @@ export const useWatchRoute = create(
         type: 'sub',
         server: null,
         setRoute: (route) => set((state) => {
-            const next = { ...state, ...route };
+            const next = {
+                ...state,
+                ...route,
+                server: route?.server ? serverNameToSegment(route.server) || null : null,
+            };
             const unchanged =
                 state.animeId === next.animeId &&
                 state.epNum === next.epNum &&

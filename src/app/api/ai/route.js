@@ -1,18 +1,69 @@
 import { NextResponse } from "next/server";
+import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 import { runAssistantRequest } from "@/lib/ai/assistantEngine";
+import { verifyFirebaseGoogleIdToken } from "@/lib/firebaseUserAuth";
+import { getUserLibraryContext } from "@/lib/ai/userLibraryContext";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
+function getAiBinding() {
+  if (typeof getOptionalRequestContext !== "function") return null;
+
+  try {
+    const ctx = getOptionalRequestContext();
+    const ai = ctx?.env?.AI;
+    if (!ai || typeof ai.run !== "function") return null;
+    return ai;
+  } catch {
+    return null;
+  }
+}
+
+function parseJsonField(value, fallback) {
+  try {
+    return JSON.parse(String(value || ""));
+  } catch {
+    return fallback;
+  }
+}
+
 export async function POST(request) {
   try {
+    const authorization = request.headers.get("authorization") || "";
+    const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+    const authState = await verifyFirebaseGoogleIdToken(idToken);
+
+    if (!authState.ok) {
+      return NextResponse.json(
+        { ok: false, error: authState.error || "Sign in with Google to use Aniflix Sense." },
+        { status: 401 },
+      );
+    }
+
+    if (!authState.user?.isGoogleUser) {
+      return NextResponse.json(
+        { ok: false, error: "Aniflix Sense is available only for Google sign-in users right now." },
+        { status: 403 },
+      );
+    }
+
+    const userLibrary = await getUserLibraryContext({
+      idToken,
+      uid: authState.user.uid,
+      requester: authState.user,
+    });
+
     const formData = await request.formData();
     const prompt = String(formData.get("prompt") || "").trim();
     const imageUrl = String(formData.get("imageUrl") || "").trim();
     const sceneSearch = String(formData.get("sceneSearch") || "").toLowerCase() === "true";
     const imageFileValue = formData.get("image");
     const historyRaw = String(formData.get("history") || "[]");
-    const history = JSON.parse(historyRaw);
+    const liveContext = parseJsonField(formData.get("liveContext"), null);
+    const userPreferences = parseJsonField(formData.get("userPreferences"), []);
+    const history = parseJsonField(historyRaw, []);
+    const conversationMemory = String(formData.get("conversationMemory") || "").trim();
     const imageFile =
       imageFileValue && typeof imageFileValue === "object" && typeof imageFileValue.arrayBuffer === "function"
         ? imageFileValue
@@ -31,6 +82,12 @@ export async function POST(request) {
       sceneSearch,
       imageUrl,
       imageFile,
+      aiBinding: getAiBinding(),
+      liveContext,
+      conversationMemory,
+      userPreferences,
+      requester: authState.user,
+      userLibrary,
     });
 
     return NextResponse.json(result, {

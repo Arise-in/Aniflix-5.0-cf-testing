@@ -1,6 +1,7 @@
 "use client"
 import React from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion'
 import { NeonLogo } from './NeonLogo';
 import { useTitle } from '@/lib/store';
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 
 function Footer() {
+    const pathname = usePathname();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const year = new Date().getFullYear();
     const month = new Date().getMonth();
@@ -79,6 +81,10 @@ function Footer() {
         { name: 'Anipic', url: 'https://anipic.aniflix.in', icon: <ImageIcon size={14} />, color: '#7209b7' },
         { name: 'Anireads', url: 'https://anireads.aniflix.uno', icon: <BookOpen size={14} />, color: '#ef4444' }
     ];
+
+    if (pathname?.startsWith('/ai')) {
+        return null;
+    }
 
     return (
         <footer className="relative mt-20 border-t border-white/5 bg-[#0a0a0c] overflow-hidden">

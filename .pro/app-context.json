@@ -1,0 +1,204 @@
+{
+  "name": "Arise",
+  "description": "Anime streaming platform with AI companion (Aniflix Sense) built on Next.js 14, deployed to Cloudflare Pages",
+  "version": "0.1.0",
+  "repository": "https://github.com/your-repo/arise",
+  "domains": {
+    "primary": "arise.aniflix.in",
+    "legacy": "arise.aniflix.uno",
+    "source_data": "aniflix.in"
+  },
+  "tech_stack": {
+    "framework": "Next.js 14.2.13",
+    "runtime": "Cloudflare Pages (Edge)",
+    "language": "TypeScript / JavaScript",
+    "styling": "Tailwind CSS + CSS Modules",
+    "auth": "NextAuth v5 + Firebase Auth + AniList OAuth",
+    "database": "Firebase Firestore + Cloudflare KV + Upstash Redis",
+    "ai": "Gemini 1.5 Flash + Cloudflare Workers AI"
+  },
+  "key_dependencies": {
+    "core": ["next", "react", "react-dom"],
+    "streaming": ["@vidstack/react", "vidstack", "hls.js"],
+    "ui": ["@nextui-org/react", "@headlessui/react", "framer-motion", "lucide-react"],
+    "anime_api": ["aniflixkai", "axios", "cheerio"],
+    "auth": ["next-auth", "firebase", "next-firebase-auth-edge"],
+    "state": ["zustand"],
+    "data": ["date-fns", "string-similarity"]
+  },
+  "package_manager": "yarn@1.22.22",
+  "build_commands": {
+    "dev": "next dev",
+    "build": "next build",
+    "build_cf": "next build && npx @cloudflare/next-on-pages@latest",
+    "preview_cf": "npx @cloudflare/next-on-pages --preview"
+  },
+  "environment_config": {
+    "cloudflare": {
+      "kv_namespaces": {
+        "search_cache": "d42798f258f34761a0ea992854088f29",
+        "anilist_cache": "d42798f258f34761a0ea992854088f29",
+        "next_suspense_cache": "d42798f258f34761a0ea992854088f29"
+      },
+      "workers_ai": {
+        "binding": "AI",
+        "remote": true
+      }
+    },
+    "upstash_redis": {
+      "url": "https://perfect-jackal-61123.upstash.io",
+      "rest_token": "Ae7DAAIncDFjOWUzOTg4N2M3YmE0ZDFiYjViMTJiOTM0NTQzZGM3YXAxNjExMjM"
+    },
+    "external_apis": {
+      "anilist": {
+        "client_id": "34230",
+        "graphql_endpoint": "https://graphql.anilist.co"
+      },
+      "tmdb": {
+        "api_key": "06859765d731200f79990231ac2c48c2"
+      },
+      "anime_data_url": "https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt"
+    }
+  },
+  "servers": {
+    "igris": {
+      "name": "Igris",
+      "description": "Filemoon / Hindi dub",
+      "enabled": true,
+      "theme_color": "#ff0000"
+    },
+    "tusk": {
+      "name": "Tusk",
+      "description": "RpmShare / Hindi dub",
+      "enabled": true,
+      "theme_color": "#30e222"
+    },
+    "tank": {
+      "name": "Tank",
+      "description": "Cloudio / Hindi dub",
+      "enabled": true,
+      "theme_color": "#14d0fa"
+    },
+    "bellion": {
+      "name": "Bellion",
+      "description": "Zoro/HiAnime / English sub+dub (formerly Zoro, renamed per anikai.md)",
+      "enabled": false,
+      "theme_color": "#e1a023"
+    },
+    "beru": {
+      "name": "Beru",
+      "description": "AnimePahe / English sub+dub",
+      "enabled": true,
+      "theme_color": "#a855f7"
+    },
+    "aniflixkai": {
+      "name": "AniflixKai",
+      "description": "AnimeKai API wrapper for m3u8 links - edge-optimized, zero-dependency",
+      "enabled": true,
+      "npm_package": "aniflixkai",
+      "config": {
+        "cache_strategy": {
+          "getHome": "5 minutes",
+          "searchAnime": "1-24 hours",
+          "fetchEpisodes": "1-24 hours",
+          "resolveSource": "12 hours"
+        }
+      }
+    }
+  },
+  "routes": {
+    "main_routes": {
+      "/": "Home page with anime catalog",
+      "/anime/[id]": "Anime detail page",
+      "/watch/[id]": "Video player page",
+      "/schedule": "Anime schedule",
+      "/user/profile": "User profile",
+      "/user/anilist": "AniList integration",
+      "/user/notifications": "Notifications",
+      "/settings": "App settings",
+      "/ai": "Aniflix Sense AI companion"
+    },
+    "api_routes": {
+      "/api/anime/episode": "Episode aggregation",
+      "/api/anime/episodes": "Episode list",
+      "/api/hlsproxy": "HLS stream proxy",
+      "/api/auth/[...nextauth]": "NextAuth handlers",
+      "/api/firebase-auth": "Firebase auth endpoint",
+      "/api/user/library": "User library sync",
+      "/api/search": "Search endpoint"
+    }
+  },
+  "ai_companion": {
+    "name": "Aniflix Sense",
+    "route": "/ai",
+    "model": "Gemini 1.5 Flash",
+    "config": {
+      "system_prompt_file": "src/lib/ai/skills/systemPrompt.js",
+      "intent_parser": "src/lib/ai/skills/intentParser.js",
+      "aniflix_search": "src/lib/ai/skills/aniflixSearch.js",
+      "anilist_query": "src/lib/ai/skills/anilistQuery.js",
+      "trace_moe": "src/lib/ai/skills/traceMoe.js",
+      "gemini_client": "src/lib/ai/skills/geminiClient.js"
+    },
+    "features": {
+      "genre_search": true,
+      "mood_search": true,
+      "title_lookup": true,
+      "recommendations": true,
+      "scene_search_image_upload": true,
+      "voice_input": true,
+      "text_to_speech": true
+    },
+    "data_sources": {
+      "aniflix_catalog": "https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt",
+      "anilist": "https://graphql.anilist.co",
+      "trace_moe": "https://api.trace.moe/search"
+    },
+    "design": {
+      "background": "CSS radial gradients - crimson bloom rgba(155,0,28,0.45), wine bloom rgba(80,0,18,0.3), base #07000e",
+      "glass_ui": "backdrop-filter blur(20px), bg rgba(255,255,255,0.05), border-radius 14-18px",
+      "accent": "#e8002d",
+      "typography": "Rajdhani Bold (headings), Outfit/DM Sans (body)"
+    }
+  },
+  "video_player": {
+    "framework": "Vidstack (PlayerComponent.js)",
+    "streaming": "HLS.js for m3u8 playback",
+    "features": {
+      "quality_selection": true,
+      "skip_opening_ending": true,
+      "progress_saving": true,
+      "subtitle_tracks": true,
+      "theater_mode": true
+    }
+  },
+  "cache_layers": {
+    "l1_edge_kv": "Cloudflare KV (search results, episode lists, schedule)",
+    "l2_redis": "Upstash Redis (ADATA, episode lists with configurable TTL)",
+    "browser_swr": "SWR for client-side caching"
+  },
+  "documentation": {
+    "readme": "README.md",
+    "architecture": "ARCHITECTURE.md",
+    "ai_prd": "aiprd.md",
+    "anikai_docs": "anikai.md",
+    "admin_setup": "ADMIN_SETUP.md"
+  },
+  "key_files": {
+    "config": ["next.config.js", "wrangler.toml", "tailwind.config.js", "tsconfig.json"],
+    "auth": ["src/auth.config.js", "src/auth.js", "src/lib/auth.js", "src/lib/auth-edge.js"],
+    "api": ["src/app/api/anime/episodes/route.js", "src/app/api/hlsproxy/route.js"],
+    "ai": ["src/app/ai/page.js", "src/lib/ai/assistantEngine.js", "src/lib/ai/skills/"],
+    "player": ["src/components/videoplayer/PlayerComponent.js", "src/components/videoplayer/PlayerEpisodeList.js"],
+    "fetchers": ["src/utils/aniflixFetcher.js", "src/utils/animePaheFetcher.js", "src/utils/animeKaiFetcher.js", "src/lib/pahe/index.js"]
+  },
+  "important_notes": [
+    "AniflixKai (aniflixkai package) replaces Zoro for English sub/dub - configure server alias as 'Bellion'",
+    "ADATA is fetched from GitHub and cached in Upstash Redis with 6-hour TTL",
+    "Episode aggregation uses secret key for security (ANIME_EPISODE_API_SECRET)",
+    "NextAuth v5 with Firebase Auth Edge for authentication",
+    "All servers except Beru are Hindi-dub focused, Beru is English sub/dub via AnimePahe",
+    "HLS proxy required for CORS - uses NEXT_PUBLIC_PROXY_URI or internal /api/hlsproxy",
+    "Cloudflare Workers AI available as fallback for AI companion without API key"
+  ]
+}

@@ -6,6 +6,7 @@ import { buildPaheEpisodeLink } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { findAniflixMatchByAnilistId, findAniflixMatchByTitles } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
+import { findAnimeKaiInfoByTitles } from "@/utils/animeKaiFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { normalizeServerName } from "@/utils/watchUrl";
@@ -26,13 +27,16 @@ const SERVER_CANONICAL = {
   tank: "Cloudio",
   beru: "AnimePahe",
   zoro: "Zoro",
+  anikai: "Anikai",
+  animekai: "Anikai",
 };
 
 const SERVER_ALIASES = {
   Filemoon: process.env.NEXT_PUBLIC_SERVER_1_NAME || "Igris",
   RpmShare: process.env.NEXT_PUBLIC_SERVER_2_NAME || "Tusk",
   Cloudio: "Tank",
-  Zoro: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
+  Anikai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
+  animekai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   AnimePahe: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
 };
 
@@ -75,6 +79,7 @@ function getServerToggles() {
     tusk: envBool(process.env.SERVER_TUSK_ENABLED, true),
     tank: envBool(process.env.SERVER_TANK_ENABLED, true),
     beru: envBool(process.env.SERVER_BERU_ENABLED, true),
+    bellion: envBool(process.env.SERVER_BELLION_ENABLED, true),
     zoro: envBool(process.env.SERVER_ZORO_ENABLED, false),
   };
 }
@@ -173,9 +178,14 @@ async function fetchAniZipEpisodes(anilistId) {
 }
 
 function mapServerEntry(name, link, m3u8, extra = null) {
+  const resolvedName =
+    extra?.stream_provider === "animekai" || extra?.stream_provider === "anikai"
+      ? "Anikai"
+      : name;
+
   return {
-    server_name: name,
-    server_alias: SERVER_ALIASES[name] || name,
+    server_name: resolvedName,
+    server_alias: SERVER_ALIASES[resolvedName] || SERVER_ALIASES[name] || resolvedName,
     link,
     m3u8: Boolean(m3u8),
     ...(extra && typeof extra === "object" ? extra : {}),
@@ -409,7 +419,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v9:${anilistId}`;
+  const cacheKey = `anime:bundle:v11:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -438,7 +448,11 @@ export async function GET(req) {
     return null;
   });
 
-  const zoroPromise = toggles.zoro
+  const bellionPromise = toggles.bellion
+    ? withTiming("AnimeKai info", () => findAnimeKaiInfoByTitles(titleVariants, anilistId))
+    : Promise.resolve(null);
+
+  const zoroPromise = !toggles.bellion && toggles.zoro
     ? withTiming("Zoro episodes", () => fetchZoroEpisodes(anilistId, animeTitle, titleVariants))
     : Promise.resolve([]);
 
@@ -449,9 +463,10 @@ export async function GET(req) {
     )
     : Promise.resolve(null);
 
-  const [anizipEpisodes, aniflixMatch, zoroEpisodes, beruResult] = await Promise.all([
+  const [anizipEpisodes, aniflixMatch, bellionInfo, zoroEpisodes, beruResult] = await Promise.all([
     anizipPromise,
     aniflixMatchPromise,
+    bellionPromise,
     zoroPromise,
     beruPromise,
   ]);
@@ -495,6 +510,13 @@ export async function GET(req) {
     }
   }
 
+  const bellionByNumber = new Map();
+  for (const ep of bellionInfo?.episodes || []) {
+    const num = Number.parseInt(ep?.number, 10);
+    if (!Number.isFinite(num)) continue;
+    bellionByNumber.set(num, ep);
+  }
+
   const zoroByNumber = new Map();
   for (const ep of zoroEpisodes || []) {
     const num = Number.parseInt(ep?.number, 10);
@@ -519,6 +541,7 @@ export async function GET(req) {
 
   const numbers = new Set();
   collectEpisodeNumbers(anizipEpisodes, (e) => e?.number || e?.episode || e?.ep).forEach((n) => numbers.add(n));
+  collectEpisodeNumbers(bellionInfo?.episodes || [], (e) => e?.number).forEach((n) => numbers.add(n));
   collectEpisodeNumbers(zoroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
   collectEpisodeNumbers(beruEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
   for (const eps of Object.values(aniflixEpisodesByServer)) {
@@ -552,6 +575,7 @@ export async function GET(req) {
     const epTitle =
       meta?.ep_title ||
       tmdb?.title ||
+      bellionByNumber.get(num)?.title ||
       zoroByNumber.get(num)?.title ||
       beruByNumber.get(num)?.[0]?.title ||
       `Episode ${num}`;
@@ -583,36 +607,86 @@ export async function GET(req) {
     if (toggles.igris) {
       const ep = aniflixEpisodesByServer.Filemoon.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("Filemoon", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        servers.hindi.push(
+          mapServerEntry("Filemoon", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+            file_code: ep.file_code || null,
+            raw_link: ep.embedUrl || null,
+          }),
+        );
         rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
     if (toggles.tusk) {
       const ep = aniflixEpisodesByServer.RpmShare.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("RpmShare", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        servers.hindi.push(
+          mapServerEntry("RpmShare", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+            file_code: ep.file_code || null,
+            raw_link: ep.embedUrl || null,
+          }),
+        );
         rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
     if (toggles.tank) {
       const ep = aniflixEpisodesByServer.Cloudio.find((e) => Number(e.episodeNumber) === num);
       if (ep?.embedUrl) {
-        servers.hindi.push(mapServerEntry("Cloudio", await protectAniflixEmbedUrl(ep.embedUrl), false));
+        servers.hindi.push(
+          mapServerEntry("Cloudio", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+            file_code: ep.file_code || null,
+            raw_link: ep.embedUrl || null,
+          }),
+        );
         rawHindiDownloads.push({ embedUrl: ep.embedUrl });
       }
     }
 
+    const bellion = bellionByNumber.get(num);
     const zoro = zoroByNumber.get(num);
-    if (toggles.zoro && zoro?.id) {
-      // Provide both sub + dub entries for Zoro (Bellion)
-      servers.jap.push(mapServerEntry("Zoro", zoro.id, true));
-      servers.eng.push(mapServerEntry("Zoro", zoro.id, true));
+    const englishProviderId = bellion?.id || zoro?.id || null;
+
+    if (englishProviderId) {
+      const hasBellionSub = bellion?.isSubbed !== false;
+      const hasBellionDub = bellion?.isDubbed === true;
+
+      if (bellion) {
+        if (hasBellionSub) {
+          servers.jap.push(
+            mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
+          );
+        }
+        if (hasBellionDub) {
+          servers.eng.push(
+            mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
+          );
+        }
+      } else if (toggles.zoro && zoro?.id) {
+        servers.jap.push(
+          mapServerEntry("Zoro", englishProviderId, true, { stream_provider: "legacy-zoro" }),
+        );
+        servers.eng.push(
+          mapServerEntry("Zoro", englishProviderId, true, { stream_provider: "legacy-zoro" }),
+        );
+      }
     }
     const beruEntries = beruByNumber.get(num) || [];
     const animePaheLinks = buildAnimePaheLinks(beruAnimeSession, beruEntries) || [];
     const protectedAnimePaheLinks = await protectAnimePaheLinks(animePaheLinks);
 
-    const availableCount = countAvailableServers(servers) + (animePaheLinks.length > 0 ? 1 : 0);
+    if (protectedAnimePaheLinks.length > 0) {
+      servers.jap.push(
+        mapServerEntry("AnimePahe", protectedAnimePaheLinks[0], false, {
+          stream_provider: "animepahe",
+        }),
+      );
+      servers.eng.push(
+        mapServerEntry("AnimePahe", protectedAnimePaheLinks[0], false, {
+          stream_provider: "animepahe",
+        }),
+      );
+    }
+
+    const availableCount = countAvailableServers(servers);
 
     const downloads = {
       hindi: await Promise.all(
@@ -648,7 +722,7 @@ export async function GET(req) {
             url: `https://api.aniskip.com/v2/skip-times/${beruIds.mal_id}/${num}?types=op&types=ed&episodeLength=0`,
           }
         : null,
-      zoro_episode_id: zoro?.id || null,
+      zoro_episode_id: englishProviderId,
     };
   }));
 

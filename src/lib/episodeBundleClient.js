@@ -61,7 +61,28 @@ export function buildServerAvailability(bundleEpisode) {
   if (Array.isArray(bundleEpisode?.animepahe_links) && bundleEpisode.animepahe_links.length > 0) {
     availability.AnimePahe = true;
   }
+  if (!availability.Anikai && bundleEpisode?.zoro_episode_id) {
+    availability.Anikai = true;
+  }
+  if (!availability.animekai && bundleEpisode?.zoro_episode_id) {
+    availability.animekai = true;
+  }
   return availability;
+}
+
+function extractAnimePaheLink(bundleEpisode) {
+  if (Array.isArray(bundleEpisode?.animepahe_links) && bundleEpisode.animepahe_links.length > 0) {
+    return bundleEpisode.animepahe_links[0];
+  }
+
+  const serverLists = [
+    ...(bundleEpisode?.servers?.eng || []),
+    ...(bundleEpisode?.servers?.jap || []),
+  ];
+  const animePaheEntry = serverLists.find(
+    (entry) => normalizeServerName(entry?.server_name || entry?.server_alias || entry?.name) === "AnimePahe",
+  );
+  return animePaheEntry?.link || null;
 }
 
 function normalizeEpisodeForUI(bundleEpisode) {
@@ -92,10 +113,10 @@ export function buildLegacyEpisodeProviders(bundle) {
     if (!base) continue;
 
     const zoroSubEntry = (ep.servers?.jap || []).find(
-      (s) => normalizeServerName(s.server_name || s.server_alias) === "Zoro",
+      (s) => normalizeServerName(s.server_name || s.server_alias) === "Anikai",
     );
     const zoroDubEntry = (ep.servers?.eng || []).find(
-      (s) => normalizeServerName(s.server_name || s.server_alias) === "Zoro",
+      (s) => normalizeServerName(s.server_name || s.server_alias) === "Anikai",
     );
 
     if (zoroSubEntry?.link) {
@@ -126,7 +147,7 @@ export function buildLegacyEpisodeProviders(bundle) {
       });
     }
 
-    const beruLink = ep?.animepahe_links?.[0] || null;
+    const beruLink = extractAnimePaheLink(ep);
 
     if (beruLink) {
       beruEpisodes.push({
@@ -141,7 +162,7 @@ export function buildLegacyEpisodeProviders(bundle) {
   const providers = [];
   if (zoroSub.length || zoroDub.length) {
     providers.push({
-      providerId: "ZORO",
+      providerId: "Anikai",
       episodes: {
         sub: zoroSub,
         dub: zoroDub,

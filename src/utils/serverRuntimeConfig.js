@@ -19,11 +19,11 @@ export const ANIFLIX_SERVER_CONFIGS = {
     apiUrlTemplate:
       process.env.ANIFLIX_RPMSHARE_AURL ||
       "https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}",
-    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || "https://rpmshare.com/e/#",
+    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || "https://aniflix.rpmvip.com/#",
     apiKey: process.env.ANIFLIX_RPMSHARE_API || "",
     language: "hindi",
     priority: 2,
-    mode: "iframe",
+    mode: "direct",
   },
   Cloudio: {
     name: "Cloudio",
@@ -53,7 +53,7 @@ function sanitizeRuntimeUrl(value) {
 function normalizeAniflixEmbedBase(serverConfig) {
   const fallbackByServer = {
     Filemoon: "https://bysedikamoum.com/e/",
-    RpmShare: "https://rpmshare.com/e/#",
+    RpmShare: "https://aniflix.rpmvip.com/#",
     Cloudio: "https://cloudi0.pages.dev/embed/master/",
   };
 

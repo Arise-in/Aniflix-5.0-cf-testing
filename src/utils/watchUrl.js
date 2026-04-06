@@ -1,3 +1,15 @@
+const ANIKAI_CANONICAL_NAME = "Anikai";
+const ANIMEPAHE_CANONICAL_NAME = "AnimePahe";
+
+const ANIKAI_SERVER_SLUGS = new Set([
+  "zoro",
+  "hianime",
+  "anikai",
+  "animekai",
+  "aniflixkai",
+  "bellion",
+]);
+
 const SERVER_SLUG_TO_NAME = {
   // Hindi provider aliases (preferred in URLs)
   igris: "Filemoon",
@@ -9,12 +21,15 @@ const SERVER_SLUG_TO_NAME = {
   rpmshare: "RpmShare",
   cloudio: "Cloudio",
 
-  // English providers / aliases
-  zoro: "Zoro",
-  belion: "Zoro",
-  bellion: "Zoro",
-  beru: "AnimePahe",
-  animepahe: "AnimePahe",
+  // English provider aliases
+  zoro: ANIKAI_CANONICAL_NAME,
+  hianime: ANIKAI_CANONICAL_NAME,
+  anikai: ANIKAI_CANONICAL_NAME,
+  animekai: ANIKAI_CANONICAL_NAME,
+  aniflixkai: ANIKAI_CANONICAL_NAME,
+  bellion: ANIKAI_CANONICAL_NAME,
+  beru: ANIMEPAHE_CANONICAL_NAME,
+  animepahe: ANIMEPAHE_CANONICAL_NAME,
 };
 
 const SERVER_NAME_TO_ALIAS_SEGMENT = {
@@ -24,9 +39,12 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   tusk: "tusk",
   cloudio: "tank",
   tank: "tank",
-  zoro: "belion",
-  belion: "belion",
-  bellion: "belion",
+  zoro: "bellion",
+  hianime: "bellion",
+  anikai: "bellion",
+  animekai: "bellion",
+  aniflixkai: "bellion",
+  bellion: "bellion",
   animepahe: "beru",
   beru: "beru",
 };
@@ -43,6 +61,12 @@ const WATCH_TYPE_ALIASES = {
   japanese: "sub",
   jp: "sub",
   jpn: "sub",
+};
+
+const DEFAULT_SERVER_SEGMENT_BY_TYPE = {
+  hindi: "igris",
+  dub: "bellion",
+  sub: "bellion",
 };
 
 function firstValue(value) {
@@ -85,6 +109,21 @@ function isEpisodeNumberLike(value) {
   if (!value) return false;
   const text = String(value).trim();
   return /^\d+$/.test(text) && Number(text) > 0;
+}
+
+function isKnownServerSegment(value) {
+  const slug = toSlug(value);
+  if (!slug) return false;
+  return (
+    Object.prototype.hasOwnProperty.call(SERVER_SLUG_TO_NAME, slug) ||
+    Object.prototype.hasOwnProperty.call(SERVER_NAME_TO_ALIAS_SEGMENT, slug)
+  );
+}
+
+export function isAnikaiServerName(server) {
+  const slug = toSlug(server);
+  if (!slug) return false;
+  return ANIKAI_SERVER_SLUGS.has(slug);
 }
 
 export function normalizeWatchType(value, fallback = "sub") {
@@ -131,7 +170,6 @@ export function buildWatchUrl({
   episodeNumber,
   type = "sub",
   server = null,
-  episodeId = null,
 }) {
   if (animeId === null || animeId === undefined) return "/anime/watch";
   if (episodeNumber === null || episodeNumber === undefined || episodeNumber === "") {
@@ -144,18 +182,16 @@ export function buildWatchUrl({
 
   const normalizedType = normalizeWatchType(type);
   const langSegment = watchTypeToSegment(normalizedType);
+  const serverSegment = server
+    ? serverNameToSegment(server)
+    : DEFAULT_SERVER_SEGMENT_BY_TYPE[normalizedType] || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub;
   const parts = [
     "/anime/watch",
     encodeURIComponent(String(animeId)),
     encodeURIComponent(normalizedEpisode),
     langSegment,
+    encodeURIComponent(serverSegment || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub),
   ];
-
-  if (normalizedType === "hindi" && server) {
-    parts.push(encodeURIComponent(serverNameToSegment(server)));
-  } else if (episodeId) {
-    parts.push(encodeURIComponent(String(episodeId)));
-  }
 
   return parts.join("/");
 }
@@ -210,18 +246,29 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
   let episodeId = queryEpisodeId || null;
 
   if (routeTarget) {
+    const routeTargetIsServer = isKnownServerSegment(routeTarget);
+    const resolvedRouteTarget = routeTargetIsServer ? normalizeServerName(routeTarget) : null;
     if (type === "hindi") {
-      const resolvedProvider = normalizeServerName(routeTarget) || provider;
+      const resolvedProvider = resolvedRouteTarget || provider;
       // If Hindi is requested but the target is an English server, do not force
       // Filemoon. Leave it unset so the player can honor current availability.
-      if (resolvedProvider === "Zoro" || resolvedProvider === "AnimePahe") {
+      if (resolvedProvider === ANIKAI_CANONICAL_NAME || resolvedProvider === ANIMEPAHE_CANONICAL_NAME) {
         provider =
-          provider && provider !== "Zoro" && provider !== "AnimePahe"
+          provider &&
+          provider !== ANIKAI_CANONICAL_NAME &&
+          provider !== ANIMEPAHE_CANONICAL_NAME
             ? provider
             : null;
-      } else {
+        episodeId = null;
+      } else if (resolvedRouteTarget) {
         provider = resolvedProvider;
+        episodeId = null;
+      } else {
+        episodeId = episodeId || routeTarget;
       }
+    } else if (resolvedRouteTarget) {
+      provider = resolvedRouteTarget;
+      episodeId = null;
     } else if (!episodeId) {
       episodeId = routeTarget;
     }

@@ -1,10 +1,11 @@
 /**
  * GET /api/hlsproxy?url=<encoded-m3u8-url>
  *
- * Server-side proxy for AnimePahe media requests.
- * Supports HLS playlists/segments and direct MP4 files from
- * kwik.cx / uwucdn.top / owocdn.top style CDNs. Rewrites relative/absolute segment URLs
- * so all sub-requests also flow through this proxy, avoiding CORS issues.
+ * Server-side proxy for playback media requests.
+ * Supports HLS playlists/segments, subtitle tracks, and direct media files for
+ * AnimePahe, Bellion / AnimeKai, and related CDN hosts. Rewrites relative/absolute
+ * playlist URLs so all sub-requests also flow through this proxy, avoiding CORS
+ * and hotlink-header issues in the inline player.
  */
 
 import { NextResponse } from 'next/server';
@@ -25,8 +26,32 @@ function isAllowed(hostname) {
   if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
   if (hostname === 'kwik.cx') return true;
   if (hostname === 'bysedikamoum.com') return true;
-  if (hostname === 'rpmshare.com') return true;
+  if (hostname === 'aniflix.rpmvip.com') return true;
+  if (hostname === 'aniflix.rpmvip.com') return true;
+  if (hostname === 'aniflix.rpmvid.com') return true;
+  if (hostname === 'anime.rpmplay.me') return true;
+  if (/^[\w-]+\.rpmvip\.com$/i.test(hostname)) return true;
+  if (/^[\w-]+\.rpmvid\.com$/i.test(hostname)) return true;
+  if (/^[\w-]+\.rpmplay\.me$/i.test(hostname)) return true;
+  if (/^[\w-]+\.auroriontravel\.shop$/i.test(hostname)) return true;
+  if (/^[\w-]+\.smartsolutions\.cyou$/i.test(hostname)) return true;
+  if (/^185\.237\.10[67]\.\d+$/.test(hostname)) return true;
+  if (/^203\.188\.166\.\d+$/.test(hostname)) return true;
   if (hostname === 'cloudi0.pages.dev') return true;
+  if (hostname === 'megaup.cc' || hostname === 'megaup.nl') return true;
+  if (/^[\w-]+\.megaup\.cc$/i.test(hostname)) return true;
+  if (hostname === 'web24code.site') return true;
+  if (/^[\w-]+\.web24code\.site$/i.test(hostname)) return true;
+  if (hostname === 'net22lab.site') return true;
+  if (/^[\w-]+\.net22lab\.site$/i.test(hostname)) return true;
+  if (hostname === 'app28base.site') return true;
+  if (/^[\w-]+\.app28base\.site$/i.test(hostname)) return true;
+  if (hostname === 'tech20hub.site') return true;
+  if (/^[\w-]+\.tech20hub\.site$/i.test(hostname)) return true;
+  if (hostname === 'code29wave.site') return true;
+  if (/^[\w-]+\.code29wave\.site$/i.test(hostname)) return true;
+  if (/^[\w-]*\d[\w-]*\.site$/i.test(hostname)) return true;
+  if (/^[\w-]+\.[\w-]*\d[\w-]*\.site$/i.test(hostname)) return true;
   return false;
 }
 
@@ -59,6 +84,7 @@ export async function GET(request) {
   }
 
   if (!isAllowed(parsed.hostname)) {
+    console.warn('[hlsproxy] forbidden host:', parsed.hostname, 'target=', targetUrl);
     return new NextResponse('Forbidden host: ' + parsed.hostname, { status: 403 });
   }
 

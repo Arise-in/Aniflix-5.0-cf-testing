@@ -25,6 +25,7 @@ import {
   getSkipWindowKey,
 } from "@/utils/playerSkipUtils";
 import BeruFramePlayer from "./BeruFramePlayer";
+import { useMobilePortrait } from "./useMobilePortrait";
 
 const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
   ssr: false,
@@ -92,7 +93,58 @@ function buildTrackDownloads(downloads = [], track = "sub") {
 }
 
 function getDirectUrl(entry) {
-  return entry?.streamUrl || entry?.mp4 || entry?.download || entry?.link || null;
+  return (
+    entry?.streamUrl ||
+    entry?.src ||
+    entry?.url ||
+    entry?.mp4 ||
+    entry?.download ||
+    entry?.link ||
+    entry?.file ||
+    null
+  );
+}
+
+function getTrackFile(track) {
+  return track?.src || track?.file || track?.url || null;
+}
+
+function getThumbnailTrack(thumbnails = null) {
+  if (!thumbnails) return null;
+  if (Array.isArray(thumbnails)) {
+    for (const entry of thumbnails) {
+      const file = getTrackFile(entry);
+      if (file) return file;
+    }
+    return null;
+  }
+  return getTrackFile(thumbnails) || (typeof thumbnails === "string" ? thumbnails : null);
+}
+
+function buildJwTracks(subtitles = [], thumbnails = null) {
+  const tracks = [];
+
+  for (const subtitle of subtitles || []) {
+    const file = getTrackFile(subtitle);
+    if (!file) continue;
+
+    tracks.push({
+      file,
+      label: subtitle?.label || subtitle?.lang || "Subtitle",
+      kind: subtitle?.kind === "captions" ? "captions" : "captions",
+      default: subtitle?.default === true,
+    });
+  }
+
+  const thumbnailTrack = getThumbnailTrack(thumbnails);
+  if (thumbnailTrack) {
+    tracks.push({
+      file: thumbnailTrack,
+      kind: "thumbnails",
+    });
+  }
+
+  return tracks;
 }
 
 function buildAmbientSources(sources = [], downloads = [], track = "sub") {
@@ -229,11 +281,18 @@ function SettingsMenu({
   onResolutionChange,
 }) {
   const settings = useStore(useSettings, (state) => state.settings);
+  const isMobilePortrait = useMobilePortrait();
 
   if (!open) return null;
 
-  return (
-    <div className="absolute right-0 top-[calc(100%+10px)] z-30 w-[280px] overflow-hidden rounded-2xl border border-white/10 bg-[#09090df2] shadow-[0_12px_34px_rgba(0,0,0,0.45)] backdrop-blur-lg">
+  const panel = (
+    <div
+      className={`overflow-hidden border backdrop-blur-lg ${
+        isMobilePortrait
+          ? "w-[min(92vw,360px)] rounded-[28px] border-white/12 bg-[linear-gradient(180deg,rgba(24,24,31,0.92)_0%,rgba(8,8,12,0.88)_100%)] shadow-[0_20px_60px_rgba(0,0,0,0.55)]"
+          : "w-[280px] rounded-2xl border-white/10 bg-[#09090df2] shadow-[0_12px_34px_rgba(0,0,0,0.45)]"
+      }`}
+    >
       <div className="border-b border-white/8 px-4 py-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/35">
           Beru Settings
@@ -303,7 +362,10 @@ function SettingsMenu({
                 <button
                   key={`${track}-${entry?.resolution}-${entry?.download}`}
                   type="button"
-                  onClick={() => openDownload(entry?.download || entry?.link || entry?.mp4)}
+                  onClick={() => {
+                    openDownload(entry?.download || entry?.link || entry?.mp4);
+                    if (isMobilePortrait) onClose();
+                  }}
                   className="flex w-full items-center justify-between rounded-xl bg-white/6 px-3 py-2 text-left transition-colors hover:bg-white/10"
                 >
                   <span className="text-[12px] font-semibold text-white">
@@ -324,6 +386,24 @@ function SettingsMenu({
         Close
       </button>
     </div>
+  );
+
+  if (!isMobilePortrait) {
+    return panel;
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Close settings"
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]"
+      />
+      <div className="fixed inset-x-0 bottom-[max(16px,calc(env(safe-area-inset-bottom,0px)+16px))] z-50 flex justify-center px-3">
+        {panel}
+      </div>
+    </>
   );
 }
 
@@ -376,6 +456,8 @@ function JwPlayerS1({
   track,
   sources,
   downloads,
+  subtitles,
+  thumbnails,
   skiptimes,
   onTrackChange,
   onReady,
@@ -405,6 +487,10 @@ function JwPlayerS1({
   const hasDub = sources.some((entry) => entry?.isDub === true);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const playerTracks = useMemo(
+    () => buildJwTracks(subtitles, thumbnails),
+    [subtitles, thumbnails],
+  );
   const skipStateKey = useMemo(() => getSkipStateKey(title, skiptimes), [skiptimes, title]);
   const currentSource = useMemo(
     () => pickSourceByResolution(trackSources, currentResolution),
@@ -513,6 +599,7 @@ function JwPlayerS1({
           type: seedSource.type || guessMediaType(seedSource.streamUrl),
         },
       ],
+      tracks: playerTracks,
       title: "",
       image: poster || undefined,
       width: "100%",
@@ -579,6 +666,7 @@ function JwPlayerS1({
     onEnded,
     onPlaybackError,
     onReady,
+    playerTracks,
     poster,
     scriptReady,
     seedSource?.streamUrl,
@@ -599,6 +687,7 @@ function JwPlayerS1({
       {
         file: currentSource.streamUrl,
         type: currentSource.type || guessMediaType(currentSource.streamUrl),
+        tracks: playerTracks,
       },
     ]);
 
@@ -610,7 +699,7 @@ function JwPlayerS1({
         player.play();
       }
     });
-  }, [currentSource?.streamUrl, currentSource?.type, settings?.autoplay]);
+  }, [currentSource?.streamUrl, currentSource?.type, playerTracks, settings?.autoplay]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -786,6 +875,7 @@ function S2Player({
   track,
   sources,
   downloads,
+  subtitles,
   skiptimes,
   onTrackChange,
   onReady,
@@ -809,6 +899,18 @@ function S2Player({
   const hasDub = sources.some((entry) => entry?.isDub === true);
   const trackSources = useMemo(() => buildTrackSources(sources, track), [sources, track]);
   const trackDownloads = useMemo(() => buildTrackDownloads(downloads, track), [downloads, track]);
+  const subtitleTracks = useMemo(
+    () =>
+      (subtitles || [])
+        .map((entry) => ({
+          src: getTrackFile(entry),
+          label: entry?.label || entry?.lang || "Subtitle",
+          srcLang: entry?.lang || entry?.label || "en",
+          default: entry?.default === true,
+        }))
+        .filter((entry) => entry.src),
+    [subtitles],
+  );
   const skipStateKey = useMemo(() => getSkipStateKey(title, skiptimes), [skiptimes, title]);
   const currentSource = useMemo(
     () => pickSourceByResolution(trackSources, currentResolution),
@@ -1007,7 +1109,18 @@ function S2Player({
           onError={() => {
             if (onPlaybackError) onPlaybackError();
           }}
-        />
+        >
+          {subtitleTracks.map((subtitle) => (
+            <track
+              key={`${subtitle.src}|${subtitle.srcLang}`}
+              src={subtitle.src}
+              kind="subtitles"
+              label={subtitle.label}
+              srcLang={subtitle.srcLang}
+              default={subtitle.default}
+            />
+          ))}
+        </video>
       </div>
 
       <SurfaceHeader
@@ -1115,10 +1228,10 @@ function S2Player({
               {formatTime(currentTime)} / {formatTime(duration)}
             </div>
             <div className="ml-auto flex items-center gap-2">
-              {trackDownloads[0]?.download && (
+              {getDirectUrl(trackDownloads[0]) && (
                 <button
                   type="button"
-                  onClick={() => openDownload(trackDownloads[0]?.download)}
+                  onClick={() => openDownload(getDirectUrl(trackDownloads[0]))}
                   className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
                 >
                   <Download className="h-4 w-4" />
@@ -1171,6 +1284,11 @@ function VidstackSurface({
   groupedEp,
   session,
   savedep,
+  track,
+  sources,
+  downloads,
+  subtitles,
+  thumbnails,
   skiptimes,
   onTrackChange,
   onReady,
@@ -1186,7 +1304,7 @@ function VidstackSurface({
   const playableEntries = useMemo(() => {
     const seen = new Set();
     return [...trackSources, ...trackDownloads].filter((entry) => {
-      const directUrl = entry?.streamUrl || entry?.mp4 || entry?.download || entry?.link || null;
+      const directUrl = getDirectUrl(entry);
       if (!directUrl) return false;
 
       const key = `${directUrl}|${entry?.resolution || ""}`;
@@ -1262,8 +1380,8 @@ function VidstackSurface({
         savedep={savedep}
         src={vidstackSrc}
         ambientSrc={ambientSource}
-        subtitles={[]}
-        thumbnails=""
+        subtitles={subtitles}
+        thumbnails={thumbnails}
         skiptimes={skiptimes}
         poster={poster}
         onReady={onReady}
@@ -1287,12 +1405,37 @@ export default function BeruPlayer({
   track = "sub",
   sources = [],
   downloads = [],
+  subtitles = [],
+  thumbnails = null,
   skiptimes = [],
   onTrackChange,
   onReady,
   onEnded,
   onPlaybackError,
 }) {
+  const shouldUseTrackAwareJwSkin =
+    variant === "jwplayer-s1" &&
+    ((subtitles || []).length > 0 || Boolean(getThumbnailTrack(thumbnails)));
+
+  if (shouldUseTrackAwareJwSkin) {
+    return (
+      <JwPlayerS1
+        title={title}
+        poster={poster}
+        track={track}
+        sources={sources}
+        downloads={downloads}
+        subtitles={subtitles}
+        thumbnails={thumbnails}
+        skiptimes={skiptimes}
+        onTrackChange={onTrackChange}
+        onReady={onReady}
+        onEnded={onEnded}
+        onPlaybackError={onPlaybackError}
+      />
+    );
+  }
+
   if (variant === "jwplayer-s1") {
     return (
       <BeruFramePlayer
@@ -1314,6 +1457,8 @@ export default function BeruPlayer({
             track={track}
             sources={sources}
             downloads={downloads}
+            subtitles={subtitles}
+            thumbnails={thumbnails}
             skiptimes={skiptimes}
             onTrackChange={onTrackChange}
             onReady={onReady}
@@ -1346,6 +1491,7 @@ export default function BeruPlayer({
             track={track}
             sources={sources}
             downloads={downloads}
+            subtitles={subtitles}
             skiptimes={skiptimes}
             onTrackChange={onTrackChange}
             onReady={onReady}
@@ -1369,11 +1515,13 @@ export default function BeruPlayer({
         savedep={savedep}
         track={track}
         sources={sources}
-      downloads={downloads}
-      skiptimes={skiptimes}
-      onTrackChange={onTrackChange}
-      onReady={onReady}
-      onPlaybackError={onPlaybackError}
+        downloads={downloads}
+        subtitles={subtitles}
+        thumbnails={thumbnails}
+        skiptimes={skiptimes}
+        onTrackChange={onTrackChange}
+        onReady={onReady}
+        onPlaybackError={onPlaybackError}
       />
     );
   }
@@ -1385,6 +1533,8 @@ export default function BeruPlayer({
       track={track}
       sources={sources}
       downloads={downloads}
+      subtitles={subtitles}
+      thumbnails={thumbnails}
       skiptimes={skiptimes}
       onTrackChange={onTrackChange}
       onReady={onReady}

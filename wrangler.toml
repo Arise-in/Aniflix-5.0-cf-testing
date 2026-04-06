@@ -28,6 +28,15 @@ id = "d42798f258f34761a0ea992854088f29"
 binding = "ANILIST_CACHE"
 id = "d42798f258f34761a0ea992854088f29"
 
+# ---------------------------------------------------------------------------
+# WORKERS AI
+# Used by /api/ai so Aniflix Sense can run on an open Cloudflare model
+# without requiring an OpenAI key. Keep this remote for local dev.
+# ---------------------------------------------------------------------------
+[ai]
+binding = "AI"
+remote = true
+
 [vars]
 
 # ============================================================================
@@ -118,7 +127,11 @@ ANIFLIX_FILEMOON_EURL  = "https://bysedikamoum.com/e/"
 # RpmShare (Tusk)
 ANIFLIX_RPMSHARE_API   = ""
 ANIFLIX_RPMSHARE_AURL  = "https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}"
-ANIFLIX_RPMSHARE_EURL  = "https://rpmshare.com/e/"
+ANIFLIX_RPMSHARE_EURL  = "https://aniflix.rpmvip.com/#"
+ANIFLIX_RPMSHARE_PLAYER_ORIGIN = "https://aniflix.rpmvip.com"
+ANIFLIX_RPMSHARE_API_ORIGIN    = "https://aniflix.rpmvip.com"
+ANIFLIX_DEBUG_RPMSHARE         = "1"
+ANIFLIX_DEBUG_RPMSHARE_VERBOSE = "0"
 
 # Cloudio (Tank)
 ANIFLIX_CLOUDIO_AURL   = "https://cloudi0.pages.dev/api/s_file_list/{FOLDER_ID}"

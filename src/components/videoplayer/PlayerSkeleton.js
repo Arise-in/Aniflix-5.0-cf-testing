@@ -55,47 +55,62 @@ export default function PlayerSkeleton() {
         </div>
 
         {/* Info section */}
-        <div className="px-3 sm:px-4 pt-5 pb-2">
-          {/* Episode title */}
-          <div className="h-7 w-2/3 skel rounded-md mb-4" />
-
-          {/* Anime title row */}
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-full skel flex-shrink-0" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-40 skel rounded" />
-              <div className="h-3 w-24 skel rounded" />
-            </div>
-            <div className="h-9 w-28 skel rounded-full" />
+        {/* Info section */}
+        <div className="px-4 sm:px-5 pt-6 pb-6 lg:pb-12 max-w-[96rem] mx-auto">
+          {/* Episode title - multi line bold */}
+          <div className="space-y-2.5 mb-6">
+            <div className="h-8 w-[95%] skel rounded-lg" />
+            <div className="h-8 w-[60%] skel rounded-lg" />
           </div>
 
-          {/* Action pills */}
-          <div className="flex items-center gap-2 flex-wrap mb-5">
-            {[56, 28, 80, 90, 72, 28].map((w, i) => (
-              <div key={i} className="h-9 skel rounded-full" style={{ width: w }} />
+          {/* Anime title/Channel row */}
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full skel flex-shrink-0" />
+              <div className="space-y-1.5">
+                <div className="h-4.5 w-44 skel rounded" />
+                <div className="h-3.5 w-20 skel rounded" />
+              </div>
+            </div>
+            <div className="h-[42px] w-[110px] skel rounded-full" />
+          </div>
+
+          {/* Action pills row - specific widths */}
+          <div className="flex items-center gap-2 mb-7 overflow-hidden">
+            {/* Like/Dislike grouped */}
+            <div className="flex items-center gap-1.5 px-3 py-2.5 rounded-full bg-white/[0.04] border border-white/[0.06]">
+                <div className="w-5 h-5 rounded skel" />
+                <div className="w-[1px] h-4 bg-white/10 mx-1" />
+                <div className="w-5 h-5 rounded skel" />
+            </div>
+            {/* Playlist, Server, Share */}
+            {[42, 100, 84].map((w, i) => (
+              <div key={i} className="h-10 skel rounded-full flex-shrink-0" style={{ width: w }} />
             ))}
           </div>
 
-          {/* Description card */}
-          <div className="rounded-xl bg-white/[0.035] p-4 space-y-3 mb-6">
-            <div className="flex gap-3">
-              <div className="h-4 w-16 skel rounded" />
-              <div className="h-4 w-28 skel rounded" />
+          {/* Info Card - Accordion style */}
+          <div className="rounded-[1.4rem] bg-white/[0.04] border border-white/[0.06] p-5 space-y-4 mb-7 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-4.5 w-18 skel rounded" />
+                <div className="h-4.5 w-32 skel rounded opacity-40" />
+              </div>
+              <div className="w-5 h-5 skel rounded-md" /> {/* Arrow */}
             </div>
-            <div className="space-y-2">
-              <div className="h-3 w-full skel rounded" />
-              <div className="h-3 w-5/6 skel rounded" />
-              <div className="h-3 w-3/4 skel rounded" />
-            </div>
-            <div className="flex justify-end">
-              <div className="h-4 w-20 skel rounded" />
+            <div className="space-y-2.5 pt-1">
+              <div className="h-3 w-full skel rounded opacity-70" />
+              <div className="h-3 w-[92%] skel rounded opacity-70" />
             </div>
           </div>
 
-          {/* Comments header */}
-          <div className="flex items-center gap-2 mb-4">
-            <div className="h-5 w-24 skel rounded" />
-            <div className="w-4 h-4 skel rounded" />
+          {/* Comments section */}
+          <div className="flex items-center justify-between py-1 px-1 border-t border-white/[0.05] pt-5">
+            <div className="flex items-center gap-3">
+               <div className="h-5 w-28 skel rounded" />
+               <div className="w-5 h-5 skel rounded-md opacity-30" /> {/* Icon */}
+            </div>
+            <div className="w-5 h-5 skel rounded-md opacity-40" /> {/* Arrow */}
           </div>
         </div>
       </div>

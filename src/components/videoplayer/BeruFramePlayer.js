@@ -96,7 +96,6 @@ export default function BeruFramePlayer({
   const [ambientSource, setAmbientSource] = useState(() =>
     pickAmbientSource(sources, downloads, track),
   );
-  const initialTrackRef = useRef(track === "dub" ? "dub" : "sub");
   const inferredAmbientSource = useMemo(
     () => pickAmbientSource(sources, downloads, track),
     [downloads, sources, track],
@@ -163,10 +162,14 @@ export default function BeruFramePlayer({
     () => buildFrameDocKey(payload, track),
     [payload, track],
   );
-
-  useEffect(() => {
-    initialTrackRef.current = track === "dub" ? "dub" : "sub";
-  }, [track]);
+  const frameDocRequestBody = useMemo(
+    () =>
+      JSON.stringify({
+        ...payload,
+        track: track === "dub" ? "dub" : "sub",
+      }),
+    [payload, track],
+  );
 
   useEffect(() => {
     setPlayerAmbientEnabled(settings?.ambilight !== false);
@@ -218,11 +221,16 @@ export default function BeruFramePlayer({
 
   useEffect(() => {
     let cancelled = false;
-    setLoadFailed(false);
+    setLoadFailed((current) => (current ? false : current));
+
+    const applyFrameDoc = (html) => {
+      if (typeof html !== "string") return;
+      setSrcDoc((current) => (current === html ? current : html));
+    };
 
     const cachedDoc = frameDocCache.get(frameDocKey);
     if (cachedDoc) {
-      setSrcDoc(cachedDoc);
+      applyFrameDoc(cachedDoc);
       return () => {
         cancelled = true;
       };
@@ -233,7 +241,7 @@ export default function BeruFramePlayer({
       pendingDoc
         .then((html) => {
           if (cancelled || typeof html !== "string") return;
-          setSrcDoc(html);
+          applyFrameDoc(html);
         })
         .catch(() => {
           if (cancelled) return;
@@ -249,16 +257,13 @@ export default function BeruFramePlayer({
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        ...payload,
-        track: initialTrackRef.current,
-      }),
+      body: frameDocRequestBody,
     })
       .then((response) => (response.ok ? response.text() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .then((html) => {
         frameDocCache.set(frameDocKey, html);
         if (cancelled) return html;
-        setSrcDoc(html);
+        applyFrameDoc(html);
         return html;
       })
       .catch((error) => {
@@ -276,7 +281,7 @@ export default function BeruFramePlayer({
     return () => {
       cancelled = true;
     };
-  }, [frameDocKey, payload]);
+  }, [frameDocKey, frameDocRequestBody]);
 
   useEffect(() => {
     const handleMessage = (event) => {
@@ -291,7 +296,11 @@ export default function BeruFramePlayer({
         (typeof data?.source === "string" && data.source !== "beru-player" ? data.source : null);
 
       if (data.type === "track-change" && onTrackChange) {
-        onTrackChange(data.track === "dub" ? "dub" : "sub");
+        const nextTrack = data.track === "dub" ? "dub" : "sub";
+        const currentTrack = track === "dub" ? "dub" : "sub";
+        if (nextTrack !== currentTrack) {
+          onTrackChange(nextTrack);
+        }
       }
 
       if (data.type === "ready" && onReady) {

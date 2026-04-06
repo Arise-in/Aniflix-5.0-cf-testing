@@ -1,11 +1,15 @@
 "use server";
 
+import { fetchAnimeKaiStreams } from "@/utils/animeKaiFetcher";
 import { isZoroEnabled } from "@/utils/serverConfig";
-import { getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
-import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
+import { buildAniflixEmbedUrl, getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
+import { isAnikaiServerName } from "@/utils/watchUrl";
+import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
+import { scrapeRpmVideo } from "rpm-edge-scraper";
 import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
+import { getAppBaseUrl } from "@/lib/appIdentity";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -14,6 +18,29 @@ import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 // In-process source cache: key = `${episodeId}:${category}:${quality}`, ttl 5 min
 const _sourceCache = new Map();
 const SOURCE_CACHE_TTL = 5 * 60 * 1000;
+const SOURCE_DEBUG_ENABLED =
+  process.env.NODE_ENV !== "production" ||
+  process.env.ANIFLIX_DEBUG_SOURCES === "1";
+
+function logSourceDebug(label, value) {
+  if (!SOURCE_DEBUG_ENABLED) return;
+
+  if (value === undefined) {
+    console.log(`[SourceDebug] ${label}`);
+    return;
+  }
+
+  if (typeof value === "string") {
+    console.log(`[SourceDebug] ${label}: ${value}`);
+    return;
+  }
+
+  try {
+    console.log(`[SourceDebug] ${label}: ${JSON.stringify(value, null, 2)}`);
+  } catch {
+    console.log(`[SourceDebug] ${label}:`, value);
+  }
+}
 
 function getCachedSource(episodeId, category, quality, excludeKeys = []) {
   const key = `${episodeId}:${category}:${quality}`;
@@ -171,59 +198,209 @@ export async function getZoroSources(
 
 /**
  * Resolve source for a specific Aniflix server.
- * - Cloudio → returns { type: 'cloudio-hls', src, sources, downloadUrl, serverName }
- * - Others  → returns { type: 'aniflix',    embedUrl, serverName }
+ * - RpmShare → returns { type: 'aniflix-direct', sources, subtitles, thumbnails, serverName }
+ * - Others   → returns { type: 'aniflix', embedUrl, serverName }
  *
  * @param {object} aniflixMatch  Parsed Aniflix record
  * @param {number} episodeNumber
  * @param {string} [preferredServer]  'Filemoon' | 'Cloudio' | 'RpmShare'
  */
 export async function getAniflixSource(aniflixMatch, episodeNumber, preferredServer = null) {
-  if (!aniflixMatch) return null;
+  const extractRpmFileCode = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
+    if (raw.includes("/e/")) return raw.split("/e/")[1].split("/")[0].split("?")[0];
+    if (raw.includes("/d/")) return raw.split("/d/")[1].split("/")[0].split("?")[0];
+    return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
+  };
+
+  const resolveRpmShareSource = async ({
+    fileCode,
+    embedUrl,
+    canonicalName = "RpmShare",
+    cname = "RpmShare",
+    folderId = null,
+  } = {}) => {
+    const extractRpmFileCode = (value) => {
+      const raw = String(value || "").trim();
+      if (!raw) return "";
+      if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
+      if (raw.includes("/e/")) return raw.split("/e/")[1].split("/")[0].split("?")[0];
+      if (raw.includes("/d/")) return raw.split("/d/")[1].split("/")[0].split("?")[0];
+      return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
+    };
+
+    const resolvedFileCode = String(fileCode || extractRpmFileCode(embedUrl)).trim();
+    if (!resolvedFileCode) return null;
+
+    const rpmData = await scrapeRpmVideo(resolvedFileCode, {
+      embedUrl,
+      viewerHost: getAppBaseUrl(),
+    });
+
+    if (!rpmData?.masterPlaylist) return null;
+
+    const sources = (rpmData.qualities || []).map((q) => ({
+      file: q.url,
+      url: q.url,
+      link: q.url,
+      streamUrl: q.url,
+      resolution: q.resolution || "auto",
+      quality: q.resolution || "auto",
+      type: "hls",
+      isM3U8: true,
+      isDub: true,
+    }));
+
+    if (sources.length === 0) {
+      sources.push({
+        file: rpmData.masterPlaylist,
+        url: rpmData.masterPlaylist,
+        link: rpmData.masterPlaylist,
+        streamUrl: rpmData.masterPlaylist,
+        resolution: "auto",
+        quality: "auto",
+        type: "hls",
+        isM3U8: true,
+        isDub: true,
+      });
+    }
+
+    return {
+      type: "aniflix-direct",
+      serverName: canonicalName,
+      sources,
+      subtitles: (rpmData.subtitles || []).map((s) => ({
+        file: s.url,
+        url: s.url,
+        label: s.label || "Unknown",
+        kind: "captions",
+      })),
+      thumbnails: rpmData.thumbnail ? [rpmData.thumbnail] : [],
+      thumbnail: rpmData.thumbnail || null,
+      poster: rpmData.poster || null,
+      downloads: rpmData.download ? [{ url: rpmData.download, quality: "auto" }] : [],
+    };
+  };
+
+  const preferredServerLink = aniflixMatch?.preferredServerLink || null;
+  const preferredFileCode = aniflixMatch?.preferredFileCode || null;
+  const getCanonicalName = (value) => resolveAniflixServerConfig(value)?.name || value;
+
+  if (
+    getCanonicalName(preferredServer || "") === "RpmShare" &&
+    (preferredFileCode || preferredServerLink)
+  ) {
+    const directRpmResult = await resolveRpmShareSource({
+      fileCode: preferredFileCode,
+      embedUrl: preferredServerLink,
+      canonicalName: "RpmShare",
+      cname: preferredServer || "RpmShare",
+    });
+    if (directRpmResult) {
+      return directRpmResult;
+    }
+  }
+
+  if (!aniflixMatch) {
+    logSourceDebug("getAniflixSource.noMatch", {
+      episodeNumber,
+      preferredServer,
+    });
+    return null;
+  }
 
   const { cname, cid, servers } = aniflixMatch;
-  if (!cname?.length) return null;
+  const legacyCnames = Array.isArray(cname) ? cname.filter(Boolean) : [];
+  const serverMap = servers && typeof servers === "object" ? servers : {};
+  const availableCnames = legacyCnames.length ? legacyCnames : Object.keys(serverMap);
 
-  // Priority: Cloudio first, then Filemoon, then RpmShare as fallbacks.
-  const PRIORITY_ORDER = ["Cloudio", "Aniflix", "Filemoon", "RpmShare"];
+  if (!availableCnames.length) {
+    logSourceDebug("getAniflixSource.emptyCname", {
+      episodeNumber,
+      preferredServer,
+      aniflixMatch,
+    });
+    return null;
+  }
+
+  // Hindi preference order: Igris -> Tank -> Tusk.
+  const PRIORITY_ORDER = ["Filemoon", "Cloudio", "RpmShare"];
 
   // Put preferred server first if specified
-  let orderedCnames = [...cname];
+  let orderedCnames = [...availableCnames];
   if (preferredServer) {
     const isPreferred = (cn) => {
+      const canonical = getCanonicalName(cn);
+      if (canonical.toLowerCase() === preferredServer.toLowerCase()) return true;
       if (cn.toLowerCase() === preferredServer.toLowerCase()) return true;
-      const config = resolveAniflixServerConfig(cn);
-      if (config && config.name.toLowerCase() === preferredServer.toLowerCase()) return true;
       return false;
     };
-    orderedCnames.sort((a, b) => {
-      const aPref = isPreferred(a);
-      const bPref = isPreferred(b);
-      if (aPref && !bPref) return -1;
-      if (!aPref && bPref) return 1;
-      return 0;
-    });
+    orderedCnames = orderedCnames.filter((cn) => isPreferred(cn));
   } else {
     orderedCnames.sort((a, b) => {
-      const ai = PRIORITY_ORDER.findIndex(
-        (p) => p.toLowerCase() === a.toLowerCase(),
-      );
-      const bi = PRIORITY_ORDER.findIndex(
-        (p) => p.toLowerCase() === b.toLowerCase(),
-      );
+      const ai = PRIORITY_ORDER.findIndex((p) => p.toLowerCase() === getCanonicalName(a).toLowerCase());
+      const bi = PRIORITY_ORDER.findIndex((p) => p.toLowerCase() === getCanonicalName(b).toLowerCase());
       return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
     });
   }
 
-  for (const cn of orderedCnames) {
-    const folderId = servers?.[cn] || cid[cname.indexOf(cn)];
-    if (!folderId) continue;
+  logSourceDebug("getAniflixSource.start", {
+    episodeNumber,
+    preferredServer,
+    orderedCnames,
+    availableServers: servers,
+  });
 
-    // Aniflix servers: iframe embed
+  for (const cn of orderedCnames) {
+    const folderId =
+      serverMap?.[cn] ||
+      serverMap?.[getCanonicalName(cn)] ||
+      (Array.isArray(cid) ? cid[legacyCnames.indexOf(cn)] : null);
+    if (!folderId) {
+      logSourceDebug("getAniflixSource.missingFolder", {
+        cname: cn,
+        canonicalName: getCanonicalName(cn),
+        episodeNumber,
+      });
+      continue;
+    }
+
     try {
-      const embedUrl = await getAniflixEpisodeEmbed(cn, folderId, episodeNumber);
-      if (embedUrl) {
-        const canonicalName = resolveAniflixServerConfig(cn)?.name || cn;
+      const episodeEntry = await getAniflixEpisodeEntry(cn, folderId, episodeNumber);
+      if (episodeEntry) {
+        const canonicalName = getCanonicalName(cn);
+        const embedUrl = episodeEntry?.embedUrl || null;
+        const fileCode = episodeEntry?.file_code || null;
+        logSourceDebug("getAniflixSource.entry", {
+          cname: cn,
+          canonicalName,
+          folderId,
+          episodeNumber,
+          fileCode,
+          embedUrl,
+        });
+
+        if (canonicalName === "RpmShare") {
+          const rpmResult = await resolveRpmShareSource({
+            fileCode: preferredFileCode || fileCode,
+            embedUrl: preferredServerLink || embedUrl,
+            canonicalName,
+            cname: cn,
+            folderId,
+          });
+          if (rpmResult) {
+            return rpmResult;
+          }
+          continue;
+        }
+
+        logSourceDebug("getAniflixSource.iframeResolved", {
+          episodeNumber,
+          serverName: canonicalName,
+          embedUrl,
+        });
         return {
           type: 'aniflix',
           embedUrl: await protectAniflixEmbedUrl(embedUrl),
@@ -232,9 +409,20 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       }
     } catch (err) {
       console.error(`[AniflixSource] ${cn} ep${episodeNumber} failed:`, err.message);
+      logSourceDebug("getAniflixSource.failure", {
+        cname: cn,
+        canonicalName: getCanonicalName(cn),
+        folderId,
+        episodeNumber,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
+  logSourceDebug("getAniflixSource.exhausted", {
+    episodeNumber,
+    preferredServer,
+  });
   return null;
 }
 
@@ -274,6 +462,209 @@ export async function getAnimePaheSource(titles, episodeNumber) {
 }
 
 // ---------------------------------------------------------------------------
+// Bellion / AnimeKai source fetching
+// ---------------------------------------------------------------------------
+
+export async function getBellionSources(episodeId, category = "sub", excludeLinkIds = []) {
+  if (!episodeId) return null;
+  logSourceDebug("getBellionSources.start", {
+    episodeId,
+    category,
+    excludeLinkIds,
+  });
+
+  const cacheCategory = category === "dub" ? "animekai-dub" : "animekai-sub";
+  const cached = getCachedSource(episodeId, cacheCategory, "default");
+  if (
+    cached &&
+    (!excludeLinkIds?.length ||
+      !cached?._animeKaiLinkId ||
+      !excludeLinkIds.includes(cached._animeKaiLinkId))
+  ) {
+    logSourceDebug("getBellionSources.cacheHit", {
+      episodeId,
+      category,
+      linkId: cached?._animeKaiLinkId || null,
+      sourceCount: cached?.sources?.length || 0,
+    });
+    return cached;
+  }
+
+  const typesToTry = category === "dub" ? ["dub"] : ["softsub", "hardsub"];
+
+  for (const type of typesToTry) {
+    try {
+      logSourceDebug("getBellionSources.tryType", {
+        episodeId,
+        category,
+        type,
+        excludeLinkIds,
+      });
+      const streamData = await fetchAnimeKaiStreams(episodeId, type);
+      const playableResults = (streamData?.results || []).filter(
+        (result) =>
+          Array.isArray(result?.sources) &&
+          result.sources.length > 0 &&
+          !excludeLinkIds.includes(result?.link_id),
+      );
+      const firstPlayable = playableResults[0] || null;
+      if (!firstPlayable) {
+        logSourceDebug("getBellionSources.noPlayableResults", {
+          episodeId,
+          category,
+          type,
+          resultCount: streamData?.results?.length || 0,
+        });
+        continue;
+      }
+
+      const iframeUrl = firstPlayable?.iframe || null;
+      const embedUrl = firstPlayable?.embed_url || iframeUrl || null;
+      const isDub = streamData?.isDub === true || type === "dub";
+      const sources = (
+        await Promise.all(
+          (firstPlayable.sources || []).map(async (source) => {
+            const rawUrl = source?.url || source?.file || null;
+            if (!rawUrl) return null;
+            const protectedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl || null);
+            const resolution =
+              source?.resolution ||
+              source?.quality ||
+              source?.label ||
+              null;
+
+            return {
+              ...source,
+              file: rawUrl,
+              url: protectedUrl,
+              link: protectedUrl,
+              streamUrl: protectedUrl,
+              resolution,
+              quality: resolution,
+              isDub,
+              type:
+                source?.type ||
+                (String(rawUrl).includes(".m3u8") ? "hls" : "auto"),
+              isM3U8:
+                source?.isM3U8 === true ||
+                String(rawUrl).includes(".m3u8"),
+            };
+          }),
+        )
+      ).filter((source) => source?.url);
+      if (!sources.length) continue;
+
+      const tracks = (
+        await Promise.all(
+          (firstPlayable.tracks || firstPlayable.subtitles || []).map(async (track) => {
+            const rawUrl = track?.url || track?.file || null;
+            if (!rawUrl) return null;
+            const protectedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl || null);
+
+            return {
+              kind: track?.kind || "subtitles",
+              src: protectedUrl,
+              file: protectedUrl,
+              url: protectedUrl,
+              label: track?.label || track?.lang || "",
+              default: (track?.label || track?.lang || "").toLowerCase() === "english",
+            };
+          }),
+        )
+      ).filter((track) => track?.file);
+
+      const subtitles = tracks.filter((track) => track.kind !== "thumbnails");
+      const thumbnails = tracks.filter((track) => track.kind === "thumbnails");
+      const rawDownloadUrl = firstPlayable?.download || null;
+      const proxiedDownloadUrl = rawDownloadUrl
+        ? await buildProtectedMediaUrl(rawDownloadUrl, embedUrl || null)
+        : null;
+      const downloadUrl = rawDownloadUrl || null;
+      const skip = {
+        intro: streamData?.intro || null,
+        outro: streamData?.outro || null,
+      };
+
+      const normalized = {
+        provider: "Bellion",
+        serverName: "Bellion",
+        stream_provider: "animekai",
+        isDub,
+        embed: embedUrl,
+        embed_url: embedUrl,
+        sources,
+        tracks,
+        subtitles,
+        thumbnails,
+        download: downloadUrl,
+        downloadUrl,
+        directDownload: rawDownloadUrl || null,
+        proxiedDownloadUrl,
+        proxy: true,
+        _animeKaiLinkId: firstPlayable?.link_id || null,
+        _animeKaiServerId: firstPlayable?.server_id || null,
+        _animeKaiEpisodeId: firstPlayable?.episode_id || null,
+        _animeKaiServerName: firstPlayable?.name || null,
+        _animeKaiFallbackLinks: playableResults
+          .slice(1)
+          .map((result) => result?.link_id)
+          .filter(Boolean),
+        downloads: downloadUrl
+          ? [
+              {
+                name: firstPlayable?.name || "Bellion Download",
+                download: downloadUrl,
+                link: downloadUrl,
+                streamUrl: null,
+                mp4: null,
+                proxiedDownload: proxiedDownloadUrl,
+                directDownload: rawDownloadUrl || null,
+                embed: embedUrl || null,
+                isDub,
+                resolution: sources[0]?.resolution || sources[0]?.quality || null,
+                type:
+                  "download",
+              },
+            ]
+          : [],
+        intro: skip.intro,
+        outro: skip.outro,
+        skip,
+      };
+
+      logSourceDebug("getBellionSources.resolved", {
+        episodeId,
+        category,
+        type,
+        linkId: normalized._animeKaiLinkId,
+        fallbackLinks: normalized._animeKaiFallbackLinks,
+        sourceCount: normalized.sources.length,
+        subtitleCount: normalized.subtitles.length,
+        thumbnailCount: normalized.thumbnails.length,
+        download: normalized.download || null,
+      });
+      setCachedSource(episodeId, cacheCategory, "default", normalized);
+      return normalized;
+    } catch (error) {
+      logSourceDebug("getBellionSources.failure", {
+        episodeId,
+        category,
+        type,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      continue;
+    }
+  }
+
+  logSourceDebug("getBellionSources.exhausted", {
+    episodeId,
+    category,
+    excludeLinkIds,
+  });
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Global fallback chain (PRD-defined order)
 // ---------------------------------------------------------------------------
 
@@ -300,8 +691,9 @@ export async function getAnimePaheSource(titles, episodeNumber) {
  * @param {string} params.quality         Zoro quality hint: 'hd-2' | 'hd-3' | 'hd-1'
  * @param {string[]} [params.titles]      Array of anime titles for AnimePahe matching
  * @param {string[]} [params.excludeZoroKeys]  Zoro API base URLs to skip (rotation/failover)
+ * @param {string[]} [params.excludeBellionLinkIds]  AnimeKai link_ids to skip (server failover)
  *
- * @returns {Promise<{type: 'zoro'|'aniflix'|'animepahe', data: object|{embedUrl: string}|null, serverName: string}|null>}
+ * @returns {Promise<{type: 'zoro'|'aniflix'|'aniflix-direct'|'animepahe', data: object|{embedUrl: string}|null, serverName: string}|null>}
  */
 export async function resolveSource({
   zoroEpisodeId,
@@ -312,10 +704,38 @@ export async function resolveSource({
   quality = "hd-2",
   titles = [],
   excludeZoroKeys = [],
+  excludeBellionLinkIds = [],
+  preferredAniflixFileCode = null,
+  preferredAniflixServerLink = null,
 }) {
   const isHindi = language === "hindi";
-  const isZoroServer = server === "Zoro" || server === null;
+  const isZoroServer = isAnikaiServerName(server) || server === null;
   const isAnimePaheServer = server === "AnimePahe";
+  const aniflixContext =
+    aniflixMatch || preferredAniflixFileCode || preferredAniflixServerLink
+      ? {
+          ...(aniflixMatch || {}),
+          servers:
+            aniflixMatch?.servers ||
+            (server ? { [server]: "__direct__" } : {}),
+          preferredFileCode:
+            preferredAniflixFileCode || aniflixMatch?.preferredFileCode || null,
+          preferredServerLink:
+            preferredAniflixServerLink || aniflixMatch?.preferredServerLink || null,
+        }
+      : null;
+  logSourceDebug("resolveSource.start", {
+    zoroEpisodeId,
+    episodeNumber,
+    language,
+    server,
+    quality,
+    titles,
+    excludeZoroKeys,
+    excludeBellionLinkIds,
+    preferredAniflixFileCode,
+    preferredAniflixServerLink,
+  });
 
   // ── A. AnimePahe (Beru) path ───────────────────────────────────────
   if (isAnimePaheServer) {
@@ -326,18 +746,32 @@ export async function resolveSource({
 
   // ── B. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
   if (isHindi && !isZoroServer && !isAnimePaheServer) {
-    const result = await getAniflixSource(aniflixMatch, episodeNumber, server);
+    const result = await getAniflixSource(aniflixContext, episodeNumber, server);
     if (result) {
+      logSourceDebug("resolveSource.hindiResolved", {
+        episodeNumber,
+        server,
+        resultType: result.type,
+        resultServerName: result.serverName,
+      });
       return result;
     }
 
-    // Aniflix fallback order: Cloudio → Filemoon → RpmShare
-    const fallbackServers = ["Cloudio", "Filemoon", "RpmShare"].filter(
+    // Aniflix fallback order: Igris -> Tank -> Tusk
+    const fallbackServers = ["Filemoon", "Cloudio", "RpmShare"].filter(
       (s) => s !== server,
     );
     for (const fb of fallbackServers) {
-      const fbResult = await getAniflixSource(aniflixMatch, episodeNumber, fb);
-      if (fbResult) return fbResult;
+      const fbResult = await getAniflixSource(aniflixContext, episodeNumber, fb);
+      if (fbResult) {
+        logSourceDebug("resolveSource.hindiFallbackResolved", {
+          episodeNumber,
+          requestedServer: server,
+          fallbackServer: fb,
+          resultType: fbResult.type,
+        });
+        return fbResult;
+      }
     }
 
     // Hindi completely failed — fall through to Zoro sub
@@ -347,6 +781,17 @@ export async function resolveSource({
   // ── C. English / Zoro path ─────────────────────────────────────────────────
   if (zoroEpisodeId) {
     const zoroCategory = isHindi ? "dub" : language === "english" ? "dub" : "sub";
+    const bellionData = await getBellionSources(zoroEpisodeId, zoroCategory, excludeBellionLinkIds);
+    if (bellionData?.sources?.length) {
+      logSourceDebug("resolveSource.bellionResolved", {
+        zoroEpisodeId,
+        zoroCategory,
+        linkId: bellionData?._animeKaiLinkId || null,
+        fallbackLinks: bellionData?._animeKaiFallbackLinks || [],
+      });
+      return { type: "zoro", data: bellionData, serverName: "Bellion" };
+    }
+
     const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality, null, excludeZoroKeys);
     if (data) {
       return { type: "zoro", data, serverName: "Zoro" };
@@ -354,8 +799,8 @@ export async function resolveSource({
   }
 
   // ── D. Global last-resort: full Aniflix fallback even if user wanted English
-  if (aniflixMatch) {
-    const result = await getAniflixSource(aniflixMatch, episodeNumber);
+  if (aniflixContext) {
+    const result = await getAniflixSource(aniflixContext, episodeNumber);
     if (result) return result;
   }
 
@@ -374,6 +819,11 @@ export async function resolveSource({
  */
 export async function getAnimeSources(id, provider, epid, epnum, subtype, server, apiServerUrl) {
   try {
+    const bellionCategory = subtype === "dub" ? "dub" : "sub";
+    const bellionData = await getBellionSources(epid, bellionCategory);
+    if (bellionData?.sources?.length) {
+      return bellionData;
+    }
     return await getZoroSources(epid, subtype, server || "hd-2", apiServerUrl);
   } catch (error) {
     console.error("[getAnimeSources legacy]", error);

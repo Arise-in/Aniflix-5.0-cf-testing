@@ -76,7 +76,7 @@ export default function SocialPrompt() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] flex items-end justify-center p-3 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
           onClick={handleClose}
         >
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
@@ -87,7 +87,7 @@ export default function SocialPrompt() {
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.24, ease: 'easeOut' }}
             onClick={(event) => event.stopPropagation()}
-            className="relative flex w-full max-w-[440px] max-h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#0a0a0f]/95 shadow-[0_30px_110px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:max-h-[min(720px,calc(100vh-2rem))] sm:rounded-[30px]"
+            className="relative flex w-full max-w-[480px] max-h-[85vh] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#0a0a0f]/80 shadow-[0_30px_110px_rgba(0,0,0,0.8)] backdrop-blur-[40px]"
           >
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(239,68,68,0.16),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_35%)]" />
 
@@ -100,20 +100,20 @@ export default function SocialPrompt() {
               <X className="h-4 w-4" />
             </button>
 
-            <div className="relative overflow-y-auto px-4 pb-4 pt-5 sm:px-7 sm:pb-6 sm:pt-7">
-              <div className="flex items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary/80">
-                <Sparkles className="h-3.5 w-3.5" />
+            <div className="relative overflow-y-auto px-5 pb-3 pt-5 sm:px-10 sm:pb-5 sm:pt-10">
+              <div className="flex items-center justify-center gap-2 text-[9px] font-bold uppercase tracking-[0.25em] text-primary/70">
+                <Sparkles className="h-3 w-3" />
                 Community
               </div>
 
-              <h2 className="mx-auto mt-3 max-w-[260px] text-center text-[26px] font-semibold leading-[1.05] tracking-[-0.04em] text-white sm:text-[30px]">
+              <h2 className="mx-auto mt-2 max-w-[320px] text-center text-[22px] font-bold leading-[1.1] tracking-tight text-white mb-1 sm:text-[28px]">
                 Stay in the Aniflix loop
               </h2>
-              <p className="mx-auto mt-3 max-w-[290px] text-center text-sm leading-6 text-white/55">
-                Follow the channels we actually update for release notes, stream fixes, and community drops.
+              <p className="mx-auto mt-2 max-w-[360px] text-center text-[13px] leading-relaxed text-white/50">
+                Follow the channels we update for release notes, stream fixes, and community drops.
               </p>
 
-              <div className="mt-6 space-y-3 sm:mt-7">
+              <div className="mt-4 grid gap-2 sm:mt-7 sm:grid-cols-1">
                 {socialLinks.map((social, index) => (
                   <motion.a
                     key={social.name}
@@ -122,53 +122,53 @@ export default function SocialPrompt() {
                     rel="noopener noreferrer"
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.08 + index * 0.05 }}
-                    className={`group relative flex items-center gap-3 overflow-hidden rounded-[22px] border ${social.border} bg-white/[0.03] px-3.5 py-3.5 transition hover:bg-white/[0.06] sm:gap-4 sm:rounded-[24px] sm:px-4 sm:py-4`}
+                    transition={{ delay: 0.1 + index * 0.05 }}
+                    className={`group relative flex items-center gap-3 overflow-hidden rounded-[18px] border ${social.border} bg-white/[0.03] px-3 py-2.5 transition hover:bg-white/[0.07] sm:gap-4 sm:px-4 sm:py-3.5`}
                   >
                     <div className={`absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 bg-gradient-to-r ${social.accent}`} />
 
-                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] border border-white/10 bg-white/5 text-white sm:h-12 sm:w-12 sm:rounded-[18px]">
+                    <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-white/10 bg-white/5 text-white sm:h-12 sm:w-12">
                       {social.icon}
                     </div>
 
                     <div className="relative min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-white">
+                      <p className="text-[13px] font-bold text-white sm:text-sm">
                         {social.name}
                       </p>
-                      <p className="mt-1 text-xs text-white/45">
+                      <p className="text-[11px] text-white/40 sm:text-xs">
                         {social.label}
                       </p>
                     </div>
 
-                    <div className="relative flex items-center gap-2 text-right">
-                      <div className="hidden text-[11px] text-white/35 sm:block">
+                    <div className="relative flex items-center gap-2">
+                      <div className="hidden text-[10px] font-medium text-white/30 sm:block">
                         {social.handle}
                       </div>
-                      <ExternalLink className="h-4 w-4 text-white/35 transition group-hover:text-white/70" />
+                      <ExternalLink className="h-3.5 w-3.5 text-white/25 transition group-hover:text-white/60" />
                     </div>
                   </motion.a>
                 ))}
               </div>
 
-              <div className="mt-5 flex items-start gap-2 rounded-[22px] border border-white/8 bg-white/[0.03] px-4 py-3 text-xs leading-5 text-white/45 sm:mt-6 sm:items-center">
-                <span className="inline-flex h-2 w-2 rounded-full bg-primary" />
-                Social links only. Friend alerts now show separately as live in-app and system notifications.
+              <div className="mt-3 flex items-center gap-2 rounded-[14px] border border-white/5 bg-white/[0.02] px-3 py-1.5 text-[10px] leading-tight text-white/30 sm:mt-6 sm:px-4 sm:py-3 sm:text-xs">
+                <span className="h-1 w-1 shrink-0 rounded-full bg-primary/30" />
+                Social links only. Alerts are in-app.
               </div>
             </div>
 
-            <div className="relative flex flex-col border-t border-white/6 bg-white/[0.02] sm:flex-row">
+            <div className="relative flex border-t border-white/6 bg-white/[0.02]">
               <button
                 type="button"
                 onClick={handleClose}
-                className="inline-flex flex-1 items-center justify-center px-5 py-4 text-sm font-medium text-white/50 transition hover:bg-white/[0.04] hover:text-white/75"
+                className="inline-flex flex-[0.8] items-center justify-center px-4 py-4 text-xs font-medium text-white/40 transition hover:bg-white/[0.04] hover:text-white/70"
               >
                 Maybe later
               </button>
-              <div className="h-px bg-white/6 sm:h-auto sm:w-px" />
+              <div className="h-auto w-px bg-white/6" />
               <button
                 type="button"
                 onClick={handleClose}
-                className="inline-flex flex-1 items-center justify-center gap-2 px-5 py-4 text-sm font-semibold text-white transition hover:bg-primary/10"
+                className="inline-flex flex-1 items-center justify-center gap-2 px-6 py-4 text-sm font-bold text-white transition hover:bg-primary/10"
               >
                 All set
                 <ArrowRight className="h-4 w-4" />

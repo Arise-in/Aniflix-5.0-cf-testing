@@ -69,7 +69,9 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
   const collapseLanguageUI = settings?.collapseLanguageUI ?? true;
   const thumbnailUrl = episode?.img || episode?.image || null;
   const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge || null;
-  const [imgSrc, setImgSrc] = useState(thumbnailUrl || fallbackSrc);
+  const resolvedThumbnailSrc = getProxiedUrl(thumbnailUrl || fallbackSrc || null);
+  const resolvedFallbackSrc = getProxiedUrl(fallbackSrc || null);
+  const [imgSrc, setImgSrc] = useState(resolvedThumbnailSrc);
   const [imgFailed, setImgFailed] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [thumbColor, setThumbColor] = useState(null);
@@ -88,7 +90,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
 
   // Extract color from this episode's own thumbnail
   useEffect(() => {
-    const src = thumbnailUrl || fallbackSrc;
+    const src = getProxiedUrl(thumbnailUrl || fallbackSrc || null);
     if (!src || typeof window === "undefined") return;
     const img = new window.Image();
     img.crossOrigin = "anonymous";
@@ -97,7 +99,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
       const color = extractDominantColor(img);
       if (color) setThumbColor(color);
     };
-  }, [thumbnailUrl, fallbackSrc]);
+  }, [thumbnailUrl, fallbackSrc, getProxiedUrl]);
 
   // Downloads popup for Beru (AnimePahe) choices
   const [downloadsOpen, setDownloadsOpen] = useState(false);
@@ -109,10 +111,10 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
 
   // Sync imgSrc when episode changes
   useEffect(() => {
-    const src = thumbnailUrl || fallbackSrc;
+    const src = getProxiedUrl(thumbnailUrl || fallbackSrc || null);
     setImgSrc(src || null);
     setImgFailed(false);
-  }, [thumbnailUrl, fallbackSrc]);
+  }, [thumbnailUrl, fallbackSrc, getProxiedUrl]);
 
   const hoverBg = thumbColor
     ? `hsl(${thumbColor.h}, ${Math.min(thumbColor.s, 55)}%, 17%)`
@@ -150,8 +152,8 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             alt={episode?.title || "Episode " + episode?.number}
             className={styles.epimgcon}
             onError={() => {
-              if (imgSrc !== fallbackSrc && fallbackSrc) {
-                setImgSrc(fallbackSrc);
+              if (imgSrc !== resolvedFallbackSrc && resolvedFallbackSrc) {
+                setImgSrc(resolvedFallbackSrc);
               } else {
                 setImgFailed(true);
               }
@@ -241,7 +243,21 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
 }
 
 function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress, compact, onEpisodeSelect = null, autoScroll = true }) {
-  const getProxiedUrl = (url) => url;
+  const getProxiedUrl = useCallback((url) => {
+    const value = String(url || '').trim();
+    if (!value) return null;
+    if (
+      value.startsWith('/api/imgproxy?') ||
+      value.startsWith('/') ||
+      value.startsWith('data:')
+    ) {
+      return value;
+    }
+    if (/^https?:\/\//i.test(value)) {
+      return `/api/imgproxy?url=${encodeURIComponent(value)}`;
+    }
+    return value;
+  }, []);
   const activeRef = useRef(null);
 
   useEffect(() => {

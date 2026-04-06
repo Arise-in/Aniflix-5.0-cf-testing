@@ -123,8 +123,7 @@ function ContinueWatching() {
             animeId: id,
             episodeNumber: anime?.epNum || anime?.epnum,
             type: watchType,
-            server: watchType === 'hindi' ? anime?.provider : null,
-            episodeId: anime?.epId || null,
+            server: anime?.provider || null,
         });
 
         // Capture the card's bounding rect for the shared-element transition
@@ -190,8 +189,7 @@ function ContinueWatching() {
                                                             animeId: anime?.aniId || anime?.id,
                                                             episodeNumber: anime?.nextepNum || anime?.epnum,
                                                             type: nextType,
-                                                            server: nextType === 'hindi' ? anime?.provider : null,
-                                                            episodeId: anime?.nextepId || null,
+                                                            server: anime?.provider || null,
                                                         }));
                                                     }}
                                                 >Play Next Episode</button>

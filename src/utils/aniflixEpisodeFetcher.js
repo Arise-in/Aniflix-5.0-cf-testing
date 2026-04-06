@@ -108,6 +108,17 @@ export async function getAniflixEpisodeEmbed(cname, folderId, episodeNumber) {
   return null;
 }
 
+export async function getAniflixEpisodeEntry(cname, folderId, episodeNumber) {
+  const episodes = await fetchAniflixEpisodes(cname, folderId);
+  if (!episodes.length) return null;
+
+  const directMatch = episodes.find((episode) => episode.episodeNumber === episodeNumber);
+  if (directMatch) return directMatch;
+
+  const sorted = [...episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+  return sorted[episodeNumber - 1] || null;
+}
+
 export async function fetchCloudioEpisodes(folderId) {
   const config = ANIFLIX_SERVER_CONFIGS.Cloudio;
   const cacheKey = `aniflix:eps:Cloudio:${folderId}`;

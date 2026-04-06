@@ -43,9 +43,9 @@ function normalizeMediaSources(value) {
 
         const src =
           entry.src ||
-          entry.file ||
-          entry.url ||
           entry.streamUrl ||
+          entry.url ||
+          entry.file ||
           entry.mp4 ||
           entry.download ||
           entry.link ||
@@ -66,9 +66,9 @@ function normalizeMediaSources(value) {
   if (typeof value === "object") {
     const src =
       value.src ||
-      value.file ||
-      value.url ||
       value.streamUrl ||
+      value.url ||
+      value.file ||
       value.mp4 ||
       value.download ||
       value.link ||
@@ -89,6 +89,28 @@ function normalizeMediaSources(value) {
   }
 
   return null;
+}
+
+function resolveThumbnailTrackUrl(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const resolved = resolveThumbnailTrackUrl(entry);
+      if (resolved) return resolved;
+    }
+    return "";
+  }
+  if (typeof value === "object") {
+    return (
+      value.src ||
+      value.file ||
+      value.url ||
+      value.vtt ||
+      ""
+    );
+  }
+  return "";
 }
 
 function resolveEpisodeTitle(title) {
@@ -152,6 +174,9 @@ function Player({
   const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
 
   const playerRef = useRef(null);
+  const startupErrorTimerRef = useRef(null);
+  const sourceChangedAtRef = useRef(0);
+  const sourceReadyRef = useRef(false);
   const { duration, fullscreen } = useMediaStore(playerRef);
   const remote = useMediaRemote(playerRef);
   const normalizedSources = useMemo(() => normalizeMediaSources(src), [src]);
@@ -168,6 +193,7 @@ function Player({
     }
     return `${normalizedSources.src}|${normalizedSources.type || ""}`;
   }, [normalizedSources]);
+  const thumbnailTrackSrc = useMemo(() => resolveThumbnailTrackUrl(thumbnails), [thumbnails]);
 
   const [opbutton, setopbutton] = useState(false);
   const [edbutton, setedbutton] = useState(false);
@@ -197,7 +223,22 @@ function Player({
   useEffect(() => {
     setStarted(false);
     setprogressSaved(false);
+    sourceChangedAtRef.current = Date.now();
+    sourceReadyRef.current = false;
+    if (startupErrorTimerRef.current) {
+      clearTimeout(startupErrorTimerRef.current);
+      startupErrorTimerRef.current = null;
+    }
   }, [src]);
+
+  useEffect(() => {
+    return () => {
+      if (startupErrorTimerRef.current) {
+        clearTimeout(startupErrorTimerRef.current);
+        startupErrorTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (playerRef.current) {
@@ -241,6 +282,11 @@ function Player({
   }, [settings, skiptimes]);
 
   function onCanPlay() {
+    sourceReadyRef.current = true;
+    if (startupErrorTimerRef.current) {
+      clearTimeout(startupErrorTimerRef.current);
+      startupErrorTimerRef.current = null;
+    }
     if (onReady) onReady();
     if (skiptimes && skiptimes.length > 0) {
       const track = new TextTrack({
@@ -265,20 +311,19 @@ function Player({
     if (!nextep?.id && !nextep?.episodeId) return;
     if (settings?.autonext) {
       const watchType = normalizeWatchType(subtype || 'sub');
-      const nextUrl = buildWatchUrl({
-        animeId: dataInfo?.id || id,
-        episodeNumber: nextep?.number,
-        type: watchType,
-        server: watchType === 'hindi' ? provider : null,
-        episodeId: nextep?.id || nextep?.episodeId || null,
-      });
-      setWatchRoute({
-        animeId: dataInfo?.id || id,
-        epNum: String(nextep?.number || 1),
-        epId: watchType === 'hindi' ? null : (nextep?.id || nextep?.episodeId || null),
-        type: watchType,
-        server: watchType === 'hindi' ? provider : null,
-      });
+    const nextUrl = buildWatchUrl({
+      animeId: dataInfo?.id || id,
+      episodeNumber: nextep?.number,
+      type: watchType,
+      server: provider || null,
+    });
+    setWatchRoute({
+      animeId: dataInfo?.id || id,
+      epNum: String(nextep?.number || 1),
+      epId: null,
+      type: watchType,
+      server: provider || null,
+    });
       if (typeof window !== 'undefined') {
         window.history.pushState({ watch: true }, '', nextUrl);
       }
@@ -297,7 +342,19 @@ function Player({
     if (!onPlaybackError) return;
     const currentTime = Number(playerRef.current?.currentTime) || 0;
     if (started || isPlaying || currentTime > 3) return;
-    onPlaybackError();
+    if (sourceReadyRef.current) return;
+
+    const elapsedSinceChange = Date.now() - sourceChangedAtRef.current;
+    const remainingGrace = Math.max(0, 1800 - elapsedSinceChange);
+
+    if (startupErrorTimerRef.current) return;
+
+    startupErrorTimerRef.current = setTimeout(() => {
+      startupErrorTimerRef.current = null;
+      const latestTime = Number(playerRef.current?.currentTime) || 0;
+      if (sourceReadyRef.current || started || isPlaying || latestTime > 3) return;
+      onPlaybackError();
+    }, remainingGrace);
   }
 
   useEffect(() => {
@@ -403,7 +460,12 @@ function Player({
   }
 
   function onSourceChange() {
-    // Source changed
+    sourceChangedAtRef.current = Date.now();
+    sourceReadyRef.current = false;
+    if (startupErrorTimerRef.current) {
+      clearTimeout(startupErrorTimerRef.current);
+      startupErrorTimerRef.current = null;
+    }
   }
 
   function handleop() {
@@ -470,7 +532,7 @@ function Player({
           <Poster
             src={poster}
             alt={currentep?.description || "Episode thumbnail"}
-            className={`vds-poster absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${started ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+            className={`vds-poster pointer-events-none absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${started ? 'opacity-0' : 'opacity-100'}`}
             hidden={started}
             fetchpriority="high"
             loading="eager"
@@ -479,7 +541,7 @@ function Player({
           {edbutton && <button onClick={handleed} className='absolute bottom-[70px] sm:bottom-[83px] right-4 z-[40] bg-white text-black py-2 px-3 rounded-[6px] font-medium text-[15px]'>Skip Ending</button>}
           <VideoLayout
             subtitles={subtitles}
-            thumbnails={thumbnails ? thumbnails[0]?.src : ""}
+            thumbnails={thumbnailTrackSrc}
             groupedEp={groupedEp}
             poster={poster}
           />

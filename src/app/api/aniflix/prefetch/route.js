@@ -20,7 +20,7 @@
 
 import { NextResponse } from 'next/server';
 import { findAniflixMatchByTitles, findAniflixMatchByAnilistId, getAniflixDataById } from '@/utils/aniflixFetcher';
-import { getAniflixEpisodeEmbed } from '@/utils/aniflixEpisodeFetcher';
+import { getAniflixEpisodeEntry } from '@/utils/aniflixEpisodeFetcher';
 import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurity';
 import { protectAniflixEmbedUrl } from '@/lib/protectedPlayback';
 
@@ -124,16 +124,20 @@ export async function GET(req) {
       const canonicalName = CNAME_ALIAS_MAP[cname.toLowerCase()];
       const start = Date.now();
       try {
-        const embedUrl = await getAniflixEpisodeEmbed(cname, folderId, epNum);
+        const entry = await getAniflixEpisodeEntry(cname, folderId, epNum);
         const elapsed = Date.now() - start;
-        if (embedUrl) {
-          console.log(`[prefetch] ✓ ${canonicalName} (${cname}) ep${epNum} → ${embedUrl} [${elapsed}ms]`);
+        const isDirectServer = canonicalName === 'RpmShare';
+        const available = isDirectServer ? Boolean(entry?.file_code) : Boolean(entry?.embedUrl);
+        if (available) {
+          const embedUrl = entry?.embedUrl || null;
+          console.log(`[prefetch] ✓ ${canonicalName} (${cname}) ep${epNum} → ${entry?.file_code || embedUrl || 'available'} [${elapsed}ms]`);
           return {
             canonicalName,
             cname,
             available: true,
-            embedUrl: await protectAniflixEmbedUrl(embedUrl),
+            embedUrl: embedUrl ? await protectAniflixEmbedUrl(embedUrl) : null,
             serverName: canonicalName,
+            fileCode: entry?.file_code || null,
             elapsed,
           };
         } else {
@@ -155,7 +159,13 @@ export async function GET(req) {
     // Keep best result per canonical name (Cloudio might appear as "Aniflix" + "Cloudio")
     if (!results[r.canonicalName] || (r.available && !results[r.canonicalName].available)) {
       results[r.canonicalName] = r.available
-        ? { available: true, embedUrl: r.embedUrl, serverName: r.canonicalName, elapsed: r.elapsed }
+        ? {
+            available: true,
+            embedUrl: r.embedUrl,
+            fileCode: r.fileCode || null,
+            serverName: r.canonicalName,
+            elapsed: r.elapsed,
+          }
         : { available: false, elapsed: r.elapsed };
     }
   }

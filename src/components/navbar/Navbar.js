@@ -5,7 +5,7 @@ import { DropdownItem, DropdownTrigger, Dropdown, DropdownMenu, DropdownSection,
 import Link from "next/link"
 import styles from '../../styles/Navbar.module.css'
 import { useAuth } from '@/components/providers/AuthContext';
-import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon, HindiDubIcon } from '@/lib/SvgIcons';
+import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon, HindiDubIcon, SenseIcon } from '@/lib/SvgIcons';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import Feedbackform from './Feedbackform';
 import NotificationPanel from './NotificationPanel';
@@ -169,14 +169,7 @@ function Navbarcomponent() {
         { key: 'discover', label: 'Discover', href: '/anime/catalog?sortby=TRENDING_DESC', icon: <TrendingIcon className={styles.menuItemIcon} /> },
         { key: 'movies', label: 'Movies', href: '/anime/catalog?format=MOVIE', icon: <MovieIcon className={styles.menuItemIcon} /> },
         { key: 'hindi', label: 'Hindi Dubbed', href: '/anime/catalog?dub=hindi', icon: <HindiDubIcon className={styles.menuItemIcon} /> },
-        { key: 'ai', label: 'Aniflix AI', href: '/ai', icon: (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
-                <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
-                <path d="M9.5 10.5h5" />
-                <path d="M12 8v5" />
-                <path d="M8.5 15.5c1-.8 2.2-1.2 3.5-1.2s2.5.4 3.5 1.2" />
-            </svg>
-        )},
+        { key: 'ai', label: 'Aniflix Sense', href: '/ai', icon: <SenseIcon className={styles.menuItemIcon} /> },
         { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
         { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>

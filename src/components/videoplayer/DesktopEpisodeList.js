@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import PlayerEpisodeList from "./PlayerEpisodeList";
 
 // Thin wrapper: renders PlayerEpisodeList in the desktop right pane.
 // setwatchepdata is a no-op here — episode title data comes from AniZip server-side.
-export default function DesktopEpisodeList({ id, data, provider, epNum }) {
+function DesktopEpisodeList({ id, data, provider, epNum }) {
   const [isDesktop, setIsDesktop] = useState(false);
+  const noopSetWatchEpisodeData = useCallback(() => {}, []);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
@@ -21,9 +22,11 @@ export default function DesktopEpisodeList({ id, data, provider, epNum }) {
     <PlayerEpisodeList
       id={id}
       data={data}
-      setwatchepdata={() => {}}
+      setwatchepdata={noopSetWatchEpisodeData}
       onprovider={provider}
       epnum={epNum}
     />
   );
 }
+
+export default memo(DesktopEpisodeList);

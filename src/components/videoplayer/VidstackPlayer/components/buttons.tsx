@@ -137,15 +137,14 @@ export function NextEpisode({
       animeId: dataInfo?.id,
       episodeNumber: groupedEp?.nextep?.number,
       type: watchType,
-      server: watchType === "hindi" ? nowPlaying?.provider : null,
-      episodeId: groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null,
+      server: nowPlaying?.provider || null,
     });
     setWatchRoute({
       animeId: dataInfo?.id,
       epNum: String(groupedEp?.nextep?.number || 1),
-      epId: watchType === "hindi" ? null : (groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null),
+      epId: null,
       type: watchType,
-      server: watchType === "hindi" ? nowPlaying?.provider : null,
+      server: nowPlaying?.provider || null,
     });
     if (typeof window !== "undefined") {
       window.history.pushState({ watch: true }, "", targetUrl);
@@ -190,15 +189,14 @@ export function PreviousEpisode({
       animeId: dataInfo?.id,
       episodeNumber: groupedEp?.previousep?.number,
       type: watchType,
-      server: watchType === "hindi" ? nowPlaying?.provider : null,
-      episodeId: groupedEp?.previousep?.id || groupedEp?.previousep?.episodeId || null,
+      server: nowPlaying?.provider || null,
     });
     setWatchRoute({
       animeId: dataInfo?.id,
       epNum: String(groupedEp?.previousep?.number || 1),
-      epId: watchType === "hindi" ? null : (groupedEp?.previousep?.id || groupedEp?.previousep?.episodeId || null),
+      epId: null,
       type: watchType,
-      server: watchType === "hindi" ? nowPlaying?.provider : null,
+      server: nowPlaying?.provider || null,
     });
     if (typeof window !== "undefined") {
       window.history.pushState({ watch: true }, "", targetUrl);
@@ -349,15 +347,14 @@ export function PlayNextButton({
             animeId: dataInfo?.id,
             episodeNumber: groupedEp?.nextep?.number,
             type: watchType,
-            server: watchType === "hindi" ? nowPlaying?.provider : null,
-            episodeId: groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null,
+            server: nowPlaying?.provider || null,
           });
           setWatchRoute({
             animeId: dataInfo?.id,
             epNum: String(groupedEp?.nextep?.number || 1),
-            epId: watchType === "hindi" ? null : (groupedEp?.nextep?.id || groupedEp?.nextep?.episodeId || null),
+            epId: null,
             type: watchType,
-            server: watchType === "hindi" ? nowPlaying?.provider : null,
+            server: nowPlaying?.provider || null,
           });
           if (typeof window !== "undefined") {
             window.history.pushState({ watch: true }, "", targetUrl);

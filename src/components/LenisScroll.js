@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { usePerf } from "@/lib/store";
 
 export default function LenisScroll() {
+  const pathname = usePathname();
   const { ready, smoothScroll, motionDurationFactor } = usePerf((state) => ({
     ready: state.ready,
     smoothScroll: state.smoothScroll,
@@ -11,7 +13,7 @@ export default function LenisScroll() {
   }));
 
   useEffect(() => {
-    if (!ready || !smoothScroll) {
+    if (!ready || !smoothScroll || pathname?.startsWith("/ai")) {
       return undefined;
     }
 
@@ -53,7 +55,7 @@ export default function LenisScroll() {
       if (frameId) window.cancelAnimationFrame(frameId);
       lenis?.destroy();
     };
-  }, [ready, smoothScroll, motionDurationFactor]);
+  }, [motionDurationFactor, pathname, ready, smoothScroll]);
 
   return null;
 }
