@@ -160,8 +160,7 @@ function Herosection({ data, hindiIds = [] }) {
     useEffect(() => {
         if (data && Array.isArray(data) && data.length > 0) {
             const filtered = data.filter(item =>
-                item.trailer &&
-                item.trailer.id &&
+                item && 
                 getHeroVisual(item) &&
                 item.status !== 'NOT_YET_RELEASED'
             ).slice(0, 10);
@@ -306,9 +305,10 @@ function Herosection({ data, hindiIds = [] }) {
                 const response = await fetch(`/api/anime/logo?${query.toString()}`, {
                     signal: controller.signal,
                     cache: 'force-cache',
-                });
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
+                }).catch(() => null);
+                
+                if (!response || !response.ok) {
+                    throw new Error(`HTTP ${response?.status || 'failed'}`);
                 }
                 const result = await response.json();
                 const nextLogo = result?.logo || '';

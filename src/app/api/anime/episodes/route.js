@@ -16,10 +16,11 @@ import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
-const ZORO_TIMEOUT = 6500;
-const ZORO_SEARCH_TIMEOUT = 3000;
-const ZORO_EPISODES_TIMEOUT = 5000;
+const ZORO_TIMEOUT = 4500;
+const ZORO_SEARCH_TIMEOUT = 2000;
+const ZORO_EPISODES_TIMEOUT = 3500;
 const MAX_ZORO_SEARCH_TITLES = 4;
+const MAX_FETCH_TIME_MS = 9000; // Cloudflare Pages has 10s limit
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -508,29 +509,42 @@ export async function GET(req) {
     const toggles = getServerToggles();
     const titleVariants = buildTitleVariants([animeTitle, ...extraTitles]);
 
+    const globalDeadline = Date.now() + MAX_FETCH_TIME_MS;
+    
     const anizipPromise = fetchAniZipEpisodes(anilistId);
 
     const aniflixMatchPromise = withTiming("Aniflix match", async () => {
+      if (Date.now() > globalDeadline) return null;
       const matchById = await findAniflixMatchByAnilistId(anilistId);
       if (matchById) return matchById;
-      if (titleVariants.length > 0) {
+      if (titleVariants.length > 0 && Date.now() < globalDeadline) {
         return findAniflixMatchByTitles(titleVariants);
       }
       return null;
     });
 
     const bellionPromise = toggles.bellion
-      ? withTiming("AnimeKai info", () => findAnimeKaiInfoByTitles(titleVariants, anilistId))
+      ? withTiming("AnimeKai info", async () => {
+          if (Date.now() > globalDeadline) return null;
+          const result = await findAnimeKaiInfoByTitles(titleVariants, anilistId);
+          return result;
+        })
       : Promise.resolve(null);
 
     const zoroPromise = toggles.zoro
-      ? withTiming("Zoro episodes", () => fetchZoroEpisodes(anilistId, animeTitle, titleVariants))
+      ? withTiming("Zoro episodes", async () => {
+          if (Date.now() > globalDeadline) return [];
+          return fetchZoroEpisodes(anilistId, animeTitle, titleVariants);
+        })
       : Promise.resolve([]);
 
     const beruPromise = toggles.beru
       ? withTiming(
         "AnimePahe episode list",
-        () => fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null),
+        async () => {
+          if (Date.now() > globalDeadline) return null;
+          return fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null);
+        },
       )
       : Promise.resolve(null);
 
@@ -562,31 +576,48 @@ export async function GET(req) {
       Cloudio: [],
     };
 
-    if (aniflixMatch) {
+    if (aniflixMatch && Date.now() < globalDeadline) {
       const igrisFolder = resolveAniflixFolder(aniflixMatch, "Filemoon");
       const tuskFolder = resolveAniflixFolder(aniflixMatch, "RpmShare");
       const tankFolder = resolveAniflixFolder(aniflixMatch, "Cloudio");
 
       const serverPromises = [];
-      if (toggles.igris && igrisFolder?.cid) {
+      const remainingTime = globalDeadline - Date.now();
+      
+      if (toggles.igris && igrisFolder?.cid && remainingTime > 1500) {
         serverPromises.push(
-          withTiming("Aniflix Filemoon episodes", () => fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid)).then((eps) => {
-            aniflixEpisodesByServer.Filemoon = eps || [];
-          }),
+          withTiming("Aniflix Filemoon episodes", () => 
+            Promise.race([
+              fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+            ]).catch(() => []).then((eps) => {
+              aniflixEpisodesByServer.Filemoon = eps || [];
+            }),
+          ),
         );
       }
-      if (toggles.tusk && tuskFolder?.cid) {
+      if (toggles.tusk && tuskFolder?.cid && remainingTime > 1500) {
         serverPromises.push(
-          withTiming("Aniflix RpmShare episodes", () => fetchAniflixEpisodes(tuskFolder.cname, tuskFolder.cid)).then((eps) => {
-            aniflixEpisodesByServer.RpmShare = eps || [];
-          }),
+          withTiming("Aniflix RpmShare episodes", () => 
+            Promise.race([
+              fetchAniflixEpisodes(tuskFolder.cname, tuskFolder.cid),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+            ]).catch(() => []).then((eps) => {
+              aniflixEpisodesByServer.RpmShare = eps || [];
+            }),
+          ),
         );
       }
-      if (toggles.tank && tankFolder?.cid) {
+      if (toggles.tank && tankFolder?.cid && remainingTime > 1500) {
         serverPromises.push(
-          withTiming("Aniflix Cloudio episodes", () => fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid)).then((eps) => {
-            aniflixEpisodesByServer.Cloudio = eps || [];
-          }),
+          withTiming("Aniflix Cloudio episodes", () => 
+            Promise.race([
+              fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+            ]).catch(() => []).then((eps) => {
+              aniflixEpisodesByServer.Cloudio = eps || [];
+            }),
+          ),
         );
       }
 

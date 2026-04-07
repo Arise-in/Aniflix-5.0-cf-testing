@@ -8,6 +8,8 @@ const ANIMEKAI_BASE_CANDIDATES = [
   "https://animekai.site",
   "https://anikai.to",
   "https://animekai.ac",
+  "https://animekai.in",
+  "https://animekai.cc",
 ]
   .filter(Boolean)
   .map((value) => String(value).replace(/\/$/, ""));
@@ -17,6 +19,12 @@ const USER_AGENT =
 const ANIMEKAI_DEBUG_ENABLED =
   process.env.NODE_ENV !== "production" ||
   process.env.ANIFLIX_DEBUG_BELLION === "1";
+  
+// Cloudflare Pages specific fix - disable connection keep-alive
+const CF_PAGES_HEADERS = {
+  "Connection": "close",
+  "Accept-Encoding": "gzip, deflate, br",
+};
 
 const SEARCH_CACHE_TTL = 15 * 60 * 1000;
 const INFO_CACHE_TTL = 60 * 60 * 1000;
@@ -95,7 +103,7 @@ function setCached(cache, key, value) {
 function buildHeaders(referer = `${ANIMEKAI_BASE_CANDIDATES[0] || "https://animekai.site"}/`) {
   return {
     "User-Agent": USER_AGENT,
-    Connection: "keep-alive",
+    ...CF_PAGES_HEADERS,
     Accept: "text/html, */*; q=0.01",
     "Accept-Language": "en-US,en;q=0.5",
     "Sec-GPC": "1",
@@ -137,7 +145,7 @@ function getOrderedAnimeKaiCandidates(mode = "watch", preferredBaseUrl = null) {
 
 async function probeAnimeKaiBaseUrl(candidate, mode = "watch") {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
   const probePath =
     mode === "search"
       ? "/browser?keyword=naruto&page=1"

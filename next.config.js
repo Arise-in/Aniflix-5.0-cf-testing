@@ -16,6 +16,13 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  swcMinify: true,
+  productionBrowserSourceMaps: false,
+  compress: true,
+  experimental: {
+    serverMinification: true,
+    serverSourceMaps: false,
+  },
   transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons'],
   async headers() {
     return [
@@ -23,11 +30,18 @@ const nextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Referrer-Policy", value: "no-referrer-when-downgrade" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
-          { key: "Cross-Origin-Resource-Policy", value: "same-site" },
+        ],
+      },
+      {
+        source: "/api/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type" },
         ],
       },
     ];
@@ -95,7 +109,11 @@ const nextConfig = {
    Cloudflare Pages – Dev Platform Setup (SAFE)
    Runs ONLY in local development
 ────────────────────────────────────────────── */
-if (process.env.NODE_ENV === "development") {
+if (
+  process.env.NODE_ENV === "development" && 
+  typeof window === "undefined" && 
+  !process.env.CF_PAGES
+) {
   (async () => {
     try {
       const {

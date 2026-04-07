@@ -4,8 +4,8 @@ import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 import { requestAniList } from "./anilistGateway";
 
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
-const ANILIST_TIMEOUT_MS = 12000;
-const ANILIST_MAX_ATTEMPTS = 3;
+const ANILIST_TIMEOUT_MS = 7000;
+const ANILIST_MAX_ATTEMPTS = 4;
 const ANILIST_STALE_MULTIPLIER = 12;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
@@ -44,6 +44,27 @@ async function fetchAniListResponse(url, init, timeoutMs) {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    // On Cloudflare Pages, gateway often fails - try direct API first
+    if (process.env.NODE_ENV === "production") {
+      try {
+        return await fetch(ANILIST_DIRECT_API, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({
+            query: init.query,
+            variables: init.variables,
+          }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
+      } catch (directError) {
+        // Fall back to gateway if direct fails
+      }
+    }
+
     if (url === ANILIST_DIRECT_API) {
       return await fetch(url, { ...init, signal: controller.signal });
     }
