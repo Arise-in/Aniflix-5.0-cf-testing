@@ -696,6 +696,10 @@ function toM3u8Url(mp4Url) {
   return "";
 }
 
+function isM3U8Url(value) {
+  return /\.m3u8($|\?)/i.test(String(value || ""));
+}
+
 function isValidKwikFetchUrl(value) {
   return /https?:\/\/kwik\.[^/]+\/f\/[A-Za-z0-9]+/i.test(String(value || ""));
 }
@@ -906,96 +910,39 @@ export async function fetchPaheEpisodeData(animeSession, episodeSession, options
 
   if (!playPage?.html) return null;
 
-  const { embedEntries, downloadEntries } = parsePlayPage(playPage.html);
-  const resolvedEmbeds = await Promise.all(
-    embedEntries.map((entry) => resolveKwikEmbed(entry.embed, animeSession, userAgent)),
-  );
-  const resolvedDownloads = await Promise.all(
-    downloadEntries.map((entry) => resolvePaheWinLink(entry.pahe, animeSession, userAgent)),
-  );
+  const { downloadEntries } = parsePlayPage(playPage.html);
 
   const sourceMap = new Map();
   const downloadMap = new Map();
 
-  for (let index = 0; index < embedEntries.length; index += 1) {
-    const entry = embedEntries[index];
-    let resolved = resolvedEmbeds[index]
-      ? {
-          m3u8: resolvedEmbeds[index]?.m3u8 || null,
-          mp4: normalizeDownloadUrl(resolvedEmbeds[index]?.mp4 || ""),
-        }
-      : null;
-
-    if (!resolved?.m3u8 || !resolved?.mp4) {
-      const candidates = [];
-      if (entry.link) {
-        candidates.push(entry.link);
-        const converted = entry.link.replace("/e/", "/f/").replace("/d/", "/f/");
-        if (converted !== entry.link) {
-          candidates.push(converted);
-        }
-      }
-      if (entry.pahe && /pahe\.win/i.test(entry.pahe)) {
-        const resolvedPahe = await resolvePaheWinLink(entry.pahe, animeSession, userAgent);
-        if (resolvedPahe) {
-          candidates.push(resolvedPahe);
-        }
-      }
-
-      const kwikUrl =
-        candidates
-          .filter((candidate) => isValidKwikFetchUrl(candidate))
-          .sort((left, right) => right.length - left.length)[0] || "";
-
-      if (kwikUrl) {
-        const fallback = await resolveKwikViaAccessService(kwikUrl, userAgent);
-        if (fallback?.mp4 || fallback?.m3u8) {
-          resolved = {
-            m3u8: fallback?.m3u8 || resolved?.m3u8 || null,
-            mp4: normalizeDownloadUrl(fallback?.mp4 || resolved?.mp4 || ""),
-          };
-        }
-      }
-    }
-
-    const downloadUrl = normalizeDownloadUrl(resolved?.mp4 || "");
-    mergeSource(sourceMap, {
-      url: resolved?.m3u8 || null,
-      isM3U8: Boolean(resolved?.m3u8),
-      embed: entry.embed || null,
-      resolution: entry.resolution || "",
-      isDub: entry.isDub === true,
-      fanSub: entry.fansub || "",
-      download: downloadUrl || null,
-      mp4: downloadUrl || null,
-      pahe: entry.pahe || null,
-    });
-
-    mergeDownload(downloadMap, {
-      fansub: entry.fansub || "",
-      quality: entry.quality || [entry.fansub || "", entry.resolution ? `${entry.resolution}p` : ""]
-        .filter(Boolean)
-        .join(` ${MIDDLE_DOT} `),
-      resolution: entry.resolution || "",
-      filesize: entry.filesize || "",
-      isDub: entry.isDub === true,
-      pahe: entry.pahe || null,
-      download: downloadUrl || null,
-      mp4: downloadUrl || null,
-      embed: entry.embed || null,
-    });
-  }
-
   for (let index = 0; index < downloadEntries.length; index += 1) {
     const entry = downloadEntries[index];
-    const resolved = resolvedDownloads[index];
+    const resolved = await resolvePaheWinLink(entry.pahe, animeSession, userAgent);
     let directDownload = normalizeDownloadUrl(resolved || "");
 
     if ((!directDownload || isValidKwikFetchUrl(directDownload)) && isValidKwikFetchUrl(resolved)) {
       const fallback = await resolveKwikViaAccessService(resolved, userAgent);
-      if (fallback?.mp4) {
-        directDownload = normalizeDownloadUrl(fallback.mp4);
+      const fallbackMp4 = normalizeDownloadUrl(fallback?.mp4 || "");
+      const fallbackDirect = fallbackMp4 || (fallback?.m3u8 ? m3u8ToMp4(fallback.m3u8, entry.name || entry.quality || "") : "");
+      if (fallbackDirect) {
+        directDownload = normalizeDownloadUrl(fallbackDirect);
       }
+    }
+
+    if (directDownload && !isValidKwikFetchUrl(directDownload)) {
+      mergeSource(sourceMap, {
+        url: directDownload,
+        streamUrl: directDownload,
+        isM3U8: isM3U8Url(directDownload),
+        isPlayable: true,
+        embed: null,
+        resolution: entry.resolution || "",
+        isDub: entry.isDub === true,
+        fanSub: entry.fansub || "",
+        download: directDownload,
+        mp4: directDownload,
+        pahe: entry.pahe || null,
+      });
     }
 
     mergeDownload(downloadMap, {
@@ -1005,24 +952,10 @@ export async function fetchPaheEpisodeData(animeSession, episodeSession, options
       filesize: entry.filesize || "",
       isDub: entry.isDub === true,
       pahe: entry.pahe || null,
-      download: directDownload || null,
+      download: directDownload || resolved || null,
       mp4: directDownload || null,
+      isPlayable: Boolean(directDownload && !isValidKwikFetchUrl(directDownload)),
       embed: null,
-    });
-  }
-
-  for (const [key, source] of sourceMap.entries()) {
-    if (source?.download && source?.url) continue;
-    const matchedDownload = downloadMap.get(key);
-    const directMp4 = matchedDownload?.mp4 || matchedDownload?.download || null;
-    if (!directMp4) continue;
-
-    sourceMap.set(key, {
-      ...source,
-      url: source?.url || toM3u8Url(directMp4) || null,
-      isM3U8: source?.isM3U8 === true || Boolean(toM3u8Url(directMp4)),
-      download: source?.download || directMp4,
-      mp4: source?.mp4 || directMp4,
     });
   }
 

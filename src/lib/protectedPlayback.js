@@ -40,20 +40,28 @@ export async function protectAnimePaheLinks(links = []) {
 export async function protectAnimePahePayload(payload) {
   if (!payload) return payload;
 
+  const shouldProtectMedia = (value, isPlayable = true) => Boolean(value) && isPlayable !== false;
+
   const protectSource = async (source = {}) => ({
     ...source,
     pahe: null,
     embed: source?.embed ? await buildProtectedFrameUrl(source.embed) : null,
-    url: source?.url ? await buildProtectedMediaUrl(source.url, source.embed || null) : source?.url || null,
+    url: shouldProtectMedia(source?.url, source?.isPlayable) ? await buildProtectedMediaUrl(source.url, source.embed || null) : source?.url || null,
     proxiedUrl: source?.proxiedUrl
-      ? await buildProtectedMediaUrl(source.proxiedUrl, source.embed || null)
+      ? shouldProtectMedia(source?.proxiedUrl, source?.isPlayable)
+        ? await buildProtectedMediaUrl(source.proxiedUrl, source.embed || null)
+        : source?.proxiedUrl || null
       : source?.proxiedUrl || null,
-    download: source?.download
+    download: shouldProtectMedia(source?.download, source?.isPlayable)
       ? await buildProtectedMediaUrl(source.download, source.embed || null)
       : source?.download || null,
-    mp4: source?.mp4 ? await buildProtectedMediaUrl(source.mp4, source.embed || null) : source?.mp4 || null,
-    link: source?.link ? await buildProtectedMediaUrl(source.link, source.embed || null) : source?.link || null,
-    streamUrl: source?.streamUrl
+    mp4: shouldProtectMedia(source?.mp4, source?.isPlayable)
+      ? await buildProtectedMediaUrl(source.mp4, source.embed || null)
+      : source?.mp4 || null,
+    link: shouldProtectMedia(source?.link, source?.isPlayable)
+      ? await buildProtectedMediaUrl(source.link, source.embed || null)
+      : source?.link || null,
+    streamUrl: shouldProtectMedia(source?.streamUrl, source?.isPlayable)
       ? await buildProtectedMediaUrl(source.streamUrl, source.embed || null)
       : source?.streamUrl || null,
   });
@@ -62,12 +70,16 @@ export async function protectAnimePahePayload(payload) {
     ...download,
     pahe: null,
     embed: download?.embed ? await buildProtectedFrameUrl(download.embed) : null,
-    download: download?.download
+    download: shouldProtectMedia(download?.download, download?.isPlayable)
       ? await buildProtectedMediaUrl(download.download, download.embed || null)
       : download?.download || null,
-    link: download?.link ? await buildProtectedMediaUrl(download.link, download.embed || null) : download?.link || null,
-    mp4: download?.mp4 ? await buildProtectedMediaUrl(download.mp4, download.embed || null) : download?.mp4 || null,
-    streamUrl: download?.streamUrl
+    link: shouldProtectMedia(download?.link, download?.isPlayable)
+      ? await buildProtectedMediaUrl(download.link, download.embed || null)
+      : download?.link || null,
+    mp4: shouldProtectMedia(download?.mp4, download?.isPlayable)
+      ? await buildProtectedMediaUrl(download.mp4, download.embed || null)
+      : download?.mp4 || null,
+    streamUrl: shouldProtectMedia(download?.streamUrl, download?.isPlayable)
       ? await buildProtectedMediaUrl(download.streamUrl, download.embed || null)
       : download?.streamUrl || null,
   });

@@ -17,6 +17,14 @@ function sortByResolution(items) {
   );
 }
 
+function isDirectAnimePaheMediaUrl(value) {
+  const text = String(value || "");
+  if (!text) return false;
+  if (/pahe\.win/i.test(text)) return false;
+  if (/https?:\/\/kwik\.[^/]+\/f\//i.test(text)) return false;
+  return /\.m3u8($|\?)/i.test(text) || /\.mp4($|\?)/i.test(text) || /\/mp4\//i.test(text) || /owocdn\.top/i.test(text);
+}
+
 function dedupeAnimePaheEntries(entries) {
   const seen = new Set();
   return entries.filter((entry) => {
@@ -34,18 +42,22 @@ function dedupeAnimePaheEntries(entries) {
 }
 
 function mapSourceEntry(source) {
-  if (!source?.embed && !source?.download) return null;
+  const playableUrl = source?.streamUrl || source?.url || source?.download || null;
+  if (!source?.embed && !playableUrl) return null;
   const isDub = typeof source?.isDub === "boolean" ? source.isDub : inferAnimePaheIsDub(source);
+  const isPlayable = isDirectAnimePaheMediaUrl(playableUrl);
   return {
     embed: source.embed || null,
-    url: source.url || null,
-    isM3U8: source.isM3U8 ?? Boolean(source.url),
+    url: isPlayable ? playableUrl : null,
+    streamUrl: isPlayable ? playableUrl : null,
+    isPlayable,
+    isM3U8: isPlayable && (source.isM3U8 ?? /\.m3u8($|\?)/i.test(String(playableUrl || ""))),
     resolution: source.resolution || null,
     isDub,
     language: isDub ? "eng" : "jap",
     fanSub: source.fanSub || null,
-    download: source.download || null,
-    mp4: source.mp4 || source.download || null,
+    download: source.download || playableUrl || null,
+    mp4: isPlayable ? (source.mp4 || source.download || playableUrl || null) : null,
   };
 }
 
@@ -60,9 +72,10 @@ function resolveAnimePaheFileName(value) {
 }
 
 function mapDownloadEntry(download) {
-  const link = download?.download || download?.link || null;
+  const link = download?.download || download?.link || download?.mp4 || null;
   if (!link && !download?.pahe) return null;
   const isDub = typeof download?.isDub === "boolean" ? download.isDub : inferAnimePaheIsDub(download);
+  const isPlayable = isDirectAnimePaheMediaUrl(link);
 
   return {
     name: resolveAnimePaheFileName(link || download?.pahe || null),
@@ -74,7 +87,9 @@ function mapDownloadEntry(download) {
     fanSub: download?.fansub || download?.fanSub || null,
     pahe: download?.pahe || null,
     download: link,
-    mp4: download?.mp4 || link,
+    mp4: isPlayable ? (download?.mp4 || link) : null,
+    streamUrl: isPlayable ? (download?.mp4 || link) : null,
+    isPlayable,
     link,
   };
 }
@@ -104,22 +119,24 @@ function buildAnimePahePayload(link, data) {
   };
   const groupedMp4 = {
     eng: groupedDownloads.eng
-      .filter((entry) => entry.mp4)
+      .filter((entry) => entry.isPlayable && entry.mp4)
       .map((entry) => ({
         resolution: entry.resolution || null,
         isDub: true,
         language: "eng",
         fanSub: entry.fanSub || null,
         mp4: entry.mp4,
+        isPlayable: true,
       })),
     jap: groupedDownloads.jap
-      .filter((entry) => entry.mp4)
+      .filter((entry) => entry.isPlayable && entry.mp4)
       .map((entry) => ({
         resolution: entry.resolution || null,
         isDub: false,
         language: "jap",
         fanSub: entry.fanSub || null,
         mp4: entry.mp4,
+        isPlayable: true,
       })),
   };
 
@@ -171,7 +188,7 @@ export async function GET(req) {
   }
 
   const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
-  const cacheKey = `anime:sources:v8:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+  const cacheKey = `anime:sources:v9:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
   try {
     if (redis) {

@@ -420,7 +420,7 @@ export async function GET(req) {
     );
   }
 
-  const cacheKey = `anime:bundle:v12:${anilistId}`;
+  const cacheKey = `anime:bundle:v13:${anilistId}`;
   try {
     if (redis) {
       const cached = await redis.get(cacheKey);
@@ -651,12 +651,15 @@ export async function GET(req) {
       const hasBellionDub = bellion?.isDubbed === true;
 
       if (bellion) {
-        if (hasBellionSub) {
+        const surfaceBellionSub = hasBellionSub || !hasBellionDub;
+        const surfaceBellionDub = hasBellionDub || !hasBellionSub;
+
+        if (surfaceBellionSub) {
           servers.jap.push(
             mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
           );
         }
-        if (hasBellionDub) {
+        if (surfaceBellionDub) {
           servers.eng.push(
             mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
           );

@@ -17,6 +17,9 @@ export const DEFAULT_SETTINGS = {
     playbackPriority: 'hindi-english-sub',
     collapseLanguageUI: true,
     hideAdultContent: false,
+    homeLayoutMode: 'default', // 'default' | 'custom'
+    homeLayoutOrder: [],
+    homeLayoutHidden: {},
 };
 
 const normalizeServerIdentity = (server) => {
@@ -40,6 +43,12 @@ export const useSettings = create(
         (set) => ({
             settings: { ...DEFAULT_SETTINGS },
             setSettings: (settings) => set({ settings }),
+            updateSettings: (patch) => set((state) => ({
+                settings: {
+                    ...state.settings,
+                    ...(typeof patch === "function" ? patch(state.settings) : patch),
+                },
+            })),
             resetSettings: () => set({ settings: { ...DEFAULT_SETTINGS } }),
         }),
         {
@@ -105,6 +114,15 @@ export const useNowPlaying = create(
     (set) => ({
         nowPlaying: {},
         setNowPlaying: (nowPlaying) => set({ nowPlaying }),
+    }),
+);
+
+export const useHomeLayoutEditor = create(
+    (set) => ({
+        isOpen: false,
+        source: null,
+        open: (source = "nav") => set({ isOpen: true, source }),
+        close: () => set({ isOpen: false, source: null }),
     }),
 );
 

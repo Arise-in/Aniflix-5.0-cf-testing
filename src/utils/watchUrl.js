@@ -65,8 +65,8 @@ const WATCH_TYPE_ALIASES = {
 
 const DEFAULT_SERVER_SEGMENT_BY_TYPE = {
   hindi: "igris",
-  dub: "bellion",
-  sub: "bellion",
+  dub: "beru",
+  sub: "beru",
 };
 
 function firstValue(value) {

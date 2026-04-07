@@ -47,12 +47,12 @@
 
 .ambientGlow {
   position: absolute;
-  inset: -14px;
-  border-radius: 28px;
-  filter: blur(22px) saturate(1.08);
+  inset: -18px -12px -20px;
+  border-radius: 26px;
+  filter: blur(20px) saturate(1.04);
   opacity: 0;
-  transform: scale(0.985);
-  transition: opacity 220ms ease, transform 240ms ease;
+  transform: translateY(10px) scale(0.985);
+  transition: opacity 240ms ease, transform 260ms ease;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
@@ -67,43 +67,37 @@
 }
 
 .ambientGlow::before {
-  background:
-    linear-gradient(90deg,
-      rgba(var(--tile-rgb, 110, 224, 108), 0) 0%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.16) 8%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.06) 18%,
-      transparent 32%,
-      transparent 68%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.06) 82%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.16) 92%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0) 100%
-    ),
-    linear-gradient(180deg,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.16) 0%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.07) 12%,
-      transparent 30%,
-      transparent 70%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.07) 88%,
-      rgba(var(--tile-rgb, 110, 224, 108), 0.14) 100%
-    ),
-    radial-gradient(56% 52% at 10% 12%, rgba(var(--tile-rgb, 110, 224, 108), 0.16) 0%, transparent 72%),
-    radial-gradient(56% 52% at 90% 12%, rgba(var(--tile-rgb, 110, 224, 108), 0.16) 0%, transparent 72%),
-    radial-gradient(58% 56% at 10% 88%, rgba(var(--tile-rgb, 110, 224, 108), 0.12) 0%, transparent 76%),
-    radial-gradient(58% 56% at 90% 88%, rgba(var(--tile-rgb, 110, 224, 108), 0.12) 0%, transparent 76%);
+  left: 8%;
+  right: 8%;
+  bottom: -10%;
+  height: 42%;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--tile-rgb, 110, 224, 108), 0) 0%,
+    rgba(var(--tile-rgb, 110, 224, 108), 0.13) 28%,
+    rgba(var(--tile-rgb, 110, 224, 108), 0.24) 100%
+  );
+  transform: skewY(-2deg);
 }
 
 .ambientGlow::after {
-  inset: 8px;
-  border-radius: 22px;
-  box-shadow:
-    0 0 0 1px rgba(var(--tile-rgb, 110, 224, 108), 0.08),
-    0 0 36px rgba(var(--tile-rgb, 110, 224, 108), 0.14);
-  opacity: 0.75;
+  left: 12%;
+  right: 12%;
+  top: 12%;
+  height: 18%;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--tile-rgb, 110, 224, 108), 0) 0%,
+    rgba(var(--tile-rgb, 110, 224, 108), 0.15) 50%,
+    rgba(var(--tile-rgb, 110, 224, 108), 0) 100%
+  );
+  filter: blur(12px);
+  opacity: 0.55;
 }
 
 .tile:hover .ambientGlow {
-  opacity: 0.82;
-  transform: scale(1.01);
+  opacity: 0.9;
+  transform: translateY(0) scale(1);
 }
 
 .mediaWrap {

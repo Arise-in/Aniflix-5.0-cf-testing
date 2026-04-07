@@ -1,7 +1,3 @@
-now read this docs in the root of my app anikai api just look for it againa nd again see it is a aprecide api to give all the m3u8 links like zoro server name the alias for thsi server as bellion not the zoro is bellion from now keep it blank for now i will assign logo and name later 
-
-list add thsi new anikai aniflixkai server align it properly in my app 
-
 # AniflixKai ⛩️⚡
 
 A blazing-fast, strongly-typed NodeJS wrapper and extension for fetching, parsing, and resolving Anime streams securely. Built exclusively for Cloudflare Edge and local setups, featuring a **100% Zero-Dependency EdgeNative Cache** ensuring it is strictly supported by *any* Cloudflare Next-on-Pages apps natively without breaking configurations!

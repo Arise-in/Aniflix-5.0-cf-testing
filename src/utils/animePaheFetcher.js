@@ -491,21 +491,23 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
   const best = preferred[0] || allSources[0] || null;
 
   const downloadEntry =
-    data.downloads?.find((download) => download.download && Number.parseInt(download.resolution, 10) >= 720) ||
-    data.downloads?.find((download) => download.download) ||
-    allSources.find((source) => source.download);
+    data.downloads?.find((download) => download.isPlayable !== false && download.download && Number.parseInt(download.resolution, 10) >= 720) ||
+    data.downloads?.find((download) => download.isPlayable !== false && download.download) ||
+    allSources.find((source) => source.isPlayable !== false && source.download);
 
   if (!best && !downloadEntry) return null;
 
   const anilistId = data.ids?.anilist_id || data.ids?.anilist || null;
+  const bestUrl = best?.streamUrl || best?.url || best?.download || null;
+  const downloadUrl = downloadEntry?.download || best?.download || bestUrl || null;
 
   return {
-    src: best?.url || null,
+    src: bestUrl,
     embed: best?.embed || null,
-    isM3U8: best?.isM3U8 ?? Boolean(best?.url),
+    isM3U8: best?.isM3U8 ?? /\.m3u8($|\?)/i.test(String(bestUrl || "")),
     resolution: best?.resolution || "720",
     isDub: best?.isDub === true,
-    downloadUrl: downloadEntry?.download || best?.download || null,
+    downloadUrl,
     provider: data.provider || null,
     session: data.session || episodeSession,
     episode: data.episode || null,

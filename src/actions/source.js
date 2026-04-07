@@ -3,7 +3,7 @@
 import { fetchAnimeKaiStreams } from "@/utils/animeKaiFetcher";
 import { isZoroEnabled } from "@/utils/serverConfig";
 import { buildAniflixEmbedUrl, getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
-import { isAnikaiServerName } from "@/utils/watchUrl";
+import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
 import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
@@ -438,21 +438,23 @@ export async function getAnimePaheSource(titles, episodeNumber) {
   if (!titles?.length) return null;
   try {
     const result = await resolveAnimePaheSource(titles, episodeNumber);
-    if (!result?.src) return null;
+    const playUrl = result?.src || result?.downloadUrl || null;
+    if (!playUrl) return null;
 
     // Apply proxy if configured
-    const src = await buildProtectedMediaUrl(result.src, result.embed || null);
+    const src = await buildProtectedMediaUrl(playUrl, result.embed || null);
+    const downloadUrl = result?.downloadUrl || playUrl;
 
     return {
       type: 'animepahe',
       src,
       rawSrc: null,
-      downloadUrl: result.downloadUrl
-        ? await buildProtectedMediaUrl(result.downloadUrl, result.embed || null)
+      downloadUrl: downloadUrl
+        ? await buildProtectedMediaUrl(downloadUrl, result.embed || null)
         : null,
       resolution: result.resolution || '720',
       isDub: result.isDub ?? false,
-      isM3U8: result.isM3U8 ?? true,
+      isM3U8: result.isM3U8 ?? /\.m3u8($|\?)/i.test(String(playUrl || "")),
       serverName: 'AnimePahe',
     };
   } catch (e) {
@@ -709,8 +711,9 @@ export async function resolveSource({
   preferredAniflixServerLink = null,
 }) {
   const isHindi = language === "hindi";
-  const isZoroServer = isAnikaiServerName(server) || server === null;
-  const isAnimePaheServer = server === "AnimePahe";
+  const normalizedServerName = normalizeServerName(server);
+  const isAnimePaheServer = normalizedServerName === "AnimePahe";
+  const isZoroServer = isAnikaiServerName(server);
   const aniflixContext =
     aniflixMatch || preferredAniflixFileCode || preferredAniflixServerLink
       ? {
@@ -779,6 +782,11 @@ export async function resolveSource({
   }
 
   // ── C. English / Zoro path ─────────────────────────────────────────────────
+  if (!isZoroServer && !isAnimePaheServer) {
+    const result = await getAnimePaheSource(titles, episodeNumber);
+    if (result) return result;
+  }
+
   if (zoroEpisodeId) {
     const zoroCategory = isHindi ? "dub" : language === "english" ? "dub" : "sub";
     const bellionData = await getBellionSources(zoroEpisodeId, zoroCategory, excludeBellionLinkIds);

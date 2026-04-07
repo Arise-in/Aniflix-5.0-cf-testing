@@ -15,12 +15,15 @@ import { useStore } from 'zustand';
 import { useAuthModal } from '@/components/AuthModal';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { getRolePermissions } from '@/lib/rbac';
 import { BRAND_TILE_ICON_SRC } from '@/lib/themeBrand';
+import { useHomeLayoutEditor } from '@/lib/store';
+import { LayoutGrid } from 'lucide-react';
 
 function Navbarcomponent() {
     const pathname = usePathname();
+    const router = useRouter();
     const searchParams = useSearchParams();
     const isHomePage = pathname === '/';
     const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -39,6 +42,7 @@ function Navbarcomponent() {
     const [notificationType, setNotificationType] = useState('none'); // 'none' | 'friend_request' | 'recommendation' | 'mixed'
     const notificationRef = useRef(null);
     const desktopMenuRef = useRef(null);
+    const openHomeLayout = useHomeLayoutEditor((state) => state.open);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -66,6 +70,20 @@ function Navbarcomponent() {
         window.addEventListener('keydown', handleEsc);
         return () => window.removeEventListener('keydown', handleEsc);
     }, []);
+
+    useEffect(() => {
+        if (!desktopMenuOpen || typeof document === 'undefined') return;
+        const html = document.documentElement;
+        const body = document.body;
+        const prevHtmlOverflow = html.style.overflow;
+        const prevBodyOverflow = body.style.overflow;
+        html.style.overflow = 'hidden';
+        body.style.overflow = 'hidden';
+        return () => {
+            html.style.overflow = prevHtmlOverflow;
+            body.style.overflow = prevBodyOverflow;
+        };
+    }, [desktopMenuOpen]);
 
     useEffect(() => {
         if (!user) {
@@ -159,6 +177,14 @@ function Navbarcomponent() {
 
     const handleSignOut = async () => {
         await signOut();
+    };
+
+    const launchHomeLayout = () => {
+        setDesktopMenuOpen(false);
+        openHomeLayout('desktop-menu');
+        if (pathname !== '/') {
+            router.push('/');
+        }
     };
 
     const navbarClass = `${isHomePage ? styles.homenavbar : styles.navbar} ${isScrolled ? styles.navbarscroll : ''}`;
@@ -370,37 +396,59 @@ function Navbarcomponent() {
                             exit={{ x: -34, opacity: 0 }}
                             transition={{ duration: 0.2, ease: "easeOut" }}
                         >
-                            <div className={styles.desktopMenuTopCard}>
-                                <span className={styles.desktopMenuTopIcon}>
-                                    <Image
-                                        src={BRAND_TILE_ICON_SRC}
-                                        alt="Aniflix app icon"
-                                        width={42}
-                                        height={42}
-                                        className={styles.desktopMenuTopIconImage}
-                                    />
-                                </span>
-                                <div>
-                                    <p className={styles.desktopMenuTopTitle}>Aniflix</p>
-                                    <p className={styles.desktopMenuTopSub}>Platform</p>
+                            <div 
+                                className={styles.desktopMenuScrollArea}
+                                data-lenis-prevent
+                            >
+                                <div className={styles.desktopMenuTopCard}>
+                                    <span className={styles.desktopMenuTopIcon}>
+                                        <Image
+                                            src={BRAND_TILE_ICON_SRC}
+                                            alt="Aniflix app icon"
+                                            width={42}
+                                            height={42}
+                                            className={styles.desktopMenuTopIconImage}
+                                        />
+                                    </span>
+                                    <div>
+                                        <p className={styles.desktopMenuTopTitle}>Aniflix</p>
+                                        <p className={styles.desktopMenuTopSub}>Platform</p>
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div className={styles.desktopMenuList}>
-                                {desktopMenuItems.map((item) => (
-                                    <Link
-                                        key={item.key}
-                                        href={item.href}
-                                        onClick={() => setDesktopMenuOpen(false)}
-                                        className={[
-                                            styles.desktopMenuItem,
-                                            isDesktopItemActive(item) ? styles.desktopMenuItemActive : '',
-                                        ].filter(Boolean).join(' ')}
+                                <div className={styles.desktopMenuList}>
+                                    {desktopMenuItems.map((item) => (
+                                        <Link
+                                            key={item.key}
+                                            href={item.href}
+                                            onClick={() => setDesktopMenuOpen(false)}
+                                            className={[
+                                                styles.desktopMenuItem,
+                                                isDesktopItemActive(item) ? styles.desktopMenuItemActive : '',
+                                            ].filter(Boolean).join(' ')}
+                                        >
+                                            {item.icon}
+                                            <span className={styles.desktopMenuItemLabel}>{item.label}</span>
+                                        </Link>
+                                    ))}
+                                </div>
+
+                                {isHomePage && (
+                                    <button
+                                        type="button"
+                                        onClick={launchHomeLayout}
+                                        className={styles.desktopMenuHomeLayoutCard}
                                     >
-                                        {item.icon}
-                                        <span className={styles.desktopMenuItemLabel}>{item.label}</span>
-                                    </Link>
-                                ))}
+                                        <span className={styles.desktopMenuHomeLayoutIcon}>
+                                            <LayoutGrid className={styles.desktopMenuHomeLayoutIconSvg} />
+                                        </span>
+                                        <span className={styles.desktopMenuHomeLayoutText}>
+                                            <span className={styles.desktopMenuHomeLayoutTitle}>Home Layout</span>
+                                            <span className={styles.desktopMenuHomeLayoutSub}>Default and custom order controls</span>
+                                        </span>
+                                        <span className={styles.desktopMenuHomeLayoutArrow}>Open</span>
+                                    </button>
+                                )}
                             </div>
 
                             <div className={styles.desktopMenuBottomCard}>

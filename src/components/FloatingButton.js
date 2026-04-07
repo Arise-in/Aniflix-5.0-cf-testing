@@ -4,9 +4,9 @@ import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon, SenseIcon } from '@/lib/SvgIcons';
 import { genreOptions } from '@/components/catalogcomponent/options';
-import { Send, HelpCircle } from 'lucide-react';
+import { LayoutGrid, Send, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthContext';
-import { useAccentColor } from '@/lib/store'
+import { useAccentColor, useHomeLayoutEditor } from '@/lib/store'
 import { toast } from 'sonner';
 
 function FloatingButton() {
@@ -14,6 +14,7 @@ function FloatingButton() {
     const router = useRouter();
     const pathname = usePathname();
     const accentColor = useAccentColor((state) => state.accentColor);
+    const openHomeLayout = useHomeLayoutEditor((state) => state.open);
     const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
     const [deferredPrompt, setDeferredPrompt] = useState(null);
     const quickMenuToastRef = useRef(null);
@@ -82,6 +83,16 @@ function FloatingButton() {
         router.push('/ai');
     };
 
+    const launchHomeLayout = () => {
+        toast.dismiss('quick-menu');
+        quickMenuToastRef.current = null;
+        setIsQuickMenuOpen(false);
+        openHomeLayout('floating-menu');
+        if (pathname !== '/') {
+            router.push('/');
+        }
+    };
+
     const goMyList = () => {
         if (loading) return;
         if (user) {
@@ -115,6 +126,7 @@ function FloatingButton() {
     const floatingFeatures = [
         { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
         { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: () => { goHome(); toast.dismiss('quick-menu'); } },
+        ...(pathname === '/' ? [{ key: 'home-layout', icon: <LayoutGrid className="w-5 h-5" />, label: 'Home Layout', action: launchHomeLayout }] : []),
         { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); toast.dismiss('quick-menu'); } },
         { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
         { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },

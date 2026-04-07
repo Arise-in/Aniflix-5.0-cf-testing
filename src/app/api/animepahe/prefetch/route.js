@@ -42,13 +42,18 @@ function pickBestSource(data) {
   const sorted = sortByRes(subSources.length ? subSources : dubSources);
   const best = sorted[0];
   if (!best) return null;
+  const playableUrl = best.streamUrl || best.url || best.download || null;
   const downloadEntry =
-    downloads.find(d => d.download && parseInt(d.resolution) >= 720) ||
-    downloads.find(d => d.download) ||
-    sources.find(s => s.download);
-  const downloadUrl = downloadEntry?.download || best.download || null;
+    downloads.find(d => d.isPlayable !== false && d.download && parseInt(d.resolution) >= 720) ||
+    downloads.find(d => d.isPlayable !== false && d.download) ||
+    sources.find(s => s.isPlayable !== false && (s.download || s.streamUrl || s.url));
+  const downloadUrl = downloadEntry?.download || downloadEntry?.streamUrl || best.download || playableUrl || null;
   return {
-    best,
+    best: {
+      ...best,
+      playableUrl,
+    },
+    playableUrl,
     sorted,
     downloadUrl,
     downloads,
@@ -90,7 +95,7 @@ export async function GET(req) {
     }
 
     const picked = pickBestSource(data);
-    if (!picked?.best || (!picked.best.url && !picked.best.embed)) {
+    if (!picked?.best || (!picked.playableUrl && !picked.downloadUrl)) {
       return NextResponse.json({
         match: { session: null, title: null, animeId: null },
         available: false,
@@ -104,9 +109,9 @@ export async function GET(req) {
     const protectedPayload = await protectAnimePahePayload({
       match: { session: null, title: data?.anime_title || null, animeId: data?.ids?.animepahe_id || null },
       available: true,
-      src: picked.best.url || null,
+      src: picked.playableUrl || null,
       embed: picked.best.embed || null,
-      isM3U8: picked.best.isM3U8 ?? true,
+      isM3U8: picked.best.isM3U8 ?? /\.m3u8($|\?)/i.test(String(picked.playableUrl || picked.downloadUrl || "")),
       downloadUrl: picked.downloadUrl,
       resolution: picked.best.resolution || '720',
       isDub: picked.best.isDub ?? false,
@@ -130,7 +135,7 @@ export async function GET(req) {
       console.error('[animepahe/prefetch] direct sources error:', e.message);
     }
 
-    if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
+    if (!sources?.embed && !sources?.src && !sources?.downloadUrl && !(sources?.allSources || []).length) {
       return NextResponse.json({
         match: { session: null, title: null, animeId: null },
         available: false,

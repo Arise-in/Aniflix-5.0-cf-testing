@@ -160,16 +160,28 @@ function inferAnimePaheMediaType(url) {
     return /\.m3u8($|\?)/i.test(url) ? 'application/x-mpegurl' : 'video/mp4';
 }
 
+function isAnimePahePlayableUrl(url) {
+    const value = String(url || '');
+    if (!value) return false;
+    if (/\/api\/hlsproxy\b/i.test(value)) return true;
+    if (/pahe\.win/i.test(value)) return false;
+    if (/https?:\/\/kwik\.[^/]+\/f\//i.test(value)) return false;
+    return /\.m3u8($|\?)/i.test(value) || /\.mp4($|\?)/i.test(value) || /\/mp4\//i.test(value) || /owocdn\.top/i.test(value);
+}
+
 function getAnimePahePreferredDirect(entry) {
-    return entry?.mp4 || entry?.streamUrl || entry?.download || entry?.link || null;
+    if (entry?.isPlayable === false) return null;
+    const candidates = [entry?.mp4, entry?.streamUrl, entry?.download, entry?.link];
+    return candidates.find((candidate) => isAnimePahePlayableUrl(candidate)) || null;
 }
 
 function getAnimePaheSourcePriority(entry) {
+    if (entry?.isPlayable === false) return 0;
     const direct = getAnimePahePreferredDirect(entry);
     let score = 0;
-    if (entry?.mp4) score += 200;
-    if (entry?.streamUrl) score += 120;
-    if (entry?.download) score += 60;
+    if (entry?.mp4 && isAnimePahePlayableUrl(entry.mp4)) score += 200;
+    if (entry?.streamUrl && isAnimePahePlayableUrl(entry.streamUrl)) score += 120;
+    if (entry?.download && isAnimePahePlayableUrl(entry.download)) score += 60;
     if (entry?.url || entry?.proxiedUrl) score += 40;
     if (entry?.embed) score += 10;
     if (/kwik\.cx/i.test(direct || '')) score += 50;
@@ -186,7 +198,8 @@ function sortAnimePahePlayableSources(items = []) {
 }
 
 function mergeAnimePaheSourceEntry(map, entry) {
-    if (!entry?.streamUrl && !entry?.embed && !entry?.download) return;
+    const playableDownload = entry?.isPlayable !== false && isAnimePahePlayableUrl(entry?.download);
+    if (!entry?.streamUrl && !entry?.embed && !playableDownload) return;
     const key = [
         entry?.isDub === true ? 'dub' : 'sub',
         entry?.resolution || '',
@@ -214,17 +227,20 @@ function mergeAnimePaheSourceEntry(map, entry) {
 function normalizeAnimePahePrefetchPayload(json) {
     if (!json) return null;
     const normalizeSource = (source, forcedDub = null) => {
-        const streamUrl = source?.mp4 || source?.download || source?.proxiedUrl || source?.url || source?.src || null;
+        const candidateUrl = source?.mp4 || source?.streamUrl || source?.download || source?.proxiedUrl || source?.url || source?.src || null;
+        const isPlayable = source?.isPlayable !== false && isAnimePahePlayableUrl(candidateUrl);
+        const streamUrl = isPlayable ? candidateUrl : null;
         return {
             embed: source?.embed || null,
             proxiedUrl: source?.proxiedUrl || null,
-            url: source?.url || source?.src || source?.proxiedUrl || null,
+            url: streamUrl || source?.url || source?.src || null,
             streamUrl,
-            mp4: source?.mp4 || source?.download || source?.link || null,
+            mp4: streamUrl || null,
             resolution: source?.resolution || null,
             isDub: forcedDub === null ? source?.isDub === true : forcedDub,
             fanSub: source?.fanSub || source?.fansub || null,
             download: source?.download || source?.link || source?.mp4 || null,
+            isPlayable,
             type: source?.type || inferAnimePaheMediaType(streamUrl || source?.embed || null),
         };
     };
@@ -239,7 +255,9 @@ function normalizeAnimePahePrefetchPayload(json) {
     const flatSources = Array.isArray(json?.allSources) ? json.allSources.map((s) => normalizeSource(s, s?.isDub === true)) : [];
     const normalizeDownload = (dl, forcedDub = null) => {
         const isDub = forcedDub === null ? dl?.isDub === true : forcedDub;
-        const streamUrl = dl?.mp4 || dl?.download || dl?.link || null;
+        const candidateUrl = dl?.mp4 || dl?.download || dl?.link || null;
+        const isPlayable = dl?.isPlayable !== false && isAnimePahePlayableUrl(candidateUrl);
+        const streamUrl = isPlayable ? candidateUrl : null;
         return {
             name: dl?.name || null, quality: dl?.quality || null, resolution: dl?.resolution || null,
             filesize: dl?.filesize || null, isDub, language: isDub ? 'eng' : 'jap',
@@ -248,8 +266,9 @@ function normalizeAnimePahePrefetchPayload(json) {
             download: dl?.download || dl?.link || dl?.mp4 || null,
             link: dl?.download || dl?.link || dl?.mp4 || null,
             embed: dl?.embed || null,
-            mp4: dl?.mp4 || dl?.download || dl?.link || null,
+            mp4: streamUrl || null,
             streamUrl, type: inferAnimePaheMediaType(streamUrl),
+            isPlayable,
         };
     };
     const groupedDownloads = [
@@ -270,13 +289,14 @@ function normalizeAnimePahePrefetchPayload(json) {
             embed: d?.embed || null, resolution: d?.resolution || null,
             isDub: d?.isDub === true, fanSub: d?.fanSub || d?.fansub || null,
             download: d?.download || d?.link || null,
-            mp4: d?.mp4 || d?.download || d?.link || null,
-            streamUrl: d?.streamUrl || d?.mp4 || d?.download || d?.link || null,
-            type: d?.type || inferAnimePaheMediaType(d?.streamUrl || d?.mp4 || d?.download || null),
+            mp4: d?.mp4 || null,
+            streamUrl: d?.streamUrl || d?.mp4 || null,
+            isPlayable: d?.isPlayable !== false,
+            type: d?.type || inferAnimePaheMediaType(d?.streamUrl || d?.mp4 || null),
         });
     }
     const allSources = [...mergedSourceMap.values()]
-        .filter((s) => s?.streamUrl || s?.embed || s?.download)
+        .filter((s) => (s?.isPlayable !== false) && (s?.streamUrl || s?.embed || s?.download))
         .sort((a, b) => {
             const scoreDelta = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
             if (scoreDelta !== 0) return scoreDelta;
