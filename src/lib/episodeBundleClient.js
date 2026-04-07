@@ -5,10 +5,38 @@ import { normalizeServerName } from "@/utils/watchUrl";
 
 const inFlight = new Map();
 
+function createTraceId(anilistId) {
+  const suffix =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${anilistId || "na"}:${suffix}`;
+}
+
+function serializeError(error) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : null,
+    };
+  }
+
+  return {
+    message: String(error || "unknown error"),
+  };
+}
+
+function truncateForLog(value, max = 400) {
+  const text = String(value || "");
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}
+
 export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], forceRefresh = false } = {}) {
   if (!anilistId || !animeTitle) return null;
   const cacheKey = String(anilistId);
   const staleBundle = await getEpisodeBundleCache(cacheKey);
+  const traceId = createTraceId(anilistId);
 
   if (!forceRefresh) {
     if (staleBundle) return staleBundle;
@@ -23,16 +51,40 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], f
   params.set("animeTitle", animeTitle);
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
 
+  console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
+    anilistId,
+    animeTitle,
+    titleCount: titles.length,
+    forceRefresh,
+  });
+
   const promise = fetch(`/api/anime/episodes?${params.toString()}`)
     .then(async (res) => {
-      if (!res.ok) return staleBundle;
+      const routeTraceId = res.headers.get("x-debug-request-id");
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        console.error(`[EpisodeBundleClient][${traceId}] fetch failed`, {
+          status: res.status,
+          routeTraceId,
+          body: truncateForLog(body),
+        });
+        return staleBundle;
+      }
+
       const json = await res.json();
+      console.log(`[EpisodeBundleClient][${traceId}] fetch ok`, {
+        routeTraceId,
+        episodeCount: json?.anime?.episode_count ?? null,
+      });
       if (json) {
         await cacheEpisodeBundle(cacheKey, json);
       }
       return json || staleBundle;
     })
-    .catch(() => staleBundle)
+    .catch((error) => {
+      console.error(`[EpisodeBundleClient][${traceId}] network error`, serializeError(error));
+      return staleBundle;
+    })
     .finally(() => {
       inFlight.delete(cacheKey);
     });

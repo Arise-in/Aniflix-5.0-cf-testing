@@ -11,6 +11,44 @@ import { unwrapProtectedAnimePaheLink } from "@/lib/playbackTokens";
 
 const SOURCE_CACHE_TTL = 60 * 15; // 15 minutes
 
+function createTraceId(anilistId, episode) {
+  const suffix =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${anilistId || "na"}:${episode || "na"}:${suffix}`;
+}
+
+function serializeError(error) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack ? error.stack.split("\n").slice(0, 4).join("\n") : null,
+    };
+  }
+
+  return {
+    message: String(error || "unknown error"),
+  };
+}
+
+function logSourceRoute(traceId, level, message, details) {
+  const logger =
+    level === "error"
+      ? console.error
+      : level === "warn"
+        ? console.warn
+        : console.log;
+
+  if (details === undefined) {
+    logger(`[api/anime/sources][${traceId}] ${message}`);
+    return;
+  }
+
+  logger(`[api/anime/sources][${traceId}] ${message}`, details);
+}
+
 function sortByResolution(items) {
   return [...(items || [])].sort(
     (a, b) => (Number.parseInt(b?.resolution, 10) || 0) - (Number.parseInt(a?.resolution, 10) || 0),
@@ -175,71 +213,145 @@ export async function GET(req) {
     ...searchParams.getAll("animepaheLink[]"),
     ...searchParams.getAll("link[]"),
   ].filter(Boolean);
+  const traceId = createTraceId(anilistId, Number.isFinite(episode) ? episode : "na");
 
-  const unwrappedLinks = await Promise.all(
-    [...new Set(rawLinks)].map((link) => unwrapProtectedAnimePaheLink(link)),
-  );
-  const parsedLinks = unwrappedLinks
-    .map(parseAnimePaheLink)
-    .filter(Boolean);
-
-  if (parsedLinks.length === 0) {
-    return NextResponse.json({ error: "Missing animepaheLink" }, { status: 400 });
-  }
-
-  const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
-  const cacheKey = `anime:sources:v9:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+  logSourceRoute(traceId, "log", "start", {
+    anilistId,
+    episode: Number.isFinite(episode) ? episode : null,
+    rawLinkCount: rawLinks.length,
+  });
 
   try {
+    const unwrappedLinks = await Promise.all(
+      [...new Set(rawLinks)].map((link) => unwrapProtectedAnimePaheLink(link)),
+    );
+    const parsedLinks = unwrappedLinks
+      .map(parseAnimePaheLink)
+      .filter(Boolean);
+
+    logSourceRoute(traceId, "log", "parsed links", {
+      parsedLinkCount: parsedLinks.length,
+      cacheable: parsedLinks.length > 0,
+    });
+
+    if (parsedLinks.length === 0) {
+      logSourceRoute(traceId, "warn", "missing animepahe link", {
+        rawLinks,
+      });
+      return NextResponse.json(
+        { error: "Missing animepaheLink", traceId },
+        { status: 400, headers: { "X-Debug-Request-Id": traceId } },
+      );
+    }
+
+    const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
+    const cacheKey = `anime:sources:v9:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+
     if (redis) {
-      const cached = await redis.get(cacheKey);
-      if (cached) {
-        return NextResponse.json(JSON.parse(cached), {
-          status: 200,
-          headers: {
-            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
-          },
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          logSourceRoute(traceId, "log", "cache hit", {
+            cacheKey,
+            bytes: typeof cached === "string" ? cached.length : null,
+          });
+          return NextResponse.json(JSON.parse(cached), {
+            status: 200,
+            headers: {
+              "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+              "X-Debug-Request-Id": traceId,
+            },
+          });
+        }
+      } catch (error) {
+        logSourceRoute(traceId, "warn", "cache read failed", {
+          cacheKey,
+          error: serializeError(error),
         });
       }
     }
-  } catch { }
 
-  let payload = {
-    available: false,
-    link: parsedLinks[0]?.link || rawLinks[0] || null,
-    sources: {
-      eng: [],
-      jap: [],
-    },
-    downloads: {
-      eng: [],
-      jap: [],
-    },
-  };
+    let payload = {
+      available: false,
+      link: parsedLinks[0]?.link || rawLinks[0] || null,
+      sources: {
+        eng: [],
+        jap: [],
+      },
+      downloads: {
+        eng: [],
+        jap: [],
+      },
+    };
 
-  for (const item of parsedLinks) {
+    for (const item of parsedLinks) {
+      try {
+        logSourceRoute(traceId, "log", "fetching episode payload", {
+          episodeSession: item.episodeSession || null,
+          link: item.link || null,
+        });
+        const data = await fetchAnimePaheEpisodePayload(item.link);
+        if (!data?.sources?.length && !data?.downloads?.length) {
+          logSourceRoute(traceId, "warn", "episode payload empty", {
+            episodeSession: item.episodeSession || null,
+          });
+          continue;
+        }
+        payload = buildAnimePahePayload(item.link, data);
+        if (payload.available) break;
+      } catch (error) {
+        logSourceRoute(traceId, "error", "episode payload fetch failed", {
+          episodeSession: item.episodeSession || null,
+          link: item.link || null,
+          error: serializeError(error),
+        });
+      }
+    }
+
+    const protectedPayload = await protectAnimePahePayload(payload);
+
     try {
-      const data = await fetchAnimePaheEpisodePayload(item.link);
-      if (!data?.sources?.length && !data?.downloads?.length) continue;
-      payload = buildAnimePahePayload(item.link, data);
-      if (payload.available) break;
-    } catch {
-      // Try the next direct link.
+      if (redis) {
+        await redis.set(cacheKey, JSON.stringify(protectedPayload), "EX", SOURCE_CACHE_TTL);
+      }
+    } catch (error) {
+      logSourceRoute(traceId, "warn", "cache write failed", {
+        cacheKey,
+        error: serializeError(error),
+      });
     }
+
+    logSourceRoute(traceId, "log", "complete", {
+      available: protectedPayload?.available === true,
+      sourceCount:
+        (protectedPayload?.sources?.eng?.length || 0) +
+        (protectedPayload?.sources?.jap?.length || 0),
+      downloadCount:
+        (protectedPayload?.downloads?.eng?.length || 0) +
+        (protectedPayload?.downloads?.jap?.length || 0),
+    });
+
+    return NextResponse.json(protectedPayload, {
+      status: 200,
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+        "X-Debug-Request-Id": traceId,
+      },
+    });
+  } catch (error) {
+    logSourceRoute(traceId, "error", "unhandled failure", {
+      anilistId,
+      episode: Number.isFinite(episode) ? episode : null,
+      error: serializeError(error),
+    });
+    return NextResponse.json(
+      { error: "Failed to build anime sources", traceId },
+      {
+        status: 500,
+        headers: {
+          "X-Debug-Request-Id": traceId,
+        },
+      },
+    );
   }
-
-  const protectedPayload = await protectAnimePahePayload(payload);
-
-  try {
-    if (redis) {
-      await redis.set(cacheKey, JSON.stringify(protectedPayload), "EX", SOURCE_CACHE_TTL);
-    }
-  } catch { }
-
-  return NextResponse.json(protectedPayload, {
-    status: 200,
-    headers: {
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
-    },
-  });
 }

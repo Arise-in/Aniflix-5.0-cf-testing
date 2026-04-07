@@ -28,23 +28,49 @@ const _streamCache = new Map();
 let _activeAnimeKaiSearchBaseUrl = null;
 let _activeAnimeKaiWatchBaseUrl = null;
 
+function serializeError(error) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack ? error.stack.split("\n").slice(0, 4).join("\n") : null,
+    };
+  }
+
+  return {
+    message: String(error || "unknown error"),
+  };
+}
+
 function logAnimeKaiDebug(label, value) {
-  if (!ANIMEKAI_DEBUG_ENABLED) return;
+  const labelText = String(label || "").toLowerCase();
+  const isFailure =
+    labelText.includes("failure") ||
+    labelText.includes("error") ||
+    labelText.includes("empty") ||
+    labelText.includes("nomatch");
+  if (!ANIMEKAI_DEBUG_ENABLED && !isFailure) return;
+
+  const logger = labelText.includes("failure") || labelText.includes("error")
+    ? console.error
+    : labelText.includes("empty") || labelText.includes("nomatch")
+      ? console.warn
+      : console.log;
 
   if (value === undefined) {
-    console.log(`[Bellion] ${label}`);
+    logger(`[Bellion] ${label}`);
     return;
   }
 
   if (typeof value === "string") {
-    console.log(`[Bellion] ${label}: ${value}`);
+    logger(`[Bellion] ${label}: ${value}`);
     return;
   }
 
   try {
-    console.log(`[Bellion] ${label}: ${JSON.stringify(value, null, 2)}`);
+    logger(`[Bellion] ${label}: ${JSON.stringify(value, null, 2)}`);
   } catch {
-    console.log(`[Bellion] ${label}:`, value);
+    logger(`[Bellion] ${label}:`, value);
   }
 }
 
@@ -409,6 +435,10 @@ export async function fetchAnimeKaiServers(episodeIdOrToken) {
     token,
   });
   if (!token) {
+    logAnimeKaiDebug("fetchAnimeKaiServers.empty", {
+      episodeIdOrToken,
+      reason: "missing token",
+    });
     return {
       base_url: null,
       watching: "",
@@ -434,7 +464,14 @@ export async function fetchAnimeKaiServers(episodeIdOrToken) {
         },
       );
       const serverHtml = serverData?.result;
-      if (typeof serverHtml !== "string") continue;
+      if (typeof serverHtml !== "string") {
+        logAnimeKaiDebug("fetchAnimeKaiServers.empty", {
+          baseUrl,
+          token,
+          reason: "missing server html",
+        });
+        continue;
+      }
 
       const $ = cheerio.load(serverHtml);
       const servers = {
@@ -470,7 +507,13 @@ export async function fetchAnimeKaiServers(episodeIdOrToken) {
       });
 
       const totalServers = Object.values(servers).reduce((count, group) => count + group.length, 0);
-      if (totalServers <= 0) continue;
+      if (totalServers <= 0) {
+        logAnimeKaiDebug("fetchAnimeKaiServers.empty", {
+          baseUrl,
+          token,
+        });
+        continue;
+      }
 
       _activeAnimeKaiWatchBaseUrl = baseUrl;
       logAnimeKaiDebug("fetchAnimeKaiServers.success", {
@@ -592,8 +635,9 @@ export async function searchAnimeKai(query, page = 1) {
   const cached = getCached(_searchCache, cacheKey, SEARCH_CACHE_TTL);
   if (cached) return cached;
 
+  let baseUrl = null;
   try {
-    const baseUrl = await resolveAnimeKaiBaseUrl("search");
+    baseUrl = await resolveAnimeKaiBaseUrl("search");
     const html = await fetchText(
       `${baseUrl}/browser?keyword=${encodeURIComponent(
         normalizedQuery.replace(/[\W_]+/g, "+"),
@@ -623,8 +667,22 @@ export async function searchAnimeKai(query, page = 1) {
       });
     });
 
+    if (!results.length) {
+      logAnimeKaiDebug("searchAnimeKai.empty", {
+        query: normalizedQuery,
+        page: safePage,
+        baseUrl,
+      });
+    }
+
     return setCached(_searchCache, cacheKey, results);
   } catch (error) {
+    logAnimeKaiDebug("searchAnimeKai.failure", {
+      query: normalizedQuery,
+      page: safePage,
+      baseUrl,
+      error: serializeError(error),
+    });
     return [];
   }
 }
@@ -636,8 +694,9 @@ export async function getAnimeKaiInfo(id) {
   const cached = getCached(_infoCache, animeSlug, INFO_CACHE_TTL);
   if (cached) return cached;
 
+  let baseUrl = null;
   try {
-    const baseUrl = await resolveAnimeKaiBaseUrl("watch");
+    baseUrl = await resolveAnimeKaiBaseUrl("watch");
     const html = await fetchText(`${baseUrl}/watch/${animeSlug}`, {
       headers: buildHeaders(`${baseUrl}/`),
     });
@@ -741,15 +800,36 @@ export async function getAnimeKaiInfo(id) {
       info.totalEpisodes = info.episodes.length;
     }
 
+    if (aniId && !info.episodes.length) {
+      logAnimeKaiDebug("getAnimeKaiInfo.empty", {
+        animeSlug,
+        baseUrl,
+        aniId,
+        title: info.title,
+      });
+    }
+
     return setCached(_infoCache, animeSlug, info);
   } catch (error) {
+    logAnimeKaiDebug("getAnimeKaiInfo.failure", {
+      animeSlug,
+      baseUrl,
+      error: serializeError(error),
+    });
     return null;
   }
 }
 
 export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
   const queries = buildTitleVariants(titles).slice(0, 4);
-  if (!queries.length) return null;
+  if (!queries.length) {
+    logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
+      reason: "no queries",
+      titles,
+      anilistId,
+    });
+    return null;
+  }
 
   const candidates = new Map();
 
@@ -776,6 +856,15 @@ export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
     .sort((left, right) => right.score - left.score)
     .slice(0, 6);
 
+  if (!topCandidates.length) {
+    logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
+      reason: "no candidates",
+      queries,
+      anilistId,
+    });
+    return null;
+  }
+
   let bestFallback = null;
   let bestFallbackScore = 0;
 
@@ -800,7 +889,27 @@ export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
     }
   }
 
-  return bestFallbackScore >= 800 ? bestFallback : null;
+  if (bestFallbackScore >= 800) {
+    logAnimeKaiDebug("findAnimeKaiInfoByTitles.selected", {
+      anilistId,
+      score: bestFallbackScore,
+      id: bestFallback?.id || null,
+      title: bestFallback?.title || null,
+    });
+    return bestFallback;
+  }
+
+  logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
+    reason: "low score",
+    anilistId,
+    bestFallbackScore,
+    topCandidates: topCandidates.map((candidate) => ({
+      id: candidate.id,
+      title: candidate.title,
+      score: candidate.score,
+    })),
+  });
+  return null;
 }
 
 export async function fetchAnimeKaiStreams(
@@ -820,7 +929,14 @@ export async function fetchAnimeKaiStreams(
 
   try {
     const token = extractAnimeKaiEpisodeToken(episodeId);
-    if (!token) return { isDub: false, results: [] };
+    if (!token) {
+      logAnimeKaiDebug("fetchAnimeKaiStreams.empty", {
+        episodeId,
+        type,
+        reason: "missing token",
+      });
+      return { isDub: false, results: [] };
+    }
 
     const serverInfo = await fetchAnimeKaiServers(token);
     const isDubRequest = type === "dub";
@@ -895,6 +1011,14 @@ export async function fetchAnimeKaiStreams(
       intro,
       outro,
     };
+    if (!results.length) {
+      logAnimeKaiDebug("fetchAnimeKaiStreams.empty", {
+        episodeId,
+        type,
+        baseUrl: serverInfo?.base_url || null,
+        targetGroups,
+      });
+    }
     logAnimeKaiDebug("fetchAnimeKaiStreams.result", {
       episodeId,
       type,

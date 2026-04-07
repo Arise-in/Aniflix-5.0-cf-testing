@@ -23,22 +23,35 @@ const SOURCE_DEBUG_ENABLED =
   process.env.ANIFLIX_DEBUG_SOURCES === "1";
 
 function logSourceDebug(label, value) {
-  if (!SOURCE_DEBUG_ENABLED) return;
+  const labelText = String(label || "").toLowerCase();
+  const isFailure =
+    labelText.includes("failure") ||
+    labelText.includes("exhausted") ||
+    labelText.includes("noplayableresults") ||
+    labelText.includes("empty") ||
+    labelText.includes("error");
+  if (!SOURCE_DEBUG_ENABLED && !isFailure) return;
+
+  const logger = labelText.includes("failure") || labelText.includes("error")
+    ? console.error
+    : labelText.includes("exhausted") || labelText.includes("empty") || labelText.includes("noplayableresults")
+      ? console.warn
+      : console.log;
 
   if (value === undefined) {
-    console.log(`[SourceDebug] ${label}`);
+    logger(`[SourceDebug] ${label}`);
     return;
   }
 
   if (typeof value === "string") {
-    console.log(`[SourceDebug] ${label}: ${value}`);
+    logger(`[SourceDebug] ${label}: ${value}`);
     return;
   }
 
   try {
-    console.log(`[SourceDebug] ${label}: ${JSON.stringify(value, null, 2)}`);
+    logger(`[SourceDebug] ${label}: ${JSON.stringify(value, null, 2)}`);
   } catch {
-    console.log(`[SourceDebug] ${label}:`, value);
+    logger(`[SourceDebug] ${label}:`, value);
   }
 }
 
@@ -799,6 +812,14 @@ export async function resolveSource({
       });
       return { type: "zoro", data: bellionData, serverName: "Bellion" };
     }
+
+    console.warn("[Source] Bellion unavailable", {
+      zoroEpisodeId,
+      zoroCategory,
+      language,
+      server,
+      excludeBellionLinkIds,
+    });
 
     const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality, null, excludeZoroKeys);
     if (data) {
