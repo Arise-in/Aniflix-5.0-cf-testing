@@ -1,5 +1,6 @@
 import "server-only";
 
+import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { getZoroServers } from "@/utils/serverRuntimeConfig";
 import { isZoroEnabled } from "@/utils/serverConfig";
 
@@ -31,13 +32,43 @@ async function fetchAnilistIdFromServer(baseUrl, slug) {
   }
 }
 
+function normalizeSearchTitle(value) {
+  return String(value || "")
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export async function resolveAnilistIdFromTitle(title) {
+  const query = normalizeSearchTitle(title);
+  if (!query) return null;
+
+  try {
+    const result = await AdvancedSearch(query);
+    const candidate = Array.isArray(result?.media) ? result.media[0] : null;
+    const resolved = candidate?.id || candidate?.anilistId || candidate?.mediaId || null;
+    return resolved ? String(resolved) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveAnilistIdFromSlug(slug) {
   if (!slug) return null;
   if (!Number.isNaN(Number(slug))) return String(slug);
-  if (!isZoroEnabled()) return null;
+  const normalizedTitle = normalizeSearchTitle(slug);
+
+  // Cloudflare Pages can run with Zoro disabled, so keep a title-search fallback
+  // for slug-style watch URLs that would otherwise fail to resolve.
+  if (!isZoroEnabled()) {
+    return resolveAnilistIdFromTitle(normalizedTitle || slug);
+  }
 
   const servers = getZoroServers();
-  if (!servers.length) return null;
+  if (!servers.length) {
+    return resolveAnilistIdFromTitle(normalizedTitle || slug);
+  }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const results = await Promise.all(
@@ -51,5 +82,5 @@ export async function resolveAnilistIdFromSlug(slug) {
     }
   }
 
-  return null;
+  return resolveAnilistIdFromTitle(normalizedTitle || slug);
 }

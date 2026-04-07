@@ -1103,37 +1103,49 @@ export const firestoreService = {
 
   async validateReferralCode(referralCode) {
     if (!referralCode) return { valid: false };
-    
-    // Primary: Try by username
+
+    const normalizedCode = String(referralCode).trim();
     const usersRef = collection(db, 'users');
-    const qUser = query(usersRef, where('username', '==', referralCode.toLowerCase()), limit(1));
-    const userQuerySnap = await getDocs(qUser);
-    
-    if (!userQuerySnap.empty) {
-      const userData = userQuerySnap.docs[0].data();
-      return {
-        valid: true,
-        referrer: {
-          uid: userQuerySnap.docs[0].id,
-          username: userData.username,
-          avatarURL: userData.avatarURL
-        }
-      };
+
+    const lookups = [
+      { field: 'referralId', value: normalizedCode },
+      { field: 'shortId', value: normalizedCode },
+      { field: 'customId', value: normalizedCode },
+      { field: 'username', value: normalizedCode.toLowerCase() },
+    ];
+
+    for (const lookup of lookups) {
+      const qUser = query(usersRef, where(lookup.field, '==', lookup.value), limit(1));
+      const userQuerySnap = await getDocs(qUser);
+
+      if (!userQuerySnap.empty) {
+        const userData = userQuerySnap.docs[0].data();
+        return {
+          valid: true,
+          referrer: {
+            uid: userQuerySnap.docs[0].id,
+            username: userData.username,
+            avatarURL: userData.avatarURL,
+            referralId: userData.referralId || userData.shortId || userData.customId || null,
+          },
+        };
+      }
     }
-    
+
     // Fallback: Try by UID
-    const userRef = doc(db, 'users', referralCode);
+    const userRef = doc(db, 'users', normalizedCode);
     const userSnap = await getDoc(userRef);
-    
+
     if (userSnap.exists()) {
       const userData = userSnap.data();
       return {
         valid: true,
         referrer: {
-          uid: referralCode,
+          uid: normalizedCode,
           username: userData.username,
-          avatarURL: userData.avatarURL
-        }
+          avatarURL: userData.avatarURL,
+          referralId: userData.referralId || userData.shortId || userData.customId || null,
+        },
       };
     }
     

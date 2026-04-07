@@ -163,7 +163,9 @@ export function canViewProfile(viewerRole, viewerUid, targetProfile = {}) {
 export function normalizeUserProfile(profile = {}, uid = null) {
   const role = normalizeRole(profile.role);
   const permissions = getRolePermissions(role, profile.permissions || {});
-  const points = Number(profile.points ?? profile.tokens ?? profile.stats?.points ?? 0);
+  const points = Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.stats?.points ?? 0);
+  const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
+  const dailyTasks = profile.economy?.dailyTasks ?? profile.wallet?.dailyTasks ?? { dateKey: null, tasks: {} };
   const stats = {
     ...(profile.stats || {}),
     points,
@@ -179,6 +181,23 @@ export function normalizeUserProfile(profile = {}, uid = null) {
     isSuspended: Boolean(profile.isSuspended),
     points,
     tokens: points,
+    referralId: profile.referralId || profile.shortId || profile.customId || null,
+    referralLink: profile.referralLink || null,
+    unlimitedUntil,
+    dailyTasks,
+    economy: {
+      ...(profile.economy || {}),
+      unlimitedUntil,
+      dailyTasks,
+      signupRewardAmount: profile.economy?.signupRewardAmount ?? null,
+      signupRewardType: profile.economy?.signupRewardType ?? null,
+    },
+    wallet: {
+      ...(profile.wallet || {}),
+      points,
+      unlimitedUntil,
+      dailyTasks,
+    },
     stats,
     crewId: profile.crewId || null,
     notificationPreferences: {

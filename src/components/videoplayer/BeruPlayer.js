@@ -469,6 +469,7 @@ function JwPlayerS1({
   const playerRef = useRef(null);
   const readyRef = useRef(false);
   const lastLoadedSourceRef = useRef(null);
+  const controlsHideTimerRef = useRef(null);
   const autoplaySettingRef = useRef(Boolean(settings?.autoplay));
   const audioSettingRef = useRef(Boolean(settings?.audio));
   const hostId = useId().replace(/:/g, "");
@@ -476,6 +477,7 @@ function JwPlayerS1({
     Boolean(typeof window !== "undefined" && window.jwplayer),
   );
   const [menuOpen, setMenuOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [currentResolution, setCurrentResolution] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -526,10 +528,49 @@ function JwPlayerS1({
     return skipKey;
   }, []);
 
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+
+    if (controlsHideTimerRef.current) {
+      clearTimeout(controlsHideTimerRef.current);
+      controlsHideTimerRef.current = null;
+    }
+
+    if (!isPlaying || menuOpen) return;
+
+    controlsHideTimerRef.current = window.setTimeout(() => {
+      controlsHideTimerRef.current = null;
+      setControlsVisible(false);
+    }, 3500);
+  }, [isPlaying, menuOpen]);
+
   useEffect(() => {
     autoplaySettingRef.current = Boolean(settings?.autoplay);
     audioSettingRef.current = Boolean(settings?.audio);
   }, [settings?.audio, settings?.autoplay]);
+
+  useEffect(() => {
+    if (controlsHideTimerRef.current) {
+      clearTimeout(controlsHideTimerRef.current);
+      controlsHideTimerRef.current = null;
+    }
+
+    setControlsVisible(true);
+
+    if (!isPlaying || menuOpen) return undefined;
+
+    controlsHideTimerRef.current = window.setTimeout(() => {
+      controlsHideTimerRef.current = null;
+      setControlsVisible(false);
+    }, 3500);
+
+    return () => {
+      if (controlsHideTimerRef.current) {
+        clearTimeout(controlsHideTimerRef.current);
+        controlsHideTimerRef.current = null;
+      }
+    };
+  }, [isPlaying, menuOpen, currentSource?.streamUrl]);
 
   useEffect(() => {
     if (
@@ -815,7 +856,12 @@ function JwPlayerS1({
   }, [currentSource?.streamUrl, scriptReady, skipSegments]);
 
   return (
-    <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
+    <div
+      ref={shellRef}
+      className="relative h-full w-full overflow-visible rounded-[8px]"
+      onMouseMove={revealControls}
+      onTouchStart={revealControls}
+    >
       {Boolean(settings?.ambilight) ? (
         <VisualEngine
           pR={shellRef}
@@ -828,14 +874,23 @@ function JwPlayerS1({
         <div id={hostId} className="relative h-full w-full" />
       </div>
 
-      <SurfaceHeader
-        track={track}
-        hasSub={hasSub}
-        hasDub={hasDub}
-        onTrackChange={onTrackChange}
-        onToggleMenu={() => setMenuOpen((open) => !open)}
-        currentResolution={currentSource?.resolution || null}
-      />
+      <div
+        className={`transition-opacity duration-300 ${
+          controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        <SurfaceHeader
+          track={track}
+          hasSub={hasSub}
+          hasDub={hasDub}
+          onTrackChange={onTrackChange}
+          onToggleMenu={() => {
+            revealControls();
+            setMenuOpen((open) => !open);
+          }}
+          currentResolution={currentSource?.resolution || null}
+        />
+      </div>
 
       {!settings?.autoskip && visibleSkip ? (
         <SkipActionButton
@@ -852,7 +907,11 @@ function JwPlayerS1({
         />
       ) : null}
 
-      <div className="pointer-events-none absolute right-3 top-14 z-30">
+      <div
+        className={`absolute right-3 top-14 z-30 transition-opacity duration-300 ${
+          controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
         <div className="pointer-events-auto">
           <SettingsMenu
             open={menuOpen}

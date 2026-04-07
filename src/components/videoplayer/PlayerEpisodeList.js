@@ -188,7 +188,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const [langMode, setLangMode] = useState(isAniflixOnlyInit ? LANG_DUB_HI : LANG_SUB);
   // activeServer: one of UI_SERVERS.name, or null (auto)
   const [activeUIServer, setActiveUIServer] = useState(
-    isAniflixOnlyInit ? 'Filemoon' : ENGLISH_SECONDARY_SERVER,
+    isAniflixOnlyInit ? 'Filemoon' : ENGLISH_PRIMARY_SERVER,
   );
   // Whether the Dub dropdown is expanded to show English/Hindi choice
   const [dubExpanded, setDubExpanded] = useState(false);
@@ -217,19 +217,19 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     return false;
   });
   const preferredEnglishServer = useMemo(() => {
-    if (availableServers.some((server) => server.type === 'animepahe')) {
-      return ENGLISH_SECONDARY_SERVER;
-    }
     if (availableServers.some((server) => server.type === 'zoro')) {
       return ENGLISH_PRIMARY_SERVER;
     }
-    if (enabledServerNames.has(ENGLISH_SECONDARY_SERVER)) {
+    if (availableServers.some((server) => server.type === 'animepahe')) {
       return ENGLISH_SECONDARY_SERVER;
     }
     if (enabledServerNames.has(ENGLISH_PRIMARY_SERVER)) {
       return ENGLISH_PRIMARY_SERVER;
     }
-    return ENGLISH_SECONDARY_SERVER;
+    if (enabledServerNames.has(ENGLISH_SECONDARY_SERVER)) {
+      return ENGLISH_SECONDARY_SERVER;
+    }
+    return ENGLISH_PRIMARY_SERVER;
   }, [availableServers, enabledServerNames]);
   useEffect(() => {
     if (isAniflixOnlyInit || langMode === LANG_DUB_HI) return;
@@ -272,8 +272,14 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const resolveRouteServerSelection = useCallback((type, candidate = null) => {
     const canonical = normalizeServerName(candidate) || candidate;
     if (type === 'hindi') return getPreferredHindiServer(canonical);
+    if (canonical) {
+      const candidateServer = UI_SERVERS.find((server) => server.name === canonical);
+      if (candidateServer && candidateServer.type !== 'aniflix' && enabledServerNames.has(candidateServer.name)) {
+        return candidateServer.name;
+      }
+    }
     return preferredEnglishServer;
-  }, [getPreferredHindiServer, preferredEnglishServer]);
+  }, [enabledServerNames, getPreferredHindiServer, preferredEnglishServer]);
 
   // ── Initialise language mode based on subtype store ───────────────────────
   useEffect(() => {
@@ -632,22 +638,14 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     setActiveUIServer(serverName);
 
     if (server.type === 'zoro') {
-      // Zoro: if currently Hindi, switch to English dub or sub
-      let nextLang = langMode;
-      if (langMode === LANG_DUB_HI) {
-        nextLang = LANG_DUB_EN;
-        setLangMode(LANG_DUB_EN);
-        setSubtype('dub');
-        setDubLanguage('english');
-      } else if (langMode === LANG_SUB) {
-        setDubLanguage('sub');
-      } else {
-        setDubLanguage('english');
-      }
+      // Bellion should default to English dub; the player can fall back to sub if needed.
+      const nextLang = LANG_DUB_EN;
+      setLangMode(nextLang);
+      setSubtype('dub');
+      setDubLanguage('english');
       setSelectedServer(null); // random key selection
       toast.info('Switched to Bellion');
-      const nextType = nextLang === LANG_DUB_EN ? 'dub' : 'sub';
-      syncWatchRoute(nextType, ENGLISH_PRIMARY_SERVER);
+      syncWatchRoute('dub', ENGLISH_PRIMARY_SERVER);
     } else if (server.type === 'animepahe') {
       const nextLang = langMode === LANG_SUB ? LANG_SUB : LANG_DUB_EN;
       setLangMode(nextLang);

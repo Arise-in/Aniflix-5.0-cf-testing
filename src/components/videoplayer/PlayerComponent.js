@@ -14,6 +14,8 @@ import { updateEp } from '@/lib/EpHistoryfunctions';
 import { buildWatchUrl, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import { getBundleEpisode, buildServerAvailability } from '@/lib/episodeBundleClient';
 import BrandSpinner from '@/components/BrandSpinner';
+import { useEconomyStore } from '@/lib/store';
+import { EconomyWatchBanner } from '@/components/economy/EconomyWidgets';
 
 const PLAYER_TIPS = [
     "Press F for fullscreen",
@@ -536,8 +538,9 @@ function DownloadMenu({ downloads = [], sources = [] }) {
 }
 
 function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
-    const { userProfile } = useAuth();
+    const { user, userProfile } = useAuth();
     const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
+    const watchSession = useEconomyStore((state) => state.watchSession);
     const router = useRouter();
     const searchParams = useSearchParams();
     const animetitle = useTitle((state) => state.animetitle) ?? 'english';
@@ -1592,6 +1595,36 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             </div>
         );
     }, [playerMode, src, cloudioMode, zoroSources, zoroDownloadUrl, showZoroQualityMenu]);
+
+    const shouldBlockControlledPlayback = Boolean(
+        watchSession.blocked &&
+        watchSession.controlled &&
+        (
+            (playerMode === 'zoro' && src) ||
+            (playerMode === 'animepahe' && animePaheHasDirectSource)
+        )
+    );
+
+    if (shouldBlockControlledPlayback) {
+        return (
+            <div className='relative z-20 overflow-visible xl:w-[99%]' id="player-container">
+                <div className="relative w-full aspect-video rounded-[8px] overflow-hidden border border-white/10 bg-[#060608]">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(244,211,94,0.16),transparent_42%),linear-gradient(180deg,rgba(255,255,255,0.03),transparent_45%)]" />
+                    <div className="relative flex h-full w-full items-center justify-center p-4 sm:p-6">
+                        <EconomyWatchBanner
+                            className="w-full max-w-2xl"
+                            isGuest={!user}
+                            isControlled={true}
+                            blocked
+                            blockReason={watchSession.blockedReason || 'points_exhausted'}
+                            sourceLabel={selectedServer?.alias || selectedServer?.name || null}
+                            sourceType={selectedServer?.type || null}
+                        />
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className='relative z-20 overflow-visible xl:w-[99%]' id="player-container">

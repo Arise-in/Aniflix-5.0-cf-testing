@@ -958,8 +958,10 @@ export default function UserProfilePage() {
     setCreatorStudioVersion((value) => value + 1);
   };
 
+  const referralCode = targetProfile?.referralId || targetProfile?.shortId || targetProfile?.customId || targetProfile?.username || targetProfile?.uid;
+
   const copyReferralLink = () => {
-    const referralLink = `${window.location.origin}/auth/login?ref=${targetProfile?.username}`;
+    const referralLink = `${window.location.origin}/auth/login?ref=${referralCode}`;
     navigator.clipboard.writeText(referralLink);
     toast.success('Referral link copied to clipboard!');
   };
@@ -1420,7 +1422,7 @@ export default function UserProfilePage() {
               <h3 className="text-white text-xs font-semibold">Referral Link</h3>
                   <div className="flex gap-2 mt-1">
                     <div className="flex-1 bg-[#0a0a0a] rounded px-2 py-1 text-[10px] text-gray-400 overflow-hidden text-ellipsis whitespace-nowrap">
-                      {typeof window !== 'undefined' ? `${window.location.origin}/auth/login?ref=${targetProfile?.username}` : '...'}
+                      {typeof window !== 'undefined' && referralCode ? `${window.location.origin}/auth/login?ref=${referralCode}` : '...'}
                     </div>
                   <button
                     onClick={copyReferralLink}

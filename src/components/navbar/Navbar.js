@@ -6,6 +6,7 @@ import Link from "next/link"
 import styles from '../../styles/Navbar.module.css'
 import { useAuth } from '@/components/providers/AuthContext';
 import { FeedbackIcon, LoginIcon, LogoutIcon, SettingsIcon, ProfileIcon, HomeIcon, CatalogIcon, TrendingIcon, MovieIcon, ScheduleIcon, HindiDubIcon, SenseIcon } from '@/lib/SvgIcons';
+import { EconomyStatusPill } from '@/components/economy/EconomyWidgets';
 import { motion, useScroll, useMotionValueEvent, AnimatePresence } from 'framer-motion';
 import Feedbackform from './Feedbackform';
 import NotificationPanel from './NotificationPanel';
@@ -196,6 +197,11 @@ function Navbarcomponent() {
         { key: 'movies', label: 'Movies', href: '/anime/catalog?format=MOVIE', icon: <MovieIcon className={styles.menuItemIcon} /> },
         { key: 'hindi', label: 'Hindi Dubbed', href: '/anime/catalog?dub=hindi', icon: <HindiDubIcon className={styles.menuItemIcon} /> },
         { key: 'ai', label: 'Aniflix Sense', href: '/ai', icon: <SenseIcon className={styles.menuItemIcon} /> },
+        { key: 'economy', label: 'Quests', href: '/economy', icon: (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
+                <path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" />
+            </svg>
+        ) },
         { key: 'schedule', label: 'Schedule', href: '/#schedule', icon: <ScheduleIcon className={styles.menuItemIcon} /> },
         { key: 'random', label: 'Random', href: '/anime/catalog?sortby=POPULARITY_DESC', icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={styles.menuItemIcon}>
@@ -273,8 +279,12 @@ function Navbarcomponent() {
                                 strokeWidth="2"
                                 d="M15 15l6 6m-11-4a7 7 0 110-14 7 7 0 010 14z"
                             ></path>
-                        </svg>
-                    </button>
+                            </svg>
+                        </button>
+
+                    {user && (
+                        <EconomyStatusPill compact className="hidden sm:inline-flex" />
+                    )}
 
                     {user && (
                         <div className="relative" ref={notificationRef}>
@@ -356,6 +366,9 @@ function Navbarcomponent() {
                                 <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
                                     <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
                                 </DropdownItem>
+                                <DropdownItem key="economy" startContent={<svg xmlns="http://www.w3.org/2000/svg" className={iconClasses} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" /></svg>}>
+                                    <Link href={`/economy`} className='w-full h-full block'>Daily Quests</Link>
+                                </DropdownItem>
                                 <DropdownItem key="logout" color="danger" startContent={<LogoutIcon className={iconClasses} />}>
                                     <button className="font-semibold outline-none border-none w-full h-full block text-left" onClick={handleSignOut}>Log Out</button>
                                 </DropdownItem>
@@ -368,6 +381,9 @@ function Navbarcomponent() {
                                 <DropdownItem key="notloghelp_and_feedback" onPress={onOpen} startContent={<FeedbackIcon className={iconClasses} />}>Help & Feedback</DropdownItem>
                                 <DropdownItem key="settings" startContent={<SettingsIcon className={iconClasses} />}>
                                     <Link href={`/settings`} className='w-full h-full block'>Settings</Link>
+                                </DropdownItem>
+                                <DropdownItem key="economy" startContent={<svg xmlns="http://www.w3.org/2000/svg" className={iconClasses} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8z" /></svg>}>
+                                    <Link href={`/economy`} className='w-full h-full block'>Daily Quests</Link>
                                 </DropdownItem>
                             </DropdownMenu>
                         )}

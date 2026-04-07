@@ -9,6 +9,9 @@ import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWat
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
+import { useEconomyStore } from "@/lib/store";
+import { EconomyWatchBanner } from "@/components/economy/EconomyWidgets";
+import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession } from "@/lib/economyService";
 import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
 import { normalizeServerName } from "@/utils/watchUrl";
@@ -954,6 +957,8 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [commentsCount, setCommentsCount] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
+  const { user, userProfile } = useAuth();
+  const userProfileRef = useRef(null);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
     setIsDesktop(mq.matches);
@@ -965,11 +970,21 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   useEffect(() => {
     animeStatsRef.current = animeStats;
   }, [animeStats]);
+  useEffect(() => {
+    userProfileRef.current = userProfile || null;
+  }, [userProfile]);
   const viewTrackedRef = useRef(false);
   const playerClickedRef = useRef(false);
   const viewTimerRef = useRef(null);
-
-  const { user } = useAuth();
+  const economySessionRef = useRef(null);
+  const economySecondsRef = useRef(0);
+  const economyActiveRef = useRef(false);
+  const economyIntervalRef = useRef(null);
+  const economySourceRef = useRef(null);
+  const economySessionKeyRef = useRef('');
+  const isVisibleRef = useRef(true);
+  const setWatchSession = useEconomyStore((state) => state.setWatchSession);
+  const resetWatchSession = useEconomyStore((state) => state.resetWatchSession);
   const { openAuthModal } = useAuthModal();
   const animetitle = useTitle((s) => s.animetitle) ?? 'english';
   const serverScopeAnimeId = useServerConfig((s) => s.currentAnimeId);
@@ -987,6 +1002,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const nowPlayingDownload = useNowPlaying((s) => s.nowPlaying?.download ?? null);
   const nowPlayingDownloads = useNowPlaying((s) => s.nowPlaying?.downloads ?? []);
   const nowPlayingSubtype = useNowPlaying((s) => s.nowPlaying?.subtype ?? null);
+  const nowPlayingProvider = useNowPlaying((s) => s.nowPlaying?.provider ?? null);
   const nowPlayingIsAnimePahe = useNowPlaying((s) => s.nowPlaying?.isAnimePahe === true);
   const nowPlayingIsAniflix = useNowPlaying((s) => s.nowPlaying?.isAniflix === true);
   const watchAnimeId = useWatchRoute((s) => s.animeId);
@@ -994,14 +1010,16 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const watchRouteType = useWatchRoute((s) => s.type);
   const watchRouteServer = useWatchRoute((s) => s.server);
   const setWatchRoute = useWatchRoute((s) => s.setRoute);
+  const watchSession = useEconomyStore((state) => state.watchSession);
   const infoHref = useMemo(() => (data?.id ? `/anime/info/${data.id}` : "#"), [data?.id]);
   const nowPlayingSnapshot = useMemo(() => ({
     download: nowPlayingDownload,
     downloads: nowPlayingDownloads,
     subtype: nowPlayingSubtype,
+    provider: nowPlayingProvider,
     isAnimePahe: nowPlayingIsAnimePahe,
     isAniflix: nowPlayingIsAniflix,
-  }), [nowPlayingDownload, nowPlayingDownloads, nowPlayingSubtype, nowPlayingIsAnimePahe, nowPlayingIsAniflix]);
+  }), [nowPlayingDownload, nowPlayingDownloads, nowPlayingSubtype, nowPlayingProvider, nowPlayingIsAnimePahe, nowPlayingIsAniflix]);
   const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(animeId);
   const isScopedToCurrentAnime =
     serverScopeAnimeId && String(serverScopeAnimeId) === String(animeId);
@@ -1020,6 +1038,23 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const selectedServer = isScopedToCurrentAnime ? rawSelectedServer : null;
   const manualHindiServer = isScopedToCurrentAnime ? rawManualHindiServer : null;
   const currentEpNum = isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
+  const economySource = useMemo(() => classifyWatchSource({
+    provider: nowPlayingProvider || provider || null,
+    selectedServer,
+    nowPlaying: {
+      provider: nowPlayingProvider || null,
+      isAnimePahe: nowPlayingIsAnimePahe,
+      isAniflix: nowPlayingIsAniflix,
+    },
+    watchRouteServer,
+  }), [
+    nowPlayingProvider,
+    provider,
+    selectedServer,
+    nowPlayingIsAnimePahe,
+    nowPlayingIsAniflix,
+    watchRouteServer,
+  ]);
 
   const bundleEpisode = useMemo(
     () => getBundleEpisode(bundle, currentEpNum),
@@ -1089,9 +1124,10 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
     [visibleServers],
   );
   const preferredEnglishServerName = useMemo(() => {
+    const zoroServer = visibleServers.find((server) => server.type === 'zoro') || null;
+    if (zoroServer) return zoroServer.name;
     const animePaheServer = visibleServers.find((server) => server.type === 'animepahe') || null;
     if (animePaheServer) return animePaheServer.name;
-    const zoroServer = visibleServers.find((server) => server.type === 'zoro') || null;
     return zoroServer?.name || null;
   }, [visibleServers]);
 
@@ -1303,6 +1339,339 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
     };
   }, [data?.id, currentEpNum, user?.uid]);
 
+  useEffect(() => {
+    if (!data?.id || !currentEpNum) return undefined;
+
+    const classification = economySource;
+    const sessionKey = `${user?.uid || 'guest'}:${animeId}:${currentEpNum}:${classification.sourceType || 'unknown'}:${classification.sourceName || 'unknown'}`;
+    economySourceRef.current = classification;
+
+    if (economySessionKeyRef.current !== sessionKey) {
+      economySecondsRef.current = 0;
+      economySessionRef.current = null;
+      economyActiveRef.current = false;
+      economySessionKeyRef.current = sessionKey;
+    }
+
+    if (!classification.isControlled) {
+      economyActiveRef.current = false;
+      economySecondsRef.current = 0;
+      economySessionRef.current = null;
+      economySessionKeyRef.current = '';
+      resetWatchSession();
+      return undefined;
+    }
+
+    let cancelled = false;
+    let consumeInFlight = false;
+
+    const getProfile = () => userProfileRef.current || null;
+    const getCurrentPoints = () => {
+      const profile = getProfile();
+      if (!user) return ECONOMY_RULES.guestHiddenBalance;
+      return Number(profile?.points ?? profile?.wallet?.points ?? profile?.stats?.points ?? 0);
+    };
+    const getUnlimitedUntil = () => {
+      const profile = getProfile();
+      return profile?.unlimitedUntil || profile?.wallet?.unlimitedUntil || null;
+    };
+    const syncWatchSession = (patch) => {
+      if (cancelled) return;
+      setWatchSession((prev) => ({
+        ...prev,
+        ...patch,
+      }));
+    };
+    const clearTimer = () => {
+      if (economyIntervalRef.current) {
+        clearInterval(economyIntervalRef.current);
+        economyIntervalRef.current = null;
+      }
+    };
+    const releaseSession = async ({ reason = 'paused', blocked = false, blockReason = null, message = null } = {}) => {
+      const session = economySessionRef.current;
+      economySessionRef.current = null;
+      economyActiveRef.current = false;
+      clearTimer();
+      syncWatchSession({
+        active: false,
+        blocked,
+        blockedReason: blocked ? blockReason : null,
+        controlled: classification.isControlled,
+        sourceName: classification.sourceName,
+        sourceType: classification.sourceType,
+        pointsRemaining: getCurrentPoints(),
+        secondsToNextPoint: null,
+        unlimitedUntil: getUnlimitedUntil(),
+        sessionId: null,
+        startedAt: null,
+        lastTickAt: Date.now(),
+        showBanner: true,
+        message: blocked ? message : null,
+      });
+
+      if (session?.sessionId) {
+        try {
+          await endWatchSession({
+            uid: user?.uid || null,
+            sessionId: session.sessionId,
+            reason,
+            guest: !user,
+          });
+        } catch (error) {
+          if (!cancelled) {
+            console.warn('Failed to end economy watch session:', error);
+          }
+        }
+      }
+    };
+    const startSession = async () => {
+      if (cancelled || economyActiveRef.current) return;
+      if (!isVisibleRef.current || document.hidden) return;
+
+      const profile = getProfile();
+      const unlimitedUntil = profile?.unlimitedUntil || profile?.wallet?.unlimitedUntil || null;
+
+      try {
+        const started = await startWatchSession({
+          uid: user?.uid || null,
+          source: {
+            provider: nowPlayingProvider || provider || null,
+            selectedServer,
+            nowPlaying: {
+              provider: nowPlayingProvider || null,
+              isAnimePahe: nowPlayingIsAnimePahe,
+              isAniflix: nowPlayingIsAniflix,
+            },
+            watchRouteServer,
+          },
+          episode: {
+            animeId,
+            episodeNumber: Number(currentEpNum) || null,
+          },
+          fingerprint: getClientFingerprint(),
+          guest: !user,
+        });
+
+        if (cancelled || !started?.controlled) return;
+
+        economySessionRef.current = {
+          sessionId: started.sessionId,
+          controlled: started.controlled,
+          sourceName: started.sourceName,
+          sourceType: started.sourceType,
+        };
+        economyActiveRef.current = true;
+
+        syncWatchSession({
+          active: true,
+          blocked: false,
+          blockedReason: null,
+          controlled: true,
+          sourceName: started.sourceName,
+          sourceType: started.sourceType,
+          pointsRemaining: getCurrentPoints(),
+          secondsToNextPoint: isUnlimitedActive(unlimitedUntil)
+            ? null
+            : (economySecondsRef.current > 0 ? 60 - economySecondsRef.current : 60),
+          unlimitedUntil,
+          sessionId: started.sessionId,
+          startedAt: Date.now(),
+          lastTickAt: Date.now(),
+          showBanner: true,
+          message: null,
+        });
+
+        if (!economyIntervalRef.current) {
+          economyIntervalRef.current = window.setInterval(() => {
+            if (cancelled || !economyActiveRef.current || !economySessionRef.current?.sessionId) return;
+            if (!isVisibleRef.current || document.hidden) return;
+
+            const profileNow = getProfile();
+            const unlimitedNow = profileNow?.unlimitedUntil || profileNow?.wallet?.unlimitedUntil || null;
+            if (isUnlimitedActive(unlimitedNow)) {
+              syncWatchSession({
+                active: true,
+                blocked: false,
+                blockedReason: null,
+                controlled: true,
+                sourceName: classification.sourceName,
+                sourceType: classification.sourceType,
+                pointsRemaining: getCurrentPoints(),
+                secondsToNextPoint: null,
+                unlimitedUntil: unlimitedNow,
+                sessionId: economySessionRef.current?.sessionId || null,
+                lastTickAt: Date.now(),
+                showBanner: true,
+                message: null,
+              });
+              return;
+            }
+
+            economySecondsRef.current += 1;
+            const secondsToNextPoint = economySecondsRef.current % 60 === 0 ? 0 : 60 - (economySecondsRef.current % 60);
+            syncWatchSession({
+              active: true,
+              blocked: false,
+              blockedReason: null,
+              controlled: true,
+              sourceName: classification.sourceName,
+              sourceType: classification.sourceType,
+              pointsRemaining: getCurrentPoints(),
+              secondsToNextPoint,
+              unlimitedUntil: unlimitedNow,
+              sessionId: economySessionRef.current?.sessionId || null,
+              lastTickAt: Date.now(),
+              showBanner: true,
+              message: null,
+            });
+
+            if (economySecondsRef.current < 60 || consumeInFlight) return;
+
+            consumeInFlight = true;
+            economySecondsRef.current = economySecondsRef.current % 60;
+
+            consumeWatchMinute({
+              uid: user?.uid || null,
+              sessionId: economySessionRef.current?.sessionId || null,
+              source: {
+                provider: nowPlayingProvider || provider || null,
+                selectedServer,
+                nowPlaying: {
+                  provider: nowPlayingProvider || null,
+                  isAnimePahe: nowPlayingIsAnimePahe,
+                  isAniflix: nowPlayingIsAniflix,
+                },
+                watchRouteServer,
+              },
+              episode: {
+                animeId,
+                episodeNumber: Number(currentEpNum) || null,
+              },
+              fingerprint: getClientFingerprint(),
+              guest: !user,
+            })
+              .then(async (result) => {
+                if (cancelled) return;
+
+                const nextPoints = Number.isFinite(Number(result?.pointsRemaining))
+                  ? Number(result.pointsRemaining)
+                  : getCurrentPoints();
+
+                syncWatchSession({
+                  active: !result?.blocked,
+                  blocked: Boolean(result?.blocked),
+                  blockedReason: result?.blocked ? 'points_exhausted' : null,
+                  controlled: true,
+                  sourceName: result?.sourceName || classification.sourceName,
+                  sourceType: result?.sourceType || classification.sourceType,
+                  pointsRemaining: nextPoints,
+                  secondsToNextPoint: result?.blocked ? 0 : (economySecondsRef.current === 0 ? 60 : 60 - economySecondsRef.current),
+                  unlimitedUntil: unlimitedNow,
+                  sessionId: economySessionRef.current?.sessionId || null,
+                  lastTickAt: Date.now(),
+                  showBanner: true,
+                  message: result?.blocked ? 'Your points are exhausted. Complete tasks or bypass to continue watching.' : null,
+                });
+
+                if (result?.blocked) {
+                  const sessionId = economySessionRef.current?.sessionId || null;
+                  economyActiveRef.current = false;
+                  economySessionRef.current = null;
+                  clearTimer();
+                  if (sessionId) {
+                    try {
+                      await endWatchSession({
+                        uid: user?.uid || null,
+                        sessionId,
+                        reason: 'points_exhausted',
+                        guest: !user,
+                      });
+                    } catch (error) {
+                      if (!cancelled) {
+                        console.warn('Failed to end blocked economy session:', error);
+                      }
+                    }
+                  }
+                }
+              })
+              .catch((error) => {
+                if (!cancelled) {
+                  console.warn('Failed to consume watch minute:', error);
+                }
+              })
+              .finally(() => {
+                consumeInFlight = false;
+              });
+          }, 1000);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.warn('Failed to start economy watch session:', error);
+        }
+      }
+    };
+    const handlePlaybackState = (event) => {
+      const detail = event?.detail || {};
+      if (!classification.isControlled) {
+        resetWatchSession();
+        return;
+      }
+
+      if (detail.paused === true) {
+        void releaseSession({ reason: 'paused' });
+        return;
+      }
+
+      if (detail.paused === false) {
+        void startSession();
+      }
+    };
+    const handleVisibilityChange = () => {
+      isVisibleRef.current = !document.hidden;
+    };
+
+    handleVisibilityChange();
+    window.addEventListener('arise-player-state', handlePlaybackState);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('arise-player-state', handlePlaybackState);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearTimer();
+      void releaseSession({ reason: 'unmounted' });
+    };
+  }, [
+    animeId,
+    currentEpNum,
+    data?.id,
+    economySource,
+    nowPlayingIsAnimePahe,
+    nowPlayingIsAniflix,
+    nowPlayingProvider,
+    provider,
+    resetWatchSession,
+    setWatchSession,
+    selectedServer,
+    user,
+    watchRouteServer,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (economyIntervalRef.current) {
+        clearInterval(economyIntervalRef.current);
+        economyIntervalRef.current = null;
+      }
+      economyActiveRef.current = false;
+      economySecondsRef.current = 0;
+      economySessionRef.current = null;
+      economySessionKeyRef.current = '';
+      resetWatchSession();
+    };
+  }, [resetWatchSession]);
+
   // Load user's like state
   useEffect(() => {
     if (!user || !data?.id) return;
@@ -1382,18 +1751,16 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
     if (!server?.type) return;
 
     if (server.type === "zoro") {
-      const nextLang = activeDubLang === "sub" ? "sub" : "english";
-      const nextType = nextLang === "english" ? "dub" : "sub";
-      setActiveDubLang(nextLang);
-      setSubtype(nextType);
-      // Bellion is represented by the canonical "no explicit server" state.
+      // Bellion should default to English dub and only fall back to sub if the player needs it.
+      setActiveDubLang("english");
+      setSubtype("dub");
       setSelectedServer(null);
-      setDubLanguage(nextLang === "english" ? "english" : "sub");
+      setDubLanguage("english");
       setWatchRoute({
         animeId,
         epNum: String(currentEpNum || 1),
         epId: null,
-        type: nextType,
+        type: "dub",
         server: server.alias || server.name || "Bellion",
       });
       return;
@@ -1453,8 +1820,8 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
         });
       }
     } else {
-      const englishServer = visibleServers.find((server) => server.type === "animepahe")
-        || visibleServers.find((server) => server.type === "zoro")
+      const englishServer = visibleServers.find((server) => server.type === "zoro")
+        || visibleServers.find((server) => server.type === "animepahe")
         || (preferredEnglishServerName ? { name: preferredEnglishServerName, alias: preferredEnglishServerName } : null);
       if (!englishServer) return;
       const keepAnimePahe = selectedServer?.type === "animepahe" && visibleServers.some((server) => server.type === "animepahe");
@@ -1471,7 +1838,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
         server: englishServer.alias || englishServer.name || preferredEnglishServerName,
       });
     }
-  }, [animeId, currentEpNum, hindiAvailable, selectedServer, visibleServers, setDubLanguage, setSelectedServer, setWatchRoute, preferredHindiServer, preferredEnglishServerName, setManualHindiServer, watchRouteServer]);
+  }, [animeId, currentEpNum, hindiAvailable, selectedServer, visibleServers, setDubLanguage, setSelectedServer, setWatchRoute, preferredHindiServer, preferredEnglishServerName, setManualHindiServer]);
 
   // Single left-click: cycle Hindi → English → Sub → Hindi …
   // Skip Hindi entirely if no aniflix server is available
@@ -1734,6 +2101,18 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
           </div>
         </div>
       </div>{/* end top action area */}
+
+      <div className="px-4">
+        <EconomyWatchBanner
+          className="mt-1"
+          isGuest={!user}
+          isControlled={economySource.isControlled}
+          blocked={Boolean(watchSession.blocked && watchSession.controlled)}
+          blockReason={watchSession.blockedReason || null}
+          sourceLabel={economySource.sourceName}
+          sourceType={economySource.sourceType}
+        />
+      </div>
 
       <WatchOverviewCard
         cardExpanded={cardExpanded}

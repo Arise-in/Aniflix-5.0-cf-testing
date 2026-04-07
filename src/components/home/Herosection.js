@@ -475,7 +475,11 @@ function Herosection({ data, hindiIds = [] }) {
                             </button>
                         </AnimeRouteLink>
                         <AnimeRouteLink
-                            href={buildWatchUrl({ animeId: populardata.id, episodeNumber: 1, type: 'dub' })}
+                            href={buildWatchUrl({ 
+                                animeId: populardata.id, 
+                                episodeNumber: 1, 
+                                type: hindiSet.has(String(populardata.id)) ? 'hindi' : 'dub' 
+                            })}
                             anime={populardata}
                         >
                             <button

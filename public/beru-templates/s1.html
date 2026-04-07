@@ -605,9 +605,56 @@ function loadSource(seek) {
   playerInstance.setPlaybackRate(currentSpeed);
 }
 
+let controlsHideTimer = null;
+function setControlsVisible(visible) {
+  if (typeof playerInstance.setControls === "function") {
+    playerInstance.setControls(visible);
+  }
+}
+
+function scheduleControlsHide() {
+  if (controlsHideTimer) {
+    clearTimeout(controlsHideTimer);
+    controlsHideTimer = null;
+  }
+
+  if (typeof playerInstance.getState === "function" && playerInstance.getState() !== "playing") {
+    return;
+  }
+
+  controlsHideTimer = setTimeout(() => {
+    controlsHideTimer = null;
+    setControlsVisible(false);
+  }, 3500);
+}
+
+function revealControls() {
+  setControlsVisible(true);
+  scheduleControlsHide();
+}
+
 /* ========== PLAYER READY ========== */
 playerInstance.on("ready", function () {
   const jwc = document.querySelector(".jwplayer");
+  revealControls();
+
+  jwc.addEventListener("mousemove", revealControls);
+  jwc.addEventListener("touchstart", revealControls, { passive: true });
+  playerInstance.on("play", revealControls);
+  playerInstance.on("pause", () => {
+    if (controlsHideTimer) {
+      clearTimeout(controlsHideTimer);
+      controlsHideTimer = null;
+    }
+    setControlsVisible(true);
+  });
+  playerInstance.on("complete", () => {
+    if (controlsHideTimer) {
+      clearTimeout(controlsHideTimer);
+      controlsHideTimer = null;
+    }
+    setControlsVisible(true);
+  });
 
   // +10s forward display button
   const rewindContainer = jwc.querySelector(".jw-display-icon-rewind");

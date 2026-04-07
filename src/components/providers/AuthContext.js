@@ -1,6 +1,6 @@
 "use client";
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { 
+import {
   onAuthStateChanged, 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -10,11 +10,13 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
+import { finalizeSignupEconomy, getClientFingerprint } from '@/lib/economyService';
+import { useEconomyStore } from '@/lib/store';
 
 const AuthContext = createContext({
   user: null,
@@ -45,6 +47,7 @@ export function AuthProvider({ children }) {
   const applyUserProfile = useCallback((profileData) => {
     const normalized = normalizeUserProfile(profileData || {});
     setUserProfile(normalized);
+    useEconomyStore.getState().setWallet(normalized.wallet || normalized.economy || null);
     const role = normalizeRole(normalized.role);
     const privileged = hasAtLeastRole(role, 'admin');
     const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
@@ -72,12 +75,16 @@ export function AuthProvider({ children }) {
       const baseUsername = (data.username || data.displayName || 'user').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
       const username = baseUsername || `user_${shortId}`;
       const customId = `ARISE-${shortId.toUpperCase()}`;
+      const referralId = data.referralId || shortId;
+      const referralLink = data.referralLink || (typeof window !== 'undefined' ? `${window.location.origin}/auth/login?ref=${referralId}` : null);
 
       await setDoc(userRef, {
         username: username,
         name: data.name || data.displayName || 'User',
         shortId: shortId,
         customId: customId,
+        referralId,
+        referralLink,
         avatarURL: data.photoURL || null,
         email: data.email || null,
         phone: data.phoneNumber || null,
@@ -102,6 +109,24 @@ export function AuthProvider({ children }) {
         joinedAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+        wallet: {
+          points: initialPoints,
+          unlimitedUntil: null,
+          dailyTasks: { dateKey: null, tasks: {} },
+          signupRewardAppliedAt: null,
+          signupRewardAmount: 0,
+          signupRewardType: null,
+        },
+        economy: {
+          points: initialPoints,
+          unlimitedUntil: null,
+          dailyTasks: { dateKey: null, tasks: {} },
+          signupRewardAppliedAt: null,
+          signupRewardAmount: 0,
+          signupRewardType: null,
+          referralId,
+          referralLink,
+        },
         stats: {
           watchCount: 0,
           commentCount: 0,
@@ -135,7 +160,10 @@ export function AuthProvider({ children }) {
         userSnap.data().isVerified === undefined ||
         userSnap.data().points === undefined ||
         userSnap.data().tokens === undefined ||
-        userSnap.data().stats?.points === undefined
+        userSnap.data().stats?.points === undefined ||
+        userSnap.data().referralId === undefined ||
+        userSnap.data().wallet?.points === undefined ||
+        userSnap.data().economy?.dailyTasks === undefined
       ) {
         await setDoc(userRef, {
           role: data.role,
@@ -144,8 +172,26 @@ export function AuthProvider({ children }) {
           isSuspended: data.isSuspended,
           points: data.points,
           tokens: data.tokens,
-          stats: {
+          referralId: data.referralId || data.shortId || data.customId || null,
+          referralLink: data.referralLink || null,
+          wallet: {
+            ...(data.wallet || {}),
             points: data.points,
+            unlimitedUntil: data.wallet?.unlimitedUntil || data.economy?.unlimitedUntil || null,
+            dailyTasks: data.wallet?.dailyTasks || data.economy?.dailyTasks || { dateKey: null, tasks: {} },
+          },
+          economy: {
+            ...(data.economy || {}),
+            points: data.points,
+            unlimitedUntil: data.wallet?.unlimitedUntil || data.economy?.unlimitedUntil || null,
+            dailyTasks: data.wallet?.dailyTasks || data.economy?.dailyTasks || { dateKey: null, tasks: {} },
+            referralId: data.referralId || data.shortId || data.customId || null,
+            referralLink: data.referralLink || null,
+          },
+          stats: {
+            ...(data.stats || {}),
+            points: data.points,
+            totalWatchTimeSeconds: data.stats?.totalWatchTimeSeconds || 0,
           },
           permissions: data.permissions,
           notificationPreferences: data.notificationPreferences,
@@ -180,29 +226,29 @@ export function AuthProvider({ children }) {
         referredBy: isNewUser ? referralCode : userSnap.data()?.referredBy
       });
       
-      if (isNewUser && referralCode) {
-        try {
-          const validation = await firestoreService.validateReferralCode(referralCode);
-          if (validation.valid) {
-            await firestoreService.addReferral(validation.referrer.uid, {
-              uid: firebaseUser.uid,
-              username: firebaseUser.displayName,
-              email: firebaseUser.email,
-              avatarURL: firebaseUser.photoURL
-            });
-            
-            await firestoreService.trackUserActivity(firebaseUser.uid, 'signup', {
-              method: 'google',
-              referredBy: validation.referrer.uid,
-              referrerUsername: validation.referrer?.username
-            });
-          }
-        } catch (refError) {
-          console.warn("Could not update referrer:", refError.message);
-        }
-      } else if (isNewUser) {
+      if (isNewUser) {
+        const fingerprint = getClientFingerprint();
+        const economyResult = await finalizeSignupEconomy({
+          uid: firebaseUser.uid,
+          referralCode,
+          profile: {
+            username: firebaseUser.displayName,
+            avatarURL: firebaseUser.photoURL,
+            email: firebaseUser.email,
+            referralId: userSnap.data()?.referralId || userSnap.data()?.shortId || null,
+            referralLink: userSnap.data()?.referralLink || null,
+          },
+          source: 'google',
+          fingerprint,
+          deviceId: fingerprint.deviceId,
+        });
+
         await firestoreService.trackUserActivity(firebaseUser.uid, 'signup', {
-          method: 'google'
+          method: 'google',
+          referralApplied: economyResult.referralApplied,
+          referredBy: economyResult.referrerUid || null,
+          rewardAmount: economyResult.rewardAmount,
+          blockedReferral: economyResult.blockedReferral,
         });
       } else {
         await firestoreService.trackUserActivity(firebaseUser.uid, 'login', {
@@ -279,6 +325,8 @@ export function AuthProvider({ children }) {
             setUser(null);
             setUserProfile(null);
             setAccountStatus({ blocked: false, reason: null });
+            useEconomyStore.getState().resetWatchSession();
+            useEconomyStore.getState().setWallet(null);
           }
         } catch (error) {
           console.error("Auth state change error:", error);
@@ -289,6 +337,31 @@ export function AuthProvider({ children }) {
 
       return () => unsubscribe();
   }, [fetchUserProfile, handleGooglePostSignIn]);
+
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+
+    const userRef = doc(db, 'users', user.uid);
+    const unsubscribe = onSnapshot(userRef, (snapshot) => {
+      if (!snapshot.exists()) return;
+      const normalized = normalizeUserProfile(snapshot.data(), user.uid);
+      setUserProfile(normalized);
+      const role = normalizeRole(normalized.role);
+      const privileged = hasAtLeastRole(role, 'admin');
+      const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
+
+      setAccountStatus({
+        blocked,
+        reason: normalized.isBanned
+          ? 'This account is banned.'
+          : normalized.isSuspended
+            ? 'This account is suspended.'
+            : null,
+      });
+    });
+
+    return () => unsubscribe();
+  }, [user?.uid]);
 
   const signInWithEmail = async (email, password) => {
     try {
@@ -314,32 +387,28 @@ export function AuthProvider({ children }) {
       
       await createUserProfile(result.user.uid, profileData);
       
-        if (referralCode && referralCode !== result.user.uid) {
-          try {
-            const validation = await firestoreService.validateReferralCode(referralCode);
-            if (validation.valid) {
-              const added = await firestoreService.addReferral(validation.referrer.uid, {
-                uid: result.user.uid,
-                username,
-                email
-              });
-              
-              if (added) {
-                await firestoreService.trackUserActivity(result.user.uid, 'signup', {
-                  method: 'email',
-                  referredBy: validation.referrer.uid,
-                  referrerUsername: validation.referrer?.username
-                });
-              }
-            }
-          } catch (refError) {
-            console.warn("Could not update referrer:", refError.message);
-          }
-        } else {
-        await firestoreService.trackUserActivity(result.user.uid, 'signup', {
-          method: 'email'
-        });
-      }
+      const fingerprint = getClientFingerprint();
+      const economyResult = await finalizeSignupEconomy({
+        uid: result.user.uid,
+        referralCode: referralCode && referralCode !== result.user.uid ? referralCode : null,
+        profile: {
+          username,
+          email,
+          referralId: profileData.referralId || profileData.shortId || null,
+          referralLink: profileData.referralLink || null,
+        },
+        source: 'email',
+        fingerprint,
+        deviceId: fingerprint.deviceId,
+      });
+
+      await firestoreService.trackUserActivity(result.user.uid, 'signup', {
+        method: 'email',
+        referralApplied: economyResult.referralApplied,
+        referredBy: economyResult.referrerUid || null,
+        rewardAmount: economyResult.rewardAmount,
+        blockedReferral: economyResult.blockedReferral,
+      });
       
       await fetchUserProfile(result.user.uid);
       return { success: true, user: result.user };
@@ -397,6 +466,8 @@ export function AuthProvider({ children }) {
       setUser(null);
       setUserProfile(null);
       setAccountStatus({ blocked: false, reason: null });
+      useEconomyStore.getState().resetWatchSession();
+      useEconomyStore.getState().setWallet(null);
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };

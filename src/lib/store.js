@@ -117,6 +117,45 @@ export const useNowPlaying = create(
     }),
 );
 
+const DEFAULT_ECONOMY_WATCH_SESSION = {
+    active: false,
+    blocked: false,
+    blockedReason: null,
+    controlled: false,
+    sourceName: null,
+    sourceType: null,
+    pointsRemaining: 0,
+    secondsToNextPoint: 60,
+    unlimitedUntil: null,
+    sessionId: null,
+    startedAt: null,
+    lastTickAt: null,
+    showBanner: false,
+    message: null,
+};
+
+export const useEconomyStore = create((set) => ({
+    wallet: null,
+    watchSession: { ...DEFAULT_ECONOMY_WATCH_SESSION },
+    setWallet: (wallet) => set({ wallet }),
+    patchWallet: (patch) => set((state) => ({
+        wallet: {
+            ...(state.wallet || {}),
+            ...(typeof patch === 'function' ? patch(state.wallet || {}) : patch || {}),
+        },
+    })),
+    setWatchSession: (patch) => set((state) => {
+        const nextPatch = typeof patch === 'function' ? patch(state.watchSession) : patch;
+        return {
+            watchSession: {
+                ...state.watchSession,
+                ...(nextPatch || {}),
+            },
+        };
+    }),
+    resetWatchSession: () => set({ watchSession: { ...DEFAULT_ECONOMY_WATCH_SESSION } }),
+}));
+
 export const useHomeLayoutEditor = create(
     (set) => ({
         isOpen: false,
