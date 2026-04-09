@@ -20,11 +20,10 @@ const ANIMEKAI_DEBUG_ENABLED =
   process.env.NODE_ENV !== "production" ||
   process.env.ANIFLIX_DEBUG_BELLION === "1";
   
-// Cloudflare Pages specific fix - disable connection keep-alive
-const CF_PAGES_HEADERS = {
-  "Connection": "close",
-  "Accept-Encoding": "gzip, deflate, br",
-};
+// Keep the request header set Workers-safe.
+// Hop-by-hop headers such as `Connection` and `Accept-Encoding` are not needed
+// here and can cause compatibility issues on Cloudflare runtimes.
+const CF_PAGES_HEADERS = {};
 
 const SEARCH_CACHE_TTL = 15 * 60 * 1000;
 const INFO_CACHE_TTL = 60 * 60 * 1000;
@@ -104,15 +103,8 @@ function buildHeaders(referer = `${ANIMEKAI_BASE_CANDIDATES[0] || "https://anime
   return {
     "User-Agent": USER_AGENT,
     ...CF_PAGES_HEADERS,
-    Accept: "text/html, */*; q=0.01",
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.5",
-    "Sec-GPC": "1",
-    "Sec-Fetch-Dest": "empty",
-    "Sec-Fetch-Mode": "cors",
-    "Sec-Fetch-Site": "same-origin",
-    Priority: "u=0",
-    Pragma: "no-cache",
-    "Cache-Control": "no-cache",
     Referer: referer,
     Cookie: "__p_mov=1; usertype=guest; session=vLrU4aKItp0QltI2asH83yugyWDsSSQtyl9sxWKO",
   };
@@ -410,7 +402,6 @@ async function extractAnimeKaiMedia(videoUrl) {
 
   const data = await fetchJson(mediaUrl, {
     headers: {
-      Connection: "keep-alive",
       "User-Agent": USER_AGENT,
     },
   });
@@ -659,16 +650,22 @@ export async function searchAnimeKai(query, page = 1) {
 
     $(".aitem").each((_, element) => {
       const card = $(element);
-      const anchor = card.find("div.inner > a");
-        const id = anchor.attr("href")?.replace("/watch/", "") || "";
-        if (!id) return;
+      const titleAnchor = card.find("a.title").first();
+      const posterAnchor = card.find("a.poster").first();
+      const anchor = posterAnchor.length ? posterAnchor : titleAnchor;
+      const id = anchor.attr("href")?.replace("/watch/", "") || "";
+      if (!id) return;
 
-        results.push({
-          id,
-          title: anchor.text().trim(),
-          url: `${baseUrl}${anchor.attr("href")}`,
-          image: card.find("img").attr("data-src") || card.find("img").attr("src") || null,
-          japaneseTitle: card.find("a.title").attr("data-jp")?.trim() || null,
+      const title =
+        normalizeTitleText(titleAnchor.attr("title") || titleAnchor.text() || anchor.text() || id) ||
+        id;
+
+      results.push({
+        id,
+        title,
+        url: `${baseUrl}${anchor.attr("href")}`,
+        image: card.find("img").attr("data-src") || card.find("img").attr("src") || null,
+        japaneseTitle: titleAnchor.attr("data-jp")?.trim() || null,
         type: card.find(".info").children().last().text().trim() || null,
         sub: parseInt(card.find(".info span.sub").text(), 10) || 0,
         dub: parseInt(card.find(".info span.dub").text(), 10) || 0,
@@ -897,7 +894,7 @@ export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
     }
   }
 
-  if (bestFallbackScore >= 800) {
+  if (bestFallbackScore >= 350) {
     logAnimeKaiDebug("findAnimeKaiInfoByTitles.selected", {
       anilistId,
       score: bestFallbackScore,

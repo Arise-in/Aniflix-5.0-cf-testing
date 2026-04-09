@@ -20,6 +20,7 @@ export const ECONOMY_RULES = {
   referrerBonus: 50,
   guestHiddenBalance: 50,
   pointsPerWatchMinute: 1,
+  popunderClickReward: 5,
   unlimitedHours: 24,
 };
 

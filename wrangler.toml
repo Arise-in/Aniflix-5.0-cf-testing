@@ -1,6 +1,6 @@
 name = "arise"
-compatibility_date = "2025-01-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-04-09"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env"]
 pages_build_output_dir = ".vercel/output/static"
 
 # ---------------------------------------------------------------------------
@@ -148,6 +148,15 @@ NEXT_PUBLIC_ANIME_DATA_URL = "https://raw.githubusercontent.com/OtakuFlix/ADATA/
 # ============================================================================
 NEXT_PUBLIC_PROXY_URI  = "https://arise.aniflix.in/api/hlsproxy?url="
 
+# =============================================================================
+# ECONOMY / SHORTENERS
+# Use these provider keys for unlock flows and ad-reward popunders.
+# =============================================================================
+NEXT_PUBLIC_ECONOMY_TASKS_ENABLED = "true"
+NEXT_PUBLIC_POPUNDER_URL = "https://omg10.com/4/10824330"
+GPLINKS_API_TOKEN = "4a7fec936ad34623c50ab743e28ce63c5ac0a686"
+ADRINO_API_TOKEN = "38d9eb3857651da3250b2f470019a1b8c4e80d3b"
+
 # ============================================================================
 # UI SERVER POOL  —  visible names, URLs and accent colours shown in the player
 # These are NEXT_PUBLIC_ so they are inlined at build time into the browser bundle.
@@ -186,5 +195,6 @@ SERVER_IGRIS_ENABLED = "true"
 SERVER_TUSK_ENABLED  = "true"
 SERVER_TANK_ENABLED  = "true"
 SERVER_BERU_ENABLED  = "true"
+SERVER_BELLION_ENABLED = "true"
 SERVER_ZORO_ENABLED  = "false"
 NEXT_PUBLIC_SERVER_ZORO_ENABLED = "false"
