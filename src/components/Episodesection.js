@@ -11,7 +11,7 @@ import EpImgContent from "./Episodelists/EpImgContent";
 import { toast } from "sonner";
 import { useSubtype, useEpisodeStore, useEpisodeBundleStore } from '@/lib/store';
 import { useStore } from 'zustand';
-import { buildWatchUrl } from "@/utils/watchUrl";
+import { buildWatchUrl, resolveEpisodeWatchType } from "@/utils/watchUrl";
 import BrandSpinner from '@/components/BrandSpinner';
 
 // Skeleton widths for title and description lines to make them look organic
@@ -154,6 +154,7 @@ function Episodesection({ data, id, progress, setUrl }) {
     return bundle.anime.episodes.map((ep) => {
       const num = Number.parseInt(ep?.ep_no, 10);
       const safeNum = Number.isFinite(num) ? num : ep?.ep_no;
+      const preferredWatchType = resolveEpisodeWatchType(ep);
       return {
         number: safeNum,
         title: ep?.ep_title || `Episode ${safeNum}`,
@@ -162,6 +163,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         rating: ep?.rating || null,
         isFiller: ep?.is_filler === true,
         isHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
+        preferredWatchType,
         id: ep?.zoro_episode_id || null,
         episodeId: ep?.zoro_episode_id || null,
       };
@@ -396,8 +398,7 @@ function Episodesection({ data, id, progress, setUrl }) {
     if (currentEpisodes) {
       const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
       if (episode) {
-        const hasZoroId = Boolean(episode?.id || episode?.episodeId);
-        const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype;
+        const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
         const watchurl = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,

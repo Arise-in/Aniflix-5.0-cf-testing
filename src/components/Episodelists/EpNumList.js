@@ -19,8 +19,7 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
             {epdata
                 .slice()
                 .map((episode) => {
-                    const hasZoroId = Boolean(episode?.id || episode?.episodeId);
-                    const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype;
+                    const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
                     const watchHref = buildWatchUrl({
                         animeId: data?.id,
                         episodeNumber: episode?.number,

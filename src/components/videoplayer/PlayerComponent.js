@@ -1,21 +1,33 @@
 "use client"
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { resolveSource } from '@/actions/source';
 import Player from './VidstackPlayer/player';
 import BeruPlayer from './BeruPlayer';
 import { toast } from 'sonner';
-import { useTitle, useNowPlaying, useDataInfo, useServerConfig, useSettings, useServerAvailability, useWatchRoute, useEpisodeBundleStore, useSubtype } from '../../lib/store';
+import {
+    useTitle, useNowPlaying, useDataInfo, useServerConfig,
+    useSettings, useServerAvailability, useWatchRoute,
+    useEpisodeBundleStore, useSubtype
+} from '../../lib/store';
 import { useAuth } from '@/components/providers/AuthContext';
 import useVideoProgressSave from '@/utils/VideoProgressSave';
 import { getServers, getMyServerAlias } from '@/utils/serverConfig';
 import { updateEp } from '@/lib/EpHistoryfunctions';
-import { buildWatchUrl, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
+import {
+    buildWatchUrl, isHindiServerName, normalizeServerName,
+    normalizeWatchType, parseWatchRoute
+} from '@/utils/watchUrl';
 import { getBundleEpisode, buildServerAvailability } from '@/lib/episodeBundleClient';
 import BrandSpinner from '@/components/BrandSpinner';
 import { useEconomyStore } from '@/lib/store';
 import { EconomyWatchBanner } from '@/components/economy/EconomyWidgets';
+import { useMobilePortrait } from './useMobilePortrait';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Constants
+// ─────────────────────────────────────────────────────────────────────────────
 
 const PLAYER_TIPS = [
     "Press F for fullscreen",
@@ -30,7 +42,10 @@ const PLAYER_TIPS = [
 const MAX_ZORO_RETRIES = 3;
 const ANIMEPAHE_RETRY_COOLDOWN_MS = 15000;
 
-// ── Server buffer: holds prefetched embed URLs per server ──────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Module-level buffers (shared across renders, cleared on key change)
+// ─────────────────────────────────────────────────────────────────────────────
+
 const _serverBuffer = {};
 const _animePaheBuffer = {};
 const _prefetchPromises = {};
@@ -40,16 +55,19 @@ function getPrefetchKey(animeId, epNum) {
     return `${animeId}:${epNum}`;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Pure utility helpers (no side-effects, safe to call anywhere)
+// ─────────────────────────────────────────────────────────────────────────────
+
 function normalizeImageSource(value) {
     if (!value) return null;
     if (typeof value === 'string') return value;
     if (Array.isArray(value)) return normalizeImageSource(value[0]);
     if (typeof value === 'object') {
-        const candidate =
-            value.extraLarge || value.large || value.medium || value.original ||
+        const c = value.extraLarge || value.large || value.medium || value.original ||
             value.preview || value.thumbnail || value.url || value.src ||
             value.path || value.file || null;
-        if (candidate) return normalizeImageSource(candidate);
+        if (c) return normalizeImageSource(c);
         if (value.image) return normalizeImageSource(value.image);
         if (value.img) return normalizeImageSource(value.img);
     }
@@ -69,73 +87,58 @@ function resolveEpisodeTitle(title) {
     if (typeof title === 'string') return title;
     if (typeof title === 'number') return String(title);
     if (Array.isArray(title)) {
-        for (const entry of title) {
-            const resolved = resolveEpisodeTitle(entry);
-            if (resolved) return resolved;
-        }
+        for (const e of title) { const r = resolveEpisodeTitle(e); if (r) return r; }
         return null;
     }
     if (typeof title === 'object') {
-        const candidate =
-            title.en || title['x-jat'] || title.english || title.romaji ||
+        const c = title.en || title['x-jat'] || title.english || title.romaji ||
             title.ja || title.jp || title.native || title.userPreferred ||
             title.title || title.name || null;
-        const resolved = resolveEpisodeTitle(candidate);
-        if (resolved) return resolved;
-        for (const value of Object.values(title)) {
-            const next = resolveEpisodeTitle(value);
-            if (next) return next;
-        }
+        const r = resolveEpisodeTitle(c);
+        if (r) return r;
+        for (const v of Object.values(title)) { const n = resolveEpisodeTitle(v); if (n) return n; }
     }
     return null;
 }
 
 function normalizeEpisode(entry) {
     if (!entry) return null;
-    const normalizedImage = normalizeImageSource(
-        entry?.img || entry?.image || entry?.thumbnail || entry?.poster || entry?.coverImage
-    );
-    const normalizedTitle = resolveEpisodeTitle(entry?.title || entry?.ep_title);
-    const normalizedNumber = getEpisodeNumber(entry);
+    const img = normalizeImageSource(entry?.img || entry?.image || entry?.thumbnail || entry?.poster || entry?.coverImage);
+    const title = resolveEpisodeTitle(entry?.title || entry?.ep_title);
+    const number = getEpisodeNumber(entry);
     return {
         ...entry,
-        number: normalizedNumber ?? entry?.number ?? entry?.episode ?? entry?.ep_no ?? null,
-        img: normalizedImage || null,
-        image: normalizedImage || null,
-        title: normalizedTitle || entry?.ep_title || null,
+        number: number ?? entry?.number ?? entry?.episode ?? entry?.ep_no ?? null,
+        img: img || null, image: img || null,
+        title: title || entry?.ep_title || null,
         description: entry?.synopsis || entry?.description || entry?.overview || entry?.summary || entry?.desc || null,
     };
 }
 
 function extractZoroEpisodeId(entry) {
     if (!entry) return null;
-    const direct = entry?.id || entry?.episodeId || entry?.zoro_episode_id ||
-        entry?.zoroEpisodeId || entry?.zoroId || null;
+    const direct = entry?.id || entry?.episodeId || entry?.zoro_episode_id || entry?.zoroEpisodeId || entry?.zoroId || null;
     if (direct) return direct;
-    const serverLists = [...(entry?.servers?.jap || []), ...(entry?.servers?.eng || [])];
-    for (const srv of serverLists) {
-        const canonical = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
-        if ((canonical === "Anikai" || canonical === "Zoro") && srv?.link) return srv.link;
+    const lists = [...(entry?.servers?.jap || []), ...(entry?.servers?.eng || [])];
+    for (const srv of lists) {
+        const c = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
+        if ((c === "Anikai" || c === "Zoro") && srv?.link) return srv.link;
     }
     return null;
 }
 
 function extractAnimePaheSourceHint(entry) {
     if (!entry) return null;
-    const hintedLinks = Array.isArray(entry?.animepahe_links) ? entry.animepahe_links.filter(Boolean) : [];
+    const hinted = Array.isArray(entry?.animepahe_links) ? entry.animepahe_links.filter(Boolean) : [];
     const ids = entry?.animepahe_ids || (entry?.animepahe_mal_id ? { mal_id: entry.animepahe_mal_id } : null);
-    if (hintedLinks.length > 0) return { links: hintedLinks, ids, malId: ids?.mal_id || null };
-    const serverLists = [...(entry?.servers?.eng || []), ...(entry?.servers?.jap || [])];
-    const links = [];
-    const seen = new Set();
-    for (const srv of serverLists) {
-        const canonical = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
-        if (canonical === "AnimePahe" && srv?.link) {
+    if (hinted.length > 0) return { links: hinted, ids, malId: ids?.mal_id || null };
+    const lists = [...(entry?.servers?.eng || []), ...(entry?.servers?.jap || [])];
+    const links = []; const seen = new Set();
+    for (const srv of lists) {
+        const c = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
+        if (c === "AnimePahe" && srv?.link) {
             const raw = String(srv.link);
-            if (raw.includes('session=') && raw.includes('ep=') && !seen.has(raw)) {
-                seen.add(raw);
-                links.push(raw);
-            }
+            if (raw.includes('session=') && raw.includes('ep=') && !seen.has(raw)) { seen.add(raw); links.push(raw); }
         }
     }
     if (links.length === 0 && !ids) return null;
@@ -148,11 +151,9 @@ function mergeAnimePaheIds(primary, fallback) {
     const right = fallback && typeof fallback === 'object' ? fallback : {};
     const keys = new Set([...Object.keys(right), ...Object.keys(left)]);
     const merged = {};
-    for (const key of keys) {
-        const primaryValue = left[key];
-        const fallbackValue = right[key];
-        merged[key] = (primaryValue !== null && primaryValue !== undefined && primaryValue !== '')
-            ? primaryValue : fallbackValue ?? null;
+    for (const k of keys) {
+        const p = left[k]; const f = right[k];
+        merged[k] = (p !== null && p !== undefined && p !== '') ? p : f ?? null;
     }
     return merged;
 }
@@ -163,18 +164,17 @@ function inferAnimePaheMediaType(url) {
 }
 
 function isAnimePahePlayableUrl(url) {
-    const value = String(url || '');
-    if (!value) return false;
-    if (/\/api\/hlsproxy\b/i.test(value)) return true;
-    if (/pahe\.win/i.test(value)) return false;
-    if (/https?:\/\/kwik\.[^/]+\/f\//i.test(value)) return false;
-    return /\.m3u8($|\?)/i.test(value) || /\.mp4($|\?)/i.test(value) || /\/mp4\//i.test(value) || /owocdn\.top/i.test(value);
+    const v = String(url || '');
+    if (!v) return false;
+    if (/\/api\/hlsproxy\b/i.test(v)) return true;
+    if (/pahe\.win/i.test(v)) return false;
+    if (/https?:\/\/kwik\.[^/]+\/f\//i.test(v)) return false;
+    return /\.m3u8($|\?)/i.test(v) || /\.mp4($|\?)/i.test(v) || /\/mp4\//i.test(v) || /owocdn\.top/i.test(v);
 }
 
 function getAnimePahePreferredDirect(entry) {
     if (entry?.isPlayable === false) return null;
-    const candidates = [entry?.mp4, entry?.streamUrl, entry?.download, entry?.link];
-    return candidates.find((candidate) => isAnimePahePlayableUrl(candidate)) || null;
+    return [entry?.mp4, entry?.streamUrl, entry?.download, entry?.link].find(isAnimePahePlayableUrl) || null;
 }
 
 function getAnimePaheSourcePriority(entry) {
@@ -192,37 +192,30 @@ function getAnimePaheSourcePriority(entry) {
 }
 
 function sortAnimePahePlayableSources(items = []) {
-    return [...items].sort((left, right) => {
-        const scoreDelta = getAnimePaheSourcePriority(right) - getAnimePaheSourcePriority(left);
-        if (scoreDelta !== 0) return scoreDelta;
-        return (parseInt(right?.resolution, 10) || 0) - (parseInt(left?.resolution, 10) || 0);
+    return [...items].sort((a, b) => {
+        const d = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
+        return d !== 0 ? d : (parseInt(b?.resolution, 10) || 0) - (parseInt(a?.resolution, 10) || 0);
     });
 }
 
 function mergeAnimePaheSourceEntry(map, entry) {
     const playableDownload = entry?.isPlayable !== false && isAnimePahePlayableUrl(entry?.download);
     if (!entry?.streamUrl && !entry?.embed && !playableDownload) return;
-    const key = [
-        entry?.isDub === true ? 'dub' : 'sub',
-        entry?.resolution || '',
-        entry?.fanSub || entry?.fansub || '',
-    ].join('|');
+    const key = [entry?.isDub === true ? 'dub' : 'sub', entry?.resolution || '', entry?.fanSub || entry?.fansub || ''].join('|');
     const existing = map.get(key);
     if (!existing) { map.set(key, entry); return; }
     const preferNext = getAnimePaheSourcePriority(entry) > getAnimePaheSourcePriority(existing);
     const preferred = preferNext ? entry : existing;
     const fallback = preferNext ? existing : entry;
-    const preferredDirect = getAnimePahePreferredDirect(preferred);
-    const fallbackDirect = getAnimePahePreferredDirect(fallback);
     map.set(key, {
         ...existing, ...entry,
         embed: entry?.embed || existing?.embed || null,
         url: preferred?.url || fallback?.url || existing?.url || entry?.url || null,
         proxiedUrl: preferred?.proxiedUrl || fallback?.proxiedUrl || existing?.proxiedUrl || entry?.proxiedUrl || null,
         mp4: preferred?.mp4 || fallback?.mp4 || existing?.mp4 || entry?.mp4 || null,
-        streamUrl: preferredDirect || fallbackDirect || null,
+        streamUrl: getAnimePahePreferredDirect(preferred) || getAnimePahePreferredDirect(fallback) || null,
         download: entry?.download || existing?.download || preferred?.download || fallback?.download || preferred?.mp4 || fallback?.mp4 || null,
-        type: preferred?.type || entry?.type || existing?.type || inferAnimePaheMediaType(preferredDirect || fallbackDirect || existing?.embed || null),
+        type: preferred?.type || entry?.type || existing?.type || inferAnimePaheMediaType(getAnimePahePreferredDirect(preferred) || existing?.embed || null),
     });
 }
 
@@ -233,12 +226,9 @@ function normalizeAnimePahePrefetchPayload(json) {
         const isPlayable = source?.isPlayable !== false && isAnimePahePlayableUrl(candidateUrl);
         const streamUrl = isPlayable ? candidateUrl : null;
         return {
-            embed: source?.embed || null,
-            proxiedUrl: source?.proxiedUrl || null,
-            url: streamUrl || source?.url || source?.src || null,
-            streamUrl,
-            mp4: streamUrl || null,
-            resolution: source?.resolution || null,
+            embed: source?.embed || null, proxiedUrl: source?.proxiedUrl || null,
+            url: streamUrl || source?.url || source?.src || null, streamUrl,
+            mp4: streamUrl || null, resolution: source?.resolution || null,
             isDub: forcedDub === null ? source?.isDub === true : forcedDub,
             fanSub: source?.fanSub || source?.fansub || null,
             download: source?.download || source?.link || source?.mp4 || null,
@@ -247,14 +237,14 @@ function normalizeAnimePahePrefetchPayload(json) {
         };
     };
     const groupedSources = [
-        ...(Array.isArray(json?.sources?.jap) ? json.sources.jap.map((s) => normalizeSource(s, false)) : []),
-        ...(Array.isArray(json?.sources?.eng) ? json.sources.eng.map((s) => normalizeSource(s, true)) : []),
+        ...(Array.isArray(json?.sources?.jap) ? json.sources.jap.map(s => normalizeSource(s, false)) : []),
+        ...(Array.isArray(json?.sources?.eng) ? json.sources.eng.map(s => normalizeSource(s, true)) : []),
     ];
     const groupedMp4Sources = [
-        ...(Array.isArray(json?.mp4?.jap) ? json.mp4.jap.map((s) => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, false)) : []),
-        ...(Array.isArray(json?.mp4?.eng) ? json.mp4.eng.map((s) => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, true)) : []),
+        ...(Array.isArray(json?.mp4?.jap) ? json.mp4.jap.map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, false)) : []),
+        ...(Array.isArray(json?.mp4?.eng) ? json.mp4.eng.map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, true)) : []),
     ];
-    const flatSources = Array.isArray(json?.allSources) ? json.allSources.map((s) => normalizeSource(s, s?.isDub === true)) : [];
+    const flatSources = Array.isArray(json?.allSources) ? json.allSources.map(s => normalizeSource(s, s?.isDub === true)) : [];
     const normalizeDownload = (dl, forcedDub = null) => {
         const isDub = forcedDub === null ? dl?.isDub === true : forcedDub;
         const candidateUrl = dl?.mp4 || dl?.download || dl?.link || null;
@@ -267,17 +257,15 @@ function normalizeAnimePahePrefetchPayload(json) {
             pahe: dl?.pahe || null,
             download: dl?.download || dl?.link || dl?.mp4 || null,
             link: dl?.download || dl?.link || dl?.mp4 || null,
-            embed: dl?.embed || null,
-            mp4: streamUrl || null,
-            streamUrl, type: inferAnimePaheMediaType(streamUrl),
-            isPlayable,
+            embed: dl?.embed || null, mp4: streamUrl || null,
+            streamUrl, type: inferAnimePaheMediaType(streamUrl), isPlayable,
         };
     };
     const groupedDownloads = [
-        ...(Array.isArray(json?.downloads?.jap) ? json.downloads.jap.map((d) => normalizeDownload(d, false)) : []),
-        ...(Array.isArray(json?.downloads?.eng) ? json.downloads.eng.map((d) => normalizeDownload(d, true)) : []),
+        ...(Array.isArray(json?.downloads?.jap) ? json.downloads.jap.map(d => normalizeDownload(d, false)) : []),
+        ...(Array.isArray(json?.downloads?.eng) ? json.downloads.eng.map(d => normalizeDownload(d, true)) : []),
     ];
-    const flatDownloadsInput = Array.isArray(json?.downloads) ? json.downloads.map((d) => normalizeDownload(d, d?.isDub === true)) : [];
+    const flatDownloadsInput = Array.isArray(json?.downloads) ? json.downloads.map(d => normalizeDownload(d, d?.isDub === true)) : [];
     const normalizedDownloads = flatDownloadsInput.length > 0 ? flatDownloadsInput : groupedDownloads;
     const flatDownloads = normalizedDownloads.length > 0
         ? normalizedDownloads.sort((a, b) => (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0))
@@ -290,22 +278,19 @@ function normalizeAnimePahePrefetchPayload(json) {
         mergeAnimePaheSourceEntry(mergedSourceMap, {
             embed: d?.embed || null, resolution: d?.resolution || null,
             isDub: d?.isDub === true, fanSub: d?.fanSub || d?.fansub || null,
-            download: d?.download || d?.link || null,
-            mp4: d?.mp4 || null,
-            streamUrl: d?.streamUrl || d?.mp4 || null,
-            isPlayable: d?.isPlayable !== false,
+            download: d?.download || d?.link || null, mp4: d?.mp4 || null,
+            streamUrl: d?.streamUrl || d?.mp4 || null, isPlayable: d?.isPlayable !== false,
             type: d?.type || inferAnimePaheMediaType(d?.streamUrl || d?.mp4 || null),
         });
     }
     const allSources = [...mergedSourceMap.values()]
-        .filter((s) => (s?.isPlayable !== false) && (s?.streamUrl || s?.embed || s?.download))
+        .filter(s => (s?.isPlayable !== false) && (s?.streamUrl || s?.embed || s?.download))
         .sort((a, b) => {
-            const scoreDelta = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
-            if (scoreDelta !== 0) return scoreDelta;
-            return (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0);
+            const d = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
+            return d !== 0 ? d : (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0);
         });
     const fallbackDownloads = flatDownloads.length > 0 ? flatDownloads :
-        allSources.filter((s) => s?.download || s?.streamUrl).map((s) => ({
+        allSources.filter(s => s?.download || s?.streamUrl).map(s => ({
             isDub: s.isDub === true, resolution: s.resolution || null,
             fansub: s.fanSub || null, fanSub: s.fanSub || null,
             download: s.download || s.streamUrl || null, link: s.download || s.streamUrl || null,
@@ -314,22 +299,23 @@ function normalizeAnimePahePrefetchPayload(json) {
             streamUrl: s.streamUrl || s.download || null,
             type: s.type || inferAnimePaheMediaType(s.streamUrl || s.download || null),
         }));
-    const bestSub = allSources.find((s) => s.isDub !== true && (s.streamUrl || s.embed)) || null;
-    const bestDub = allSources.find((s) => s.isDub === true && (s.streamUrl || s.embed)) || null;
+    const bestSub = allSources.find(s => s.isDub !== true && (s.streamUrl || s.embed)) || null;
+    const bestDub = allSources.find(s => s.isDub === true && (s.streamUrl || s.embed)) || null;
     const best = bestSub || bestDub || null;
     return {
         available: json?.available === true || allSources.length > 0 || fallbackDownloads.length > 0,
-        link: json?.link || null,
-        embed: json?.embed || best?.embed || null,
+        link: json?.link || null, embed: json?.embed || best?.embed || null,
         downloadUrl: json?.downloadUrl || best?.download || fallbackDownloads[0]?.download || null,
         resolution: json?.resolution || best?.resolution || '720',
         isDub: json?.isDub === true || best?.isDub === true,
-        ids: json?.ids || null,
-        animeTitle: json?.animeTitle || null,
-        allSources,
-        downloads: fallbackDownloads,
+        ids: json?.ids || null, animeTitle: json?.animeTitle || null,
+        allSources, downloads: fallbackDownloads,
     };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Prefetch helpers
+// ─────────────────────────────────────────────────────────────────────────────
 
 function prefetchAllServers(titles, epNum, animeId) {
     const key = getPrefetchKey(animeId, epNum);
@@ -391,10 +377,10 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
     const params = new URLSearchParams();
     params.set('episode', String(epNum));
     if (anilistId) params.set('anilistId', String(anilistId));
-    dedupedLinks.forEach((link) => params.append('animepaheLink[]', link));
+    dedupedLinks.forEach(link => params.append('animepaheLink[]', link));
     const promise = fetch(`/api/anime/sources?${params.toString()}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((json) => {
+        .then(r => r.ok ? r.json() : null)
+        .then(json => {
             const normalized = normalizeAnimePahePrefetchPayload(json);
             const entry = buildAnimePaheBufferEntry(normalized);
             _animePaheBuffer[key] = entry;
@@ -417,10 +403,10 @@ function prefetchAnimePaheViaLibrary(_titles, epNum, animeId, anilistId = null) 
     const params = new URLSearchParams();
     params.set('ep', String(epNum));
     if (anilistId) params.set('anilistId', String(anilistId));
-    titles.forEach((t) => params.append('titles[]', t));
+    titles.forEach(t => params.append('titles[]', t));
     const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
-        .then((r) => r.ok ? r.json() : null)
-        .then((json) => {
+        .then(r => r.ok ? r.json() : null)
+        .then(json => {
             const normalized = normalizeAnimePahePrefetchPayload(json);
             const entry = buildAnimePaheBufferEntry(normalized);
             _animePaheBuffer[key] = entry;
@@ -443,36 +429,49 @@ function getBufferedAnimePahe(animeId, epNum) {
     return _animePaheBuffer[key] || null;
 }
 
-// ── Download button component ──────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// DownloadMenu component
+// ─────────────────────────────────────────────────────────────────────────────
+
 function DownloadMenu({ downloads = [], sources = [] }) {
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
 
     useEffect(() => {
         if (!open) return;
-        const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const handler = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
     }, [open]);
 
     const items = downloads.length > 0 ? downloads : sources
-        .filter((s) => s?.download || s?.streamUrl)
-        .map((s) => ({
-            resolution: s.resolution, isDub: s.isDub,
-            download: s.download || s.streamUrl,
-            link: s.download || s.streamUrl,
-        }));
+        .filter(s => s?.download || s?.streamUrl)
+        .map(s => ({ resolution: s.resolution, isDub: s.isDub, download: s.download || s.streamUrl, link: s.download || s.streamUrl }));
 
     if (items.length === 0) return null;
 
+    const ExternalIcon = () => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-50 flex-shrink-0">
+            <path fillRule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clipRule="evenodd" />
+            <path fillRule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clipRule="evenodd" />
+        </svg>
+    );
+
+    const renderGroup = (filtered, prefix) =>
+        filtered.map((d, i) => (
+            <a key={`${prefix}-${i}`} href={d.download || d.link} target="_blank" rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer no-underline block">
+                <span>{d.resolution ? `${d.resolution}p${prefix === 'dub' ? ' · Dub' : ''}` : d.quality || `Download${prefix === 'dub' ? ' · Dub' : ''}`}</span>
+                <ExternalIcon />
+            </a>
+        ));
+
     return (
         <div ref={ref} className="relative inline-block">
-            <button
-                onClick={() => setOpen(v => !v)}
+            <button onClick={() => setOpen(v => !v)}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer"
-                style={{ background: 'rgba(59,130,246,0.2)', borderColor: 'rgba(59,130,246,0.4)' }}
-                title="Download"
-            >
+                style={{ background: 'rgba(59,130,246,0.2)', borderColor: 'rgba(59,130,246,0.4)' }} title="Download">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-80">
                     <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
                     <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
@@ -483,53 +482,15 @@ function DownloadMenu({ downloads = [], sources = [] }) {
                 </svg>
             </button>
             {open && (
-                <div
-                    className="absolute top-full left-0 mt-1 min-w-[150px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)] z-30"
-                    style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
-                >
-                    {/* Sub */}
+                <div className="absolute top-full left-0 mt-1 min-w-[150px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)] z-30"
+                    style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}>
                     {items.filter(d => !d.isDub).length > 0 && (
-                        <>
-                            <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
-                            {items.filter(d => !d.isDub).map((d, i) => (
-                                <a
-                                    key={`dl-sub-${i}`}
-                                    href={d.download || d.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => setOpen(false)}
-                                    className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer no-underline block"
-                                >
-                                    <span>{d.resolution ? `${d.resolution}p` : d.quality || 'Download'}</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-50 flex-shrink-0">
-                                        <path fillRule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clipRule="evenodd" />
-                                        <path fillRule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clipRule="evenodd" />
-                                    </svg>
-                                </a>
-                            ))}
-                        </>
+                        <><div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
+                            {renderGroup(items.filter(d => !d.isDub), 'sub')}</>
                     )}
-                    {/* Dub */}
                     {items.filter(d => d.isDub).length > 0 && (
-                        <>
-                            <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
-                            {items.filter(d => d.isDub).map((d, i) => (
-                                <a
-                                    key={`dl-dub-${i}`}
-                                    href={d.download || d.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => setOpen(false)}
-                                    className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer no-underline block"
-                                >
-                                    <span>{d.resolution ? `${d.resolution}p · Dub` : d.quality || 'Download · Dub'}</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-50 flex-shrink-0">
-                                        <path fillRule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clipRule="evenodd" />
-                                        <path fillRule="evenodd" d="M6.194 12.753a.75.75 0 0 0 1.06.053L16.5 4.44v2.81a.75.75 0 0 0 1.5 0v-4.5a.75.75 0 0 0-.75-.75h-4.5a.75.75 0 0 0 0 1.5h2.553l-9.056 8.194a.75.75 0 0 0-.053 1.06Z" clipRule="evenodd" />
-                                    </svg>
-                                </a>
-                            ))}
-                        </>
+                        <><div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
+                            {renderGroup(items.filter(d => d.isDub), 'dub')}</>
                     )}
                 </div>
             )}
@@ -537,55 +498,59 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// PlayerComponent
+// ─────────────────────────────────────────────────────────────────────────────
+
 function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
     const { user, userProfile } = useAuth();
-    const [getVideoProgress, UpdateVideoProgress] = useVideoProgressSave();
-    const watchSession = useEconomyStore((state) => state.watchSession);
-    const router = useRouter();
+    const [, UpdateVideoProgress] = useVideoProgressSave();
+    const watchSession = useEconomyStore(s => s.watchSession);
     const searchParams = useSearchParams();
-    const animetitle = useTitle((state) => state.animetitle) ?? 'english';
-    const selectedServer = useServerConfig((s) => s.selectedServer) ?? null;
-    const setSelectedServer = useServerConfig((s) => s.setSelectedServer);
-    const setDubLanguage = useServerConfig((s) => s.setDubLanguage);
-    const setSubtype = useSubtype((s) => s.setSubType);
-    const manualHindiServer = useServerConfig((s) => s.manualHindiServer);
-    const setManualHindiServer = useServerConfig((s) => s.setManualHindiServer);
-    const routeAnimeId = useWatchRoute((s) => s.animeId);
-    const routeEpNum = useWatchRoute((s) => s.epNum);
-    const routeEpId = useWatchRoute((s) => s.epId);
-    const routeType = useWatchRoute((s) => s.type);
-    const routeServer = useWatchRoute((s) => s.server);
-    const setWatchRoute = useWatchRoute((s) => s.setRoute);
-    const settings = useSettings((state) => state.settings) ?? {};
-    const myServerAlias = getMyServerAlias();
+    const animetitle = useTitle(s => s.animetitle) ?? 'english';
+    const selectedServer = useServerConfig(s => s.selectedServer) ?? null;
+    const setSelectedServer = useServerConfig(s => s.setSelectedServer);
+    const setDubLanguage = useServerConfig(s => s.setDubLanguage);
+    const setSubtype = useSubtype(s => s.setSubType);
+    const manualHindiServer = useServerConfig(s => s.manualHindiServer);
+    const setManualHindiServer = useServerConfig(s => s.setManualHindiServer);
+    const routeAnimeId = useWatchRoute(s => s.animeId);
+    const routeEpNum = useWatchRoute(s => s.epNum);
+    const routeEpId = useWatchRoute(s => s.epId);
+    const routeType = useWatchRoute(s => s.type);
+    const routeServer = useWatchRoute(s => s.server);
+    const setWatchRoute = useWatchRoute(s => s.setRoute);
+    const settings = useSettings(s => s.settings) ?? {};
     const servers = getServers();
+    const isMobilePortrait = useMobilePortrait();
+
+    // ── Derive stable route values ──
     const isRouteForCurrentAnime = routeAnimeId && String(routeAnimeId) === String(id);
     const epNum = isRouteForCurrentAnime && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
     const epId = isRouteForCurrentAnime ? (routeEpId ?? null) : propEpId;
     const provider = isRouteForCurrentAnime ? (routeServer ?? null) : propProvider;
     const subdub = isRouteForCurrentAnime ? (routeType ?? propSubdub) : propSubdub;
-    const bundle = useEpisodeBundleStore((s) => s.bundle);
+    const bundle = useEpisodeBundleStore(s => s.bundle);
     const bundleEpisode = useMemo(() => getBundleEpisode(bundle, epNum), [bundle, epNum]);
     const animePaheSourceHint = useMemo(() => extractAnimePaheSourceHint(bundleEpisode), [bundleEpisode]);
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
 
+    // ── Seed route from props on mount / when not yet tracking this anime ──
     useEffect(() => {
         if (isRouteForCurrentAnime) return;
-        setWatchRoute({
-            animeId: id,
-            epNum: String(propEpNum || 1),
-            epId: propEpId || null,
-            type: normalizeWatchType(propSubdub || 'sub'),
-            server: normalizeServerName(propProvider || null),
-        });
+        const rType = normalizeWatchType(propSubdub || 'sub');
+        const rServer = rType === 'hindi'
+            ? (isHindiServerName(propProvider) ? propProvider : null)
+            : normalizeServerName(propProvider || null);
+        setWatchRoute({ animeId: id, epNum: String(propEpNum || 1), epId: propEpId || null, type: rType, server: rServer });
     }, [id, isRouteForCurrentAnime, propEpNum, propEpId, propSubdub, propProvider, setWatchRoute]);
 
+    // ── Handle browser back/forward ──
     useEffect(() => {
         const handlePopState = () => {
             if (typeof window === 'undefined') return;
-            const pathnameParts = window.location.pathname.split('/').filter(Boolean);
-            const watchSegments = pathnameParts.slice(2);
-            const parsed = parseWatchRoute({ watchSegments, searchParams: new URLSearchParams(window.location.search) });
+            const parts = window.location.pathname.split('/').filter(Boolean);
+            const parsed = parseWatchRoute({ watchSegments: parts.slice(2), searchParams: new URLSearchParams(window.location.search) });
             if (!parsed?.animeId || String(parsed.animeId) !== String(id)) return;
             setWatchRoute({
                 animeId: parsed.animeId,
@@ -599,12 +564,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         return () => window.removeEventListener('popstate', handlePopState);
     }, [id, setWatchRoute]);
 
+    // ── Episode list ──
     const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
-    const [loading, setLoading] = useState(true);
-    const [showBuffer, setShowBuffer] = useState(false);
-    const bufferTimerRef = useRef(null);
-    const [groupedEp, setGroupedEp] = useState(null);
-
     useEffect(() => { if (initialEpisodeData) setepisodeData(initialEpisodeData); }, [initialEpisodeData]);
     useEffect(() => {
         if (!episodeData && !isAniflixOnlyId && bundle?.anime?.episodes?.length) {
@@ -612,6 +573,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         }
     }, [episodeData, isAniflixOnlyId, bundle]);
 
+    // ── Player state ──
     const [src, setSrc] = useState(null);
     const [subtitles, setSubtitles] = useState(null);
     const [thumbnails, setThumbnails] = useState(null);
@@ -625,54 +587,51 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [showQualityMenu, setShowQualityMenu] = useState(false);
     const [animePaheDownloads, setAnimePaheDownloads] = useState([]);
     const [animePaheIds, setAnimePaheIds] = useState(null);
-
-    // Bellion (Zoro) quality/download state
     const [zoroDownloadUrl, setZoroDownloadUrl] = useState(null);
-    const [zoroSources, setZoroSources] = useState([]); // [{quality, url}]
+    const [zoroSources, setZoroSources] = useState([]);
     const [showZoroQualityMenu, setShowZoroQualityMenu] = useState(false);
     const zoroQualityMenuRef = useRef(null);
-
-    useEffect(() => {
-        if (!showZoroQualityMenu) return;
-        const handler = (e) => { if (zoroQualityMenuRef.current && !zoroQualityMenuRef.current.contains(e.target)) setShowZoroQualityMenu(false); };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, [showZoroQualityMenu]);
-
     const [playerMode, setPlayerMode] = useState(isAniflixOnlyId ? 'aniflix' : 'zoro');
     const [error, setError] = useState(false);
     const [isPlayerReady, setIsPlayerReady] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [showBuffer, setShowBuffer] = useState(false);
+    const [groupedEp, setGroupedEp] = useState(null);
+    const [currentSubdub, setCurrentSubdub] = useState(normalizeWatchType(subdub || 'sub'));
+    const [resolvedEpId, setResolvedEpId] = useState(epId);
     const [serverAvailability, setServerAvailability] = useState({});
     const [prefetchDone, setPrefetchDone] = useState(false);
+    const [aniflixMatch, setAniflixMatch] = useState(null);
+
+    // ── Refs (never trigger re-renders) ──
+    const bufferTimerRef = useRef(null);
     const prefetchKeyRef = useRef(null);
-    const setGlobalAvailability = useServerAvailability((s) => s.setAvailability);
-    const resetGlobalAvailability = useServerAvailability((s) => s.resetAvailability);
     const aniflixIframeTimeoutRef = useRef(null);
     const aniflixReadyRef = useRef(false);
-    const [aniflixMatch, setAniflixMatch] = useState(null);
     const aniflixMatchRef = useRef(null);
     const autoSwitchedRef = useRef(null);
-
-    // ── KEY FIX: Single ref-based guard for fetchSources ──────────────────────
-    // We use a ref (not state) so updating it never triggers re-renders / loops.
     const lastFetchKeyRef = useRef(null);
     const lastResolvedRef = useRef(null);
     const lastAnimePaheLoadRef = useRef(null);
-
     const zoroRetryRef = useRef(0);
     const zoroRetryInFlightRef = useRef(false);
     const lastZoroKeyRef = useRef(null);
     const failedFallbackRef = useRef(new Set());
+    const serverAvailabilityRef = useRef({});
 
-    // ── FIX: Track the "committed" player state with a ref to avoid stale deps ──
-    // This prevents fetchSources from re-running when it sets internal sub-state.
-    const committedPlayerRef = useRef({ mode: null, key: null });
+    // ── Keep avail ref in sync WITHOUT re-triggering effects ──
+    useEffect(() => { serverAvailabilityRef.current = serverAvailability; }, [serverAvailability]);
+    useEffect(() => { aniflixReadyRef.current = isPlayerReady; }, [isPlayerReady]);
+
+    const setGlobalAvailability = useServerAvailability(s => s.setAvailability);
+    const resetGlobalAvailability = useServerAvailability(s => s.resetAvailability);
 
     const randomTip = useMemo(() => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)], []);
     const currentEpisodeTitle = useMemo(() => resolveEpisodeTitle(groupedEp?.currentep?.title), [groupedEp?.currentep?.title]);
 
-    const serverName = useMemo(() => selectedServer?.name || null, [selectedServer]);
-    const isSelectedAniflixServer = useMemo(() => selectedServer?.type === 'aniflix', [selectedServer]);
+    // ── Derived server flags (stable, based on store + serverAvailability state) ──
+    const serverName = selectedServer?.name || null;
+    const isSelectedAniflixServer = selectedServer?.type === 'aniflix';
     const manualHindiNormalized = useMemo(() => normalizeServerName(manualHindiServer), [manualHindiServer]);
     const isManualHindiSelected = useMemo(() => {
         if (!isSelectedAniflixServer || !serverName || !manualHindiNormalized) return false;
@@ -684,104 +643,59 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (serverAvailability[serverName] === true) return true;
         return isManualHindiSelected;
     }, [isSelectedAniflixServer, serverName, prefetchDone, serverAvailability, isManualHindiSelected]);
-    const isAnimePaheServer = useMemo(() => selectedServer?.type === 'animepahe', [selectedServer]);
-    const animePaheServerConfig = useMemo(() => servers.find((s) => s.type === 'animepahe') || { name: 'AnimePahe', type: 'animepahe' }, [servers]);
-    const zoroServerConfig = useMemo(() => servers.find((s) => s.type === 'zoro') || null, [servers]);
+    const isAnimePaheServer = selectedServer?.type === 'animepahe';
+    const animePaheServerConfig = useMemo(() => servers.find(s => s.type === 'animepahe') || { name: 'AnimePahe', type: 'animepahe' }, [servers]);
+    const zoroServerConfig = useMemo(() => servers.find(s => s.type === 'zoro') || null, [servers]);
 
     const activeServerTheme = useMemo(() => {
-        if (isAniflixServer) {
-            const srv = servers.find(s => s.name === serverName);
-            return srv?.theme || '#ff9933';
-        }
-        if (isAnimePaheServer) {
-            const beruSrv = servers.find((s) => s.type === 'animepahe');
-            return beruSrv?.theme || '#a855f7';
-        }
+        if (isAniflixServer) return servers.find(s => s.name === serverName)?.theme || '#ff9933';
+        if (isAnimePaheServer) return servers.find(s => s.type === 'animepahe')?.theme || '#a855f7';
         return zoroServerConfig?.theme || '#ff0000';
     }, [isAniflixServer, isAnimePaheServer, serverName, servers, zoroServerConfig]);
 
-    const [currentSubdub, setCurrentSubdub] = useState(normalizeWatchType(subdub || 'sub'));
-    const [resolvedEpId, setResolvedEpId] = useState(epId);
     const routeTypeParam = normalizeWatchType(routeType || searchParams?.get('type') || subdub || 'sub');
     const routeServerHint = normalizeServerName(routeServer || searchParams?.get('server') || provider || null);
-    const isExplicitAnimePaheRoute = routeServerHint === 'AnimePahe' || routeServerHint === 'Beru';
+    const wantsHindiRoute = routeTypeParam === 'hindi';
+    const isExplicitAnimePaheRoute = !wantsHindiRoute && (routeServerHint === 'AnimePahe' || routeServerHint === 'Beru');
     const isAnimePaheRoute = isAnimePaheServer || isExplicitAnimePaheRoute;
-    const prefersHindiRoute = useMemo(() => {
-        const selectedType = selectedServer?.type;
-        if (selectedType === 'animepahe' || selectedType === 'zoro') return false;
-        if (selectedType === 'aniflix') return true;
-        return routeTypeParam === 'hindi';
-    }, [routeTypeParam, selectedServer]);
+    const prefersHindiRoute = wantsHindiRoute || selectedServer?.type === 'aniflix';
+
     const loadingMessage = playerMode === 'aniflix'
         ? 'Loading Hindi Dub...'
         : playerMode === 'animepahe'
             ? 'Loading Beru...'
-            : cloudioMode
-                ? 'Loading Cloudio HLS...'
-                : 'Initializing Player...';
+            : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
 
-    // ── Stale AnimePahe selection cleanup (no loop risk since no setWatchRoute) ──
-    useEffect(() => {
-        if (!isRouteForCurrentAnime) return;
-        if (routeTypeParam === 'hindi' || isExplicitAnimePaheRoute) return;
-        if (selectedServer?.type !== 'animepahe') return;
-        // Stale AnimePahe selected for a non-AnimePahe route — clear it
-        lastAnimePaheLoadRef.current = null;
-        setSelectedServer(null, id);
-        setCurrentSubdub(routeTypeParam === 'sub' ? 'sub' : 'dub');
-        setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
-        setPlayerMode('zoro');
-        setAnimePaheEmbedUrl(null);
-        setAnimePaheSources([]);
-        setAnimePaheQuality(null);
-        setAnimePaheDownloads([]);
-        setAnimePaheIds(null);
-    }, [isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, selectedServer?.type,
-        id, setDubLanguage, setSelectedServer]);
+    const titles = useMemo(() => {
+        if (!data) return [];
+        return [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
+    }, [data]);
 
-    // Honor explicit AnimePahe routes immediately so direct /beru links do not
-    // briefly resolve as Bellion before the store hydrates.
-    useEffect(() => {
-        if (!isRouteForCurrentAnime) return;
-        if (!isExplicitAnimePaheRoute) return;
-        if (selectedServer?.type === 'animepahe') return;
-        if (!animePaheServerConfig) return;
-        setSelectedServer(animePaheServerConfig, id);
-        setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
-        setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
-        setPlayerMode('animepahe');
-    }, [
-        animePaheServerConfig,
-        isExplicitAnimePaheRoute,
-        isRouteForCurrentAnime,
-        routeTypeParam,
-        selectedServer?.type,
-        id,
-        setDubLanguage,
-        setSelectedServer,
-    ]);
-
-    const preferredBeruPlayerUI = settings?.playerUI || 'vidstack';
-    const animePaheHasDirectSource = useMemo(() => animePaheSources.some((s) => s?.streamUrl), [animePaheSources]);
+    const animePaheHasDirectSource = useMemo(() => animePaheSources.some(s => s?.streamUrl), [animePaheSources]);
 
     const overlayLoading =
         loading ||
         (playerMode === 'zoro' && !src) ||
         (playerMode === 'animepahe' && !animePaheHasDirectSource && !animePaheEmbedUrl);
 
+    // ── animePaheMalId: read only from stable sources, NOT from animePaheIds state ──
+    // This was a loop source: animePaheIds state → malId → skiptimes effect → setSkipTimes
+    // → rerender → fetchSources → setAnimePaheIds → loop
+    const animePaheMalIdRef = useRef(null);
     const animePaheMalId = useMemo(() => {
         const raw = animePaheIds?.mal_id || animePaheSourceHint?.malId || animePaheSourceHint?.ids?.mal_id ||
             bundleEpisode?.animepahe_mal_id || bundleEpisode?.animepahe_ids?.mal_id;
         const parsed = Number.parseInt(raw, 10);
-        return Number.isFinite(parsed) ? parsed : null;
+        const result = Number.isFinite(parsed) ? parsed : null;
+        animePaheMalIdRef.current = result;
+        return result;
     }, [animePaheIds, animePaheSourceHint, bundleEpisode]);
 
-    // ── FIX: serverAvailabilityKey removed from fetchSources deps entirely ──
-    // We derive it here for display only, not for triggering effects.
-    const serverAvailabilityRef = useRef({});
-    useEffect(() => { serverAvailabilityRef.current = serverAvailability; }, [serverAvailability]);
-
     const canUseZoroForEpisode = Boolean(zoroServerConfig && resolvedEpId);
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Cleanup helpers
+    // ─────────────────────────────────────────────────────────────────────────
 
     const clearAniflixIframeTimeout = useCallback(() => {
         if (aniflixIframeTimeoutRef.current) { clearTimeout(aniflixIframeTimeoutRef.current); aniflixIframeTimeoutRef.current = null; }
@@ -790,43 +704,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const handleAniflixIframeFailure = useCallback(() => {
         clearAniflixIframeTimeout();
         const allServers = getServers();
-        const nextHindiServer = allServers.find(
-            (srv) => srv.type === 'aniflix' && srv.name !== serverName && serverAvailabilityRef.current[srv.name] === true,
-        );
-        if (nextHindiServer) { setSelectedServer(nextHindiServer, id); setLoading(false); return; }
+        const next = allServers.find(srv => srv.type === 'aniflix' && srv.name !== serverName && serverAvailabilityRef.current[srv.name] === true);
+        if (next) { setSelectedServer(next, id); setLoading(false); return; }
         if (serverAvailabilityRef.current['AnimePahe'] === true) {
             setSelectedServer(animePaheServerConfig, id); setDubLanguage('english'); setCurrentSubdub('dub'); setLoading(false); return;
         }
         setError(true); setLoading(false);
     }, [animePaheServerConfig, clearAniflixIframeTimeout, id, serverName, setDubLanguage, setSelectedServer]);
 
-    const syncAnimePaheTrack = useCallback((nextTrack) => {
-        const normalizedTrack = nextTrack === 'dub' ? 'dub' : 'sub';
-        setCurrentSubdub(normalizedTrack);
-        setDubLanguage(normalizedTrack === 'dub' ? 'english' : 'sub');
-        setSubtype(normalizedTrack, id);
-        useNowPlaying.setState((state) => ({
-            nowPlaying: {
-                ...(state?.nowPlaying || {}),
-                provider: 'Beru', subtype: normalizedTrack,
-                epNum: epNum || null, epId: resolvedEpId || epId || null,
-                downloads: animePaheDownloads, allSources: animePaheSources,
-                ids: animePaheIds || animePaheSourceHint?.ids || null, isAnimePahe: true,
-            },
-        }));
-        if (selectedServer?.type !== 'animepahe' || selectedServer?.name !== animePaheServerConfig?.name) {
-            setSelectedServer(animePaheServerConfig, id);
-        }
-        // ── FIX: Don't call setWatchRoute here — it triggers fetchSources loop ──
-        // Route is already set when AnimePahe was first loaded.
-    }, [animePaheDownloads, animePaheIds, animePaheServerConfig, animePaheSourceHint?.ids, animePaheSources,
-        epId, epNum, id, resolvedEpId, selectedServer, setDubLanguage, setSelectedServer, setSubtype]);
-
-    useEffect(() => { aniflixReadyRef.current = isPlayerReady; }, [isPlayerReady]);
-
+    // ── Aniflix iframe watchdog ──
     useEffect(() => {
         clearAniflixIframeTimeout();
-        if (playerMode !== 'aniflix' || !aniflixEmbedUrl) return undefined;
+        if (playerMode !== 'aniflix' || !aniflixEmbedUrl) return;
         aniflixReadyRef.current = false;
         aniflixIframeTimeoutRef.current = setTimeout(() => {
             if (!aniflixReadyRef.current) handleAniflixIframeFailure();
@@ -834,39 +723,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         return () => clearAniflixIframeTimeout();
     }, [aniflixEmbedUrl, clearAniflixIframeTimeout, handleAniflixIframeFailure, playerMode]);
 
-    const titles = useMemo(() => {
-        if (!data) return [];
-        return [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
-    }, [data]);
-
-    // AnimePahe skip times
-    useEffect(() => {
-        if (playerMode !== 'animepahe') return;
-        if (!animePaheMalId || !epNum) { setSkipTimes([]); return; }
-        let cancelled = false;
-        fetch(`/api/aniskip?malId=${animePaheMalId}&episode=${encodeURIComponent(epNum)}`)
-            .then((r) => r.ok ? r.json() : null)
-            .then((json) => {
-                if (cancelled) return;
-                const nextSkips = Array.isArray(json?.results)
-                    ? json.results.filter((e) => Number(e?.endTime) > Number(e?.startTime))
-                        .map((e) => ({ startTime: Number(e.startTime) || 0, endTime: Number(e.endTime) || 0, text: e.text || (e.skipType === 'ed' ? 'Ending' : 'Opening') }))
-                    : [];
-                setSkipTimes(nextSkips);
-            })
-            .catch(() => { if (!cancelled) setSkipTimes([]); });
-        return () => { cancelled = true; };
-    }, [animePaheMalId, epNum, playerMode]);
-
-    // Reset retry counters on ep/id change
-    useEffect(() => {
-        zoroRetryRef.current = 0;
-        zoroRetryInFlightRef.current = false;
-        lastZoroKeyRef.current = null;
-        if (failedFallbackRef.current) failedFallbackRef.current.clear();
-    }, [id, epNum, resolvedEpId]);
-
-    // Buffer overlay timer
+    // ── Buffer overlay timer ──
     useEffect(() => {
         if (error) {
             if (bufferTimerRef.current) { clearTimeout(bufferTimerRef.current); bufferTimerRef.current = null; }
@@ -881,140 +738,152 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (bufferTimerRef.current) { clearTimeout(bufferTimerRef.current); bufferTimerRef.current = null; }
         if (showBuffer) setShowBuffer(false);
     }, [error, overlayLoading, showBuffer]);
+    useEffect(() => () => { if (bufferTimerRef.current) clearTimeout(bufferTimerRef.current); }, []);
 
-    useEffect(() => () => { if (bufferTimerRef.current) { clearTimeout(bufferTimerRef.current); bufferTimerRef.current = null; } }, []);
+    // ── Zoroqualitymenu outside click ──
+    useEffect(() => {
+        if (!showZoroQualityMenu) return;
+        const handler = e => { if (zoroQualityMenuRef.current && !zoroQualityMenuRef.current.contains(e.target)) setShowZoroQualityMenu(false); };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, [showZoroQualityMenu]);
 
-    const handleZoroPlaybackError = useCallback(async () => {
-        if (playerMode !== 'zoro' || !resolvedEpId) return;
-        if (zoroRetryInFlightRef.current) return;
-        if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
-            const beruServer = getServers().find((s) => s.type === 'animepahe');
-            if (beruServer && serverAvailabilityRef.current['AnimePahe'] === true) {
-                import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
-                setSelectedServer(beruServer, id); setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
-                zoroRetryInFlightRef.current = false; zoroRetryRef.current = 0; return;
+    // ── Reset retry counters on ep/id change ──
+    useEffect(() => {
+        zoroRetryRef.current = 0;
+        zoroRetryInFlightRef.current = false;
+        lastZoroKeyRef.current = null;
+        failedFallbackRef.current.clear();
+    }, [id, epNum, resolvedEpId]);
+
+    // ── AnimePahe skip times ──
+    // FIX: use a stable ref for malId to avoid the loop:
+    //   setAnimePaheIds (inside fetchSources) → animePaheMalId changes → this effect runs
+    //   → setSkipTimes([]) → re-render → fetchSources re-runs → infinite loop
+    // By reading from `animePaheMalIdRef` instead of reactive `animePaheMalId`,
+    // this effect only fires when playerMode or epNum actually changes.
+    const skipTimesFetchedRef = useRef(null);
+    useEffect(() => {
+        if (playerMode !== 'animepahe') return;
+        const malId = animePaheMalIdRef.current;
+        const skipKey = `${malId}:${epNum}`;
+        if (!malId || !epNum) {
+            if (skipTimesFetchedRef.current !== `${epNum}:none`) {
+                skipTimesFetchedRef.current = `${epNum}:none`;
+                setSkipTimes([]);
             }
-            setError(true); setLoading(false); return;
+            return;
         }
-        zoroRetryInFlightRef.current = true;
-        zoroRetryRef.current += 1;
-        const attempt = zoroRetryRef.current;
-        const excludeKeys = lastZoroKeyRef.current ? [lastZoroKeyRef.current] : [];
-        try {
-            setError(false); setLoading(true);
-            if (attempt === 1) toast.error(`Stream error. Finding alternative source...`, { duration: 2200 });
-            const tryZoro = async (category) => {
-                const result = await resolveSource({
-                    zoroEpisodeId: resolvedEpId, aniflixMatch: aniflixMatchRef.current,
-                    episodeNumber: parseInt(epNum), language: category === 'dub' ? 'english' : 'sub',
-                    server: 'Zoro', quality: 'hd-2', titles, excludeZoroKeys: excludeKeys,
-                });
-                const response = result?.data || result;
-                if (!response?.sources?.length) return null;
-                const url = response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
-                    response.sources.find(i => i.quality === "1080p")?.url ||
-                    response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
-                    response.sources[0]?.url;
-                if (!url) return null;
-                return { url, response, category };
-            };
-            let zoroResult = await tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub');
-            if (!zoroResult && currentSubdub === 'dub') zoroResult = await tryZoro('sub');
-            if (zoroResult) {
-                const { url: sources, response, category: usedCategory } = zoroResult;
-                const subtitlesArray = response.tracks || response.subtitles || [];
-                const reFormSubtitles = subtitlesArray.map((i) => ({
-                    src: i?.file || i?.url, label: i?.label || i?.lang,
-                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
-                    default: i?.default || (i?.lang === "English"),
-                }));
-                let skiptime = [];
-                if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
-                if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
-                // Build quality list for Bellion
-                const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
-                setPlayerMode('zoro'); setSrc(sources); setCurrentSubdub(usedCategory);
-                setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
-                setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
-                setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
-                setZoroSources(qualitySources);
-                useNowPlaying.setState({ nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: sources, isAniflix: false } });
-                lastZoroKeyRef.current = response?._zoroKey || null;
-                setLoading(false); zoroRetryInFlightRef.current = false; return;
-            }
-            setLoading(false);
-            if (attempt >= MAX_ZORO_RETRIES) setError(true);
-        } catch (err) {
-            console.error('[PlayerComponent] Zoro rotation error:', err);
-            setLoading(false);
-            if (attempt >= MAX_ZORO_RETRIES) setError(true);
-        } finally { zoroRetryInFlightRef.current = false; }
-    }, [playerMode, resolvedEpId, epNum, titles, currentSubdub, epId, id, setDubLanguage, setSelectedServer]);
+        if (skipTimesFetchedRef.current === skipKey) return;
+        skipTimesFetchedRef.current = skipKey;
+        let cancelled = false;
+        fetch(`/api/aniskip?malId=${malId}&episode=${encodeURIComponent(epNum)}`)
+            .then(r => r.ok ? r.json() : null)
+            .then(json => {
+                if (cancelled) return;
+                const nextSkips = Array.isArray(json?.results)
+                    ? json.results
+                        .filter(e => Number(e?.endTime) > Number(e?.startTime))
+                        .map(e => ({ startTime: Number(e.startTime) || 0, endTime: Number(e.endTime) || 0, text: e.text || (e.skipType === 'ed' ? 'Ending' : 'Opening') }))
+                    : [];
+                setSkipTimes(nextSkips);
+            })
+            .catch(() => { if (!cancelled) setSkipTimes([]); });
+        return () => { cancelled = true; };
+    }, [playerMode, epNum]); // ← intentionally excludes animePaheMalId; read from ref instead
 
+    // ── resolvedEpId: derive from episode list ──
     useEffect(() => {
         const hasVisibleZoro =
             serverAvailabilityRef.current['Anikai'] === true ||
             serverAvailabilityRef.current['animekai'] === true ||
             serverAvailabilityRef.current['Zoro'] === true;
-
-        if (!hasVisibleZoro) {
-            if (resolvedEpId !== null) setResolvedEpId(null);
-            return;
-        }
-
+        if (!hasVisibleZoro) { if (resolvedEpId !== null) setResolvedEpId(null); return; }
         if (!epId && episodeData && epNum) {
-            const targetEpNum = Number.parseInt(epNum, 10);
-            const currentEp = episodeData.find(e => getEpisodeNumber(e) === targetEpNum);
-            const newId = extractZoroEpisodeId(currentEp);
+            const target = Number.parseInt(epNum, 10);
+            const ep = episodeData.find(e => getEpisodeNumber(e) === target);
+            const newId = extractZoroEpisodeId(ep);
             if (newId && newId !== resolvedEpId) setResolvedEpId(newId);
         } else if (epId && epId !== resolvedEpId) {
             setResolvedEpId(epId);
         }
     }, [epId, episodeData, epNum, resolvedEpId]);
 
+    // ── Grouped ep (prev/current/next) ──
+    useEffect(() => {
+        if (!Array.isArray(episodeData) || !epNum) return;
+        const currentNum = Number.parseInt(epNum, 10);
+        setGroupedEp({
+            previousep: normalizeEpisode(episodeData.find(e => getEpisodeNumber(e) === currentNum - 1)),
+            currentep: normalizeEpisode(episodeData.find(e => getEpisodeNumber(e) === currentNum)),
+            nextep: normalizeEpisode(episodeData.find(e => getEpisodeNumber(e) === currentNum + 1)),
+        });
+    }, [episodeData, epNum]);
+
     const thumbnail = useMemo(() => {
-        const episodeImage = normalizeImageSource(groupedEp?.currentep?.img || groupedEp?.currentep?.image || groupedEp?.currentep?.thumbnail);
-        const fallbackImage = normalizeImageSource(data?.bannerImage || data?.coverImage || data?.coverImage?.extraLarge);
-        return episodeImage || fallbackImage || '/default-banner.svg';
+        const epImg = normalizeImageSource(groupedEp?.currentep?.img || groupedEp?.currentep?.image || groupedEp?.currentep?.thumbnail);
+        const fallback = normalizeImageSource(data?.bannerImage || data?.coverImage || data?.coverImage?.extraLarge);
+        return epImg || fallback || '/default-banner.svg';
     }, [groupedEp?.currentep, data?.bannerImage, data?.coverImage]);
 
+    // ── History save helper ──
     const saveIframeHistory = useCallback((srvAlias) => {
         const username = userProfile?.username || session?.user?.name || session?.user?.email || 'Guest';
-        if (id && epNum) {
-            const historyData = {
-                aniId: String(id), aniTitle: data?.title?.[animetitle] || data?.title?.romaji,
-                epTitle: `EP ${epNum}`, image: thumbnail || data?.bannerImage || '',
-                epId: resolvedEpId, epNum: Number(epNum), timeWatched: 0, duration: 0,
-                provider: srvAlias, subtype: currentSubdub || 'sub',
-                genres: data?.genres || [], isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
-                createdAt: new Date().toISOString()
-            };
-            try { updateEp(historyData, username); } catch (err) { console.warn('[PlayerComponent] Failed to update history:', err); }
-            try { UpdateVideoProgress(String(id), historyData); } catch (err) { console.warn('[PlayerComponent] Failed to save progress:', err); }
-        }
+        if (!id || !epNum) return;
+        const historyData = {
+            aniId: String(id), aniTitle: data?.title?.[animetitle] || data?.title?.romaji,
+            epTitle: `EP ${epNum}`, image: thumbnail || data?.bannerImage || '',
+            epId: resolvedEpId, epNum: Number(epNum), timeWatched: 0, duration: 0,
+            provider: srvAlias, subtype: currentSubdub || 'sub',
+            genres: data?.genres || [], isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
+            createdAt: new Date().toISOString(),
+        };
+        try { updateEp(historyData, username); } catch { }
+        try { UpdateVideoProgress(String(id), historyData); } catch { }
     }, [userProfile, session, id, epNum, data, animetitle, resolvedEpId, thumbnail, currentSubdub, UpdateVideoProgress]);
 
+    // ── AnimePahe track sync (called by BeruPlayer on sub/dub toggle) ──
+    // FIX: removed setWatchRoute from here — calling it would change routeTypeParam
+    // which is in fetchSources deps, causing fetchSources to re-run mid-playback.
+    const syncAnimePaheTrack = useCallback((nextTrack) => {
+        const track = nextTrack === 'dub' ? 'dub' : 'sub';
+        setCurrentSubdub(track);
+        setDubLanguage(track === 'dub' ? 'english' : 'sub');
+        setSubtype(track, id);
+        useNowPlaying.setState(state => ({
+            nowPlaying: {
+                ...(state?.nowPlaying || {}),
+                provider: 'Beru', subtype: track,
+                epNum: epNum || null, epId: resolvedEpId || epId || null,
+                downloads: animePaheDownloads, allSources: animePaheSources,
+                ids: animePaheIds || animePaheSourceHint?.ids || null, isAnimePahe: true,
+            },
+        }));
+        if (selectedServer?.type !== 'animepahe') setSelectedServer(animePaheServerConfig, id);
+    }, [animePaheDownloads, animePaheIds, animePaheServerConfig, animePaheSourceHint?.ids,
+        animePaheSources, epId, epNum, id, resolvedEpId, selectedServer?.type,
+        setDubLanguage, setSelectedServer, setSubtype]);
+
+    // ── Beru episode complete / auto-next ──
     const handleBeruEpisodeComplete = useCallback(() => {
         if (!settings?.autonext) return;
-        const nextEpisodeNumber = groupedEp?.nextep?.number || null;
-        if (!nextEpisodeNumber) return;
+        const next = groupedEp?.nextep?.number;
+        if (!next) return;
         const watchType = normalizeWatchType(currentSubdub || 'sub');
-        const routeServerValue = watchType === 'hindi'
-            ? (selectedServer?.name || provider || null)
-            : routeServerHint === 'AnimePahe'
-                ? (selectedServer?.alias || selectedServer?.name || 'Beru') : null;
-        const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: nextEpisodeNumber, type: watchType, server: routeServerValue });
-        setWatchRoute({ animeId: data?.id || id, epNum: String(nextEpisodeNumber || 1), epId: null, type: watchType, server: routeServerValue });
+        const srv = routeServerHint === 'AnimePahe'
+            ? (selectedServer?.alias || selectedServer?.name || 'Beru') : null;
+        const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: next, type: watchType, server: srv });
+        setWatchRoute({ animeId: data?.id || id, epNum: String(next), epId: null, type: watchType, server: srv });
         if (typeof window !== 'undefined') window.history.pushState({ watch: true }, '', nextUrl);
-    }, [currentSubdub, data?.id, groupedEp?.nextep?.number, id, provider, routeServerHint, selectedServer?.alias, selectedServer?.name, setWatchRoute, settings?.autonext]);
+    }, [currentSubdub, data?.id, groupedEp?.nextep?.number, id, routeServerHint, selectedServer?.alias, selectedServer?.name, setWatchRoute, settings?.autonext]);
 
+    // ── Prefetch seed apply ──
     const applyPrefetchSeed = useCallback((key) => {
         if (!prefetchSeed) return { seededAniflix: false, seededAnimePahe: false, aniflixSeed: null, animePaheSeed: null };
         if (prefetchSeed.key && prefetchSeed.key !== key) return { seededAniflix: false, seededAnimePahe: false, aniflixSeed: null, animePaheSeed: null };
         const aniflixSeed = prefetchSeed.aniflix || null;
         const rawAnimePaheSeed = prefetchSeed.animePahe || null;
-        let animePaheSeed = null;
-        let seededAniflix = false, seededAnimePahe = false;
+        let animePaheSeed = null, seededAniflix = false, seededAnimePahe = false;
         if (aniflixSeed?.results) {
             _serverBuffer[key] = aniflixSeed.results || {};
             _prefetchPromises[key] = Promise.resolve(aniflixSeed);
@@ -1032,15 +901,44 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         return { seededAniflix, seededAnimePahe, aniflixSeed, animePaheSeed };
     }, [prefetchSeed]);
 
-    // ── Bundle-based availability seeding ─────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // Stale server cleanup effects (must run BEFORE fetchSources)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // Clear stale AnimePahe selection when route no longer points to AnimePahe
+    useEffect(() => {
+        if (!isRouteForCurrentAnime) return;
+        if (isExplicitAnimePaheRoute) return;
+        if (selectedServer?.type !== 'animepahe') return;
+        lastAnimePaheLoadRef.current = null;
+        setSelectedServer(null, id);
+        setCurrentSubdub(routeTypeParam === 'sub' ? 'sub' : 'dub');
+        setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
+        setPlayerMode('zoro');
+        setAnimePaheEmbedUrl(null); setAnimePaheSources([]); setAnimePaheQuality(null);
+        setAnimePaheDownloads([]); setAnimePaheIds(null);
+    }, [isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, selectedServer?.type, id, setDubLanguage, setSelectedServer]);
+
+    // Honour explicit AnimePahe routes immediately
+    useEffect(() => {
+        if (!isRouteForCurrentAnime || !isExplicitAnimePaheRoute || selectedServer?.type === 'animepahe' || !animePaheServerConfig) return;
+        setSelectedServer(animePaheServerConfig, id);
+        setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
+        setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
+        setPlayerMode('animepahe');
+    }, [animePaheServerConfig, isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, selectedServer?.type, id, setDubLanguage, setSelectedServer]);
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Bundle-based availability seeding (fast path — no network fetch)
+    // ─────────────────────────────────────────────────────────────────────────
     useEffect(() => {
         if (!bundleEpisode || !id || !epNum) return;
         const key = getPrefetchKey(id, epNum);
         if (prefetchKeyRef.current !== key) {
-            const prevKey = prefetchKeyRef.current;
-            if (prevKey && prevKey !== key) {
-                delete _prefetchPromises[prevKey]; delete _serverBuffer[prevKey];
-                delete _animePahePrefetchPromises[prevKey]; delete _animePaheBuffer[prevKey];
+            const prev = prefetchKeyRef.current;
+            if (prev && prev !== key) {
+                delete _prefetchPromises[prev]; delete _serverBuffer[prev];
+                delete _animePahePrefetchPromises[prev]; delete _animePaheBuffer[prev];
             }
             prefetchKeyRef.current = key;
         }
@@ -1051,38 +949,45 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             if (canonical && entry?.link) buffer[canonical] = { available: true, embedUrl: entry.link, serverName: canonical };
         }
         _serverBuffer[key] = buffer;
+        serverAvailabilityRef.current = availability;
         setServerAvailability(availability);
         setGlobalAvailability(availability);
         setPrefetchDone(true);
     }, [bundleEpisode, id, epNum, setGlobalAvailability]);
 
-    // ── Parallel prefetch on mount / ep change ────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // Parallel prefetch (fallback when no bundle)
+    // ─────────────────────────────────────────────────────────────────────────
     useEffect(() => {
         if (bundleEpisode) return;
         if (!id || !epNum || !data || titles.length === 0) return;
         const key = getPrefetchKey(id, epNum);
         if (prefetchKeyRef.current === key) return;
-        const prevKey = prefetchKeyRef.current;
-        if (prevKey && prevKey !== key) {
-            delete _prefetchPromises[prevKey]; delete _serverBuffer[prevKey];
-            delete _animePahePrefetchPromises[prevKey]; delete _animePaheBuffer[prevKey];
+        const prev = prefetchKeyRef.current;
+        if (prev && prev !== key) {
+            delete _prefetchPromises[prev]; delete _serverBuffer[prev];
+            delete _animePahePrefetchPromises[prev]; delete _animePaheBuffer[prev];
         }
         prefetchKeyRef.current = key;
         autoSwitchedRef.current = null;
-        // ── FIX: Reset fetch guard when ep/id changes ──
         lastAnimePaheLoadRef.current = null;
         lastFetchKeyRef.current = null;
+
+        // Reset player state
         setError(false); setLoading(true); setIsPlayerReady(false);
         setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
         setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
         setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
-        setPlayerMode('zoro');
-        setPrefetchDone(false);
-        setServerAvailability({});
+        setPlayerMode('zoro'); setPrefetchDone(false);
+        const freshAvail = {};
+        serverAvailabilityRef.current = freshAvail;
+        setServerAvailability(freshAvail);
         resetGlobalAvailability();
+
         const seedResult = applyPrefetchSeed(key);
         const p1 = Promise.resolve(seedResult.animePaheSeed || null);
         const p2 = seedResult.seededAniflix ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
+
         Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
             if (prefetchKeyRef.current !== key) return;
             if (aniflixJson?.match) { aniflixMatchRef.current = aniflixJson.match; setAniflixMatch(aniflixJson.match); }
@@ -1091,84 +996,75 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 availability[sName] = entry.available === true;
             }
             if (animePaheJson?.available) availability['AnimePahe'] = true;
+            serverAvailabilityRef.current = availability;
             setServerAvailability(availability);
             setGlobalAvailability(availability);
             setPrefetchDone(true);
-            // Auto-switch for Hindi-preferred
-            const currentSnapshot = useServerConfig.getState();
-            const currentServer = currentSnapshot?.selectedServer || null;
-            const currentType = currentServer?.type || null;
-            const shouldPreferHindi = isAniflixOnlyId || currentType === 'aniflix' ||
-                ((currentType !== 'animepahe' && currentType !== 'zoro') && routeTypeParam === 'hindi');
+
+            // Auto-switch for Hindi-preferred users
+            const snap = useServerConfig.getState();
+            const curServer = snap?.selectedServer || null;
+            const curHindi = curServer?.type === 'aniflix' ? normalizeServerName(curServer?.name) : null;
+            const shouldPreferHindi = isAniflixOnlyId || routeTypeParam === 'hindi' || curServer?.type === 'aniflix';
             const manualHint = normalizeServerName(manualHindiServer);
             const preferredHindiServer =
                 (manualHint && aniflixJson?.results?.[manualHint]?.available ? manualHint : null) ||
                 (routeServerHint && aniflixJson?.results?.[routeServerHint]?.available ? routeServerHint : null) ||
                 aniflixJson?.firstAvailable;
-            if (!currentServer && shouldPreferHindi && preferredHindiServer) {
+            if (shouldPreferHindi && preferredHindiServer && curHindi !== preferredHindiServer) {
                 const autoServer = getServers().find(s => s.name === preferredHindiServer && s.type === 'aniflix');
                 const embedUrl = _serverBuffer[key]?.[preferredHindiServer]?.embedUrl;
                 if (autoServer && embedUrl) {
                     autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
                     setSelectedServer(autoServer, id);
-                    setAniflixEmbedUrl(embedUrl);
-                    setAniflixServerName(autoServer.name);
-                    setPlayerMode('aniflix');
-                    setCurrentSubdub('hindi');
-                    setIsPlayerReady(true);
-                    setLoading(false);
-                    const srvAlias = autoServer.alias || autoServer.name;
-                    useNowPlaying.setState({ nowPlaying: { epId: resolvedEpId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
-                    saveIframeHistory(srvAlias);
+                    setAniflixEmbedUrl(embedUrl); setAniflixServerName(autoServer.name);
+                    setPlayerMode('aniflix'); setCurrentSubdub('hindi');
+                    setIsPlayerReady(true); setLoading(false);
+                    const alias = autoServer.alias || autoServer.name;
+                    useNowPlaying.setState({ nowPlaying: { epId: resolvedEpId || null, provider: alias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
+                    saveIframeHistory(alias);
                 }
             }
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id, epNum, data, titles, bundleEpisode]);
 
-    // Stale Aniflix normalization
+    // Stale aniflix normalization
     useEffect(() => {
-        if (!prefetchDone) return;
-        if (isAniflixOnlyId) return;
-        if (selectedServer?.type !== 'aniflix') return;
-        if (routeTypeParam === 'hindi') return;
-        if (manualHindiServer) return;
-        if (isManualHindiSelected) return;
+        if (!prefetchDone || isAniflixOnlyId || selectedServer?.type !== 'aniflix') return;
+        if (routeTypeParam === 'hindi' || manualHindiServer || isManualHindiSelected) return;
         if (serverName && serverAvailability[serverName] === true) return;
         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
         setPlayerMode('zoro'); setAniflixEmbedUrl(null); setAniflixServerName(null);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prefetchDone, id, epNum]);
 
-    // ── MAIN SOURCE RESOLUTION ─────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // MAIN SOURCE RESOLUTION
+    // This effect resolves the actual stream source. It uses refs for values
+    // that change as a RESULT of running (serverAvailability, dubLanguage) so
+    // that writing those values doesn't re-trigger the effect.
+    // ─────────────────────────────────────────────────────────────────────────
     useEffect(() => {
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
-            // ── FIX: Build fetch key WITHOUT dubLanguage/serverAvailabilityKey ──
-            // These were causing the loop: they change as a RESULT of fetchSources,
-            // which then re-triggered fetchSources, causing infinite recursion.
-            const currentFetchKey = [
-                id,
-                epNum,
-                routeTypeParam,
+            // ── Stable fetch key — excludes anything SET inside this fn ──
+            const fetchKey = [
+                id, epNum, routeTypeParam,
                 resolvedEpId || 'none',
                 prefetchDone ? 'ready' : 'pending',
                 routeServerHint || 'none',
                 bundleEpisode ? 'bundle' : 'prefetch',
-                // Use selectedServer identity, not the full availability map
                 selectedServer?.type || 'none',
                 selectedServer?.name || 'none',
             ].join('::');
 
-            if (lastFetchKeyRef.current === currentFetchKey) {
-                console.log(`[PlayerComponent] fetchSources skipped — same key: ${currentFetchKey}`);
-                return;
-            }
-            lastFetchKeyRef.current = currentFetchKey;
+            if (lastFetchKeyRef.current === fetchKey) return;
+            lastFetchKeyRef.current = fetchKey;
 
-            const isAniflixOnlyAnime = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
-            if (isAniflixOnlyAnime) {
+            // ── AniflixOnly shortcut ──
+            if (isAniflixOnlyId) {
                 if (!prefetchDone) { setLoading(true); return; }
                 if (!aniflixEmbedUrl) { setError(true); setLoading(false); }
                 return;
@@ -1176,15 +1072,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             const typeParam = routeTypeParam;
             const availabilityReady = prefetchDone || Boolean(bundleEpisode);
-            // ── FIX: Read availability from ref (snapshot), not from reactive state ──
+            // Read from ref — this is a snapshot and won't cause re-runs when it changes
             const avail = serverAvailabilityRef.current;
-            const hindiCandidates = availabilityReady
-                ? getServers().filter((srv) => srv.type === 'aniflix' && avail[srv.name] === true) : [];
+            const hindiCandidates = availabilityReady ? getServers().filter(s => s.type === 'aniflix' && avail[s.name] === true) : [];
             const hasHindiAvailable = hindiCandidates.length > 0;
             const hasAnimePaheAvailable = availabilityReady && avail['AnimePahe'] === true;
-            const hasZoroAvailable = canUseZoroForEpisode;
 
-            if (!isAniflixServer && !isAnimePaheRoute && !hasZoroAvailable && availabilityReady) {
+            // ── No Zoro + no explicit server: try to auto-pick ──
+            if (!isAniflixServer && !isAnimePaheRoute && !canUseZoroForEpisode && availabilityReady) {
                 if (!resolvedEpId) { setLoading(true); return; }
                 const manualHint = normalizeServerName(manualHindiServer);
                 const preferredHindi =
@@ -1192,7 +1087,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     (routeServerHint && avail[routeServerHint] === true && routeServerHint) ||
                     hindiCandidates[0]?.name || null;
                 if (prefersHindiRoute && hasHindiAvailable && preferredHindi) {
-                    const hindiServer = getServers().find((srv) => srv.type === 'aniflix' && srv.name === preferredHindi);
+                    const hindiServer = getServers().find(s => s.type === 'aniflix' && s.name === preferredHindi);
                     if (hindiServer && selectedServer?.name !== hindiServer.name) {
                         setSelectedServer(hindiServer, id); setManualHindiServer(preferredHindi);
                         setDubLanguage('hindi'); setCurrentSubdub('hindi');
@@ -1201,7 +1096,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 }
                 if (hasAnimePaheAvailable && !failedFallbackRef.current?.has('AnimePahe')) {
-                    const beruServer = getServers().find((srv) => srv.type === 'animepahe');
+                    const beruServer = getServers().find(s => s.type === 'animepahe');
                     if (beruServer && selectedServer?.name !== beruServer.name) {
                         setSelectedServer(beruServer, id);
                         setDubLanguage(typeParam === 'dub' ? 'english' : 'sub');
@@ -1214,20 +1109,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             if (!id) { setLoading(true); return; }
 
-            // ── FIX: AnimePahe guard — use a stable key that doesn't include dubLanguage ──
+            // ── AnimePahe path ──
+            // FIX: guard key excludes dubLanguage/track — that's set INSIDE this block
             const animePaheLoadKey = `${id}:${epNum}:${typeParam}:${routeServerHint || 'none'}`;
 
             if (isAnimePaheRoute) {
                 if (lastAnimePaheLoadRef.current === animePaheLoadKey) {
-                    console.log(`[PlayerComponent] AnimePahe already active for ep${epNum}; skipping reload`);
-                    setLoading(false);
+                    setLoading(prev => (prev ? false : prev));
                     return;
                 }
-
-                // Mark as loading this key BEFORE any async work to prevent re-entry
                 lastAnimePaheLoadRef.current = animePaheLoadKey;
 
-                if (!hasZoroAvailable && !hasAnimePaheAvailable && availabilityReady) {
+                if (!canUseZoroForEpisode && !hasAnimePaheAvailable && availabilityReady) {
                     setError(true); setLoading(false); return;
                 }
 
@@ -1235,60 +1128,40 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setSrc(null); setAniflixEmbedUrl(null);
                 setAnimePaheEmbedUrl(null); setAnimePaheSources([]); setAnimePaheQuality(null);
                 setShowQualityMenu(false); setAnimePaheDownloads([]); setAnimePaheIds(null);
-                setCloudioMode(false);
+                setCloudioMode(false); setPlayerMode('animepahe');
 
-                setPlayerMode('animepahe');
-                // Let the route decide whether AnimePahe should load sub or dub.
-                // Keeping dubLanguage out of this decision avoids a feedback loop
-                // where the episode list mirrors the store back into the route.
-                const wantsDubTrack = typeParam === 'dub';
+                const wantsDub = typeParam === 'dub';
 
                 const loadAnimePahe = (buf) => {
                     const sources = buf.allSources || [];
-                    const subSrcs = sortAnimePahePlayableSources(sources.filter((s) => !s.isDub && (s.streamUrl || s.embed)));
-                    const dubSrcs = sortAnimePahePlayableSources(sources.filter((s) => s.isDub && (s.streamUrl || s.embed)));
-                    const preferred = wantsDubTrack ? dubSrcs : subSrcs;
-                    const fallback = wantsDubTrack ? subSrcs : dubSrcs;
-                    const sorted = [...preferred, ...fallback];
+                    const subSrcs = sortAnimePahePlayableSources(sources.filter(s => !s.isDub && (s.streamUrl || s.embed)));
+                    const dubSrcs = sortAnimePahePlayableSources(sources.filter(s => s.isDub && (s.streamUrl || s.embed)));
+                    const sorted = [...(wantsDub ? dubSrcs : subSrcs), ...(wantsDub ? subSrcs : dubSrcs)];
                     const best = sorted[0] || null;
                     const embedUrl = best?.embed || buf.embed || null;
                     const playUrl = best?.streamUrl || best?.download || null;
                     const resolvedTrack = best?.isDub ? 'dub' : 'sub';
 
                     if (!playUrl && !embedUrl) {
-                        console.warn(`[PlayerComponent][AnimePahe] No playable source for ep${epNum}`);
-                        lastAnimePaheLoadRef.current = null; // allow retry
-                        const zoroVisible =
-                            serverAvailabilityRef.current['Anikai'] === true ||
-                            serverAvailabilityRef.current['animekai'] === true ||
-                            serverAvailabilityRef.current['Zoro'] === true;
+                        lastAnimePaheLoadRef.current = null;
+                        const zoroVisible = avail['Anikai'] === true || avail['animekai'] === true || avail['Zoro'] === true;
                         if (zoroVisible && zoroServerConfig) {
-                            setWatchRoute({
-                                animeId: id,
-                                epNum: String(epNum || 1),
-                                epId: null,
-                                type: 'dub',
-                                server: zoroServerConfig.alias || zoroServerConfig.name || null,
-                            });
+                            setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: 'sub', server: zoroServerConfig.alias || zoroServerConfig.name || null });
                             setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                             return;
                         }
-                        setError(true); setLoading(false);
-                        return;
+                        setError(true); setLoading(false); return;
                     }
 
                     const resolvedIds = mergeAnimePaheIds(buf.ids, animePaheSourceHint?.ids);
                     setAnimePaheSources(sorted); setAnimePaheQuality(best);
                     setAnimePaheEmbedUrl(embedUrl); setAnimePaheDownloads(buf.downloads || []);
                     setAnimePaheIds(resolvedIds);
-                    // ── FIX: Only set currentSubdub/dubLanguage if they actually changed ──
-                    // Calling setDubLanguage unconditionally was causing re-renders → loop.
+                    // FIX: functional update to avoid stale closure loop
                     setCurrentSubdub(prev => prev !== resolvedTrack ? resolvedTrack : prev);
                     setDubLanguage(resolvedTrack === 'dub' ? 'english' : 'sub');
                     setSubtype(resolvedTrack, id);
-                    if (animePaheServerConfig && (selectedServer?.type !== 'animepahe' || selectedServer?.name !== animePaheServerConfig?.name)) {
-                        setSelectedServer(animePaheServerConfig, id);
-                    }
+                    if (selectedServer?.type !== 'animepahe') setSelectedServer(animePaheServerConfig, id);
                     setWatchRoute({
                         animeId: id, epNum: String(epNum || 1), epId: null,
                         type: resolvedTrack, server: animePaheServerConfig?.alias || animePaheServerConfig?.name || 'Beru',
@@ -1305,61 +1178,46 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     setLoading(false);
                 };
 
-                // Check buffer first (instant)
                 const buffered = getBufferedAnimePahe(id, epNum);
-                if (buffered?.available) {
-                    console.log(`[PlayerComponent] ⚡ AnimePahe buffer HIT ep${epNum}`);
-                    loadAnimePahe(buffered); return;
-                }
+                if (buffered?.available) { loadAnimePahe(buffered); return; }
 
-                // Kick off prefetch if not already in flight
                 const key = getPrefetchKey(id, epNum);
                 if (!_animePahePrefetchPromises[key]) {
                     prefetchAnimePaheOnDemand(titles, parseInt(epNum), id, id, animePaheSourceHint);
                 }
                 await (_animePahePrefetchPromises[key] || Promise.resolve(null));
-                const nowBuffered = getBufferedAnimePahe(id, epNum);
-                if (nowBuffered?.available) {
-                    console.log(`[PlayerComponent] ⚡ AnimePahe buffer HIT (post-await) ep${epNum}`);
-                    loadAnimePahe(nowBuffered); return;
-                }
 
-                // AnimePahe unavailable — fall through to Zoro
-                console.warn(`[PlayerComponent] AnimePahe unavailable for ep${epNum}, falling back to Zoro`);
-                lastAnimePaheLoadRef.current = null; // reset so Zoro path isn't blocked
+                const nowBuffered = getBufferedAnimePahe(id, epNum);
+                if (nowBuffered?.available) { loadAnimePahe(nowBuffered); return; }
+
+                // Fall through to Zoro
+                lastAnimePaheLoadRef.current = null;
                 setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
-                // fall through to Zoro below
             }
 
-            // ── Aniflix path ────────────────────────────────────────────────────
+            // ── Aniflix path ──
             if (isAniflixServer) {
                 const autoKey = `${id}:${epNum}:${serverName}`;
-                if (autoSwitchedRef.current === autoKey) {
-                    console.log(`[PlayerComponent] fetchSources skipped — auto-switch already handled ${serverName} ep${epNum}`);
-                    return;
-                }
+                if (autoSwitchedRef.current === autoKey) return;
 
                 setError(false); setLoading(true); setIsPlayerReady(false);
                 setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
                 setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
                 setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
-
                 setPlayerMode('aniflix');
+
                 const allServers = getServers();
                 const activeSrv = allServers.find(s => s.name === serverName);
                 const srvAlias = activeSrv?.alias || serverName || 'Bellion';
 
-                // Check buffer first
                 const buffered = getBufferedEmbed(id, epNum, serverName);
                 if (buffered) {
-                    console.log(`[PlayerComponent] ⚡ Buffer HIT for ${serverName} ep${epNum}`);
                     setAniflixEmbedUrl(buffered); setAniflixServerName(serverName);
                     setCurrentSubdub('hindi'); setIsPlayerReady(true);
                     useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
                     saveIframeHistory(srvAlias); setLoading(false); return;
                 }
 
-                // Await in-flight prefetch
                 try {
                     const key = getPrefetchKey(id, epNum);
                     const json = await (_prefetchPromises[key] || Promise.resolve(null));
@@ -1372,15 +1230,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
                     if (prefersHindiRoute && !isManualHindiSelected) {
-                        const fallbackHindi = allServers.find((srv) => srv.type === 'aniflix' && srv.name !== serverName && avail[srv.name] === true);
-                        if (fallbackHindi) { setSelectedServer(fallbackHindi, id); setLoading(false); return; }
+                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
+                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
-                    console.warn(`[PlayerComponent] Prefetch done but ${serverName} unavailable. Falling through to Zoro.`);
-                } catch (e) { console.error(`[PlayerComponent] Prefetch await error:`, e); }
+                } catch (e) { console.error('[PlayerComponent] Prefetch await error:', e); }
 
-                // Absolute fallback — resolveSource
                 const resolutionKey = `${id}-${epNum}-${serverName}-hindi-${resolvedEpId}`;
                 if (lastResolvedRef.current === resolutionKey) { setLoading(false); return; }
                 lastResolvedRef.current = resolutionKey;
@@ -1403,16 +1259,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
                     if (prefersHindiRoute) {
-                        const fallbackHindi = allServers.find((srv) => srv.type === 'aniflix' && srv.name !== serverName && avail[srv.name] === true);
-                        if (fallbackHindi) { setSelectedServer(fallbackHindi, id); setLoading(false); return; }
+                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
+                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
                     if (prefersHindiRoute) {
-                        const fallbackHindi = allServers.find((srv) => srv.type === 'aniflix' && srv.name !== serverName && avail[srv.name] === true);
-                        if (fallbackHindi) { setSelectedServer(fallbackHindi, id); setLoading(false); return; }
+                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
+                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
@@ -1423,14 +1279,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
             }
 
-            // ── Zoro path ───────────────────────────────────────────────────────
+            // ── Zoro (Bellion) path ──
             if (!canUseZoroForEpisode) {
-                console.warn(`[PlayerComponent] Zoro unavailable for ep${epNum}`);
                 setError(true); setLoading(false); return;
             }
 
-            // Reset state for Zoro
-            lastAnimePaheLoadRef.current = null; // clear so switching back to Beru works
+            lastAnimePaheLoadRef.current = null;
             setError(false); setLoading(true); setIsPlayerReady(false);
             setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
             setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
@@ -1438,12 +1292,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             setPlayerMode('zoro');
 
             const zoroTitles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
-            lastResolvedRef.current = null; // reset so Zoro always attempts fresh resolution
+            lastResolvedRef.current = null;
+
             const tryZoro = async (category) => {
-                const zoroResKey = `${id}-${epNum}-Zoro-${category}-${resolvedEpId}`;
-                // Only skip if we already have a live src from this exact key
-                if (lastResolvedRef.current === zoroResKey && src) return null;
-                lastResolvedRef.current = zoroResKey;
                 try {
                     const result = await resolveSource({
                         zoroEpisodeId: resolvedEpId, aniflixMatch: aniflixMatchRef.current,
@@ -1466,10 +1317,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             if (!zoroResult) zoroResult = await tryZoro(typeParam === 'dub' ? 'sub' : 'dub');
 
             if (zoroResult) {
-                const { url: sources, response, category: usedCategory } = zoroResult;
-                const download = response?.download;
+                const { url: zorUrl, response, category: usedCategory } = zoroResult;
                 const subtitlesArray = response.tracks || response.subtitles || [];
-                const reFormSubtitles = subtitlesArray.map((i) => ({
+                const reFormSubtitles = subtitlesArray.map(i => ({
                     src: i?.file || i?.url, label: i?.label || i?.lang,
                     kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
                     default: i?.default || (i?.lang === "English"),
@@ -1477,17 +1327,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 let skiptime = [];
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
                 if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
-                // ── Build quality variants for Bellion quality menu ──
                 const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
-                setSrc(sources); setCurrentSubdub(usedCategory);
+                setSrc(zorUrl); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
-                setSkipTimes(skiptime); setZoroDownloadUrl(download || null);
+                setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
                 setZoroSources(qualitySources);
                 lastZoroKeyRef.current = response?._zoroKey || null;
                 zoroRetryRef.current = 0;
                 useNowPlaying.setState({
-                    nowPlaying: { download: download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: sources, isAniflix: false },
+                    nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: zorUrl, isAniflix: false },
                 });
                 saveIframeHistory('Bellion');
                 setLoading(false); return;
@@ -1495,7 +1344,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // Zoro exhausted — try AnimePahe fallback
             if (!isAnimePaheServer) {
-                const beruServer = getServers().find((s) => s.type === 'animepahe');
+                const beruServer = getServers().find(s => s.type === 'animepahe');
                 if (beruServer && avail['AnimePahe'] === true) {
                     import('sonner').then(({ toast }) => toast.error('Zoro unavailable. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
                     setSelectedServer(beruServer, id);
@@ -1505,44 +1354,105 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 }
             }
 
-            console.error(`[PlayerComponent] All sources exhausted for ep${epNum}`);
             setError(true); setLoading(false);
             useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: subdub || null } });
         };
 
         fetchSources();
-        // ── FIX: Minimal, stable dep list — no serverAvailabilityKey ──
-        // serverAvailability changes are read via refs (serverAvailabilityRef)
-        // to avoid triggering re-runs when we SET them inside fetchSources.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum, selectedServer?.type, selectedServer?.name, resolvedEpId, prefetchDone,
-        routeTypeParam, routeServerHint, bundleEpisode, canUseZoroForEpisode,
-        isAniflixServer, isAnimePaheServer, serverName, epId, manualHindiServer,
-        // animePaheSourceHint?.links?.join(',')
+    // ── MINIMAL deps — nothing that fetchSources WRITES to is listed here ──
+    // serverAvailability → read via serverAvailabilityRef (snapshot)
+    // currentSubdub, dubLanguage → set inside, not in deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        id, epNum, resolvedEpId, prefetchDone,
+        routeTypeParam, routeServerHint, bundleEpisode,
+        canUseZoroForEpisode,
+        isAniflixServer, isAnimePaheRoute, isAnimePaheServer, serverName,
+        selectedServer?.type, selectedServer?.name,
+        epId, manualHindiServer,
     ]);
 
-    useEffect(() => {
-        if (!Array.isArray(episodeData) || !epNum) return;
-        const currentNum = Number.parseInt(epNum, 10);
-        const previousep = normalizeEpisode(episodeData.find((e) => getEpisodeNumber(e) === currentNum - 1));
-        const nextep = normalizeEpisode(episodeData.find((e) => getEpisodeNumber(e) === currentNum + 1));
-        const currentep = normalizeEpisode(episodeData.find((e) => getEpisodeNumber(e) === currentNum));
-        setGroupedEp({ previousep, currentep, nextep });
-    }, [episodeData, epId, provider, epNum, subdub]);
+    // ─────────────────────────────────────────────────────────────────────────
+    // Zoro playback error / retry
+    // ─────────────────────────────────────────────────────────────────────────
+    const handleZoroPlaybackError = useCallback(async () => {
+        if (playerMode !== 'zoro' || !resolvedEpId) return;
+        if (zoroRetryInFlightRef.current) return;
+        if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
+            const beruServer = getServers().find(s => s.type === 'animepahe');
+            if (beruServer && serverAvailabilityRef.current['AnimePahe'] === true) {
+                import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
+                setSelectedServer(beruServer, id); setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
+                zoroRetryInFlightRef.current = false; zoroRetryRef.current = 0; return;
+            }
+            setError(true); setLoading(false); return;
+        }
+        zoroRetryInFlightRef.current = true;
+        zoroRetryRef.current += 1;
+        const attempt = zoroRetryRef.current;
+        const excludeKeys = lastZoroKeyRef.current ? [lastZoroKeyRef.current] : [];
+        try {
+            setError(false); setLoading(true);
+            if (attempt === 1) toast.error('Stream error. Finding alternative source...', { duration: 2200 });
+            const tryZoro = async (category) => {
+                const result = await resolveSource({
+                    zoroEpisodeId: resolvedEpId, aniflixMatch: aniflixMatchRef.current,
+                    episodeNumber: parseInt(epNum), language: category === 'dub' ? 'english' : 'sub',
+                    server: 'Zoro', quality: 'hd-2', titles, excludeZoroKeys: excludeKeys,
+                });
+                const response = result?.data || result;
+                if (!response?.sources?.length) return null;
+                const url = response.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
+                    response.sources.find(i => i.quality === "1080p")?.url ||
+                    response.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
+                    response.sources[0]?.url;
+                if (!url) return null;
+                return { url, response, category };
+            };
+            let zoroResult = await tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub');
+            if (!zoroResult && currentSubdub === 'dub') zoroResult = await tryZoro('sub');
+            if (zoroResult) {
+                const { url, response, category: usedCategory } = zoroResult;
+                const subtitlesArray = response.tracks || response.subtitles || [];
+                const reFormSubtitles = subtitlesArray.map(i => ({
+                    src: i?.file || i?.url, label: i?.label || i?.lang,
+                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                    default: i?.default || (i?.lang === "English"),
+                }));
+                let skiptime = [];
+                if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
+                if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
+                const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
+                setPlayerMode('zoro'); setSrc(url); setCurrentSubdub(usedCategory);
+                setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
+                setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
+                setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
+                setZoroSources(qualitySources);
+                useNowPlaying.setState({ nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: url, isAniflix: false } });
+                lastZoroKeyRef.current = response?._zoroKey || null;
+                setLoading(false); zoroRetryInFlightRef.current = false; return;
+            }
+            setLoading(false);
+            if (attempt >= MAX_ZORO_RETRIES) setError(true);
+        } catch (err) {
+            console.error('[PlayerComponent] Zoro rotation error:', err);
+            setLoading(false);
+            if (attempt >= MAX_ZORO_RETRIES) setError(true);
+        } finally { zoroRetryInFlightRef.current = false; }
+    }, [playerMode, resolvedEpId, epNum, titles, currentSubdub, epId, id, setDubLanguage, setSelectedServer]);
 
-    // ── Bellion quality overlay (outside Vidstack, positioned over the player) ──
+    // ─────────────────────────────────────────────────────────────────────────
+    // Bellion quality overlay
+    // ─────────────────────────────────────────────────────────────────────────
     const BellionOverlay = useMemo(() => {
         if (playerMode !== 'zoro' || !src || cloudioMode) return null;
         return (
             <div className="absolute top-2 left-2 z-10 flex items-center gap-2 pointer-events-auto">
-                {/* Quality selector */}
                 {zoroSources.length > 1 && (
                     <div ref={zoroQualityMenuRef} className="relative">
-                        <button
-                            onClick={() => setShowZoroQualityMenu(v => !v)}
+                        <button onClick={() => setShowZoroQualityMenu(v => !v)}
                             className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer"
-                            style={{ background: 'rgba(239,68,68,0.2)', borderColor: 'rgba(239,68,68,0.4)' }}
-                        >
+                            style={{ background: 'rgba(239,68,68,0.2)', borderColor: 'rgba(239,68,68,0.4)' }}>
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-80">
                                 <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
                                 <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
@@ -1553,16 +1463,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             </svg>
                         </button>
                         {showZoroQualityMenu && (
-                            <div
-                                className="absolute top-full left-0 mt-1 min-w-[120px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)] z-30"
-                                style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
-                            >
+                            <div className="absolute top-full left-0 mt-1 min-w-[120px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)] z-30"
+                                style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}>
                                 {zoroSources.map((s, i) => (
-                                    <button
-                                        key={`zq-${i}`}
-                                        onClick={() => { setSrc(s.url); setShowZoroQualityMenu(false); }}
-                                        className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                                    >
+                                    <button key={`zq-${i}`} onClick={() => { setSrc(s.url); setShowZoroQualityMenu(false); }}
+                                        className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
                                         <span>{s.quality}</span>
                                         {s.url === src && (
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-red-400 flex-shrink-0">
@@ -1575,16 +1480,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         )}
                     </div>
                 )}
-                {/* Download */}
                 {zoroDownloadUrl && (
-                    <a
-                        href={zoroDownloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    <a href={zoroDownloadUrl} target="_blank" rel="noopener noreferrer"
                         className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer no-underline"
-                        style={{ background: 'rgba(59,130,246,0.2)', borderColor: 'rgba(59,130,246,0.4)' }}
-                        title="Download"
-                    >
+                        style={{ background: 'rgba(59,130,246,0.2)', borderColor: 'rgba(59,130,246,0.4)' }} title="Download">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-80">
                             <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
                             <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
@@ -1596,13 +1495,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         );
     }, [playerMode, src, cloudioMode, zoroSources, zoroDownloadUrl, showZoroQualityMenu]);
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // Economy gate
+    // ─────────────────────────────────────────────────────────────────────────
     const shouldBlockControlledPlayback = Boolean(
-        watchSession.blocked &&
-        watchSession.controlled &&
-        (
-            (playerMode === 'zoro' && src) ||
-            (playerMode === 'animepahe' && animePaheHasDirectSource)
-        )
+        watchSession.blocked && watchSession.controlled &&
+        ((playerMode === 'zoro' && src) || (playerMode === 'animepahe' && animePaheHasDirectSource))
     );
 
     if (shouldBlockControlledPlayback) {
@@ -1611,102 +1509,66 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 <div className="relative w-full aspect-video rounded-[8px] overflow-hidden border border-white/10 bg-[#060608]">
                     <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(244,211,94,0.16),transparent_42%),linear-gradient(180deg,rgba(255,255,255,0.03),transparent_45%)]" />
                     <div className="relative flex h-full w-full items-center justify-center p-4 sm:p-6">
-                        <EconomyWatchBanner
-                            className="w-full max-w-2xl"
-                            isGuest={!user}
-                            isControlled={true}
-                            blocked
+                        <EconomyWatchBanner className="w-full max-w-2xl" isGuest={!user} isControlled blocked
                             blockReason={watchSession.blockedReason || 'points_exhausted'}
                             sourceLabel={selectedServer?.alias || selectedServer?.name || null}
-                            sourceType={selectedServer?.type || null}
-                        />
+                            sourceType={selectedServer?.type || null} />
                     </div>
                 </div>
             </div>
         );
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // Render
+    // ─────────────────────────────────────────────────────────────────────────
     return (
         <div className='relative z-20 overflow-visible xl:w-[99%]' id="player-container">
             <div>
                 <div className="relative w-full aspect-video rounded-[8px] overflow-visible">
 
-                    {/* ── Bellion (Zoro) Vidstack player ──────────────────────────── */}
+                    {/* Bellion (Zoro) Vidstack player */}
                     {!error && playerMode === 'zoro' && src && (
                         <div className="h-full w-full relative">
-                            <Player
-                                dataInfo={data}
-                                id={id}
-                                groupedEp={groupedEp}
-                                session={session}
-                                savedep={savedep}
-                                src={src}
-                                subtitles={subtitles}
-                                thumbnails={thumbnails}
-                                skiptimes={skiptimes}
-                                poster={thumbnail}
-                                onReady={() => setIsPlayerReady(true)}
-                                onPlaybackError={handleZoroPlaybackError}
-                            />
-                            {/* Bellion quality + download overlay */}
+                            <Player dataInfo={data} id={id} groupedEp={groupedEp} session={session} savedep={savedep}
+                                src={src} subtitles={subtitles} thumbnails={thumbnails} skiptimes={skiptimes}
+                                poster={thumbnail} onReady={() => setIsPlayerReady(true)} onPlaybackError={handleZoroPlaybackError} />
                             {BellionOverlay}
                             {cloudioMode && !loading && (
-                                <div
-                                    className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
-                                    style={{ background: '#a855f733', borderColor: '#a855f755' }}
-                                >
+                                <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
+                                    style={{ background: '#a855f733', borderColor: '#a855f755' }}>
                                     Cloudio · Hindi Dub
                                 </div>
                             )}
                         </div>
                     )}
 
-                    {/* ── AnimePahe (Beru) direct player ─────────────────────────── */}
+                    {/* AnimePahe (Beru) direct player */}
                     {!error && playerMode === 'animepahe' && !loading && animePaheHasDirectSource && (
                         <div className="h-full w-full relative overflow-visible rounded-[8px]">
-                            <BeruPlayer
-                                variant={preferredBeruPlayerUI}
-                                id={id}
-                                dataInfo={data}
-                                title={currentEpisodeTitle || `Episode ${epNum}`}
-                                poster={thumbnail}
-                                groupedEp={groupedEp}
-                                session={session}
-                                savedep={savedep}
+                            <BeruPlayer variant={settings?.playerUI || 'vidstack'} id={id} dataInfo={data}
+                                title={currentEpisodeTitle || `Episode ${epNum}`} poster={thumbnail}
+                                groupedEp={groupedEp} session={session} savedep={savedep}
                                 track={currentSubdub === 'dub' ? 'dub' : 'sub'}
-                                sources={animePaheSources}
-                                downloads={animePaheDownloads}
-                                skiptimes={skiptimes || []}
-                                onTrackChange={syncAnimePaheTrack}
-                                onReady={() => setIsPlayerReady(true)}
-                                onEnded={handleBeruEpisodeComplete}
-                                onPlaybackError={() => setError(true)}
-                            />
+                                sources={animePaheSources} downloads={animePaheDownloads}
+                                skiptimes={skiptimes || []} onTrackChange={syncAnimePaheTrack}
+                                onReady={() => setIsPlayerReady(true)} onEnded={handleBeruEpisodeComplete}
+                                onPlaybackError={() => setError(true)} />
                         </div>
                     )}
 
-                    {/* ── AnimePahe iframe fallback + quality/download overlay ───── */}
+                    {/* AnimePahe iframe fallback */}
                     {!error && playerMode === 'animepahe' && !loading && !animePaheHasDirectSource && animePaheEmbedUrl && (
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
-                            <iframe
-                                key={animePaheEmbedUrl}
-                                src={animePaheEmbedUrl}
-                                className="w-full h-full border-0"
-                                allowFullScreen
-                                allow="autoplay; fullscreen; picture-in-picture"
-                                title={`Episode ${epNum} - Beru`}
-                                onLoad={() => setIsPlayerReady(true)}
-                            />
-                            {/* Quality + Download overlays — top left */}
+                            <iframe key={animePaheEmbedUrl} src={animePaheEmbedUrl} className="w-full h-full border-0"
+                                allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
+                                title={`Episode ${epNum} - Beru`} onLoad={() => setIsPlayerReady(true)} />
                             <div className="absolute top-2 left-2 z-20 flex items-center gap-2">
-                                {/* Quality selector */}
                                 {animePaheSources.length > 0 && (
                                     <div className="relative">
-                                        <button
-                                            onClick={() => setShowQualityMenu(v => !v)}
+                                        <button onClick={() => setShowQualityMenu(v => !v)}
                                             className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer"
-                                            style={{ background: 'rgba(34,197,94,0.2)', borderColor: 'rgba(34,197,94,0.4)' }}
-                                        >
+                                            style={{ background: 'rgba(34,197,94,0.2)', borderColor: 'rgba(34,197,94,0.4)' }}>
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 opacity-80">
                                                 <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
                                                 <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
@@ -1718,20 +1580,17 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                             </svg>
                                         </button>
                                         {showQualityMenu && (
-                                            <div
-                                                className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
-                                                style={{ background: 'rgba(10,10,14,0.9)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}
-                                            >
+                                            <div className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
+                                                style={{ background: 'rgba(10,10,14,0.9)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}>
                                                 {animePaheSources.filter(s => !s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
-                                                        {animePaheSources.filter(s => !s.isDub).map((src, i) => (
-                                                            <button key={`sub-${src.resolution}-${i}`}
-                                                                onClick={() => { setAnimePaheQuality(src); setAnimePaheEmbedUrl(src.embed); setShowQualityMenu(false); }}
-                                                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                                                            >
-                                                                <span>{src.resolution}p</span>
-                                                                {animePaheQuality?.embed === src.embed && (
+                                                        {animePaheSources.filter(s => !s.isDub).map((s, i) => (
+                                                            <button key={`sub-${s.resolution}-${i}`}
+                                                                onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
+                                                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+                                                                <span>{s.resolution}p</span>
+                                                                {animePaheQuality?.embed === s.embed && (
                                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
                                                                         <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
                                                                     </svg>
@@ -1743,13 +1602,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                 {animePaheSources.filter(s => s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
-                                                        {animePaheSources.filter(s => s.isDub).map((src, i) => (
-                                                            <button key={`dub-${src.resolution}-${i}`}
-                                                                onClick={() => { setAnimePaheQuality(src); setAnimePaheEmbedUrl(src.embed); setShowQualityMenu(false); }}
-                                                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                                                            >
-                                                                <span>{src.resolution}p · Dub</span>
-                                                                {animePaheQuality?.embed === src.embed && (
+                                                        {animePaheSources.filter(s => s.isDub).map((s, i) => (
+                                                            <button key={`dub-${s.resolution}-${i}`}
+                                                                onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
+                                                                className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+                                                                <span>{s.resolution}p · Dub</span>
+                                                                {animePaheQuality?.embed === s.embed && (
                                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
                                                                         <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
                                                                     </svg>
@@ -1762,46 +1620,34 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         )}
                                     </div>
                                 )}
-                                {/* Download */}
                                 <DownloadMenu downloads={animePaheDownloads} sources={animePaheSources} />
                             </div>
                         </div>
                     )}
 
-                    {/* ── Aniflix iframe embed ────────────────────────────────────── */}
+                    {/* Aniflix iframe embed */}
                     {!error && playerMode === 'aniflix' && !loading && aniflixEmbedUrl && (
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
-                            <iframe
-                                key={aniflixEmbedUrl}
-                                src={aniflixEmbedUrl}
-                                className="w-full h-full border-0"
-                                allowFullScreen
-                                allow="autoplay; fullscreen; picture-in-picture"
+                            <iframe key={aniflixEmbedUrl} src={aniflixEmbedUrl} className="w-full h-full border-0"
+                                allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
                                 title={`Episode ${epNum} - Hindi Dub (${aniflixServerName})`}
                                 onLoad={() => { aniflixReadyRef.current = true; clearAniflixIframeTimeout(); setIsPlayerReady(true); }}
-                                onError={handleAniflixIframeFailure}
-                            />
-                            <div
-                                className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
-                                style={{ background: `${activeServerTheme}33`, borderColor: `${activeServerTheme}55` }}
-                            >
+                                onError={handleAniflixIframeFailure} />
+                            <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
+                                style={{ background: `${activeServerTheme}33`, borderColor: `${activeServerTheme}55` }}>
                                 {aniflixServerName} · Hindi Dub
                             </div>
                         </div>
                     )}
 
-                    {/* ── Loading / Error overlay ─────────────────────────────────── */}
+                    {/* Loading / Error overlay */}
                     <AnimatePresence>
                         {(error || showBuffer) && (
-                            <motion.div
-                                initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
-                                className="absolute inset-0 z-20 h-full w-full flex items-center justify-center rounded-[8px] overflow-hidden"
-                            >
+                            <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
+                                className="absolute inset-0 z-20 h-full w-full flex items-center justify-center rounded-[8px] overflow-hidden">
                                 {thumbnail && (
-                                    <div
-                                        className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                                        style={{ backgroundImage: `url(${thumbnail})`, filter: error ? 'blur(20px) brightness(0.5)' : 'blur(10px) brightness(0.7)' }}
-                                    />
+                                    <div className="absolute inset-0 bg-cover bg-center transition-all duration-700"
+                                        style={{ backgroundImage: `url(${thumbnail})`, filter: error ? 'blur(20px) brightness(0.5)' : 'blur(10px) brightness(0.7)' }} />
                                 )}
                                 {error ? (
                                     <div className='relative z-30 flex h-full w-full items-center justify-center px-4 py-5'>
@@ -1823,14 +1669,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="relative z-30 flex w-full max-w-[min(92vw,30rem)] flex-col items-center gap-5 px-4 text-center sm:gap-6 sm:px-6">
-                                        <div className="relative">
-                                            <BrandSpinner size={96} accentColor={activeServerTheme} logoScale={0.18} ringWidth={4} label={loadingMessage} />
-                                        </div>
+                                    <div className="relative z-30 flex w-full max-w-[min(92vw,26rem)] flex-col items-center gap-4 px-4 text-center sm:max-w-[min(92vw,30rem)] sm:gap-6 sm:px-6">
+                                        <BrandSpinner size={isMobilePortrait ? 72 : 96} accentColor={activeServerTheme}
+                                            logoScale={isMobilePortrait ? 0.14 : 0.18} ringWidth={isMobilePortrait ? 3 : 4}
+                                            label={loadingMessage} />
                                         <div className="space-y-2">
-                                            <p className="text-[1.1rem] font-semibold text-white sm:text-lg">
-                                                {loadingMessage}
-                                            </p>
+                                            <p className="text-[1rem] font-semibold text-white sm:text-lg">{loadingMessage}</p>
                                             {currentEpisodeTitle && <p className="mx-auto max-w-[24ch] break-words text-sm leading-snug text-white/60 sm:text-base">{currentEpisodeTitle}</p>}
                                         </div>
                                         <div className="flex w-full items-center justify-center gap-2 px-2">

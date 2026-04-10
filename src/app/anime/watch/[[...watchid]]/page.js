@@ -252,10 +252,10 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     includePrefetch: true,
     includeAnimePahe: true,
   });
-  const data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
+  let data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
 
   if (!data) {
-    return <WatchUnavailableState />;
+    data = buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId });
   }
 
   return (

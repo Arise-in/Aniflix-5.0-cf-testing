@@ -23,7 +23,7 @@ import {
   prefetchAdjacentEpisodes,
 } from '@/lib/partialRender';
 import { getRouter, useClientRouter } from '@/lib/clientRouter';
-import { buildWatchUrl, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
+import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchType, parseWatchRoute } from '@/utils/watchUrl';
 import PlayerComponent from './PlayerComponent';
 import PlayerErrorBoundary from './PlayerErrorBoundary';
 import { useEpisodeBundleStore, useServerConfig, useSubtype, useWatchRoute } from '@/lib/store';
@@ -31,7 +31,7 @@ import { fetchEpisodeBundle } from '@/lib/episodeBundleClient';
 
 function deriveScopedDefaults(animeId, provider, subdub) {
   const routeType = normalizeWatchType(subdub || 'sub');
-  const canonicalProvider = normalizeServerName(provider || null);
+  const canonicalProvider = isHindiServerName(provider) ? normalizeServerName(provider || null) : null;
 
   if (routeType === 'hindi') {
     return {
@@ -247,9 +247,14 @@ export function PlayerComponentWithCache({
 
     if (parsed.animeId !== String(id)) return;
 
+    const parsedType = normalizeWatchType(parsed.type || propSubdub || 'sub');
+    const parsedProvider = parsedType === 'hindi'
+      ? (isHindiServerName(parsed.provider) ? parsed.provider : null)
+      : (parsed.provider || propProvider);
+
     setCurrentEpNum(parsed.episodeNumber || propEpNum);
-    setCurrentProvider(parsed.provider || propProvider);
-    setCurrentSubdub(parsed.type || propSubdub);
+    setCurrentProvider(parsedProvider);
+    setCurrentSubdub(parsedType);
     setCurrentEpId(parsed.episodeId || null);
   }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
 
@@ -259,7 +264,15 @@ export function PlayerComponentWithCache({
   const handleEpisodeChange = useCallback((newEpNum) => {
     if (!clientRouter) return;
     const watchType = normalizeWatchType(currentSubdub || propSubdub || 'sub');
-    const providerForRoute = currentProvider || propProvider || null;
+    const providerForRoute = watchType === 'hindi'
+      ? (
+          isHindiServerName(currentProvider)
+            ? currentProvider
+            : isHindiServerName(propProvider)
+              ? propProvider
+              : null
+        )
+      : currentProvider || propProvider || null;
 
     const newUrl = buildWatchUrl({
       animeId: id,

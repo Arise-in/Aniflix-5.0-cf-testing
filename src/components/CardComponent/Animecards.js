@@ -5,7 +5,7 @@ import { useDraggable } from 'react-use-draggable-scroll';
 import ItemContent from './ItemContent';
 import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
-import { buildWatchUrl } from '@/utils/watchUrl';
+import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding = false }) {
@@ -94,13 +94,18 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                 };
                 const hindiKey = anime.anilistId || anime.id;
                 const isHindi = hindiSet.has(String(hindiKey));
+                const watchType = resolvePreferredWatchType({
+                  hasHindi: isHindi,
+                  hasEnglish: Number(item?.episodes?.dub) > 0,
+                  hasJapanese: Number(item?.episodes?.sub) > 0,
+                });
                   return (
                       <AnimeRouteLink
                         href={buildWatchUrl({
                           animeId: anime.id,
                           episodeNumber: item?.currentEpisode,
-                          type: isHindi ? 'hindi' : 'sub',
-                          server: isHindi ? 'filemoon' : null,
+                          type: watchType,
+                          server: watchType === 'hindi' ? 'filemoon' : null,
                         })}
                         anime={anime}
                         key={anime.id}

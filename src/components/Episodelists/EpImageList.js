@@ -14,8 +14,7 @@ const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-
 function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpisodeSelect }) {
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage.extraLarge);
   const fallbackSrc = data?.bannerImage || data?.coverImage.extraLarge;
-  const hasZoroId = Boolean(episode?.id || episode?.episodeId);
-  const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype;
+  const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
   const ratingLabel = formatEpisodeRating(episode?.rating);
   const watchHref = buildWatchUrl({
     animeId: data?.id,

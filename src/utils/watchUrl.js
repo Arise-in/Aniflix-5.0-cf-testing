@@ -120,10 +120,40 @@ function isKnownServerSegment(value) {
   );
 }
 
+function hasEntries(value) {
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+}
+
 export function isAnikaiServerName(server) {
   const slug = toSlug(server);
   if (!slug) return false;
   return ANIKAI_SERVER_SLUGS.has(slug);
+}
+
+export function isAniflixOnlyAnimeId(animeId) {
+  const text = String(animeId || "").trim();
+  return /^a\d+$/i.test(text);
+}
+
+export function resolvePreferredWatchType({
+  hasHindi = false,
+  hasEnglish = false,
+  hasJapanese = false,
+  fallback = "sub",
+} = {}) {
+  if (hasHindi) return "hindi";
+  if (hasEnglish) return "dub";
+  if (hasJapanese) return "sub";
+  return normalizeWatchType(fallback);
+}
+
+export function resolveEpisodeWatchType(episode, fallback = "sub") {
+  return resolvePreferredWatchType({
+    hasHindi: hasEntries(episode?.servers?.hindi) || Boolean(episode?.isHindi) || Boolean(episode?.hasHindi),
+    hasEnglish: hasEntries(episode?.servers?.eng) || hasEntries(episode?.episodes?.dub) || Boolean(episode?.hasEnglish),
+    hasJapanese: hasEntries(episode?.servers?.jap) || hasEntries(episode?.episodes?.sub) || Boolean(episode?.hasJapanese),
+    fallback,
+  });
 }
 
 export function normalizeWatchType(value, fallback = "sub") {
@@ -165,10 +195,21 @@ export function serverNameToSegment(server) {
   return slug;
 }
 
+const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk"]);
+
+export function isHindiServerName(server) {
+  return HINDI_SERVER_SEGMENTS.has(serverNameToSegment(server));
+}
+
+function getHindiServerSegment(server) {
+  const segment = serverNameToSegment(server);
+  return HINDI_SERVER_SEGMENTS.has(segment) ? segment : null;
+}
+
 export function buildWatchUrl({
   animeId,
   episodeNumber,
-  type = "sub",
+  type = null,
   server = null,
 }) {
   if (animeId === null || animeId === undefined) return "/anime/watch";
@@ -180,11 +221,15 @@ export function buildWatchUrl({
     ? String(episodeNumber).trim()
     : "1";
 
-  const normalizedType = normalizeWatchType(type);
+  const normalizedType = normalizeWatchType(
+    type ?? (isAniflixOnlyAnimeId(animeId) ? "hindi" : "sub"),
+  );
   const langSegment = watchTypeToSegment(normalizedType);
-  const serverSegment = server
-    ? serverNameToSegment(server)
-    : DEFAULT_SERVER_SEGMENT_BY_TYPE[normalizedType] || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub;
+  const serverSegment = normalizedType === "hindi"
+    ? getHindiServerSegment(server) || DEFAULT_SERVER_SEGMENT_BY_TYPE.hindi
+    : server
+      ? serverNameToSegment(server)
+      : DEFAULT_SERVER_SEGMENT_BY_TYPE[normalizedType] || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub;
   const parts = [
     "/anime/watch",
     encodeURIComponent(String(animeId)),

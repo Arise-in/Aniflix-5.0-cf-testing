@@ -39,9 +39,6 @@ export async function GET(req) {
     const json = await fetchAnilistJson({
       query: recentlyAdded,
       variables: { page, perPage },
-      cacheKey: `anilist:recently-added:${page}:${perPage}`,
-      ttlSeconds: 1800,
-      revalidateSeconds: 1800,
     });
     const pageData = json?.data?.Page;
 
@@ -49,7 +46,7 @@ export async function GET(req) {
       { media: filterContentList(pageData?.media || [], hideAdultContent), pageInfo: pageData?.pageInfo || null },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600',
+          'Cache-Control': 'no-store, max-age=0, must-revalidate',
         },
       }
     );

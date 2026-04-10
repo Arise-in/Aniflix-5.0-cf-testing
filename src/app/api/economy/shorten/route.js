@@ -55,6 +55,7 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
   endpoint.searchParams.set("api", token);
   endpoint.searchParams.set("url", destinationUrl);
   if (alias) endpoint.searchParams.set("alias", alias);
+  endpoint.searchParams.set("format", "text");
 
   const response = await fetch(endpoint.toString(), {
     method: "GET",

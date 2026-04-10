@@ -256,7 +256,7 @@ function Navbarcomponent() {
 
                     <div className={styles.logoContainer}>
                         <Link href="/" className={styles.logoLink}>
-                            <NeonLogo width={120} />
+                            <NeonLogo width={108} />
                         </Link>
                     </div>
                 </div>
@@ -283,7 +283,7 @@ function Navbarcomponent() {
                         </button>
 
                     {user && (
-                        <EconomyStatusPill compact className="hidden sm:inline-flex" />
+                        <EconomyStatusPill compact className="inline-flex" />
                     )}
 
                     {user && (

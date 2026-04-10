@@ -564,7 +564,10 @@ export const AnimeInfoAnilist = async (animeid) => {
             revalidateSeconds: ONE_HOUR,
         });
 
-        return sanitizeAnilistMedia(data?.data?.Media, hideAdultContent);
+        if (!data?.data?.Media) {
+            throw new Error(`Anime not found: ${animeid}`);
+        }
+        return sanitizeAnilistMedia(data.data.Media, hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }

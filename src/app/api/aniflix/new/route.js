@@ -17,7 +17,7 @@ export async function GET(req) {
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   try {
-    const data = await getAniflixData();
+    const data = await getAniflixData({ forceRefresh: true });
     // ADATA is ordered oldest-first; reverse to get newest first
     const reversed = filterContentList([...data].reverse(), hideAdultContent);
     const slice = reversed.slice(offset, offset + limit);
@@ -41,7 +41,7 @@ export async function GET(req) {
       { items, total: reversed.length, hasMore: offset + limit < reversed.length },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+          'Cache-Control': 'no-store, max-age=0, must-revalidate',
         },
       }
     );

@@ -2,43 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { useStore } from "zustand";
 import AnimeRouteLink from "@/components/AnimeRouteLink";
-import { useSettings } from "@/lib/store";
 import styles from "@/styles/NewOnAniflix.module.css";
 
-const CACHE_TTL_MS = 1000 * 60 * 3;
 const ambientRgbCache = new Map();
 const ambientRgbPromiseCache = new Map();
-
-function readCache(cacheKey) {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(cacheKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.items)) return null;
-    if (!parsed?.timestamp || Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
-    return parsed.items;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(cacheKey, items) {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      cacheKey,
-      JSON.stringify({
-        timestamp: Date.now(),
-        items,
-      }),
-    );
-  } catch {
-    // Ignore storage quota issues.
-  }
-}
 
 function normalizeImageSource(value) {
   if (!value) return null;
@@ -171,26 +139,17 @@ async function extractAmbientRgb(source) {
 }
 
 export default function NewOnAniflix() {
-  const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
-  const cacheKey = `home:new-on-aniflix:v2:${hideAdultContent ? "safe" : "all"}`;
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ambientColors, setAmbientColors] = useState({});
 
   useEffect(() => {
-    const cached = readCache(cacheKey);
-    if (cached?.length) {
-      setData(cached);
-      setLoading(false);
-      return undefined;
-    }
-
     const controller = new AbortController();
 
     async function fetchData() {
       try {
         const response = await fetch("/api/aniflix/latest?limit=10", {
-          cache: "force-cache",
+          cache: "no-store",
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -199,7 +158,6 @@ export default function NewOnAniflix() {
         const json = await response.json();
         const items = Array.isArray(json?.items) ? json.items : [];
         setData(items);
-        writeCache(cacheKey, items);
       } catch (error) {
         if (error?.name !== "AbortError") {
           console.error("Error fetching New On Aniflix:", error);
@@ -211,7 +169,7 @@ export default function NewOnAniflix() {
 
     fetchData();
     return () => controller.abort();
-  }, [cacheKey]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || data.length === 0) return undefined;
@@ -273,9 +231,6 @@ export default function NewOnAniflix() {
             New On Aniflix
           </h2>
         </div>
-        <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/55 sm:inline-flex">
-          Adaptive glow
-        </span>
       </div>
 
       <div className={styles.row}>

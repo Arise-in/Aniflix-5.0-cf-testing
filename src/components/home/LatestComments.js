@@ -80,7 +80,7 @@ export function LatestComments({
               className="h-[88px] rounded-2xl animate-pulse"
               style={{
                 background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                border: 0,
               }}
             />
           ))}
@@ -139,17 +139,16 @@ export function LatestComments({
                     background: 'rgba(255,255,255,0.028)',
                     backdropFilter: 'blur(20px)',
                     WebkitBackdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(255,255,255,0.065)',
+                    border: 0,
+                    boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
                   }}
                   onMouseEnter={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.05)';
-                    e.currentTarget.style.border = '1px solid rgba(239,68,68,0.28)';
-                    e.currentTarget.style.boxShadow = '0 0 0 1px rgba(239,68,68,0.1), 0 8px 32px rgba(239,68,68,0.08)';
+                    e.currentTarget.style.boxShadow = '0 10px 32px rgba(239,68,68,0.08)';
                   }) : undefined}
                   onMouseLeave={interactive ? (e => {
                     e.currentTarget.style.background = 'rgba(255,255,255,0.028)';
-                    e.currentTarget.style.border = '1px solid rgba(255,255,255,0.065)';
-                    e.currentTarget.style.boxShadow = 'none';
+                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
                   }) : undefined}
                 >
                   {interactive && (
@@ -228,7 +227,7 @@ export function LatestComments({
                   {/* Footer: avatar + name + time */}
                   <div
                     className="relative flex items-center gap-2 mt-3 pt-2.5"
-                    style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}
+                    style={{ borderTop: 0 }}
                   >
                     <Image
                       src={profile.avatarURL || '/default-avatar.svg'}
@@ -236,7 +235,7 @@ export function LatestComments({
                       width={22}
                       height={22}
                       className="rounded-full object-cover flex-shrink-0"
-                      style={{ border: '1.5px solid rgba(255,255,255,0.1)' }}
+                      style={{ border: 0 }}
                     />
                     <span className="text-[11.5px] font-bold text-[#b084e0] truncate">
                       {profile.username || 'Anonymous'}
@@ -262,7 +261,7 @@ export function LatestComments({
               className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-2xl text-[12px] font-bold text-white/40 hover:text-white/70 transition-all duration-250"
               style={{
                 background: 'rgba(255,255,255,0.025)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                border: 0,
                 backdropFilter: 'blur(12px)',
                 WebkitBackdropFilter: 'blur(12px)',
               }}

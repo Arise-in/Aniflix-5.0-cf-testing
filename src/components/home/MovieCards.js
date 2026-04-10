@@ -118,7 +118,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                             <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
                                 <div 
                                     className={movieStyles.movieCard}
-                                    onMouseEnter={() => trailerId && setActiveTrailerId(item.id)}
+                                    onMouseEnter={() => setActiveTrailerId(null)}
                                     onMouseLeave={() => setActiveTrailerId(null)}
                                 >
                                         <div className={movieStyles.movieImgContainer}>
@@ -154,7 +154,7 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                                                 <div className="absolute top-0 left-0 w-full h-[25%] bg-gradient-to-b from-black/80 to-transparent pointer-events-none z-20" />
                                                 <div className="absolute bottom-0 left-0 w-full h-[25%] bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-20" />
                                                 <button 
-                                                    className="absolute bottom-2 right-2 z-30 p-1.5 bg-black/50 backdrop-blur-md rounded-full border border-white/20 text-white"
+                                                    className="absolute bottom-2 right-2 z-30 p-1.5 bg-black/50 backdrop-blur-md rounded-full text-white"
                                                     onClick={(e) => {
                                                         e.preventDefault();
                                                         e.stopPropagation();

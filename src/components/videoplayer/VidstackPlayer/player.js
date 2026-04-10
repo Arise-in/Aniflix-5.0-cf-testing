@@ -22,7 +22,7 @@ import { useSettings, useTitle, useNowPlaying, useServerConfig, useWatchRoute } 
 import { useStore } from "zustand";
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
-import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
+import { buildWatchUrl, isHindiServerName, normalizeWatchType } from '@/utils/watchUrl';
 import { VisualEngine } from './components/AmbientCanvas';
 
 function guessMediaType(url) {
@@ -311,19 +311,22 @@ function Player({
     if (!nextep?.id && !nextep?.episodeId) return;
     if (settings?.autonext) {
       const watchType = normalizeWatchType(subtype || 'sub');
-    const nextUrl = buildWatchUrl({
-      animeId: dataInfo?.id || id,
-      episodeNumber: nextep?.number,
-      type: watchType,
-      server: provider || null,
-    });
-    setWatchRoute({
-      animeId: dataInfo?.id || id,
-      epNum: String(nextep?.number || 1),
-      epId: null,
-      type: watchType,
-      server: provider || null,
-    });
+      const routeServerValue = watchType === 'hindi'
+        ? (isHindiServerName(provider) ? provider : null)
+        : provider || null;
+      const nextUrl = buildWatchUrl({
+        animeId: dataInfo?.id || id,
+        episodeNumber: nextep?.number,
+        type: watchType,
+        server: routeServerValue,
+      });
+      setWatchRoute({
+        animeId: dataInfo?.id || id,
+        epNum: String(nextep?.number || 1),
+        epId: null,
+        type: watchType,
+        server: routeServerValue,
+      });
       if (typeof window !== 'undefined') {
         window.history.pushState({ watch: true }, '', nextUrl);
       }

@@ -2,13 +2,11 @@ import { NextResponse } from "next/server";
 
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent } from "@/lib/contentFilter";
-import { redis } from "@/lib/rediscache";
 import { getAniflixData } from "@/utils/aniflixFetcher";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-const CACHE_TTL = 60 * 3;
 const MAX_LIMIT = 20;
 const FILEMOON_PAGE_SIZE = 50;
 const FILEMOON_LATEST_ENDPOINT = "https://api.byse.sx/file/list";
@@ -93,7 +91,7 @@ function jsonResponse(items, headers = {}) {
     { items, total: items.length },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+        "Cache-Control": "no-store, max-age=0, must-revalidate",
         ...headers,
       },
     }
@@ -112,23 +110,6 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const limit = clampLimit(searchParams.get("limit"));
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
-  const cacheKey = `aniflix:latest-feed:v1:${limit}:${hideAdultContent ? "safe" : "all"}`;
-
-  /* ─── CACHE HIT ─── */
-  if (redis) {
-    try {
-      const cached = await redis.get(cacheKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) {
-          return jsonResponse(parsed, { "X-Aniflix-Cache": "HIT" });
-        }
-      }
-    } catch (cacheErr) {
-      console.warn("[/api/aniflix/latest] Redis read failed:", cacheErr?.message);
-      // Non-fatal — proceed to fetch
-    }
-  }
 
   /* ─── API KEY CHECK ─── */
   const apiKey = process.env.ANIFLIX_FILEMOON_API || "";
@@ -198,7 +179,7 @@ export async function GET(req) {
     }
 
     /* ─── MERGE WITH ANIFLIX DATA ─── */
-    const aniflixData = await getAniflixData();
+    const aniflixData = await getAniflixData({ forceRefresh: true });
 
     const items = [...latestByFolder.values()]
       .sort((a, b) => new Date(b.uploaded) - new Date(a.uploaded))
@@ -229,36 +210,17 @@ export async function GET(req) {
       .filter(Boolean)
       .slice(0, limit);
 
-    /* ─── CACHE STORE ─── */
-    if (redis) {
-      try {
-        await redis.set(cacheKey, JSON.stringify(items), "EX", CACHE_TTL);
-      } catch (cacheWriteErr) {
-        console.warn("[/api/aniflix/latest] Redis write failed:", cacheWriteErr?.message);
-      }
-    }
-
-    return jsonResponse(items, { "X-Aniflix-Cache": "MISS" });
+    return jsonResponse(items, { "X-Aniflix-Cache": "BYPASS" });
 
   } catch (error) {
     console.error("[/api/aniflix/latest] Fetch error:", error?.message ?? error);
-
-    /* 🔁 FALLBACK TO STALE CACHE */
-    if (redis) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          return jsonResponse(JSON.parse(cached), { "X-Aniflix-Cache": "STALE" });
-        }
-      } catch {}
-    }
 
     return NextResponse.json(
       {
         items: [],
         total: 0,
         error: "Upstream timeout or failure",
-        detail: error?.message ?? "Unknown error",  // <-- added for easier debugging
+        detail: error?.message ?? "Unknown error",
       },
       { status: 500 }
     );

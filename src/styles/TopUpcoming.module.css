@@ -142,7 +142,7 @@
   background: linear-gradient(120deg, rgba(38, 43, 50, 0.62), rgba(24, 27, 33, 0.56));
   backdrop-filter: blur(10px) saturate(135%);
   -webkit-backdrop-filter: blur(10px) saturate(135%);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 0;
 }
 
 .posterTitle {
@@ -232,7 +232,7 @@
 
 .genrePill {
   border-radius: 999px;
-  border: 1px solid rgba(var(--tint-rgb), 0.28);
+  border: 0;
   background: rgba(var(--tint-rgb), 0.95);
   color: var(--chip-text);
   font-size: 12px;

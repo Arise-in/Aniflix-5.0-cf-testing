@@ -207,7 +207,7 @@ export async function getRecentEpisodesByPage(page = 1) {
         try {
             const res = await fetchWithTimeout(
                 `${base}${recentPath}`,
-                { next: { revalidate: 300 } },
+                { cache: "no-store" },
                 4500 // Faster timeout for parallel attempts
             );
             if (!res.ok) return null;
@@ -233,7 +233,7 @@ export async function getRecentEpisodesByPage(page = 1) {
         try {
             const res = await fetchWithTimeout(
                 `${base}/api/v2/hianime/home`,
-                { next: { revalidate: 300 } },
+                { cache: "no-store" },
                 4500
             );
             if (!res.ok) continue;

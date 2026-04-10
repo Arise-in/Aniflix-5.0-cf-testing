@@ -51,13 +51,13 @@
 
 .videoVisible {
     opacity: 1;
-    transform: scale(1.25);
+    transform: scale(1.18);
     /* Scale to hide top/bottom branding */
 }
 
 @media (max-width: 768px) {
     .videoVisible {
-        transform: scale(2.5);
+        transform: scale(2.1);
         /* Higher scale for mobile to hide controls */
     }
 }
@@ -191,7 +191,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 1px solid rgba(225, 29, 72, 0.3);
+    border: 0;
     letter-spacing: 0.1em;
     margin-bottom: 20px;
     box-shadow: 0 0 20px rgba(225, 29, 72, 0.1), inset 0 0 10px rgba(225, 29, 72, 0.05);
@@ -336,8 +336,8 @@
 .detailsbuttonSecondary {
     width: 45px;
     height: 45px;
-    background-color: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 0;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -348,7 +348,6 @@
 
 .detailsbuttonSecondary:hover {
     background-color: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.5);
 }
 
 @media(max-width:1280px) {

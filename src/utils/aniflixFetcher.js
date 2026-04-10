@@ -112,12 +112,12 @@ function parseRecord(item) {
  *
  * Always returns a parsed array. Never throws — returns [] on failure.
  */
-export async function getAniflixData() {
+export async function getAniflixData({ forceRefresh = false } = {}) {
   // 1. In-memory
-  if (_memoryCache) return _memoryCache;
+  if (!forceRefresh && _memoryCache) return _memoryCache;
 
   // 2. Redis (server-side only — redis is null on edge/client)
-  if (redis) {
+  if (!forceRefresh && redis) {
     try {
       const cached = await redis.get(REDIS_KEY);
       if (cached) {
@@ -132,7 +132,8 @@ export async function getAniflixData() {
   // 3. Network fetch
   try {
     const response = await fetch(ADATA_URL, {
-      next: { revalidate: 21600 }, // Next.js edge cache: 6 h
+      cache: forceRefresh ? 'no-store' : 'force-cache',
+      next: forceRefresh ? { revalidate: 0 } : { revalidate: 21600 }, // Next.js edge cache: 6 h
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
@@ -162,11 +163,11 @@ export async function getAniflixData() {
  * Client-side version: uses sessionStorage as cache layer before network fetch.
  * Must only be called from browser context.
  */
-export async function getAniflixDataClient() {
-  if (typeof window === 'undefined') return getAniflixData();
+export async function getAniflixDataClient({ forceRefresh = false } = {}) {
+  if (typeof window === 'undefined') return getAniflixData({ forceRefresh });
 
   // Check sessionStorage
-  const cached = sessionStorage.getItem(SESSION_KEY);
+  const cached = forceRefresh ? null : sessionStorage.getItem(SESSION_KEY);
   if (cached) {
     try {
       return JSON.parse(cached);
@@ -177,7 +178,9 @@ export async function getAniflixDataClient() {
 
   // Fetch from raw URL
   try {
-    const response = await fetch(ADATA_URL);
+    const response = await fetch(ADATA_URL, {
+      cache: forceRefresh ? 'no-store' : 'force-cache',
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
     const raw = JSON.parse(text);

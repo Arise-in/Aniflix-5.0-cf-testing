@@ -477,7 +477,7 @@ export async function GET(req) {
   });
 
   try {
-    const cacheKey = `anime:bundle:v13:${anilistId}`;
+    const cacheKey = `anime:bundle:v14:${anilistId}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);

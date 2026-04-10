@@ -127,7 +127,8 @@ export default function GlobalNewlyAdded() {
 
     try {
       const res = await fetch(
-        `/api/anilist/recently-added?page=${pageNum}&perPage=50`
+        `/api/anilist/recently-added?page=${pageNum}&perPage=50`,
+        { cache: 'no-store' }
       );
       if (!res.ok) throw new Error('fetch failed');
       const data = await res.json();

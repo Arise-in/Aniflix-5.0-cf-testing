@@ -46,7 +46,7 @@ export default function SeasonsSection({ data, currentId }) {
             "Unknown";
 
           return (
-            <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1, type: 'sub' })} className="block group">
+            <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1, type: 'dub' })} className="block group">
               <div
           className={`relative rounded-xl overflow-hidden aspect-[16/9] ${
                     isCurrent ? "ring-2 ring-white/60" : ""

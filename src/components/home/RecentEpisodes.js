@@ -7,7 +7,7 @@ import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
 import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
-import { buildWatchUrl } from '@/utils/watchUrl';
+import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
@@ -888,6 +888,8 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const longPressedIdRef = useRef(null);
   const loadMoreRef = useRef(null);
   const loadMoreInFlightRef = useRef(false);
+  const refreshShouldRunRef = useRef(false);
+  const initialRefreshDoneRef = useRef(false);
   const getRecentCacheKey = useCallback((page) => `recently_updated_${page}`, []);
 
   const dedupeEpisodes = useCallback((list = []) => {
@@ -904,6 +906,8 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
   useEffect(() => {
     const seeded = dedupeEpisodes(Array.isArray(propData) ? propData : []);
+    refreshShouldRunRef.current = seeded.length > 0;
+    initialRefreshDoneRef.current = false;
     setItems(seeded);
     setLoadError('');
 
@@ -931,6 +935,42 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!refreshShouldRunRef.current || initialRefreshDoneRef.current || items.length === 0) return undefined;
+
+    let cancelled = false;
+
+    const refreshLatestPage = async () => {
+      try {
+        const response = await fetch('/api/recently-updated?page=1', {
+          cache: 'no-store',
+        });
+        if (!response.ok) return;
+
+        const json = await response.json();
+        const fresh = dedupeEpisodes(Array.isArray(json?.data) ? json.data : []);
+        if (cancelled) return;
+
+        if (fresh.length > 0) {
+          setItems((prev) => dedupeEpisodes([...fresh, ...prev]));
+          await setCacheItem(getRecentCacheKey(1), fresh, CACHE_TTL.HOME_PAGE, 'home').catch(() => {});
+        }
+      } catch {
+        // Ignore refresh errors; the cached view is still usable.
+      } finally {
+        if (!cancelled) {
+          initialRefreshDoneRef.current = true;
+        }
+      }
+    };
+
+    refreshLatestPage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dedupeEpisodes, getRecentCacheKey, items.length]);
+
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore || loadMoreInFlightRef.current) return;
     loadMoreInFlightRef.current = true;
@@ -943,12 +983,17 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       const cached = await getCacheItem(cacheKey);
       if (cached) {
         incoming = Array.isArray(cached) ? cached : [];
+        if (nextPage === 1) {
+          refreshShouldRunRef.current = true;
+        }
       }
 
       if (!cached) {
         for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
           try {
-            const resp = await fetch(`/api/recently-updated?page=${nextPage}`);
+            const resp = await fetch(`/api/recently-updated?page=${nextPage}`, {
+              cache: 'no-store',
+            });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
             const json = await resp.json();
@@ -1018,7 +1063,11 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     return (items || []).map((item) => {
       const animeId = item?.anilistId || item?.id;
       const currentEpisode = parseEpisode(item);
-      const watchType = hindiSet.has(String(animeId)) ? 'hindi' : 'sub';
+      const watchType = resolvePreferredWatchType({
+        hasHindi: hindiSet.has(String(animeId)),
+        hasEnglish: Number(item?.episodes?.dub) > 0,
+        hasJapanese: Number(item?.episodes?.sub) > 0,
+      });
       const watchUrl = buildWatchUrl({
         animeId,
         episodeNumber: currentEpisode,
@@ -1130,12 +1179,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     };
   }, [ambientColors, preparedItems]);
 
-  const startHoldPreview = (previewId) => {
+  const startHoldPreview = () => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = setTimeout(() => {
-      longPressedIdRef.current = previewId;
-      setActivePreviewId(previewId);
-    }, 280);
+    holdTimerRef.current = null;
   };
 
   const clearHold = () => {
@@ -1149,16 +1195,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     longPressedIdRef.current = null;
   };
 
-  const startHoverPreview = (previewId, hasTrailer) => {
-    if (longPressedIdRef.current) return;
+  const startHoverPreview = () => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-
-    // Only set active preview if it actually has a trailer to show
-    if (!hasTrailer) return;
-
-    hoverTimerRef.current = setTimeout(() => {
-      setActivePreviewId(previewId);
-    }, 240);
+    hoverTimerRef.current = null;
   };
 
   const clearHoverPreview = (previewId) => {
@@ -1193,24 +1232,24 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           >
             <div
               className={styles.tile}
-              onMouseEnter={() => startHoverPreview(item.previewId, !!item.trailerId)}
+              onMouseEnter={() => startHoverPreview()}
               onMouseLeave={() => clearHoverPreview(item.previewId)}
-              onTouchStart={() => startHoldPreview(item.previewId)}
+              onTouchStart={() => startHoldPreview()}
               onTouchMove={clearHold}
               onTouchEnd={clearHold}
               onTouchCancel={clearHold}
               style={{ '--tile-rgb': ambientColors[item.previewId] || item.tintRgb || '110, 224, 108' }}
             >
+              <span className={styles.ambientGlow} aria-hidden="true" />
               <div className={styles.mediaBox}>
-                <span className={styles.ambientGlow} aria-hidden="true" />
                 {hindiSet.has(String(item.animeId)) && (
-                  <div className="absolute top-2 right-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-lg flex items-center gap-1 border border-white/20 uppercase tracking-tighter">
+                  <div className="absolute top-2 right-2 z-[20] bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-lg flex items-center gap-1 uppercase tracking-tighter">
                     <span className="w-1 h-1 bg-white rounded-full animate-pulse shadow-[0_0_4px_white]" />
                     Hindi
                   </div>
                 )}
                 <TrailerPreview
-                  trailerId={item.trailerId}
+                  trailerId={null}
                   posterCandidates={item.posterCandidates}
                   title={item.displayTitle}
                   isActive={activePreviewId === item.previewId}

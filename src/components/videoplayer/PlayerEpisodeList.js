@@ -14,7 +14,7 @@ import { useStore } from 'zustand';
 import { fetchEpisodeBundle, buildLegacyEpisodeProviders, getBundleEpisode } from '@/lib/episodeBundleClient';
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
-import { buildWatchUrl, normalizeServerName } from '@/utils/watchUrl';
+import { buildWatchUrl, normalizeServerName, resolvePreferredWatchType } from '@/utils/watchUrl';
 import BrandSpinner from '@/components/BrandSpinner';
 
 /**
@@ -145,6 +145,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         rating: ep?.rating || null,
         isFiller: ep?.is_filler === true,
         isHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
+        preferredWatchType: resolvePreferredWatchType({
+          hasHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
+          hasEnglish: Array.isArray(ep?.servers?.eng) && ep.servers.eng.length > 0,
+          hasJapanese: Array.isArray(ep?.servers?.jap) && ep.servers.jap.length > 0,
+        }),
         id: ep?.zoro_episode_id || null,
         episodeId: ep?.zoro_episode_id || null,
       };
@@ -470,13 +475,16 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   }, [bundleEpisodeList, episodeData, langMode, defaultProvider, dubcount, setwatchepdata]);
 
   const resolveRouteType = useCallback((episode) => {
+    if (!providerChanged && episode?.preferredWatchType) {
+      return episode.preferredWatchType;
+    }
     const hasZoroId = Boolean(episode?.id || episode?.episodeId);
     if (langMode === LANG_DUB_HI) return 'hindi';
     if (langMode === LANG_DUB_EN) {
       return !hasZoroId && episode?.isHindi ? 'hindi' : 'dub';
     }
     return !hasZoroId && episode?.isHindi ? 'hindi' : 'sub';
-  }, [langMode]);
+  }, [langMode, providerChanged]);
 
   const buildEpisodeUrl = useCallback((episodeNumber, episodeId) => {
     const episode = (currentEpisodes || []).find((entry) => entry.number === parseInt(episodeNumber, 10));

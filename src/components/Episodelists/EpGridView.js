@@ -30,8 +30,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
       {epdata.map((episode) => {
         const isActive = episode.number === parseInt(epnum)
         const thumb = episode?.img || episode?.image || fallback
-        const hasZoroId = Boolean(episode?.id || episode?.episodeId);
-        const effectiveSubtype = (!hasZoroId && episode?.isHindi) ? 'hindi' : subtype
+        const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype)
         const ratingLabel = formatEpisodeRating(episode?.rating)
         const watchHref = buildWatchUrl({
           animeId: data?.id,

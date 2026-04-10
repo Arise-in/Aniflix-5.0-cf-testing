@@ -21,12 +21,12 @@ import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
 
 const CommentsSection = dynamic(() => import("@/components/comments/CommentsSection").then((mod) => mod.CommentsSection), {
   ssr: false,
-  loading: () => <div className="h-[420px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+  loading: () => <div className="h-[280px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse sm:h-[420px]" />,
 });
 
 const PlayerEpisodeList = dynamic(() => import("./PlayerEpisodeList"), {
   ssr: false,
-  loading: () => <div className="h-[520px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+  loading: () => <div className="h-[320px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse sm:h-[520px]" />,
 });
 
 // ── Download Modal ─────────────────────────────────────────────────────────────
@@ -48,24 +48,24 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
   const byseUrl = `https://byse.sx/search?q=${byseSearchQuery}`;
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center px-4 pb-6 sm:pb-0">
+    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center px-4 pb-4 sm:pb-0">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative w-full max-w-md rounded-2xl overflow-hidden"
+        className="relative w-full max-w-[min(92vw,26rem)] rounded-t-[28px] overflow-hidden sm:rounded-2xl"
         style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.10)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+        <div className="flex items-center justify-between px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
           <div>
-            <p className="text-[16px] font-bold text-white">Download Episode {epNum}</p>
-            <p className="text-[12px] text-white/40 mt-0.5">{animeTitle}</p>
+            <p className="text-[15px] font-bold text-white sm:text-[16px]">Download Episode {epNum}</p>
+            <p className="mt-0.5 text-[11px] text-white/40 sm:text-[12px]">{animeTitle}</p>
           </div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50 hover:text-white transition-colors">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
 
-        <div className="px-5 pb-5 space-y-3 max-h-[70vh] overflow-y-auto">
+        <div className="max-h-[64vh] space-y-3 overflow-y-auto px-4 pb-4 sm:max-h-[70vh] sm:px-5 sm:pb-5">
 
           {/* AnimePahe: show sub + dub quality options */}
           {isAnimePahe && downloads.length > 0 && (
@@ -2104,6 +2104,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
 
       <div className="px-4">
         <EconomyWatchBanner
+          compact
           className="mt-1"
           isGuest={!user}
           isControlled={economySource.isControlled}

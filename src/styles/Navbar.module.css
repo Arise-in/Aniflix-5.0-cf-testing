@@ -12,7 +12,7 @@
     padding: 0 6.8%;
     margin: auto;
     background: transparent;
-    border-bottom: 1px solid transparent;
+    border-bottom: 0;
     position: fixed;
     top: 0;
     left: 0;
@@ -31,7 +31,7 @@
     margin: auto;
     background-color: transparent;
     backdrop-filter: none;
-    border-bottom: 1px solid transparent;
+    border-bottom: 0;
     position: fixed;
     top: 0;
     left: 0;
@@ -41,8 +41,9 @@
 }
 
 .navbarscroll {
-    background-color: rgba(0, 0, 0, 0.368) !important;
-    backdrop-filter: blur(8px) !important;
+    background: rgba(7, 9, 14, 0.24) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
     transition: all 300ms ease-in-out;
 }
 
@@ -418,8 +419,11 @@
 
     .homenavbar,
     .navbar {
-        height: 56px;
-        padding: 0 4%;
+        height: 58px;
+        padding: 0 3.5%;
+        background: rgba(7, 9, 14, 0.18);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
     }
 
     .desktopMenuTrigger {
@@ -435,15 +439,40 @@
     }
 
     .navleft {
-        gap: 20px;
+        gap: 12px;
+        min-width: 0;
     }
 
     .logoLink {
-        font-size: 1.8rem;
+        display: inline-flex;
     }
 
     .navright {
-        gap: 10px;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1);
+        flex-shrink: 0;
+    }
+
+    .navright button {
+        width: 31px;
+        height: 31px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.05);
+        border: 0;
+        color: #ffffff;
+    }
+
+    .navright button svg {
+        width: 17px;
+        height: 17px;
     }
 }
 
@@ -455,7 +484,7 @@
     }
 
     .logoLink {
-        font-size: 1.5rem;
+        display: inline-flex;
     }
 
     .navright {

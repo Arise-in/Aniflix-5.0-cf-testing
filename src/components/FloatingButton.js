@@ -258,7 +258,7 @@ function FloatingButton() {
     return (
         <>
             <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,420px)] transition-all duration-300">
-                <div className="grid grid-cols-6 h-[50px] rounded-2xl border border-white/10 bg-black/75 backdrop-blur-2xl shadow-2xl px-2">
+                <div className="grid h-[50px] grid-cols-5 rounded-2xl border border-white/10 bg-black/75 px-2 backdrop-blur-2xl shadow-2xl">
                     <button
                         type="button"
                         onClick={goHome}
@@ -275,15 +275,6 @@ function FloatingButton() {
                     >
                         <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
                         <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={goAi}
-                        className="flex flex-col items-center justify-center text-white/80"
-                    >
-                        <SenseIcon className="w-[16px] h-[16px] pointer-events-none" />
-                        <span className="text-[9px] mt-0.5 pointer-events-none">Sense AI</span>
                     </button>
 
                     <button
