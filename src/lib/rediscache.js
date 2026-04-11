@@ -17,15 +17,18 @@ const UPSTASH_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
 
 /**
  * Execute a Redis command via Upstash REST API.
- * Encodes each arg individually and joins with '/' in the URL path.
+ * Uses POST to avoid URI Too Long errors when caching large payloads.
  */
 async function cmd(...args) {
   if (!UPSTASH_URL || !UPSTASH_TOKEN) return null;
   try {
-    const path = args.map((a) => encodeURIComponent(String(a))).join('/');
-    const res = await fetch(`${UPSTASH_URL}/${path}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` },
+    const res = await fetch(UPSTASH_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${UPSTASH_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(args),
     });
     if (!res.ok) return null;
     const json = await res.json();
