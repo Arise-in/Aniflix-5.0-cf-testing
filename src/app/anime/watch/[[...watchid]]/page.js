@@ -199,7 +199,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
       <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
         {/* ── Left: Player + info ── */}
         <div
-          className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible"
+          className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
           data-player-layout-root
         >
           <PlayerComponentWithCache
@@ -214,7 +214,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
             savedep={null}
             prefetchSeed={bundle?.prefetch || null}
           />
-          <div className="lg:px-0 mt-0">
+          <div className="lg:px-0 mt-0 relative z-[100]">
             <WatchInfoSection
               data={data}
               epNum={epNum}
@@ -262,7 +262,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
     <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
       {/* ── Left: Player + info ── */}
       <div
-        className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible"
+        className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
         data-player-layout-root
       >
         <Suspense fallback={<div className="aspect-video rounded-lg border border-white/[0.05] bg-[#0a0a0d]" />}>
@@ -282,7 +282,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
 
         {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
-        <div className="lg:px-0 mt-0">
+        <div className="lg:px-0 mt-0 relative z-[100]">
           <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
             <WatchInfoSection
               data={data}

@@ -88,7 +88,7 @@
     overflow-y: visible !important;
     gap: 10px;
     scroll-behavior: smooth;
-    padding: 24px 0 40px;
+    padding: 45px 0 40px;
     margin-bottom: 0;
     scrollbar-width: none;
     /* Firefox */
@@ -97,7 +97,7 @@
 }
 
 .cardcontainerCompact {
-    padding: 18px 0 32px;
+    padding: 45px 0 32px;
     margin-bottom: 0;
 }
 
@@ -114,7 +114,7 @@
     overflow-x: auto;
     overflow-y: visible;
     gap: 15px 10px;
-    padding: 24px 0 40px;
+    padding: 45px 0 40px;
     margin-bottom: 0;
     scroll-behavior: smooth;
 }
@@ -144,7 +144,7 @@
     top: -40px;
     bottom: auto;
     width: 285px;
-    z-index: 1000;
+    z-index: 9999;
     pointer-events: auto;
     animation: fadeIn 0.2s ease-out;
     isolation: isolate;

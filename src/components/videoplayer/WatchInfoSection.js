@@ -1,5 +1,6 @@
 "use client";
 import React, { memo, useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Captions } from 'lucide-react';
 
@@ -48,8 +49,8 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
   const byseUrl = `https://byse.sx/search?q=${byseSearchQuery}`;
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-end sm:items-center justify-center px-4 pb-4 sm:pb-0">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+    <Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()} backdrop="blur" hideCloseButton placement="center" classNames={{ wrapper: "z-[100000]", backdrop: "z-[99999] bg-black/60", base: "bg-transparent shadow-none mx-auto p-0" }}>
+      <ModalContent className="w-full flex items-center justify-center max-sm:mb-0 max-sm:pb-0 max-sm:mt-auto">
       <div
         className="relative w-full max-w-[min(92vw,26rem)] rounded-t-[28px] overflow-hidden sm:rounded-2xl"
         style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.10)", boxShadow: "0 20px 60px rgba(0,0,0,0.8)" }}
@@ -67,6 +68,33 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
 
         <div className="max-h-[64vh] space-y-3 overflow-y-auto px-4 pb-4 sm:max-h-[70vh] sm:px-5 sm:pb-5">
 
+          {/* Current Player Stream URL */}
+          {nowPlaying?.src && !nowPlaying.src.includes('.m3u8') && (
+            <div>
+              <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">Current Stream</p>
+              <a
+                href={nowPlaying.src}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                className="flex items-center justify-between w-full px-4 py-3 rounded-xl transition-colors group"
+                style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.25)" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(34,197,94,0.18)", border: "1px solid rgba(34,197,94,0.35)" }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-green-400"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                  </div>
+                  <div>
+                    <p className="text-[13px] font-semibold text-green-400 leading-tight">Download Current Video</p>
+                    <p className="text-[11px] text-white/40">Raw direct stream URL</p>
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-green-400/50 group-hover:text-green-400 transition-colors"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+              </a>
+            </div>
+          )}
+
+
           {/* AnimePahe: show sub + dub quality options */}
           {isAnimePahe && downloads.length > 0 && (
             <>
@@ -77,7 +105,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
                     {subDownloads.map((d, i) => (
                       <a
                         key={i}
-                        href={d.download}
+                        href={d.mp4 || d.download}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
@@ -106,7 +134,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
                     {dubDownloads.map((d, i) => (
                       <a
                         key={i}
-                        href={d.download}
+                        href={d.mp4 || d.download}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
@@ -223,7 +251,8 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
           )}
         </div>
       </div>
-    </div>
+      </ModalContent>
+    </Modal>
   );
 }
 
@@ -1005,6 +1034,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const nowPlayingProvider = useNowPlaying((s) => s.nowPlaying?.provider ?? null);
   const nowPlayingIsAnimePahe = useNowPlaying((s) => s.nowPlaying?.isAnimePahe === true);
   const nowPlayingIsAniflix = useNowPlaying((s) => s.nowPlaying?.isAniflix === true);
+  const nowPlayingSrc = useNowPlaying((s) => s.nowPlaying?.src ?? null);
   const watchAnimeId = useWatchRoute((s) => s.animeId);
   const watchEpNum = useWatchRoute((s) => s.epNum);
   const watchRouteType = useWatchRoute((s) => s.type);
@@ -1019,7 +1049,8 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
     provider: nowPlayingProvider,
     isAnimePahe: nowPlayingIsAnimePahe,
     isAniflix: nowPlayingIsAniflix,
-  }), [nowPlayingDownload, nowPlayingDownloads, nowPlayingSubtype, nowPlayingProvider, nowPlayingIsAnimePahe, nowPlayingIsAniflix]);
+    src: nowPlayingSrc,
+  }), [nowPlayingDownload, nowPlayingDownloads, nowPlayingSubtype, nowPlayingProvider, nowPlayingIsAnimePahe, nowPlayingIsAniflix, nowPlayingSrc]);
   const isRouteForCurrentAnime = watchAnimeId && String(watchAnimeId) === String(animeId);
   const isScopedToCurrentAnime =
     serverScopeAnimeId && String(serverScopeAnimeId) === String(animeId);
