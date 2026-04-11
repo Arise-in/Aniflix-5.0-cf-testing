@@ -136,7 +136,7 @@
 
 .carditem:hover {
     transform: scale(1.05);
-    z-index: 10;
+    z-index: 9999;
 }
 
 .hoverPanel {
@@ -330,8 +330,7 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(to top, rgba(8, 8, 12, 0.96) 0%, rgba(8, 8, 12, 0.38) 44%, transparent 72%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    pointer-events: none;
 }
 
 .panelDetails {
