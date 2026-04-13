@@ -62,7 +62,9 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], f
     // Try up to 2 times for deployment resilience
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const res = await fetch(`/api/anime/episodes?${params.toString()}`, {
+        const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+        const apiUrl = workerUrl ? `${workerUrl}/api/anime/episodes?${params.toString()}` : `/api/anime/episodes?${params.toString()}`;
+        const res = await fetch(apiUrl, {
           cache: "no-store",
         });
         

@@ -43,9 +43,11 @@ function Search() {
         }
 
         // Run AniList search and Aniflix-only search in parallel
+        const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+        const aniflixApiUrl = workerUrl ? `${workerUrl}/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}` : `/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`;
         const [anilistRes, aniflixRes] = await Promise.all([
             AdvancedSearch(debouncedSearch).catch(() => null),
-            fetch(`/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(aniflixApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
         ]);
 
         const anilistItems = anilistRes?.media || [];

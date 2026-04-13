@@ -1,4 +1,4 @@
-const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://wtf.arise22k.workers.dev";
 
 export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
   return fetch(ANILIST_API, {

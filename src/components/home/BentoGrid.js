@@ -81,7 +81,9 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
 
     async function fetchBentoData() {
       try {
-        const response = await fetch('/api/home/section?name=bento', {
+        const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+        const apiUrl = workerUrl ? `${workerUrl}/api/home/section?name=bento` : '/api/home/section?name=bento';
+        const response = await fetch(apiUrl, {
           cache: 'force-cache',
           signal: controller.signal,
         });

@@ -720,8 +720,19 @@ export async function GET(req) {
         const servers = { hindi: [], eng: [], jap: [] };
         const rawHindiDownloads = [];
 
+        const absoluteBeruNum = beruByNumber.get(num)?.[0]?.absoluteNumber || null;
+        
+        const epMatchFn = (e) => {
+          const epNum = Number(e.episodeNumber);
+          return (
+            epNum === num ||
+            (ani?.absoluteEpisodeNumber && epNum === Number(ani.absoluteEpisodeNumber)) ||
+            (absoluteBeruNum && epNum === Number(absoluteBeruNum))
+          );
+        };
+
         if (toggles.igris) {
-          const ep = aniflixEpisodesByServer.Filemoon.find((e) => Number(e.episodeNumber) === num);
+          const ep = aniflixEpisodesByServer.Filemoon.find(epMatchFn);
           if (ep?.embedUrl) {
             servers.hindi.push(
               mapServerEntry("Filemoon", await protectAniflixEmbedUrl(ep.embedUrl), false, {
@@ -733,7 +744,7 @@ export async function GET(req) {
           }
         }
         if (toggles.tusk) {
-          const ep = aniflixEpisodesByServer.RpmShare.find((e) => Number(e.episodeNumber) === num);
+          const ep = aniflixEpisodesByServer.RpmShare.find(epMatchFn);
           if (ep?.embedUrl) {
             servers.hindi.push(
               mapServerEntry("RpmShare", await protectAniflixEmbedUrl(ep.embedUrl), false, {
@@ -745,7 +756,7 @@ export async function GET(req) {
           }
         }
         if (toggles.tank) {
-          const ep = aniflixEpisodesByServer.Cloudio.find((e) => Number(e.episodeNumber) === num);
+          const ep = aniflixEpisodesByServer.Cloudio.find(epMatchFn);
           if (ep?.embedUrl) {
             servers.hindi.push(
               mapServerEntry("Cloudio", await protectAniflixEmbedUrl(ep.embedUrl), false, {

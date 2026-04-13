@@ -329,7 +329,9 @@ function prefetchAllServers(titles, epNum, animeId) {
         if (!isNaN(Number(animeId))) params.set('anilistId', String(animeId));
     }
     params.set('ep', String(epNum));
-    const promise = fetch(`/api/aniflix/prefetch?${params.toString()}`)
+    const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+    const apiUrl = workerUrl ? `${workerUrl}/api/aniflix/prefetch?${params.toString()}` : `/api/aniflix/prefetch?${params.toString()}`;
+    const promise = fetch(apiUrl)
         .then(r => r.ok ? r.json() : null)
         .then(json => {
             if (!json) { delete _prefetchPromises[key]; return null; }
@@ -378,7 +380,9 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
     params.set('episode', String(epNum));
     if (anilistId) params.set('anilistId', String(anilistId));
     dedupedLinks.forEach(link => params.append('animepaheLink[]', link));
-    const promise = fetch(`/api/anime/sources?${params.toString()}`)
+    const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+    const apiUrl = workerUrl ? `${workerUrl}/api/anime/sources?${params.toString()}` : `/api/anime/sources?${params.toString()}`;
+    const promise = fetch(apiUrl)
         .then(r => r.ok ? r.json() : null)
         .then(json => {
             const normalized = normalizeAnimePahePrefetchPayload(json);

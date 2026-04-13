@@ -60,7 +60,7 @@ ANIME_EPISODE_API_SECRET = "change-me"
 # ANILIST_CLIENT_SECRET must be set as a Cloudflare Pages secret (not here).
 # ============================================================================
 ANILIST_CLIENT_ID      = "34230"
-GRAPHQL_ENDPOINT       = "https://graphql.anilist.co"
+GRAPHQL_ENDPOINT       = "https://wtf.arise22k.workers.dev"
 
 # ============================================================================
 # TMDB

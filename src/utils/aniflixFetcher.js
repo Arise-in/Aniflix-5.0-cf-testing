@@ -321,7 +321,9 @@ export async function findAniflixMatchByName(animeName) {
   // Client-side: use the API proxy route
   if (typeof window !== 'undefined') {
     try {
-      const res = await fetch(`/api/aniflix/match?name=${encodeURIComponent(animeName)}`);
+      const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+      const apiUrl = workerUrl ? `${workerUrl}/api/aniflix/match?name=${encodeURIComponent(animeName)}` : `/api/aniflix/match?name=${encodeURIComponent(animeName)}`;
+      const res = await fetch(apiUrl);
       if (res.ok) {
         const json = await res.json();
         return json?.match || null;
@@ -370,7 +372,9 @@ export async function findAniflixMatchByAnilistId(anilistId) {
   // Client-side: use API proxy route
   if (typeof window !== 'undefined') {
     try {
-      const res = await fetch(`/api/aniflix/match?anilistId=${encodeURIComponent(str)}`);
+      const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+      const apiUrl = workerUrl ? `${workerUrl}/api/aniflix/match?anilistId=${encodeURIComponent(str)}` : `/api/aniflix/match?anilistId=${encodeURIComponent(str)}`;
+      const res = await fetch(apiUrl);
       if (res.ok) {
         const json = await res.json();
         return json?.match || null;
@@ -416,7 +420,9 @@ export async function findAniflixMatchByTitles(titles) {
     try {
       const params = new URLSearchParams();
       titles.filter(Boolean).forEach(t => params.append('titles[]', t));
-      const res = await fetch(`/api/aniflix/match?${params.toString()}`);
+      const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+      const apiUrl = workerUrl ? `${workerUrl}/api/aniflix/match?${params.toString()}` : `/api/aniflix/match?${params.toString()}`;
+      const res = await fetch(apiUrl);
       if (res.ok) {
         const json = await res.json();
         if (json?.match) return json.match;

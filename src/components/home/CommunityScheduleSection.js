@@ -62,7 +62,9 @@ function CommunityScheduleSection({ genreData = [], scheduleData = [] }) {
 
         async function fetchGenres() {
             try {
-                const response = await fetch('/api/home/section?name=genres', {
+                const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+                const apiUrl = workerUrl ? `${workerUrl}/api/home/section?name=genres` : '/api/home/section?name=genres';
+                const response = await fetch(apiUrl, {
                     cache: 'force-cache',
                     signal: controller.signal,
                 });
