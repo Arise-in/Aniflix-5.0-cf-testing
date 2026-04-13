@@ -24,10 +24,10 @@ export async function GET(req) {
   try {
     const data = await getAniflixData();
 
-    // Only return items where anilist_id is null (not on AniList — aniflix-only)
-    const aniflixOnly = data.filter(item => item.anilist_id === null);
-
-    const results = filterContentList(aniflixOnly
+    // We now return all matching items (not just anilist_id === null exclusives),
+    // because Search.js uses this full list to map AniList results to their Aniflix IDs (for the Hindi badge, etc).
+    // Search.js handles deduplication natively.
+    const results = filterContentList(data
       .filter(item =>
         item._nameLower.includes(q) ||
         item._jnameLower.includes(q)
