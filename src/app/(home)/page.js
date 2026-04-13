@@ -4,6 +4,7 @@ import Navbarcomponent from '@/components/navbar/Navbar';
 import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
 import { redis } from '@/lib/rediscache';
+import { getAniflixData } from '@/utils/aniflixFetcher';
 import { cookies } from 'next/headers';
 import { HIDE_ADULT_CONTENT_COOKIE } from '@/lib/contentFilter';
 
@@ -31,7 +32,7 @@ async function getHomePage() {
       includePopular: false,
       includeTop100: false,
       includeSeasonal: false,
-      includeMovies: false,
+      includeMovies: true,
       includeUpcoming: false,
       includeGenres: false,
     });
@@ -41,7 +42,7 @@ async function getHomePage() {
       populardata: [],
       top100data: [],
       seasonaldata: [],
-      moviesdata: [],
+      moviesdata: megaAnilistData.movies || [],
       topUpcomingAnimes: [],
       genreStripData: [],
       scheduleData: [],
@@ -49,6 +50,42 @@ async function getHomePage() {
         latestEpisodeAnimes: [],
       },
     };
+
+    let aniflixDump = null;
+
+    if (data.herodata.length === 0) {
+      aniflixDump = await getAniflixData();
+      const airing = aniflixDump.filter(x => x.airing).slice(0, 10);
+      data.herodata = airing.map(x => ({
+        id: x.anilist_id ? Number(x.anilist_id) : `a${x.aid}`,
+        title: { english: x.name !== 'N/A' ? x.name : '', romaji: x.name !== 'N/A' ? x.name : '', native: x.jname !== 'N/A' ? x.jname : '' },
+        bannerImage: (x.banner && x.banner[0] && x.banner[0] !== 'N/A') ? x.banner[0] : ((x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null),
+        coverImage: { extraLarge: (x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null },
+        description: x.synopsis !== 'N/A' ? x.synopsis : '',
+        genres: x.genre || [],
+        status: x.status !== 'N/A' ? x.status : null,
+        format: x.type !== 'N/A' ? x.type : null,
+        averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
+        episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+      }));
+    }
+
+    if (data.moviesdata.length === 0) {
+      if (!aniflixDump) aniflixDump = await getAniflixData();
+      const movies = aniflixDump.filter(x => (x.type && typeof x.type === 'string' && x.type.toUpperCase() === 'MOVIE')).slice(0, 20);
+      data.moviesdata = movies.map(x => ({
+        id: x.anilist_id ? Number(x.anilist_id) : `a${x.aid}`,
+        title: { english: x.name !== 'N/A' ? x.name : '', romaji: x.name !== 'N/A' ? x.name : '', native: x.jname !== 'N/A' ? x.jname : '' },
+        bannerImage: (x.banner && x.banner[0] && x.banner[0] !== 'N/A') ? x.banner[0] : ((x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null),
+        coverImage: { extraLarge: (x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null },
+        description: x.synopsis !== 'N/A' ? x.synopsis : '',
+        genres: x.genre || [],
+        status: x.status !== 'N/A' ? x.status : null,
+        format: x.type !== 'N/A' ? x.type : null,
+        averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
+        episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+      })).filter(entry => entry.coverImage.extraLarge || entry.bannerImage);
+    }
 
     if (redis && redisEnabled && data.herodata.length > 0) {
       await redis.set(cacheKey, JSON.stringify(data), 'EX', 60 * 60);

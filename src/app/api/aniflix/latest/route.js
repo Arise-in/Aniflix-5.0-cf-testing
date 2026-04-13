@@ -60,10 +60,10 @@ function clampLimit(value) {
 
 function pickFirst(value) {
   if (Array.isArray(value)) {
-    return value.map((entry) => String(entry || "").trim()).find(Boolean) || null;
+    return value.map((entry) => String(entry || "").trim()).find(e => e && e !== "N/A" && e !== "N/A, N/A") || null;
   }
   if (typeof value === "string") {
-    return value.split(",").map((entry) => String(entry || "").trim()).find(Boolean) || null;
+    return value.split(",").map((entry) => String(entry || "").trim()).find(e => e && e !== "N/A" && e !== "N/A, N/A") || null;
   }
   return null;
 }
@@ -208,6 +208,7 @@ export async function GET(req) {
         };
       })
       .filter(Boolean)
+      .filter(entry => entry.poster || entry.banner)
       .slice(0, limit);
 
     return jsonResponse(items, { "X-Aniflix-Cache": "BYPASS" });
