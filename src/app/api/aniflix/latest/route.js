@@ -216,14 +216,52 @@ export async function GET(req) {
   } catch (error) {
     console.error("[/api/aniflix/latest] Fetch error:", error?.message ?? error);
 
-    return NextResponse.json(
-      {
-        items: [],
-        total: 0,
-        error: "Upstream timeout or failure",
-        detail: error?.message ?? "Unknown error",
-      },
-      { status: 500 }
-    );
+    /* ─── FALLBACK TO LOCAL DATA ─── */
+    try {
+      const aniflixData = await getAniflixData();
+      if (!aniflixData || !aniflixData.length) {
+        return jsonResponse([]);
+      }
+
+      // Sort by highest AID (newest additions) or airing status
+      const validData = aniflixData.filter(entry => {
+        if (hideAdultContent && isAdultContent(entry)) return false;
+        const poster = pickFirst(entry.poster);
+        const banner = pickFirst(entry.banner);
+        return poster || banner;
+      });
+
+      const fallbackItems = validData
+        .sort((a, b) => (Number(b.aid) || 0) - (Number(a.aid) || 0))
+        .slice(0, limit)
+        .map((match) => ({
+          fld_id: Array.isArray(match.cid) ? match.cid[0] : (match.cid ? match.cid.split(",")[0] : ""),
+          last_updated: new Date().toISOString(),
+          ep: null,
+          aid: match.aid,
+          anilist_id: match.anilist_id,
+          name: match.name,
+          jname: match.jname || "",
+          poster: pickFirst(match.poster),
+          banner: pickFirst(match.banner),
+          genre: Array.isArray(match.genre) ? match.genre.slice(0, 3) : [],
+          pg_rating: match.pg_rating || "",
+          type: match.type || "",
+          status: match.status || "",
+        }));
+
+      return jsonResponse(fallbackItems, { "X-Aniflix-Cache": "FALLBACK" });
+    } catch (fallbackError) {
+      console.error("[/api/aniflix/latest] Fallback also failed:", fallbackError);
+      return NextResponse.json(
+        {
+          items: [],
+          total: 0,
+          error: "Upstream timeout and fallback failed",
+          detail: error?.message ?? "Unknown error",
+        },
+        { status: 500 }
+      );
+    }
   }
 }

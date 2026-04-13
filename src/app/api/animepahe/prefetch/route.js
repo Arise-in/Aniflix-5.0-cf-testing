@@ -184,7 +184,7 @@ export async function GET(req) {
   // Step 2: Get episode session
   let episodeSession = null;
   try {
-    const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(epNum, anilistId);
+    const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(epNum, anilistId, match.title);
     const epResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
     episodeSession = epResult?.episodeSession || null;
   } catch (e) {
