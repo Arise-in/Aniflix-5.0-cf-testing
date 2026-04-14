@@ -5,12 +5,26 @@ import Link from 'next/link'
 import { useSettings } from '../../lib/store';
 import { buildWatchUrl } from '@/utils/watchUrl';
 
+/**
+ * Extract dominant color from image using canvas
+ * FALLBACK: Returns null if canvas is unavailable (e.g., on Cloudflare Edge)
+ * In that case, CSS ambient blur effect is used as fallback
+ */
 function extractDominantColor(imgEl) {
   try {
+    // Check if canvas API is available (not on Edge runtime)
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    
     const W = 32, H = 20;
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
+    
+    if (!ctx || !ctx.getImageData) {
+      // Canvas not available — return null to use CSS fallback
+      return null;
+    }
+    
     ctx.drawImage(imgEl, 0, 0, W, H);
     const px = ctx.getImageData(0, 0, W, H).data;
 
