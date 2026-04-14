@@ -65,7 +65,7 @@ GRAPHQL_ENDPOINT       = "https://wtf.arise22k.workers.dev"
 # ============================================================================
 # TMDB
 # ============================================================================
-TMDB_API_KEY           = "06859765d731200f79990231ac2c48c2"
+TMDB_API_KEY           = "YOUR_TMDB_API_KEY"
 
 # ============================================================================
 # UPSTASH REDIS  (L2 cache — edge-compatible REST client)
@@ -74,7 +74,7 @@ TMDB_API_KEY           = "06859765d731200f79990231ac2c48c2"
 #           any other server-side caches that survive cold starts.
 # ============================================================================
 UPSTASH_REDIS_REST_URL   = "https://perfect-jackal-61123.upstash.io"
-UPSTASH_REDIS_REST_TOKEN = "Ae7DAAIncDFjOWUzOTg4N2M3YmE0ZDFiYjViMTJiOTM0NTQzZGM3YXAxNjExMjM"
+UPSTASH_REDIS_REST_TOKEN = "YOUR_UPSTASH_REDIS_REST_TOKEN"
 
 # ============================================================================
 # CACHE TUNING
@@ -120,7 +120,7 @@ ANIMEPAHE_KEY_1_URL    = "https://animepahe.si"
 # ============================================================================
 
 # Filemoon (Igris)
-ANIFLIX_FILEMOON_API   = "42605q5ytvlhmu9eris67"
+ANIFLIX_FILEMOON_API   = "YOUR_FILEMOON_API_KEY"
 ANIFLIX_FILEMOON_AURL  = "https://api.byse.sx/file/list?key={API_KEY}&fld_id={FOLDER_ID}&page={PAGE}"
 ANIFLIX_FILEMOON_EURL  = "https://bysedikamoum.com/e/"
 
@@ -154,8 +154,8 @@ NEXT_PUBLIC_PROXY_URI  = "https://arise.aniflix.in/api/hlsproxy?url="
 # =============================================================================
 NEXT_PUBLIC_ECONOMY_TASKS_ENABLED = "true"
 NEXT_PUBLIC_POPUNDER_URL = "https://omg10.com/4/10824330"
-GPLINKS_API_TOKEN = "4a7fec936ad34623c50ab743e28ce63c5ac0a686"
-ADRINO_API_TOKEN = "38d9eb3857651da3250b2f470019a1b8c4e80d3b"
+GPLINKS_API_TOKEN = "YOUR_GPLINKS_API_TOKEN"
+ADRINO_API_TOKEN = "YOUR_ADRINO_API_TOKEN"
 
 # ============================================================================
 # UI SERVER POOL  —  visible names, URLs and accent colours shown in the player

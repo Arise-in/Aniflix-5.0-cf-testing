@@ -38,6 +38,7 @@ aniflix-sense-ai/.env
 next-env.d.ts
 
 # lockfiles (project uses yarn)
+package-lock.json
 bun.lock
 
 .env
@@ -51,6 +52,7 @@ bun.lockb
 
 # Build Artifacts
 .wrangler/tmp/
+.wrangler/state/
 .animekai-chunks/
 tmp_*.js
 *_tmp.js
