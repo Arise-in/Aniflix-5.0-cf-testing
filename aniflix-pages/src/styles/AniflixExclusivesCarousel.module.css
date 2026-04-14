@@ -1,0 +1,597 @@
+.section {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  padding: 0;
+  margin-top: 0;
+  background: #00000000;
+  overflow: hidden;
+  outline: none;
+}
+
+.inner {
+  width: min(1400px, 94vw);
+  margin: 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+}
+
+.title {
+  margin: 0;
+  color: #f3f6ff;
+  font-size: clamp(1.1rem, 2vw, 1.7rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-family: var(--font-space-grotesk), sans-serif;
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  color: rgba(220, 230, 255, 0.7);
+  font-size: 0.88rem;
+}
+
+.frame {
+  position: relative;
+  height: 560px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  perspective: 1400px;
+  transform-style: preserve-3d;
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  scroll-behavior: smooth;
+  --card-w: 640px;
+  --card-h: 360px;
+}
+
+.deck {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin-left: calc(var(--card-w) / -2);
+  margin-top: calc(var(--card-h) / -2);
+  border-radius: 26px;
+  overflow: hidden;
+  border: 0;
+  background: #0c1324;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.14), rgba(10, 14, 24, 0) 48%);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 80%, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0) 65%);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.cardActive {
+  box-shadow: 0 34px 80px rgba(0, 0, 0, 0.6);
+}
+
+.cardSkeleton {
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+}
+
+.posterWrap {
+  position: absolute;
+  inset: 0;
+}
+
+.poster {
+  object-fit: cover;
+}
+
+.brandMark {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+
+.brandMark::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  right: -14px;
+  width: 96px;
+  height: 60px;
+  background: radial-gradient(circle at 70% 30%, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0) 70%);
+  opacity: 0.25;
+}
+
+.brandImg {
+  display: block;
+  width: 90px;
+  height: auto;
+}
+
+.posterSkeleton {
+  width: 100%;
+  height: 100%;
+  composes: skel from global;
+}
+
+.cardOverlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 14px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 4;
+}
+
+.cardActive .cardOverlay {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.badge {
+  align-self: flex-start;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(10, 16, 30, 0.72);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.cardTitle {
+  margin: 0;
+  color: #f7f9ff;
+  font-size: 1.16rem;
+  font-weight: 800;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+}
+
+.cardJName {
+  margin: -2px 0 0;
+  color: rgba(220, 230, 255, 0.7);
+  font-size: 0.72rem;
+  font-style: italic;
+}
+
+.studioRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studioLine {
+  margin: -2px 0 0;
+  color: rgba(225, 235, 255, 0.8);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.genrePill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(235, 242, 255, 0.85);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.metaSpacer {
+  flex: 1;
+}
+
+.metaText {
+  color: rgba(230, 238, 255, 0.75);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hindiPill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 206, 64, 0.18);
+  color: #ffd85b;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  justify-content: stretch;
+}
+
+.watchButton,
+.infoIcon {
+  height: 40px;
+  border-radius: 999px;
+  border: 0;
+  outline: none;
+  background: rgba(11, 18, 36, 0.9);
+  color: #f4f7ff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  text-decoration: none;
+  transition: width 0.25s ease, padding 0.25s ease, background 0.2s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.watchButton {
+  height: 44px;
+  padding: 0 20px;
+  gap: 8px;
+  min-width: 150px;
+  flex: 0 0 auto;
+  order: 1;
+}
+
+.watchIcon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.watchLabel {
+  transition: opacity 0.2s ease, width 0.2s ease;
+  display: inline-block;
+}
+
+.infoIcon {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  gap: 6px;
+  order: 2;
+  justify-content: center;
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+.infoIconLucide {
+  flex-shrink: 0;
+  color: #f4f7ff;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  display: block;
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.infoLabel {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease, max-width 0.25s ease;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (min-width: 769px) {
+  .infoIcon:hover {
+    width: 118px;
+    padding: 0 16px 0 44px;
+    background: rgba(20, 30, 55, 0.95);
+    justify-content: flex-start;
+  }
+
+  .infoIcon:hover .infoLabel {
+    opacity: 1;
+    transform: translateX(0);
+    max-width: 90px;
+  }
+}
+
+.watchButton:hover,
+.infoIcon:hover {
+  background: rgba(20, 30, 55, 0.9);
+}
+
+.progressRow {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.dot {
+  position: relative;
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  overflow: hidden;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.dot:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.dotActive {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.progressFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
+  background: var(--accent-color, rgb(var(--primary-color)));
+  border-radius: 999px;
+}
+
+.dotActive .progressFill {
+  animation: fillProgress 10s linear forwards;
+}
+
+@keyframes fillProgress {
+  0% {
+    width: 0%;
+  }
+
+  100% {
+    width: 100%;
+  }
+}
+
+.loadingText,
+.fetchError {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.74rem;
+}
+
+.loadingText {
+  color: rgba(220, 232, 255, 0.72);
+}
+
+.fetchError {
+  color: #ffd5d5;
+}
+
+.emptyState {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: rgba(229, 238, 255, 0.88);
+  font-size: 0.95rem;
+}
+
+.liveRegion {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip: rect(0, 0, 0, 0);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+
+@media (max-width: 1200px) {
+  .frame {
+    height: 500px;
+    --card-w: 560px;
+    --card-h: 320px;
+  }
+}
+
+@media (max-width: 960px) {
+  .frame {
+    height: 460px;
+    --card-w: 480px;
+    --card-h: 280px;
+  }
+}
+
+@media (max-width: 768px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+  }
+
+  .frame {
+    height: 440px;
+    --card-w: 210px;
+    --card-h: 320px;
+  }
+
+  .cardTitle {
+    font-size: 0.96rem;
+    line-height: 1.15;
+    -webkit-line-clamp: 3;
+  }
+
+  .brandMark {
+    top: 12px;
+    right: 12px;
+    left: auto;
+    bottom: auto;
+  }
+
+  .brandImg {
+    width: 70px;
+  }
+
+  .cardOverlay {
+    padding: 8px 10px 10px;
+    gap: 4px;
+  }
+
+  .badge {
+    padding: 3px 6px;
+    font-size: 0.52rem;
+    letter-spacing: 0.06em;
+  }
+
+  .cardJName {
+    font-size: 0.64rem;
+  }
+
+  .studioLine {
+    font-size: 0.62rem;
+  }
+
+  .genrePill,
+  .hindiPill {
+    padding: 2px 6px;
+    font-size: 0.52rem;
+  }
+
+  .metaText {
+    font-size: 0.6rem;
+  }
+
+  .metaRow {
+    gap: 4px;
+  }
+
+  .actions {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .watchButton {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 0.6rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    order: 1;
+    flex-shrink: 1;
+  }
+
+  .infoIcon {
+    width: 32px;
+    height: 32px;
+    order: 2;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .infoIconLucide {
+    width: 14px;
+    height: 14px;
+    position: static;
+    transform: none;
+  }
+
+  .infoLabel {
+    display: none;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .section :global(*),
+  .section :global(*::before),
+  .section :global(*::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

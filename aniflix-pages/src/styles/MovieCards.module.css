@@ -1,0 +1,206 @@
+.moviesOverflowHidden {
+    overflow: visible;
+}
+
+.movieCardContainer {
+    position: relative;
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible !important;
+    gap: 15px;
+    scroll-behavior: smooth;
+    padding: 15px 15px 25px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.movieCardContainer::-webkit-scrollbar {
+    display: none;
+}
+
+.movieCard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin: 0 3px 0 0;
+    flex-shrink: 0;
+    transition: all 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.movieCard:hover {
+    transform: translateY(-5px);
+}
+
+.movieImgContainer {
+    position: relative;
+    width: 525px;
+    height: 224px;
+    background-color: #0f0f12;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 0;
+    transition: all 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.movieCard:hover .movieImgContainer {
+    box-shadow: 0 10px 30px -10px rgba(var(--primary-color), 0.2);
+}
+
+.movieImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 600ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.movieCard:hover .movieImage {
+    transform: scale(1.08);
+}
+
+.trailerFrame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 130%;
+    height: 130%;
+    transform: translate(-50%, -50%);
+    border: 0;
+    pointer-events: none;
+}
+
+.movieBadge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(12px);
+    color: white;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    z-index: 10;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.movieHindiBadge {
+    position: absolute;
+    top: 12px;
+    left: 12px !important;
+    right: auto !important;
+    z-index: 11;
+    font-size: 9px;
+    padding: 2px 6px;
+    line-height: 1.1;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.movieOverlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 40px 16px 16px 16px;
+    background: linear-gradient(to top, 
+        rgba(0,0,0,0.95) 0%, 
+        rgba(0,0,0,0.6) 50%, 
+        transparent 100%);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 0 0 14px 14px;
+}
+
+.movieTitle {
+    color: white;
+    font-size: 18px;
+    font-weight: 800;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    letter-spacing: -0.02em;
+}
+
+.movieMeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.dot {
+    font-size: 8px;
+    color: rgb(var(--primary-color));
+}
+
+.score {
+    color: rgb(var(--primary-color));
+    font-weight: 800;
+}
+
+@media(max-width:1280px) {
+    .movieImgContainer {
+        width: 450px;
+        height: 192px;
+    }
+}
+
+@media(max-width:768px) {
+    .movieImgContainer {
+        width: 390px;
+        height: 166px;
+    }
+    .movieTitle {
+        font-size: 13px;
+    }
+    .movieMeta {
+        font-size: 11px;
+    }
+}
+
+@media(max-width:600px) {
+    .movieImgContainer {
+        width: 330px;
+        height: 141px;
+    }
+    .movieTitle {
+        font-size: 12px;
+    }
+    .movieMeta {
+        font-size: 10px;
+        gap: 4px;
+    }
+    .movieBadge {
+        font-size: 10px;
+        padding: 4px 8px;
+    }
+    .movieHindiBadge {
+        top: 10px;
+        left: 10px;
+    }
+    .movieOverlay {
+        padding: 20px 10px 8px 10px;
+    }
+}

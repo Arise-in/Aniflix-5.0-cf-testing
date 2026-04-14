@@ -1,0 +1,81 @@
+.section {
+  width: 100%;
+}
+
+.row {
+  margin-top: 10px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0 4px;
+  scroll-behavior: smooth;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.card {
+  position: relative;
+  flex: 0 0 clamp(150px, 15vw, 210px);
+  width: clamp(150px, 15vw, 210px);
+  height: clamp(86px, 8.4vw, 106px);
+  border-radius: 16px;
+  overflow: hidden;
+  text-decoration: none;
+  background: #101014;
+  transform: translateZ(0);
+}
+
+.poster {
+  object-fit: cover;
+  object-position: center;
+  transition: transform 320ms ease;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 10, 14, 0.1) 0%, rgba(8, 10, 14, 0.72) 100%),
+    radial-gradient(140% 120% at 0% 100%, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0));
+}
+
+.label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(1.26rem, 1.7vw, 1.9rem);
+  font-family: "Varela Round", var(--font-space-grotesk), "Inter", sans-serif;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.58);
+}
+
+.card:hover .poster {
+  transform: scale(1.06);
+}
+
+@media (max-width: 768px) {
+  .row {
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .card {
+    flex-basis: 62vw;
+    width: 62vw;
+    height: 96px;
+    border-radius: 14px;
+  }
+
+  .label {
+    font-size: 1.55rem;
+  }
+}

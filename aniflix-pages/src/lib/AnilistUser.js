@@ -1,0 +1,129 @@
+import { notifications, playeranimeinfo, userlists, userprofile, userFullProfile } from "./anilistqueries";
+import { toast } from 'sonner';
+
+const ANILIST_PROXY = "/api/anilist/proxy";
+
+const GraphQlClient = async (token, query, variables) => {
+    try {
+        const response = await fetch(ANILIST_PROXY, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: 'application/json',
+                ...(token && { Authorization: "Bearer " + token }),
+            },
+            body: JSON.stringify({ query, variables }),
+        });
+        const data = await response.json();
+        if (data.errors) {
+            console.error("[AniList GraphQL Error]", data.errors);
+        }
+        return data;
+    } catch (error) {
+        console.error("[AniList GraphQL Exception]", error.message);
+        throw error;
+    }
+};
+
+
+export const Usernotifications = async (token, currentPage) => {
+    try {
+        const response = await fetch(ANILIST_PROXY, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                Authorization: "Bearer " + token,
+            },
+            body: JSON.stringify({
+                query: notifications,
+                variables: {
+                    page: currentPage,
+                    perPage: 15,
+                },
+            }),
+        },);
+        const data = await response.json();
+        return data.data.Page;
+    } catch (error) {
+        console.error('Error fetching notifications from AniList:', error);
+    }
+}
+
+
+export const WatchPageInfo = async (token, animeid) => {
+    try {
+        const response = await fetch(ANILIST_PROXY, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                ...(token && { Authorization: "Bearer " + token }),
+            },
+            body: JSON.stringify({
+                query: playeranimeinfo,
+                variables: {
+                    id: animeid,
+                },
+            }),
+            next: { revalidate: 3600 }
+        });
+
+        const data = await response.json();
+        return data.data.Media;
+    } catch (error) {
+        console.error('Error fetching data from AniList:', error);
+    }
+}
+
+export const getUserLists = async (token, id) => {
+    const res = await GraphQlClient(token, userlists, { id });
+    return res?.data?.Media?.mediaListEntry;
+};
+
+export const saveProgress = async (token, id, progress) => {
+    const updatelistprogress = `
+    mutation($mediaId: Int, $progress: Int, $progressVolumes: Int) {
+      SaveMediaListEntry(mediaId: $mediaId, progress: $progress, progressVolumes: $progressVolumes) {
+        id
+        mediaId
+        progress
+        status
+      }
+    }
+  `;
+  const variables = {
+    mediaId : id,
+    progress: progress,
+    progressVolumes: 0
+  }
+  try {
+    const res = await GraphQlClient(token, updatelistprogress, variables);
+    toast.success("Episode progress saved successfully");
+  } catch (error) {
+    console.log("An error occurred while updating list");
+    toast.error("An error occurred while updating list");
+  }
+}
+
+export const UserProfile = async (token, username) => {
+    const res = await GraphQlClient(token, userprofile, { username });
+    return res.data.MediaListCollection;
+}
+
+export const UserFullProfile = async (token, username) => {
+    try {
+        const res = await GraphQlClient(token, userFullProfile, { username });
+        if (!res?.data) {
+            console.error("[UserFullProfile] No data returned", res);
+            return null;
+        }
+        return {
+            user: res.data.User,
+            lists: res.data.MediaListCollection?.lists || [],
+        };
+    } catch (error) {
+        console.error("[UserFullProfile] Error:", error.message);
+        return null;
+    }
+}
