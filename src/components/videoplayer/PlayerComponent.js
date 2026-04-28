@@ -518,6 +518,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const setSubtype = useSubtype(s => s.setSubType);
     const manualHindiServer = useServerConfig(s => s.manualHindiServer);
     const setManualHindiServer = useServerConfig(s => s.setManualHindiServer);
+    const clearManualHindiServer = useServerConfig(s => s.clearManualHindiServer);
     const routeAnimeId = useWatchRoute(s => s.animeId);
     const routeEpNum = useWatchRoute(s => s.epNum);
     const routeEpId = useWatchRoute(s => s.epId);
@@ -530,10 +531,25 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     // ── Derive stable route values ──
     const isRouteForCurrentAnime = routeAnimeId && String(routeAnimeId) === String(id);
-    const epNum = isRouteForCurrentAnime && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
-    const epId = isRouteForCurrentAnime ? (routeEpId ?? null) : propEpId;
-    const provider = isRouteForCurrentAnime ? (routeServer ?? null) : propProvider;
-    const subdub = isRouteForCurrentAnime ? (routeType ?? propSubdub) : propSubdub;
+    const propRouteType = normalizeWatchType(propSubdub || 'sub');
+    const propRouteServer = propRouteType === 'hindi'
+        ? (isHindiServerName(propProvider) ? propProvider : null)
+        : normalizeServerName(propProvider || null);
+    const routeTypeNormalized = normalizeWatchType(routeType || propRouteType);
+    const routeServerNormalized = normalizeServerName(routeServer || null);
+    const hasStaleRouteState = Boolean(
+        isRouteForCurrentAnime && (
+            String(routeEpNum || propEpNum || 1) !== String(propEpNum || 1) ||
+            (routeEpId ?? null) !== (propEpId ?? null) ||
+            routeTypeNormalized !== propRouteType ||
+            routeServerNormalized !== normalizeServerName(propRouteServer || null)
+        )
+    );
+    const shouldUseRouteState = Boolean(isRouteForCurrentAnime && !hasStaleRouteState);
+    const epNum = shouldUseRouteState && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
+    const epId = shouldUseRouteState ? (routeEpId ?? null) : propEpId;
+    const provider = shouldUseRouteState ? (routeServer ?? null) : propProvider;
+    const subdub = shouldUseRouteState ? (routeType ?? propSubdub) : propSubdub;
     const bundle = useEpisodeBundleStore(s => s.bundle);
     const bundleEpisode = useMemo(() => getBundleEpisode(bundle, epNum), [bundle, epNum]);
     const animePaheSourceHint = useMemo(() => extractAnimePaheSourceHint(bundleEpisode), [bundleEpisode]);
@@ -541,13 +557,24 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     // ── Seed route from props on mount / when not yet tracking this anime ──
     useEffect(() => {
-        if (isRouteForCurrentAnime) return;
-        const rType = normalizeWatchType(propSubdub || 'sub');
-        const rServer = rType === 'hindi'
-            ? (isHindiServerName(propProvider) ? propProvider : null)
-            : normalizeServerName(propProvider || null);
-        setWatchRoute({ animeId: id, epNum: String(propEpNum || 1), epId: propEpId || null, type: rType, server: rServer });
-    }, [id, isRouteForCurrentAnime, propEpNum, propEpId, propSubdub, propProvider, setWatchRoute]);
+        if (isRouteForCurrentAnime && !hasStaleRouteState) return;
+        setWatchRoute({
+            animeId: id,
+            epNum: String(propEpNum || 1),
+            epId: propEpId || null,
+            type: propRouteType,
+            server: propRouteServer,
+        });
+    }, [
+        hasStaleRouteState,
+        id,
+        isRouteForCurrentAnime,
+        propEpId,
+        propEpNum,
+        propRouteServer,
+        propRouteType,
+        setWatchRoute,
+    ]);
 
     // ── Handle browser back/forward ──
     useEffect(() => {
@@ -660,6 +687,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const routeTypeParam = normalizeWatchType(routeType || searchParams?.get('type') || subdub || 'sub');
     const routeServerHint = normalizeServerName(routeServer || searchParams?.get('server') || provider || null);
     const wantsHindiRoute = routeTypeParam === 'hindi';
+    const isExplicitNonHindiRoute = !wantsHindiRoute && Boolean(routeServerHint);
     const isExplicitAnimePaheRoute = !wantsHindiRoute && (routeServerHint === 'AnimePahe' || routeServerHint === 'Beru');
     const isAnimePaheRoute = isAnimePaheServer || isExplicitAnimePaheRoute;
     const prefersHindiRoute = wantsHindiRoute || selectedServer?.type === 'aniflix';
@@ -797,21 +825,29 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     }, [playerMode, epNum]); // ← intentionally excludes animePaheMalId; read from ref instead
 
     // ── resolvedEpId: derive from episode list ──
+    const derivedResolvedEpId = useMemo(() => {
+        if (epId) return epId;
+        const bundleId = extractZoroEpisodeId(bundleEpisode);
+        if (bundleId) return bundleId;
+        if (!episodeData || !epNum) return null;
+        const target = Number.parseInt(epNum, 10);
+        const ep = episodeData.find(e => getEpisodeNumber(e) === target);
+        return extractZoroEpisodeId(ep);
+    }, [bundleEpisode, epId, episodeData, epNum]);
+
     useEffect(() => {
         const hasVisibleZoro =
             serverAvailabilityRef.current['Anikai'] === true ||
             serverAvailabilityRef.current['animekai'] === true ||
             serverAvailabilityRef.current['Zoro'] === true;
-        if (!hasVisibleZoro) { if (resolvedEpId !== null) setResolvedEpId(null); return; }
-        if (!epId && episodeData && epNum) {
-            const target = Number.parseInt(epNum, 10);
-            const ep = episodeData.find(e => getEpisodeNumber(e) === target);
-            const newId = extractZoroEpisodeId(ep);
-            if (newId && newId !== resolvedEpId) setResolvedEpId(newId);
-        } else if (epId && epId !== resolvedEpId) {
-            setResolvedEpId(epId);
+        if (derivedResolvedEpId) {
+            if (derivedResolvedEpId !== resolvedEpId) setResolvedEpId(derivedResolvedEpId);
+            return;
         }
-    }, [epId, episodeData, epNum, resolvedEpId]);
+        if (!hasVisibleZoro && resolvedEpId !== null) {
+            setResolvedEpId(null);
+        }
+    }, [derivedResolvedEpId, resolvedEpId]);
 
     // ── Grouped ep (prev/current/next) ──
     useEffect(() => {
@@ -931,6 +967,30 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
         setPlayerMode('animepahe');
     }, [animePaheServerConfig, isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, selectedServer?.type, id, setDubLanguage, setSelectedServer]);
+
+    // Explicit English routes such as /eng/bellion must win over any stale Hindi selection.
+    useEffect(() => {
+        if (!isRouteForCurrentAnime || !isExplicitNonHindiRoute) return;
+        if (selectedServer?.type !== 'aniflix' && !manualHindiServer) return;
+        setSelectedServer(null, id);
+        clearManualHindiServer();
+        setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
+        setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
+        setPlayerMode(isExplicitAnimePaheRoute ? 'animepahe' : 'zoro');
+        setAniflixEmbedUrl(null);
+        setAniflixServerName(null);
+    }, [
+        clearManualHindiServer,
+        id,
+        isExplicitAnimePaheRoute,
+        isExplicitNonHindiRoute,
+        isRouteForCurrentAnime,
+        manualHindiServer,
+        routeTypeParam,
+        selectedServer?.type,
+        setDubLanguage,
+        setSelectedServer,
+    ]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Bundle-based availability seeding (fast path — no network fetch)
@@ -1325,8 +1385,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const subtitlesArray = response.tracks || response.subtitles || [];
                 const reFormSubtitles = subtitlesArray.map(i => ({
                     src: i?.file || i?.url, label: i?.label || i?.lang,
-                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                    kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
                     default: i?.default || (i?.lang === "English"),
+                    srcLang: i?.srcLang || i?.srclang || null,
+                    srclang: i?.srcLang || i?.srclang || null,
                 }));
                 let skiptime = [];
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
@@ -1337,7 +1399,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
                 setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
                 setZoroSources(qualitySources);
-                lastZoroKeyRef.current = response?._zoroKey || null;
+                lastZoroKeyRef.current = response?._animeKaiLinkId || response?._zoroKey || null;
                 zoroRetryRef.current = 0;
                 useNowPlaying.setState({
                     nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: zorUrl, isAniflix: false },
@@ -1402,7 +1464,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const result = await resolveSource({
                     zoroEpisodeId: resolvedEpId, aniflixMatch: aniflixMatchRef.current,
                     episodeNumber: parseInt(epNum), language: category === 'dub' ? 'english' : 'sub',
-                    server: 'Zoro', quality: 'hd-2', titles, excludeZoroKeys: excludeKeys,
+                    server: 'Zoro', quality: 'hd-2', titles,
+                    excludeZoroKeys: excludeKeys,
+                    excludeBellionLinkIds: excludeKeys,
                 });
                 const response = result?.data || result;
                 if (!response?.sources?.length) return null;
@@ -1420,8 +1484,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const subtitlesArray = response.tracks || response.subtitles || [];
                 const reFormSubtitles = subtitlesArray.map(i => ({
                     src: i?.file || i?.url, label: i?.label || i?.lang,
-                    kind: i?.kind || (i?.lang?.toLowerCase() === "thumbnails" ? "thumbnails" : "subtitles"),
+                    kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
                     default: i?.default || (i?.lang === "English"),
+                    srcLang: i?.srcLang || i?.srclang || null,
+                    srclang: i?.srcLang || i?.srclang || null,
                 }));
                 let skiptime = [];
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
@@ -1433,7 +1499,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
                 setZoroSources(qualitySources);
                 useNowPlaying.setState({ nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: url, isAniflix: false } });
-                lastZoroKeyRef.current = response?._zoroKey || null;
+                lastZoroKeyRef.current = response?._animeKaiLinkId || response?._zoroKey || null;
                 setLoading(false); zoroRetryInFlightRef.current = false; return;
             }
             setLoading(false);
@@ -1536,7 +1602,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         <div className="h-full w-full relative">
                             <Player dataInfo={data} id={id} groupedEp={groupedEp} session={session} savedep={savedep}
                                 src={src} subtitles={subtitles} thumbnails={thumbnails} skiptimes={skiptimes}
-                                poster={thumbnail} onReady={() => setIsPlayerReady(true)} onPlaybackError={handleZoroPlaybackError} />
+                                poster={thumbnail} onReady={() => setIsPlayerReady(true)} onPlaybackError={handleZoroPlaybackError}
+                                crossOrigin={null} referrerPolicy="no-referrer" />
                             {BellionOverlay}
                             {cloudioMode && !loading && (
                                 <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"

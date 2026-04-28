@@ -55,6 +55,25 @@ function logSourceDebug(label, value) {
   }
 }
 
+function logBellionPlaybackUrls(label, payload) {
+  const sources = Array.isArray(payload?.sources) ? payload.sources : [];
+  const firstSource =
+    sources[0]?.url ||
+    sources[0]?.file ||
+    sources[0]?.link ||
+    sources[0]?.streamUrl ||
+    null;
+  const subtitles = (Array.isArray(payload?.tracks) ? payload.tracks : [])
+    .filter((track) => track?.kind !== "thumbnails")
+    .map((track) => track?.file || track?.url || track?.src)
+    .filter(Boolean);
+
+  console.log(`[Bellion] ${label} m3u8: ${firstSource || "null"}`);
+  console.log(
+    `[Bellion] ${label} subtitles: ${subtitles.length ? subtitles.join(" | ") : "none"}`,
+  );
+}
+
 function getCachedSource(episodeId, category, quality, excludeKeys = []) {
   const key = `${episodeId}:${category}:${quality}`;
   const entry = _sourceCache.get(key);
@@ -482,6 +501,11 @@ export async function getAnimePaheSource(titles, episodeNumber) {
 
 export async function getBellionSources(episodeId, category = "sub", excludeLinkIds = []) {
   if (!episodeId) return null;
+  console.log("[Bellion] resolve request", {
+    episodeId,
+    category,
+    excludeLinkIds,
+  });
   logSourceDebug("getBellionSources.start", {
     episodeId,
     category,
@@ -502,6 +526,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
       linkId: cached?._animeKaiLinkId || null,
       sourceCount: cached?.sources?.length || 0,
     });
+    logBellionPlaybackUrls(`${category}-cached`, cached);
     return cached;
   }
 
@@ -541,7 +566,6 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
           (firstPlayable.sources || []).map(async (source) => {
             const rawUrl = source?.url || source?.file || null;
             if (!rawUrl) return null;
-            const protectedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl || null);
             const resolution =
               source?.resolution ||
               source?.quality ||
@@ -551,9 +575,9 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
             return {
               ...source,
               file: rawUrl,
-              url: protectedUrl,
-              link: protectedUrl,
-              streamUrl: protectedUrl,
+              url: rawUrl,
+              link: rawUrl,
+              streamUrl: rawUrl,
               resolution,
               quality: resolution,
               isDub,
@@ -574,14 +598,16 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
           (firstPlayable.tracks || firstPlayable.subtitles || []).map(async (track) => {
             const rawUrl = track?.url || track?.file || null;
             if (!rawUrl) return null;
-            const protectedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl || null);
 
             return {
               kind: track?.kind || "subtitles",
-              src: protectedUrl,
-              file: protectedUrl,
-              url: protectedUrl,
+              src: rawUrl,
+              file: rawUrl,
+              url: rawUrl,
               label: track?.label || track?.lang || "",
+              lang: track?.lang || track?.label || "",
+              srcLang: track?.srcLang || track?.srclang || null,
+              srclang: track?.srcLang || track?.srclang || null,
               default: (track?.label || track?.lang || "").toLowerCase() === "english",
             };
           }),
@@ -591,9 +617,6 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
       const subtitles = tracks.filter((track) => track.kind !== "thumbnails");
       const thumbnails = tracks.filter((track) => track.kind === "thumbnails");
       const rawDownloadUrl = firstPlayable?.download || null;
-      const proxiedDownloadUrl = rawDownloadUrl
-        ? await buildProtectedMediaUrl(rawDownloadUrl, embedUrl || null)
-        : null;
       const downloadUrl = rawDownloadUrl || null;
       const skip = {
         intro: streamData?.intro || null,
@@ -614,8 +637,8 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
         download: downloadUrl,
         downloadUrl,
         directDownload: rawDownloadUrl || null,
-        proxiedDownloadUrl,
-        proxy: true,
+        proxiedDownloadUrl: null,
+        proxy: false,
         _animeKaiLinkId: firstPlayable?.link_id || null,
         _animeKaiServerId: firstPlayable?.server_id || null,
         _animeKaiEpisodeId: firstPlayable?.episode_id || null,
@@ -632,7 +655,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
                 link: downloadUrl,
                 streamUrl: null,
                 mp4: null,
-                proxiedDownload: proxiedDownloadUrl,
+                proxiedDownload: null,
                 directDownload: rawDownloadUrl || null,
                 embed: embedUrl || null,
                 isDub,
@@ -658,6 +681,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
         thumbnailCount: normalized.thumbnails.length,
         download: normalized.download || null,
       });
+      logBellionPlaybackUrls(`${category}-active`, normalized);
       setCachedSource(episodeId, cacheCategory, "default", normalized);
       return normalized;
     } catch (error) {
@@ -795,11 +819,6 @@ export async function resolveSource({
   }
 
   // ── C. English / Zoro path ─────────────────────────────────────────────────
-  if (!isZoroServer && !isAnimePaheServer) {
-    const result = await getAnimePaheSource(titles, episodeNumber);
-    if (result) return result;
-  }
-
   if (zoroEpisodeId) {
     const zoroCategory = isHindi ? "dub" : language === "english" ? "dub" : "sub";
     const bellionData = await getBellionSources(zoroEpisodeId, zoroCategory, excludeBellionLinkIds);
@@ -827,9 +846,8 @@ export async function resolveSource({
     }
   }
 
-  // ── D. Global last-resort: full Aniflix fallback even if user wanted English
-  if (aniflixContext) {
-    const result = await getAniflixSource(aniflixContext, episodeNumber);
+  if (!isZoroServer && !isAnimePaheServer) {
+    const result = await getAnimePaheSource(titles, episodeNumber);
     if (result) return result;
   }
 

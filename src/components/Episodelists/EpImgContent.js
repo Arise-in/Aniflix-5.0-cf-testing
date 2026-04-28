@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
@@ -64,7 +64,7 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, getProxiedUrl, compact, onEpisodeSelect }) {
+function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, isReleased, getProxiedUrl, compact, onEpisodeSelect }) {
   const settings = useSettings((state) => state.settings);
   const collapseLanguageUI = settings?.collapseLanguageUI ?? true;
   const thumbnailUrl = episode?.img || episode?.image || null;
@@ -125,21 +125,27 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
 
   return (
     <Link
-      href={watchHref}
+      href={isReleased ? watchHref : '#'}
       key={episode?.id || episode?.episodeId}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onClick={onEpisodeSelect ? (event) => {
-        event.preventDefault();
-        onEpisodeSelect(episode, watchHref);
-      } : undefined}
-      className={`relative flex flex-row items-center transition-all duration-300 ease-out hover:scale-[0.985] rounded-lg ${compact ? 'my-[3px]' : 'my-[5px]'} ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
+      onClick={(event) => {
+        if (!isReleased) {
+          event.preventDefault();
+          return;
+        }
+        if (onEpisodeSelect) {
+          event.preventDefault();
+          onEpisodeSelect(episode, watchHref);
+        }
+      }}
+      className={`relative flex flex-row items-center transition-all duration-300 ease-out ${isReleased ? 'hover:scale-[0.985]' : 'opacity-40 cursor-not-allowed'} rounded-lg ${compact ? 'my-[3px]' : 'my-[5px]'} ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
       style={{
         backgroundColor: isActive
           ? activeBg
           : episode?.isFiller
             ? undefined
-            : hovered
+            : (hovered && isReleased)
               ? hoverBg
               : '#18181b',
       }}
@@ -192,11 +198,16 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             )}
           </div>
         )}
-        {parseInt(epnum) === episode.number && (
+        {parseInt(epnum) === episode.number && isReleased && (
           <div className={styles.epimgplayico}>
             <svg xmlns="http://www.w3.org/2000/svg" className={`play-buttonicon w-7 h-7 ${styles.play}`} viewBox="0 0 24 24">
               <path fill="currentColor" d="M21.409 9.353a2.998 2.998 0 0 1 0 5.294L8.597 21.614C6.534 22.737 4 21.277 4 18.968V5.033c0-2.31 2.534-3.769 4.597-2.648z" />
             </svg>
+          </div>
+        )}
+        {!isReleased && hovered && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-[2px] transition-all duration-300">
+             <span className="text-[10px] font-bold text-white/90 uppercase tracking-wider px-2 py-1 border border-white/20 rounded-md">Not Released</span>
           </div>
         )}
         <span className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}>{"EP " + episode?.number}</span>
@@ -270,6 +281,9 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
       {epdata?.map((episode) => {
         const isWatched = parseInt(progress) >= episode.number;
         const isActive = episode.number === parseInt(epnum);
+        const nextEp = data?.nextAiringEpisode?.episode;
+        const isReleased = nextEp ? episode.number < nextEp : true;
+
         return (
           <div key={episode?.id || episode?.episodeId || episode?.number} ref={isActive ? activeRef : null}>
             <EpisodeContentCard
@@ -279,6 +293,7 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
               subtype={subtype}
               epnum={epnum}
               isWatched={isWatched}
+              isReleased={isReleased}
               getProxiedUrl={getProxiedUrl}
               compact={compact}
               onEpisodeSelect={onEpisodeSelect}

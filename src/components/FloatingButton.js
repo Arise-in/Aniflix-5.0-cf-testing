@@ -1,13 +1,13 @@
 "use client"
-import React, { useState, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { CatalogIcon, ProfileIcon, HomeIcon, TrendingIcon, MovieIcon, ScheduleIcon, HeartIcon, SettingsIcon, LoginIcon, LogoutIcon, SenseIcon } from '@/lib/SvgIcons';
 import { genreOptions } from '@/components/catalogcomponent/options';
 import { LayoutGrid, Send, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useAccentColor, useHomeLayoutEditor } from '@/lib/store'
-import { toast } from 'sonner';
 
 function FloatingButton() {
     const { user, userProfile, loading } = useAuth();
@@ -15,11 +15,42 @@ function FloatingButton() {
     const pathname = usePathname();
     const accentColor = useAccentColor((state) => state.accentColor);
     const openHomeLayout = useHomeLayoutEditor((state) => state.open);
+
     const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
     const [deferredPrompt, setDeferredPrompt] = useState(null);
-    const quickMenuToastRef = useRef(null);
 
-    React.useEffect(() => {
+    // ===== Bottom sheet physics =====
+    const SHEET_HEIGHT = typeof window !== "undefined" ? window.innerHeight * 0.82 : 600;
+    const DRAG_CLOSE_THRESHOLD = 120;
+
+    const y = useMotionValue(SHEET_HEIGHT);
+    const backdropOpacity = useTransform(y, [0, SHEET_HEIGHT], [0.5, 0]);
+    const backdropBlurValue = useTransform(y, [0, SHEET_HEIGHT], [20, 0]);
+    const backdropFilter = useTransform(backdropBlurValue, (v) => `blur(${v}px)`);
+
+    useEffect(() => {
+        if (isQuickMenuOpen) {
+            animate(y, 0, { type: "spring", stiffness: 300, damping: 30 });
+            document.body.style.overflow = "hidden";
+        } else {
+            animate(y, SHEET_HEIGHT, { duration: 0.25 });
+            document.body.style.overflow = "";
+        }
+        return () => { document.body.style.overflow = ""; };
+    }, [isQuickMenuOpen, y]);
+
+    const handleDragEnd = (_, info) => {
+        if (info.offset.y > DRAG_CLOSE_THRESHOLD || info.velocity.y > 800) {
+            setIsQuickMenuOpen(false);
+        } else {
+            animate(y, 0, { type: "spring", stiffness: 300, damping: 30 });
+        }
+    };
+
+    const closeMenu = () => setIsQuickMenuOpen(false);
+
+    // ===== PWA prompt =====
+    useEffect(() => {
         const handler = (e) => {
             e.preventDefault();
             setDeferredPrompt(e);
@@ -28,11 +59,27 @@ function FloatingButton() {
         return () => window.removeEventListener('beforeinstallprompt', handler);
     }, []);
 
-    React.useEffect(() => {
+    // ===== Close on /ai route =====
+    useEffect(() => {
+        if (pathname?.startsWith('/ai')) {
+            setIsQuickMenuOpen(false);
+        }
+    }, [pathname]);
+
+    // ===== Close on Escape =====
+    useEffect(() => {
+        if (!isQuickMenuOpen) return;
+        const onKey = (e) => {
+            if (e.key === 'Escape') setIsQuickMenuOpen(false);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [isQuickMenuOpen]);
+
+    // ===== Prefetch routes =====
+    useEffect(() => {
         if (typeof router.prefetch !== 'function') return;
-
         const routes = ['/', '/anime/catalog', '/settings', '/ai'];
-
         if (!loading) {
             if (user) {
                 const profileId = userProfile?.username || user?.uid;
@@ -41,19 +88,10 @@ function FloatingButton() {
                 routes.push('/auth/login');
             }
         }
-
-        routes.forEach((route) => {
-            void router.prefetch(route);
-        });
+        routes.forEach((route) => void router.prefetch(route));
     }, [router, user, userProfile, loading]);
 
-    React.useEffect(() => {
-        if (!pathname?.startsWith('/ai')) return;
-        toast.dismiss('quick-menu');
-        quickMenuToastRef.current = null;
-        setIsQuickMenuOpen(false);
-    }, [pathname]);
-
+    // ===== Navigation helpers =====
     const scrollToSection = (id) => {
         if (pathname !== '/') return false;
         if (id === 'top') {
@@ -73,24 +111,23 @@ function FloatingButton() {
 
     const goHome = () => {
         if (!scrollToSection('top')) router.push('/');
+        closeMenu();
     };
 
     const goSchedule = () => {
         if (!scrollToSection('schedule')) router.push('/#schedule');
+        closeMenu();
     };
 
     const goAi = () => {
         router.push('/ai');
+        closeMenu();
     };
 
     const launchHomeLayout = () => {
-        toast.dismiss('quick-menu');
-        quickMenuToastRef.current = null;
-        setIsQuickMenuOpen(false);
+        closeMenu();
         openHomeLayout('floating-menu');
-        if (pathname !== '/') {
-            router.push('/');
-        }
+        if (pathname !== '/') router.push('/');
     };
 
     const goMyList = () => {
@@ -98,14 +135,14 @@ function FloatingButton() {
         if (user) {
             const profileId = userProfile?.username || user.uid;
             router.push(`/profile/${profileId}?tab=watching`);
-            // Add slight delay to allow page render before scrolling to tabs
             setTimeout(() => {
                 const tabList = document.querySelector('.flex.gap-1.mb-4.border-b');
                 if (tabList) tabList.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }, 500);
-            return;
+        } else {
+            router.push('/auth/login');
         }
-        router.push('/auth/login');
+        closeMenu();
     };
 
     const goYou = () => {
@@ -113,28 +150,29 @@ function FloatingButton() {
         if (user) {
             const profileId = userProfile?.username || user.uid;
             router.push(`/profile/${profileId}`);
-            return;
+        } else {
+            router.push('/auth/login');
         }
-        router.push('/auth/login');
+        closeMenu();
     };
 
     const goGenre = (genre) => {
         router.push(`/anime/catalog?genre=${encodeURIComponent(genre)}&sortby=POPULARITY_DESC`);
-        toast.dismiss('quick-menu');
+        closeMenu();
     };
 
     const floatingFeatures = [
-        { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); toast.dismiss('quick-menu'); } },
-        { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: () => { goHome(); toast.dismiss('quick-menu'); } },
+        { key: 'search', icon: <CatalogIcon className="w-5 h-5" />, label: 'Search', action: () => { router.push('/anime/catalog'); closeMenu(); } },
+        { key: 'home', icon: <HomeIcon className="w-5 h-5" />, label: 'Home', action: goHome },
         ...(pathname === '/' ? [{ key: 'home-layout', icon: <LayoutGrid className="w-5 h-5" />, label: 'Home Layout', action: launchHomeLayout }] : []),
-        { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); toast.dismiss('quick-menu'); } },
-        { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); toast.dismiss('quick-menu'); } },
-        { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); toast.dismiss('quick-menu'); } },
-        { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: () => { goSchedule(); toast.dismiss('quick-menu'); } },
-        { key: 'sense', icon: <SenseIcon className="w-5 h-5" />, label: 'Sense AI', action: () => { goAi(); toast.dismiss('quick-menu'); } },
-        { key: 'telegram', icon: <Send className="w-4 h-4 pointer-events-none" />, label: 'Telegram', action: () => { window.open('https://t.me/aniflix_official', '_blank'); toast.dismiss('quick-menu'); } },
-        { key: 'help', icon: <HelpCircle className="w-5 h-5 pointer-events-none" />, label: 'Feedback', action: () => { router.push('/contact'); toast.dismiss('quick-menu'); } },
-        { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } },
+        { key: 'trending', icon: <TrendingIcon className="w-5 h-5" />, label: 'Trending', action: () => { router.push('/anime/catalog?sortby=TRENDING_DESC'); closeMenu(); } },
+        { key: 'popular', icon: <HeartIcon className="w-5 h-5" />, label: 'Popular', action: () => { router.push('/anime/catalog?sortby=POPULARITY_DESC'); closeMenu(); } },
+        { key: 'movies', icon: <MovieIcon className="w-5 h-5" />, label: 'Movies', action: () => { router.push('/anime/catalog?format=MOVIE'); closeMenu(); } },
+        { key: 'schedule', icon: <ScheduleIcon className="w-5 h-5" />, label: 'Schedule', action: goSchedule },
+        { key: 'sense', icon: <SenseIcon className="w-5 h-5" />, label: 'Sense AI', action: goAi },
+        { key: 'telegram', icon: <Send className="w-4 h-4" />, label: 'Telegram', action: () => { window.open('https://t.me/aniflix_official', '_blank'); closeMenu(); } },
+        { key: 'help', icon: <HelpCircle className="w-5 h-5" />, label: 'Feedback', action: () => { router.push('/contact'); closeMenu(); } },
+        { key: 'settings', icon: <SettingsIcon className="w-5 h-5" />, label: 'Settings', action: () => { router.push('/settings'); closeMenu(); } },
     ];
 
     if (deferredPrompt) {
@@ -147,7 +185,7 @@ function FloatingButton() {
             ),
             label: 'Get App',
             action: async () => {
-                toast.dismiss('quick-menu');
+                closeMenu();
                 deferredPrompt.prompt();
                 const { outcome } = await deferredPrompt.userChoice;
                 if (outcome === 'accepted') setDeferredPrompt(null);
@@ -157,175 +195,218 @@ function FloatingButton() {
 
     if (user) {
         floatingFeatures.push(
-            { key: 'profile', icon: <ProfileIcon className="w-5 h-5" />, label: 'My Profile', action: () => { goYou(); toast.dismiss('quick-menu'); } },
-            { key: 'logout', icon: <LogoutIcon className="w-5 h-5" />, label: 'Log Out', action: () => { router.push('/settings'); toast.dismiss('quick-menu'); } }
+            { key: 'profile', icon: <ProfileIcon className="w-5 h-5" />, label: 'My Profile', action: goYou },
+            { key: 'logout', icon: <LogoutIcon className="w-5 h-5" />, label: 'Log Out', action: () => { router.push('/settings'); closeMenu(); } }
         );
     } else {
-        floatingFeatures.push({ key: 'login', icon: <LoginIcon className="w-5 h-5" />, label: 'Sign In', action: () => { router.push('/auth/login'); toast.dismiss('quick-menu'); } });
+        floatingFeatures.push({ key: 'login', icon: <LoginIcon className="w-5 h-5" />, label: 'Sign In', action: () => { router.push('/auth/login'); closeMenu(); } });
     }
 
-    const toggleQuickMenu = () => {
-        const toastOpen = Boolean(document.getElementById('quick-menu-toast-content')) || Boolean(quickMenuToastRef.current);
-        if (isQuickMenuOpen || toastOpen) {
-            toast.dismiss(quickMenuToastRef.current || 'quick-menu');
-            quickMenuToastRef.current = null;
-            setIsQuickMenuOpen(false);
-            return;
-        }
-
-        setIsQuickMenuOpen(true);
-        const toastId = toast.custom(
-                () => (
-                    <div id="quick-menu-toast-content" className="w-[min(94vw,620px)] rounded-2xl border border-white/10 bg-black/95 backdrop-blur-xl p-4 shadow-2xl">
-                        <div className="flex justify-center pb-2">
-                            <div className="h-1 w-10 rounded-full bg-white/20" />
-                        </div>
-                        <div className="max-h-[70vh] overflow-y-auto pr-1">
-                            <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
-                            <p className="text-[13px] text-white/65 mt-1 mb-4">Quick access to everything you need.</p>
-                            <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-                                {floatingFeatures.map((item) => (
-                                    <button
-                                        key={item.key}
-                                        onClick={() => {
-                                            toast.dismiss('quick-menu');
-                                            setIsQuickMenuOpen(false);
-                                            item.action();
-                                        }}
-                                        className="flex flex-col items-center justify-center gap-2 py-3 px-1 rounded-[14px] text-[12px] font-medium bg-white/5 hover:bg-white/10 active:bg-white/20 text-white/90 transition-colors backdrop-blur-md shadow-[0_8px_18px_rgba(0,0,0,0.25)]"
-                                    >
-                                        {item.icon}
-                                        <span className="leading-tight pointer-events-none">{item.label}</span>
-                                    </button>
-                                ))}
-                            </div>
-
-                            <div className="mt-5">
-                                <div className="flex items-center justify-between mb-2">
-                                    <p className="text-[11px] uppercase tracking-[0.28em] text-white/40">Genres</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            toast.dismiss('quick-menu');
-                                            setIsQuickMenuOpen(false);
-                                            router.push('/anime/catalog');
-                                        }}
-                                        className="text-[11px] font-semibold text-white/50 hover:text-white/80 transition-colors"
-                                    >
-                                        All genres
-                                    </button>
-                                </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                                    {genreOptions.map((genre) => (
-                                        <button
-                                            key={genre.value}
-                                            type="button"
-                                            onClick={() => {
-                                                setIsQuickMenuOpen(false);
-                                                goGenre(genre.value);
-                                            }}
-                                            className="px-3 py-2 rounded-full text-[12px] font-semibold text-white/85 bg-white/5 hover:bg-white/12 transition-colors text-center backdrop-blur-md shadow-[0_6px_14px_rgba(0,0,0,0.22)]"
-                                        >
-                                            {genre.name}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                ),
-                {
-                    id: 'quick-menu',
-                    duration: Infinity,
-                    dismissible: true,
-                    onDismiss: () => {
-                        quickMenuToastRef.current = null;
-                        setIsQuickMenuOpen(false);
-                    },
-                    onAutoClose: () => {
-                        quickMenuToastRef.current = null;
-                        setIsQuickMenuOpen(false);
-                    }
-                }
-            );
-        quickMenuToastRef.current = toastId || 'quick-menu';
-    };
-
-    if (pathname?.startsWith('/ai')) {
-        return null;
-    }
+    if (pathname?.startsWith('/ai')) return null;
 
     return (
         <>
-            <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,420px)] transition-all duration-300">
-                <div className="grid h-[50px] grid-cols-5 rounded-2xl border border-white/10 bg-black/75 px-2 backdrop-blur-2xl shadow-2xl">
-                    <button
-                        type="button"
-                        onClick={goHome}
-                        className="flex flex-col items-center justify-center text-white/85"
-                    >
-                        <HomeIcon className="w-[16px] h-[16px] pointer-events-none" />
-                        <span className="text-[9px] mt-0.5 pointer-events-none">Home</span>
-                    </button>
+            {/* ===== ANIMATED BOTTOM SHEET ===== */}
+            {isQuickMenuOpen && (
+                <div className="md:hidden fixed inset-0 z-[60]">
+                    {/* BACKDROP */}
+                    <motion.div
+                        className="absolute inset-0 bg-black"
+                        style={{
+                            opacity: backdropOpacity,
+                            backdropFilter,
+                            WebkitBackdropFilter: backdropFilter,
+                        }}
+                        onClick={closeMenu}
+                    />
 
-                    <button
-                        type="button"
-                        onClick={goSchedule}
-                        className="flex flex-col items-center justify-center text-white/75"
+                    {/* SHEET CONTAINER */}
+                    <motion.div
+                        drag="y"
+                        dragConstraints={{ top: 0 }}
+                        dragElastic={0.2}
+                        onDragEnd={handleDragEnd}
+                        style={{ y }}
+                        className="absolute bottom-0 left-0 right-0 mx-auto w-full max-w-[480px]
+                                   rounded-t-3xl border border-white/10 
+                                   bg-gradient-to-b from-white/10 to-white/5 
+                                   backdrop-blur-3xl shadow-2xl"
                     >
-                        <ScheduleIcon className="w-[16px] h-[16px] pointer-events-none" />
-                        <span className="text-[9px] mt-0.5 pointer-events-none">Schedule</span>
-                    </button>
+                        {/* DRAG HANDLE */}
+                        <div className="flex justify-center py-3 cursor-grab active:cursor-grabbing select-none">
+                            <motion.div 
+                                className="h-1.5 w-12 rounded-full bg-white/30"
+                                whileHover={{ backgroundColor: "rgba(255, 255, 255, 0.5)" }}
+                                transition={{ duration: 0.2 }}
+                            />
+                        </div>
 
-                    <button
-                        type="button"
-                        onClick={toggleQuickMenu}
-                        className="relative flex items-center justify-center"
-                        aria-label="Toggle quick features"
-                    >
-                        <span
-                            className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/10 pointer-events-none"
-                            style={{ backgroundColor: accentColor }}
+                        {/* SCROLLABLE CONTENT */}
+                        <div 
+                            className="overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+                            style={{ maxHeight: 'calc(82svh - 4rem)' }}
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" stroke="#ffffff" fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none">
+                            {/* HEADER */}
+                            <motion.div 
+                                className="pt-2 pb-4"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ delay: 0.1 }}
+                            >
+                                <p className="text-[17px] font-semibold text-white">Explore Aniflix</p>
+                                <p className="text-[13px] text-white/60 mt-1">Quick access to everything you need.</p>
+                            </motion.div>
+
+                            {/* FEATURE GRID */}
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mb-5">
+                                {floatingFeatures.map((item, i) => (
+                                    <motion.button
+                                        key={item.key}
+                                        onClick={item.action}
+                                        className="group flex flex-col items-center justify-center gap-2.5 py-3 px-2 rounded-xl text-[12px] font-medium bg-white/5 hover:bg-white/12 active:bg-white/20 text-white/90 transition-all"
+                                        initial={{ opacity: 0, y: 20 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: 0.05 + i * 0.02, duration: 0.3 }}
+                                        whileHover={{ scale: 1.05 }}
+                                        whileTap={{ scale: 0.95 }}
+                                    >
+                                        <motion.div 
+                                            className="transition-transform"
+                                            whileHover={{ scale: 1.1 }}
+                                        >
+                                            {item.icon}
+                                        </motion.div>
+                                        <span className="leading-tight text-center pointer-events-none">{item.label}</span>
+                                    </motion.button>
+                                ))}
+                            </div>
+
+                            {/* GENRES SECTION */}
+                            <motion.div 
+                                className="mb-4"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ delay: 0.2 }}
+                            >
+                                <div className="flex items-center justify-between mb-3">
+                                    <p className="text-[10px] uppercase tracking-[0.32em] text-white/40 font-semibold">Genres</p>
+                                    <motion.button
+                                        onClick={() => { router.push('/anime/catalog'); closeMenu(); }}
+                                        className="text-[11px] font-semibold text-white/50 hover:text-white/80 transition-colors"
+                                        whileHover={{ scale: 1.05 }}
+                                    >
+                                        All genres
+                                    </motion.button>
+                                </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                                    {genreOptions.map((genre) => (
+                                        <motion.button
+                                            key={genre.value}
+                                            onClick={() => goGenre(genre.value)}
+                                            className="px-3 py-2.5 rounded-lg text-[12px] font-medium text-white/85 bg-white/5 hover:bg-white/12 active:bg-white/20 transition-all border border-white/5 hover:border-white/15"
+                                            whileHover={{ scale: 1.05 }}
+                                            whileTap={{ scale: 0.95 }}
+                                        >
+                                            {genre.name}
+                                        </motion.button>
+                                    ))}
+                                </div>
+                            </motion.div>
+                        </div>
+
+                        {/* SAFE AREA */}
+                        <div style={{ height: 'env(safe-area-inset-bottom)' }} />
+                    </motion.div>
+                </div>
+            )}
+
+            {/* ===== BOTTOM NAV BAR ===== */}
+            <div className="md:hidden fixed bottom-1 left-1/2 -translate-x-1/2 z-50 w-[min(96vw,420px)]">
+                <div className="grid h-[50px] grid-cols-5 rounded-2xl border border-white/10 bg-black/40 px-2 backdrop-blur-xl shadow-xl">
+                    <motion.button
+                        onClick={goHome}
+                        className="flex flex-col items-center justify-center text-white/85 hover:text-white transition-colors"
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                    >
+                        <HomeIcon className="w-[16px] h-[16px]" />
+                        <span className="text-[9px] mt-0.5">Home</span>
+                    </motion.button>
+
+                    <motion.button
+                        onClick={goSchedule}
+                        className="flex flex-col items-center justify-center text-white/75 hover:text-white transition-colors"
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                    >
+                        <ScheduleIcon className="w-[16px] h-[16px]" />
+                        <span className="text-[9px] mt-0.5">Schedule</span>
+                    </motion.button>
+
+                    <motion.button
+                        onClick={() => setIsQuickMenuOpen(v => !v)}
+                        className="relative flex items-center justify-center"
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                    >
+                        <motion.span
+                            className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full shadow-xl border border-white/15"
+                            style={{
+                                backgroundColor: accentColor,
+                                boxShadow: `0 8px 24px ${accentColor}40`,
+                            }}
+                            animate={{ scale: isQuickMenuOpen ? 0.95 : 1 }}
+                        >
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                strokeWidth="1.8"
+                                stroke="#ffffff"
+                                fill="none"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
                                 <path d="M4 4h6v6h-6z" />
                                 <path d="M14 4h6v6h-6z" />
                                 <path d="M4 14h6v6h-6z" />
                                 <path d="M14 14h6v6h-6z" />
                             </svg>
-                        </span>
-                    </button>
+                        </motion.span>
+                    </motion.button>
 
-                    <button
-                        type="button"
+                    <motion.button
                         onClick={goMyList}
-                        className="flex flex-col items-center justify-center text-white/75"
+                        className="flex flex-col items-center justify-center text-white/75 hover:text-white transition-colors"
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
                     >
-                        <HeartIcon className="w-[16px] h-[16px] pointer-events-none" />
-                        <span className="text-[9px] mt-0.5 pointer-events-none">My List</span>
-                    </button>
+                        <HeartIcon className="w-[16px] h-[16px]" />
+                        <span className="text-[9px] mt-0.5">My List</span>
+                    </motion.button>
 
-                    <button
-                        type="button"
+                    <motion.button
                         onClick={goYou}
-                        className="flex flex-col items-center justify-center text-white/85"
+                        className="flex flex-col items-center justify-center text-white/85 hover:text-white transition-colors"
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
                     >
-                        <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5 pointer-events-none">
+                        <div className="w-[23px] h-[23px] rounded-full overflow-hidden border border-white/20 bg-white/5">
                             <Image
                                 src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
                                 alt="User"
                                 width={23}
                                 height={23}
-                                className="w-full h-full object-cover pointer-events-none"
+                                className="w-full h-full object-cover"
                                 unoptimized
                             />
                         </div>
-                        <span className="text-[9px] mt-0.5 pointer-events-none">Profile</span>
-                    </button>
+                        <span className="text-[9px] mt-0.5">Profile</span>
+                    </motion.button>
                 </div>
-                <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10 pointer-events-none" />
+                <div className="h-[1.5px] w-[50%] mx-auto mt-1 rounded-full bg-white/10" />
             </div>
-
         </>
     );
 }

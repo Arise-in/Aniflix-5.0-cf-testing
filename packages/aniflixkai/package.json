@@ -1,0 +1,10 @@
+{
+  "name": "aniflixkai",
+  "version": "0.0.0-local",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  }
+}

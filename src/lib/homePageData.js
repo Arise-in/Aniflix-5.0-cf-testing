@@ -54,7 +54,8 @@ async function getHindiLookup() {
         }
       };
 
-      for (const item of aniflixData || []) {
+      const dataToIterate = Array.isArray(aniflixData) ? aniflixData : [];
+      for (const item of dataToIterate) {
         if (item?.anilist_id) byId.add(String(item.anilist_id));
         addName(item?.name || item?._nameLower);
         addName(item?.jname || item?._jnameLower);

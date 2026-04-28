@@ -1,0 +1,370 @@
+
+> arise@0.1.0 dev
+> next dev --port 3001
+
+[Cloudflare] Dev platform initialized
+  ▲ Next.js 14.2.13
+  - Local:        http://localhost:3001
+  - Environments: .env.local
+
+ ✓ Starting...
+[Cloudflare] Dev platform initialized
+Using secrets defined in .env.local
+ ○ (pwa) PWA support is disabled.
+[Error: EPERM: operation not permitted, open 'C:\Users\mohap\Desktop\PROJECTS\Arise\aniflix-pages\.next\trace'] {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'open',
+  path: 'C:\\Users\\mohap\\Desktop\\PROJECTS\\Arise\\aniflix-pages\\.next\\trace'
+}
+ ✓ Ready in 12.4s
+ ○ Compiling /anime/watch/[[...watchid]] ...
+ ✓ Compiled /anime/watch/[[...watchid]] in 15.3s (5286 modules)
+[33m[auth][warn][debug-enabled][0m Read more: https://warnings.authjs.dev
+ GET /anime/watch/113415/1/hindi/igris 200 in 36839ms
+ ○ Compiling /api/imgproxy ...
+ ✓ Compiled /api/anime/episodes in 3.4s (2978 modules)
+ ✓ Compiled (2982 modules)
+[SourceDebug] resolveSource.start: {
+  "zoroEpisodeId": null,
+  "episodeNumber": 1,
+  "language": "hindi",
+  "server": "Filemoon",
+  "quality": "hd-2",
+  "titles": [],
+  "excludeZoroKeys": [],
+  "excludeBellionLinkIds": [],
+  "preferredAniflixFileCode": null,
+  "preferredAniflixServerLink": null
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "Filemoon",
+  "orderedCnames": [
+    "Filemoon"
+  ],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.exhausted: {
+  "episodeNumber": 1,
+  "preferredServer": "Filemoon"
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "Cloudio",
+  "orderedCnames": [],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.exhausted: {
+  "episodeNumber": 1,
+  "preferredServer": "Cloudio"
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "RpmShare",
+  "orderedCnames": [
+    "RpmShare"
+  ],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.entry: {
+  "cname": "RpmShare",
+  "canonicalName": "RpmShare",
+  "folderId": "317",
+  "episodeNumber": 1,
+  "fileCode": "uslhb",
+  "embedUrl": "https://aniflix.rpmvip.com/#uslhb"
+}
+[RPM Edge] Starting scrape: {
+  "input": "uslhb",
+  "code": "uslhb",
+  "viewerHost": "https://arise.aniflix.in",
+  "width": 1920,
+  "height": 1080,
+  "origins": [
+    "https://aniflix.rpmvip.com"
+  ]
+}
+[RPM Edge] Trying origin: https://aniflix.rpmvip.com
+[RPM Edge] GET info: https://aniflix.rpmvip.com/api/v1/info?id=uslhb
+[RPM Edge] GET video: https://aniflix.rpmvip.com/api/v1/video?id=uslhb&w=1920&h=1080&r=https%3A%2F%2Farise.aniflix.in
+ GET /api/imgproxy?url=https%3A%2F%2Fs4.anilist.co%2Ffile%2Fanilistcdn%2Fmedia%2Fanime%2Fcover%2Flarge%2Fbx113415-LHBAeoZDIsnF.jpg 200 in 6814ms
+ ○ Compiling /api/internal/anime/episodes ...
+[RPM Edge] video response: {
+  "title": " Jujutsu Kaisen S02E09 BDRip 1080p x265 10bit Multi Audio ESub HQ.mkv",
+  "source": "https://185.237.106.69/v4/8S1hWJQ5lmom0Y2wwh1TQg/1776406208/ek/uslhb/master.m3u8?v=1739429189",
+  "thumbnail": "/nGPVo2zXxpaeryYGV3346Q/ek/el9jhok1/rqcbfw/thumbnail.vtt",
+  "poster": "/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "subtitleLanguages": [
+    "en"
+  ],
+  "playerId": "mye",
+  "allowDownload": false,
+  "cfDomain": "clarionedgeventures.sbs",
+  "keys": [
+    "visitorCountry",
+    "source",
+    "cf",
+    "userId",
+    "torrentTrackers",
+    "iceServers",
+    "title",
+    "thumbnail",
+    "poster",
+    "subtitle",
+    "player",
+    "metric",
+    "cfExpire",
+    "streamingConfig",
+    "swarmId",
+    "version"
+  ]
+}
+[RPM Edge] info response: {
+  "title": " Jujutsu Kaisen S02E09 BDRip 1080p x265 10bit Multi Audio ESub HQ.mkv",
+  "allowDownload": false,
+  "allowExternal": true,
+  "superPlayer": false,
+  "playerId": "mye",
+  "poster": "/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "keys": [
+    "poster",
+    "ads",
+    "playerAds",
+    "allowAdblock",
+    "allowExternal",
+    "superPlayer",
+    "title",
+    "playerId",
+    "allowDownload"
+  ]
+}
+[RPM Edge] Using origin: https://aniflix.rpmvip.com
+ ✓ Compiled /api/internal/anime/episodes in 1529ms (3074 modules)
+[api/anime/episodes][113415:jujutsu-kaisen:e59afbd7] start { anilistId: '113415', animeTitle: 'JUJUTSU KAISEN', extraTitles: 2 }
+[api/anime/episodes][113415:jujutsu-kaisen:e59afbd7] cache miss { cacheKey: 'anime:bundle:v16:113415' }
+[api/anime/episodes] AniZip mappings 25ms status=200
+[RPM Edge] Resolved stream payload: {
+  "code": "uslhb",
+  "origin": "https://aniflix.rpmvip.com",
+  "masterPlaylist": "https://185.237.106.69/v4/8S1hWJQ5lmom0Y2wwh1TQg/1776406208/ek/uslhb/master.m3u8?v=1739429189",
+  "poster": "https://aniflix.rpmvip.com/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "thumbnail": "https://aniflix.rpmvip.com/nGPVo2zXxpaeryYGV3346Q/ek/el9jhok1/rqcbfw/thumbnail.vtt",
+  "subtitleLanguages": [
+    "en"
+  ],
+  "audioTrackLanguages": [],
+  "qualityLabels": [],
+  "download": null
+}
+[SourceDebug] resolveSource.hindiFallbackResolved: {
+  "episodeNumber": 1,
+  "requestedServer": "Filemoon",
+  "fallbackServer": "RpmShare",
+  "resultType": "aniflix-direct"
+}
+ POST /anime/watch/113415/1/hindi/igris 200 in 8397ms
+[api/anime/episodes] Aniflix match 1401ms
+[api/anime/episodes] Aniflix Filemoon episodes 5ms
+[api/anime/episodes] Aniflix RpmShare episodes 8ms
+[api/anime/episodes] AnimePahe episode list 4382ms
+[api/anime/episodes] AnimeKai info 5302ms
+[api/anime/episodes][113415:jujutsu-kaisen:e59afbd7] provider summary {
+  anizipEpisodes: 46,
+  aniflixMatch: true,
+  bellionEpisodes: 24,
+  zoroEpisodes: 0,
+  beruEpisodes: 24,
+  filemoonEpisodes: 0,
+  rpmshareEpisodes: 10,
+  cloudioEpisodes: 0
+}
+[api/anime/episodes][113415:jujutsu-kaisen:e59afbd7] complete { episodeCount: 24 }
+ GET /api/internal/anime/episodes?anilistId=113415&animeTitle=JUJUTSU+KAISEN&titles%5B%5D=JUJUTSU+KAISEN&titles%5B%5D=Jujutsu+Kaisen 200 in 7297ms
+ GET /api/anime/episodes?anilistId=113415&animeTitle=JUJUTSU+KAISEN&titles%5B%5D=JUJUTSU+KAISEN&titles%5B%5D=Jujutsu+Kaisen 200 in 15052ms
+ ✓ Compiled in 35s (5303 modules)
+[33m[auth][warn][debug-enabled][0m Read more: https://warnings.authjs.dev
+ ⚠ Fast Refresh had to perform a full reload. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /anime/watch/113415/1/hindi/igris 200 in 29751ms
+[SourceDebug] resolveSource.start: {
+  "zoroEpisodeId": null,
+  "episodeNumber": 1,
+  "language": "hindi",
+  "server": "Filemoon",
+  "quality": "hd-2",
+  "titles": [],
+  "excludeZoroKeys": [],
+  "excludeBellionLinkIds": [],
+  "preferredAniflixFileCode": null,
+  "preferredAniflixServerLink": null
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "Filemoon",
+  "orderedCnames": [
+    "Filemoon"
+  ],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.exhausted: {
+  "episodeNumber": 1,
+  "preferredServer": "Filemoon"
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "Cloudio",
+  "orderedCnames": [],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.exhausted: {
+  "episodeNumber": 1,
+  "preferredServer": "Cloudio"
+}
+[SourceDebug] getAniflixSource.start: {
+  "episodeNumber": 1,
+  "preferredServer": "RpmShare",
+  "orderedCnames": [
+    "RpmShare"
+  ],
+  "availableServers": {
+    "Filemoon": "134619",
+    "RpmShare": "317"
+  }
+}
+[SourceDebug] getAniflixSource.entry: {
+  "cname": "RpmShare",
+  "canonicalName": "RpmShare",
+  "folderId": "317",
+  "episodeNumber": 1,
+  "fileCode": "uslhb",
+  "embedUrl": "https://aniflix.rpmvip.com/#uslhb"
+}
+[RPM Edge] Starting scrape: {
+  "input": "uslhb",
+  "code": "uslhb",
+  "viewerHost": "https://arise.aniflix.in",
+  "width": 1920,
+  "height": 1080,
+  "origins": [
+    "https://aniflix.rpmvip.com"
+  ]
+}
+[RPM Edge] Trying origin: https://aniflix.rpmvip.com
+[RPM Edge] GET info: https://aniflix.rpmvip.com/api/v1/info?id=uslhb
+[RPM Edge] GET video: https://aniflix.rpmvip.com/api/v1/video?id=uslhb&w=1920&h=1080&r=https%3A%2F%2Farise.aniflix.in
+[RPM Edge] video response: {
+  "title": " Jujutsu Kaisen S02E09 BDRip 1080p x265 10bit Multi Audio ESub HQ.mkv",
+  "source": "https://185.237.106.69/v4/iZblZMgOUVFcXV9qhQqH8w/1776406359/ek/uslhb/master.m3u8?v=1739429189",
+  "thumbnail": "/nGPVo2zXxpaeryYGV3346Q/ek/el9jhok1/rqcbfw/thumbnail.vtt",
+  "poster": "/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "subtitleLanguages": [
+    "en"
+  ],
+  "playerId": "mye",
+  "allowDownload": false,
+  "cfDomain": "clarionedgeventures.sbs",
+  "keys": [
+    "visitorCountry",
+    "source",
+    "cf",
+    "userId",
+    "torrentTrackers",
+    "iceServers",
+    "title",
+    "thumbnail",
+    "poster",
+    "subtitle",
+    "player",
+    "metric",
+    "cfExpire",
+    "streamingConfig",
+    "swarmId",
+    "version"
+  ]
+}
+[RPM Edge] info response: {
+  "title": " Jujutsu Kaisen S02E09 BDRip 1080p x265 10bit Multi Audio ESub HQ.mkv",
+  "allowDownload": false,
+  "allowExternal": true,
+  "superPlayer": false,
+  "playerId": "mye",
+  "poster": "/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "keys": [
+    "allowExternal",
+    "superPlayer",
+    "playerId",
+    "title",
+    "allowDownload",
+    "poster",
+    "ads",
+    "playerAds",
+    "allowAdblock"
+  ]
+}
+[RPM Edge] Using origin: https://aniflix.rpmvip.com
+[RPM Edge] Resolved stream payload: {
+  "code": "uslhb",
+  "origin": "https://aniflix.rpmvip.com",
+  "masterPlaylist": "https://185.237.106.69/v4/iZblZMgOUVFcXV9qhQqH8w/1776406359/ek/uslhb/master.m3u8?v=1739429189",
+  "poster": "https://aniflix.rpmvip.com/xykGRKE7IhRm1jVSBrxTew/ek/el9jhok1/rqcbfw/poster.png",
+  "thumbnail": "https://aniflix.rpmvip.com/nGPVo2zXxpaeryYGV3346Q/ek/el9jhok1/rqcbfw/thumbnail.vtt",
+  "subtitleLanguages": [
+    "en"
+  ],
+  "audioTrackLanguages": [],
+  "qualityLabels": [],
+  "download": null
+}
+[SourceDebug] resolveSource.hindiFallbackResolved: {
+  "episodeNumber": 1,
+  "requestedServer": "Filemoon",
+  "fallbackServer": "RpmShare",
+  "resultType": "aniflix-direct"
+}
+ POST /anime/watch/113415/1/hindi/igris 200 in 3391ms
+ ○ Compiling /api/aniflix/match ...
+ ✓ Compiled /api/aniflix/match in 1434ms (2979 modules)
+ GET /api/aniflix/match?name=jujutsu%20kaisen 200 in 1882ms
+ ○ Compiling /api/imgproxy ...
+ ✓ Compiled /api/imgproxy in 1826ms (2978 modules)
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5f72c5c9dddf4.jpg 200 in 3601ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5f99a5f87a1ad.jpg 200 in 3564ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5f86fc9224f58.jpg 200 in 3618ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5f7b41f65db83.jpg 200 in 3649ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5f91fb1ddc6d6.jpg 200 in 3691ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fb3a81de91f0.jpg 200 in 309ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fbdb3b779977.jpg 200 in 404ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fa45daa51da3.jpg 200 in 434ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fd0c61684352.jpg 200 in 302ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fc8f0c0ce16b.jpg 200 in 387ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5faa486646e8a.jpg 200 in 1199ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fdb47bda7979.jpg 200 in 291ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F5fe5e2fd95dda.jpg 200 in 364ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F600181cfc3b53.jpg 200 in 405ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F60125de8aeb6d.jpg 200 in 407ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F600ab4f8809b5.jpg 200 in 455ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F601bf60750707.jpg 200 in 395ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F60255a6fbd7f5.jpg 200 in 418ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fv4%2Fepisode%2F7973204%2Fscreencap%2F604b4ac7c53ec.jpg 200 in 249ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F60412675dbfb9.jpg 200 in 328ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F6037bd08c0ab2.jpg 200 in 418ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fseries%2F377543%2Fepisodes%2F602f8143e408f.jpg 200 in 439ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fv4%2Fepisode%2F7973207%2Fscreencap%2F60545c3c55805.jpg 200 in 328ms
+ GET /api/imgproxy?url=https%3A%2F%2Fartworks.thetvdb.com%2Fbanners%2Fv4%2Fepisode%2F7973210%2Fscreencap%2F605dc33a5a109.jpg 200 in 363ms
+ ✓ Compiled in 19.3s (5303 modules)
+^C^C

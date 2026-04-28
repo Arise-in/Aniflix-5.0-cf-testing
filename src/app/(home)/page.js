@@ -113,7 +113,15 @@ async function Home() {
     scheduleData = [],
   } = pageData || {};
 
-  const hindiIdsSet = await buildHindiIds([herodata]);
+  const hindiIdsSet = await buildHindiIds([
+    herodata,
+    populardata,
+    top100data,
+    seasonaldata,
+    moviesdata,
+    hianimeData?.latestEpisodeAnimes,
+    topUpcomingAnimes
+  ]);
   const hindiIds = Array.from(hindiIdsSet);
 
   const heroSorted = sortByHindi(herodata, hindiIdsSet);

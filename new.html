@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>M3U8 Proxy Player</title>
+
+  <!-- Vidstack -->
+  <script type="module" src="https://cdn.vidstack.io/player"></script>
+</head>
+
+<body style="margin:0; background:black; display:flex; align-items:center; justify-content:center; height:100vh;">
+
+  <media-player
+    id="player"
+    controls
+    autoplay
+    playsinline
+    stream-type="hls"
+    style="width:90vw; max-width:900px; aspect-ratio:16/9;"
+  >
+    <media-provider></media-provider>
+    <media-video-layout></media-video-layout>
+  </media-player>
+
+  <script>
+    // ✅ Your original m3u8
+    const m3u8url = "https://rrr.net22lab.site/pxm8/c6/h9ac41b5fc66bd2c7fc5f1a108d24cbea4e3bf97cf39e146d85837c93900f1196ca33550cd7fbe9d1f616719c4e56a563949a9f5e3f14267b9fd284eefd7a54/list,3I1YCZMgsMvr.m3u8";
+
+    // ✅ Your worker endpoint (V2)
+    const proxyUrl = "https://m3u8proxy.arise22k.workers.dev/v2";
+
+    // ✅ Encode using URLSearchParams (clean method from docs)
+    const params = new URLSearchParams();
+    params.set("url", m3u8url);
+
+    // OPTIONAL (only if needed)
+    // params.set("headers", JSON.stringify({
+    //   Referer: "https://rrr.net22lab.site"
+    // }));
+
+    const proxiedUrl = `${proxyUrl}?${params.toString()}`;
+
+    // Set to player
+    document.getElementById("player").src = proxiedUrl;
+  </script>
+
+</body>
+</html>

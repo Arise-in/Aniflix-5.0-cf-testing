@@ -513,6 +513,12 @@ export async function GET(req) {
     
     const anizipPromise = fetchAniZipEpisodes(anilistId);
 
+    const aniflixEpisodesByServer = {
+      Filemoon: [],
+      RpmShare: [],
+      Cloudio: [],
+    };
+
     const aniflixMatchPromise = withTiming("Aniflix match", async () => {
       if (Date.now() > globalDeadline) return null;
       const matchById = await findAniflixMatchByAnilistId(anilistId);
@@ -523,60 +529,9 @@ export async function GET(req) {
       return null;
     });
 
-    const bellionPromise = toggles.bellion
-      ? withTiming("AnimeKai info", async () => {
-          if (Date.now() > globalDeadline) return null;
-          const result = await findAnimeKaiInfoByTitles(titleVariants, anilistId);
-          return result;
-        })
-      : Promise.resolve(null);
+    const aniflixEpisodesPromise = aniflixMatchPromise.then(async (aniflixMatch) => {
+      if (!aniflixMatch || Date.now() >= globalDeadline) return;
 
-    const zoroPromise = toggles.zoro
-      ? withTiming("Zoro episodes", async () => {
-          if (Date.now() > globalDeadline) return [];
-          return fetchZoroEpisodes(anilistId, animeTitle, titleVariants);
-        })
-      : Promise.resolve([]);
-
-    const beruPromise = toggles.beru
-      ? withTiming(
-        "AnimePahe episode list",
-        async () => {
-          if (Date.now() > globalDeadline) return null;
-          return fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null);
-        },
-      )
-      : Promise.resolve(null);
-
-    const [anizipEpisodes, aniflixMatch, bellionInfo, zoroEpisodes, beruResult] = await Promise.all([
-      anizipPromise,
-      aniflixMatchPromise,
-      bellionPromise,
-      zoroPromise,
-      beruPromise,
-    ]);
-
-    logRouteEvent(traceId, "log", "provider summary", {
-      anizipEpisodes: anizipEpisodes?.length || 0,
-      aniflixMatch: Boolean(aniflixMatch),
-      bellionEpisodes: bellionInfo?.episodes?.length || 0,
-      zoroEpisodes: zoroEpisodes?.length || 0,
-      beruEpisodes: beruResult?.episodes?.length || 0,
-    });
-
-    if (!bellionInfo) {
-      logRouteEvent(traceId, "warn", "Bellion info lookup returned no match", {
-        titleVariants: titleVariants.slice(0, 4),
-      });
-    }
-
-    const aniflixEpisodesByServer = {
-      Filemoon: [],
-      RpmShare: [],
-      Cloudio: [],
-    };
-
-    if (aniflixMatch && Date.now() < globalDeadline) {
       const igrisFolder = resolveAniflixFolder(aniflixMatch, "Filemoon");
       const tuskFolder = resolveAniflixFolder(aniflixMatch, "RpmShare");
       const tankFolder = resolveAniflixFolder(aniflixMatch, "Cloudio");
@@ -624,6 +579,54 @@ export async function GET(req) {
       if (serverPromises.length) {
         await Promise.allSettled(serverPromises);
       }
+    });
+
+    const bellionPromise = toggles.bellion
+      ? withTiming("AnimeKai info", async () => {
+          if (Date.now() > globalDeadline) return null;
+          const result = await findAnimeKaiInfoByTitles(titleVariants, anilistId);
+          return result;
+        })
+      : Promise.resolve(null);
+
+    const zoroPromise = toggles.zoro
+      ? withTiming("Zoro episodes", async () => {
+          if (Date.now() > globalDeadline) return [];
+          return fetchZoroEpisodes(anilistId, animeTitle, titleVariants);
+        })
+      : Promise.resolve([]);
+
+    const beruPromise = toggles.beru
+      ? withTiming(
+        "AnimePahe episode list",
+        async () => {
+          if (Date.now() > globalDeadline) return null;
+          return fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null);
+        },
+      )
+      : Promise.resolve(null);
+
+    const [anizipEpisodes, aniflixMatch, bellionInfo, zoroEpisodes, beruResult] = await Promise.all([
+      anizipPromise,
+      aniflixMatchPromise,
+      bellionPromise,
+      zoroPromise,
+      beruPromise,
+      aniflixEpisodesPromise,
+    ]);
+
+    logRouteEvent(traceId, "log", "provider summary", {
+      anizipEpisodes: anizipEpisodes?.length || 0,
+      aniflixMatch: Boolean(aniflixMatch),
+      bellionEpisodes: bellionInfo?.episodes?.length || 0,
+      zoroEpisodes: zoroEpisodes?.length || 0,
+      beruEpisodes: beruResult?.episodes?.length || 0,
+    });
+
+    if (!bellionInfo) {
+      logRouteEvent(traceId, "warn", "Bellion info lookup returned no match", {
+        titleVariants: titleVariants.slice(0, 4),
+      });
     }
 
     const bellionByNumber = new Map();

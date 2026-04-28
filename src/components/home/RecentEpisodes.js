@@ -248,16 +248,16 @@ function formatEpisodeDuration(value) {
 
 function normalizeImageSource(value) {
   if (!value) return null;
+  if (typeof value === 'string' && (value.startsWith('/') || value.startsWith('data:'))) {
+    return value;
+  }
   if (typeof value === 'string') {
     try {
-      const parsed = new URL(value);
-      if (parsed.hostname === 'i.animepahe.si') {
-        return `/api/imgproxy?url=${encodeURIComponent(value)}`;
-      }
+      new URL(value);
+      return `/api/imgproxy?url=${encodeURIComponent(value)}`;
     } catch {
       return value;
     }
-    return value;
   }
   if (Array.isArray(value)) return normalizeImageSource(value[0]);
   if (typeof value === 'object') {

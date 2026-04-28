@@ -1,0 +1,26 @@
+.panelWrapper {
+  position: fixed;   /* now SAFE */
+  top: 70px;
+  right: 16px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  z-index: 200;
+}
+
+@media (min-width: 640px) {
+  .panelWrapper {
+    width: 420px;
+    right: 32px;
+  }
+}
+
+.blurPanel {
+  background: rgba(15, 15, 15, 0.35);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.25rem;
+  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 40px rgba(0,0,0,0.4);
+  overflow: hidden;
+  isolation: isolate;
+}

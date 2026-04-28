@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "@vidstack/react/player/styles/base.css";
 import styles from "./player.module.css";
 import {
@@ -163,6 +163,7 @@ function Player({
   onPlaybackError,
   loadStrategy = null,
   crossOrigin = "anonymous",
+  referrerPolicy = null,
 }) {
   const settings = useStore(useSettings, (state) => state.settings);
   const animetitle = useStore(useTitle, (state) => state.animetitle);
@@ -194,14 +195,50 @@ function Player({
     return `${normalizedSources.src}|${normalizedSources.type || ""}`;
   }, [normalizedSources]);
   const thumbnailTrackSrc = useMemo(() => resolveThumbnailTrackUrl(thumbnails), [thumbnails]);
+  const requiresGlobalNoReferrer = referrerPolicy === "no-referrer";
 
   const [opbutton, setopbutton] = useState(false);
   const [edbutton, setedbutton] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [progressSaved, setprogressSaved] = useState(false);
+  const [globalReferrerReady, setGlobalReferrerReady] = useState(!requiresGlobalNoReferrer);
 
   const [localSavedEp, setLocalSavedEp] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!requiresGlobalNoReferrer || typeof document === "undefined") {
+      setGlobalReferrerReady(true);
+      return undefined;
+    }
+
+    setGlobalReferrerReady(false);
+
+    const selector = 'meta[name="referrer"]';
+    let meta = document.head.querySelector(selector);
+    const created = !meta;
+    const previousContent = meta?.getAttribute("content") ?? null;
+
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "referrer");
+      document.head.appendChild(meta);
+    }
+
+    meta.setAttribute("content", "no-referrer");
+    setGlobalReferrerReady(true);
+
+    return () => {
+      if (!meta) return;
+      if (created) {
+        meta.remove();
+      } else if (previousContent) {
+        meta.setAttribute("content", previousContent);
+      } else {
+        meta.removeAttribute("content");
+      }
+    };
+  }, [requiresGlobalNoReferrer]);
 
   // Initialize watch episode tracking from localStorage
   useEffect(() => {
@@ -501,6 +538,7 @@ function Player({
 
       {/* Player Layer */}
       <div className="relative" style={{ zIndex: 10 }}>
+        {requiresGlobalNoReferrer && !globalReferrerReady ? null : (
         <MediaPlayer
           key={mediaKey}
           ref={playerRef}
@@ -513,6 +551,7 @@ function Player({
           className={`${styles.player} player relative`}
           style={{ '--media-brand': serverTheme }}
           crossOrigin={crossOrigin || undefined}
+          referrerPolicy={referrerPolicy || undefined}
           streamType="on-demand"
           keyTarget={playerRef}
           onEnd={onEnd}
@@ -566,6 +605,7 @@ function Player({
             }}
           />
         </MediaPlayer>
+        )}
       </div>
     </div>
   )

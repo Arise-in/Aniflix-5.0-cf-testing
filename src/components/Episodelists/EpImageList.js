@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react'
+import React, { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildWatchUrl } from '@/utils/watchUrl'
@@ -11,7 +11,7 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpisodeSelect }) {
+function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect }) {
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage.extraLarge);
   const fallbackSrc = data?.bannerImage || data?.coverImage.extraLarge;
   const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
@@ -26,13 +26,19 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpi
 
   return (
     <Link
-      href={watchHref}
+      href={isReleased ? watchHref : '#'}
       key={episode?.id || episode?.episodeId}
-      className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''}`}
-      onClick={onEpisodeSelect ? (event) => {
-        event.preventDefault();
-        onEpisodeSelect(episode, watchHref);
-      } : undefined}
+      className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''} ${!isReleased ? 'opacity-40 cursor-not-allowed' : ''}`}
+      onClick={(event) => {
+        if (!isReleased) {
+          event.preventDefault();
+          return;
+        }
+        if (onEpisodeSelect) {
+          event.preventDefault();
+          onEpisodeSelect(episode, watchHref);
+        }
+      }}
     >
       <div className={`relative w-full flex-1 rounded-lg overflow-hidden aspect-video ${isWatched ? 'opacity-60' : ''} ${episode?.isFiller === true ? 'bg-yellow-900/30' : 'bg-[#18181b]'}`}>
         <Image
@@ -49,9 +55,15 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, onEpi
           }}
         />
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="hidden group-hover:flex items-center justify-center opacity-0 bg-white bg-opacity-40 hover:bg-[#4d148c] rounded-full shadow group-hover:opacity-90 w-12 h-12">
-            <svg xmlns="http://www.w3.org/2000/svg" className='play-buttonicon w-5 h-5' viewBox="0 0 24 24"><path fill="currentColor" d="M21.409 9.353a2.998 2.998 0 0 1 0 5.294L8.597 21.614C6.534 22.737 4 21.277 4 18.968V5.033c0-2.31 2.534-3.769 4.597-2.648z" /></svg>
-          </div>
+          {isReleased ? (
+            <div className="hidden group-hover:flex items-center justify-center opacity-0 bg-white bg-opacity-40 hover:bg-[#4d148c] rounded-full shadow group-hover:opacity-90 w-12 h-12">
+              <svg xmlns="http://www.w3.org/2000/svg" className='play-buttonicon w-5 h-5' viewBox="0 0 24 24"><path fill="currentColor" d="M21.409 9.353a2.998 2.998 0 0 1 0 5.294L8.597 21.614C6.534 22.737 4 21.277 4 18.968V5.033c0-2.31 2.534-3.769 4.597-2.648z" /></svg>
+            </div>
+          ) : (
+             <div className="hidden group-hover:flex items-center justify-center inset-0 z-30 bg-black/60 backdrop-blur-[2px] transition-all duration-300">
+               <span className="text-[10px] font-bold text-white/90 uppercase tracking-wider px-2 py-1 border border-white/20 rounded-md">Not Released</span>
+             </div>
+          )}
         </div>
       </div>
 
@@ -91,6 +103,8 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto ">
       {epdata?.map((episode) => {
         const isWatched = parseInt(progress) >= episode.number;
+        const nextEp = data?.nextAiringEpisode?.episode;
+        const isReleased = nextEp ? episode.number < nextEp : true;
         return (
           <EpisodeCard
             key={episode?.id || episode?.episodeId || episode?.number}
@@ -99,6 +113,7 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
             defaultProvider={defaultProvider}
             subtype={subtype}
             isWatched={isWatched}
+            isReleased={isReleased}
             onEpisodeSelect={onEpisodeSelect}
           />
         );

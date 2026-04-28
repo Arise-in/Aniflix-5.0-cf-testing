@@ -17,7 +17,6 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
     return (
         <div className={styles.epnumlistcontainer}>
             {epdata
-                .slice()
                 .map((episode) => {
                     const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
                     const watchHref = buildWatchUrl({
@@ -27,14 +26,23 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
                         server: effectiveSubtype === 'hindi' ? defaultProvider : null,
                         episodeId: episode?.id || episode?.episodeId || null,
                     });
+                    const nextEp = data?.nextAiringEpisode?.episode;
+                    const isReleased = nextEp ? episode.number < nextEp : true;
                     return (
                         <Link
-                            href={watchHref}
+                            href={isReleased ? watchHref : '#'}
                             key={episode?.id || episode?.episodeId || episode?.number}
-                            onClick={onEpisodeSelect ? (event) => {
-                                event.preventDefault();
-                                onEpisodeSelect(episode, watchHref);
-                            } : undefined}
+                            onClick={(event) => {
+                                if (!isReleased) {
+                                    event.preventDefault();
+                                    return;
+                                }
+                                if (onEpisodeSelect) {
+                                    event.preventDefault();
+                                    onEpisodeSelect(episode, watchHref);
+                                }
+                            }}
+                            className={!isReleased ? 'opacity-40 cursor-not-allowed pointer-events-none' : ''}
                         >
                             <div
                                 ref={parseInt(epnum) === episode.number ? activeRef : null}

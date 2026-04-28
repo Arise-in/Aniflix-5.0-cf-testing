@@ -1171,7 +1171,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
 
   useEffect(() => {
     if (!isRouteForCurrentAnime) return;
-    if (selectedServer?.type === 'aniflix' || watchRouteType === 'hindi') {
+    if (watchRouteType === 'hindi') {
       setActiveDubLang('hindi');
       return;
     }
@@ -1181,6 +1181,10 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
     }
     if (watchRouteType === 'sub') {
       setActiveDubLang('sub');
+      return;
+    }
+    if (selectedServer?.type === 'aniflix') {
+      setActiveDubLang('hindi');
     }
   }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
 

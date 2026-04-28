@@ -20,10 +20,6 @@ function AnimeDetailsBottom({ data }) {
       name: "Characters",
       label: "Characters",
     },
-    {
-      name: "Staff",
-      label: "Staff",
-    },
   ];
 
   const [activeTab, setActiveTab] = useState(tabs[0]);
@@ -83,9 +79,6 @@ function AnimeDetailsBottom({ data }) {
                 <h3 className={styles.relationsheading}>Anime Characters</h3>
                 <Characters data={data?.characters?.edges} />
               </div>
-            )}
-            {activeTab.name === "Staff" && (
-              <div className={styles.detailscard}>Coming Soon</div>
             )}
           </motion.div>
         </AnimatePresence>

@@ -7,13 +7,25 @@ const ALLOWED_HOSTS = [
   "s4.anilist.co",
   "artworks.thetvdb.com",
   "media.kitsu.io",
+  "media.kitsu.app",
   "image.tmdb.org",
   "cdn.noitatnemucod.net",
   "img.flawlessfiles.com",
   "lh3.googleusercontent.com",
   "firebasestorage.googleapis.com",
+  "i.pravatar.cc",
+  "api.dicebear.com",
   "cdn.myanimelist.net",
+  "i.ytimg.com",
+  "a.storyblok.com",
+  "img.ani.zip",
+  "ani.zip",
+  "ani-zip.com",
+  "iili.io",
   "i.animepahe.si",
+  "i.animepahe.pw",
+  "freeimage.host",
+  "i.ibb.co",
 ];
 
 export async function GET(request) {
@@ -29,7 +41,7 @@ export async function GET(request) {
     }
 
     const upstreamHeaders = {};
-    if (parsed.hostname === "i.animepahe.si") {
+    if (parsed.hostname === "i.animepahe.si" || parsed.hostname === "i.animepahe.pw") {
       upstreamHeaders.Referer = "https://animepahe.si/";
       upstreamHeaders.Origin = "https://animepahe.si";
     }

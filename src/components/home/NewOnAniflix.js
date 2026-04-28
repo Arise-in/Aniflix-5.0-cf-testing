@@ -25,15 +25,15 @@ function normalizeImageSource(value) {
   }
 
   if (typeof value === "string") {
+    if (value.startsWith("/") || value.startsWith("data:")) {
+      return value;
+    }
     try {
-      const parsed = new URL(value);
-      if (parsed.hostname === "i.animepahe.pw" || parsed.hostname === "i.animepahe.si") {
-        return `/api/imgproxy?url=${encodeURIComponent(value)}`;
-      }
+      new URL(value);
+      return `/api/imgproxy?url=${encodeURIComponent(value)}`;
     } catch {
       return value;
     }
-    return value;
   }
 
   return null;
@@ -255,7 +255,7 @@ export default function NewOnAniflix() {
             episodes: item.ep || item.total_episodes || null,
             studios: { nodes: item.studio ? [{ name: item.studio }] : [] },
           };
-          const posterSource = item.banner || item.poster || null;
+          const posterSource = normalizeImageSource(item.banner || item.poster || null);
           const ambientKey = String(item.fld_id || item.anilist_id || item.aid || item.name || index);
           const ambientRgb = ambientColors[ambientKey] || "92, 162, 255";
           const episodeLabel = item.ep ? `Episode ${item.ep}` : "New Episode";

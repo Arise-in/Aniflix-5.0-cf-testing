@@ -121,8 +121,11 @@ export async function getAniflixData({ forceRefresh = false } = {}) {
     try {
       const cached = await redis.get(REDIS_KEY);
       if (cached) {
-        _memoryCache = JSON.parse(cached);
-        return _memoryCache;
+        const parsedCached = JSON.parse(cached);
+        if (Array.isArray(parsedCached)) {
+          _memoryCache = parsedCached;
+          return _memoryCache;
+        }
       }
     } catch (e) {
       // Redis miss — continue
@@ -139,6 +142,8 @@ export async function getAniflixData({ forceRefresh = false } = {}) {
 
     const text = await response.text();
     const raw = JSON.parse(text);
+
+    if (!Array.isArray(raw)) throw new Error("Data is not an array");
 
     const parsed = raw.map(parseRecord);
     _memoryCache = parsed;
@@ -170,7 +175,8 @@ export async function getAniflixDataClient({ forceRefresh = false } = {}) {
   const cached = forceRefresh ? null : sessionStorage.getItem(SESSION_KEY);
   if (cached) {
     try {
-      return JSON.parse(cached);
+      const parsedCached = JSON.parse(cached);
+      if (Array.isArray(parsedCached)) return parsedCached;
     } catch (e) {
       sessionStorage.removeItem(SESSION_KEY);
     }
@@ -184,6 +190,7 @@ export async function getAniflixDataClient({ forceRefresh = false } = {}) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
     const raw = JSON.parse(text);
+    if (!Array.isArray(raw)) throw new Error("Data is not an array");
     const parsed = raw.map(parseRecord);
 
     try {

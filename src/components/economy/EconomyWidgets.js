@@ -52,6 +52,16 @@ function formatUnlimitedTooltip(until) {
   return Number.isNaN(candidate.getTime()) ? null : candidate.toLocaleString();
 }
 
+function formatNumberWithSuffix(num) {
+  if (num === null || num === undefined) return '0';
+  const n = Number(num);
+  if (Number.isNaN(n)) return '0';
+  if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B+';
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+  return n.toString();
+}
+
 export function EconomyStatusPill({ compact = false, className = '' }) {
   const { user, userProfile } = useAuth();
   const watchSession = useEconomyStore((state) => state.watchSession);
@@ -75,7 +85,7 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
   }, [userProfile, watchSession.active, watchSession.controlled, watchSession.secondsToNextPoint]);
 
   const shellClass = compact
-    ? 'inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-2.5 py-1.5 text-[12px] font-semibold text-white/88 shadow-[0_10px_24px_rgba(0,0,0,0.12)] backdrop-blur-lg transition-all hover:bg-white/[0.09] whitespace-nowrap'
+    ? 'inline-flex items-center gap-1.5 md:gap-2 rounded-full bg-white/[0.06] px-2 md:px-2.5 py-1 md:py-1.5 font-semibold text-white/88 shadow-[0_10px_24px_rgba(0,0,0,0.12)] backdrop-blur-lg transition-all hover:bg-white/[0.09] whitespace-nowrap'
     : 'inline-flex items-center gap-2 rounded-full bg-[#101114] px-3 py-1.5 text-[12px] font-semibold text-white/90 transition-all hover:bg-[#15161b]';
 
   if (!user) {
@@ -84,8 +94,8 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
         href="/economy"
         className={`${shellClass} ${className}`}
       >
-        <PointsIcon className="h-3.5 w-3.5 text-[#f4d35e]" />
-        <span>{compact ? 'Quests' : 'Quest Gate'}</span>
+        <PointsIcon className={compact ? "h-4 w-4 md:h-5 md:w-5 text-[#f4d35e]" : "h-3.5 w-3.5 text-[#f4d35e]"} />
+        <span className={compact ? "text-[11px] md:text-[12px]" : ""}>{compact ? 'Quests' : 'Quest Gate'}</span>
       </Link>
     );
   }
@@ -96,14 +106,14 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
       className={`${shellClass} ${className}`}
       title={display.unlimitedLabel ? `Unlimited access until ${formatUnlimitedTooltip(display.unlimitedUntil) || 'active'}` : 'Daily economy'}
     >
-      <span className="inline-flex items-center justify-center rounded-full bg-white/[0.08] text-[#f4d35e]">
-        <PointsIcon className="h-6 w-6" />
+      <span className={`inline-flex items-center justify-center rounded-full bg-white/[0.08] text-[#f4d35e]`}>
+        <PointsIcon className={compact ? 'h-[22px] w-[22px] md:h-6 md:w-6' : 'h-6 w-6'} />
       </span>
-      <span className={`flex ${compact ? 'items-center gap-1.5 leading-none' : 'flex-col leading-none'}`}>
-        <span className="text-[12px] font-bold text-white whitespace-nowrap">
-          {display.unlimitedLabel || `${display.points}`}
+      <span className={`flex ${compact ? 'flex-col items-center justify-center md:flex-row md:items-center md:gap-1.5 gap-0 leading-tight md:leading-none' : 'flex-col leading-none'}`}>
+        <span className={`font-bold text-white whitespace-nowrap ${compact ? 'text-[11px] md:text-[12px] leading-none' : 'text-[12px]'}`}>
+          {display.unlimitedLabel || `${formatNumberWithSuffix(display.points)}`}
         </span>
-        <span className={`text-[10px] uppercase tracking-[0.18em] ${compact ? 'text-white/45' : 'text-white/35'}`}>
+        <span className={`uppercase tracking-[0.18em] ${compact ? 'text-white/45 text-[7px] md:text-[10px] mt-0.5 md:mt-0 leading-none' : 'text-white/35 text-[10px]'}`}>
           {compact ? 'PTS' : 'Points'}
         </span>
       </span>
@@ -212,7 +222,7 @@ export function EconomyWatchBanner({
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 rounded-full bg-black/25 px-3 py-2 text-[12px] font-semibold text-white/85">
             <PointsIcon className="h-3.5 w-3.5 text-[#f4d35e]" />
-            <span>{unlimitedLabel || `${points} pts`}</span>
+            <span>{unlimitedLabel || `${formatNumberWithSuffix(points)} pts`}</span>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full bg-black/25 px-3 py-2 text-[12px] font-semibold text-white/85">
             <ClockIcon className="h-3.5 w-3.5 text-cyan-300" />

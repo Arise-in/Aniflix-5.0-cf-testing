@@ -14,7 +14,7 @@ import { useStore } from 'zustand';
 import { fetchEpisodeBundle, buildLegacyEpisodeProviders, getBundleEpisode } from '@/lib/episodeBundleClient';
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
-import { buildWatchUrl, normalizeServerName, resolvePreferredWatchType } from '@/utils/watchUrl';
+import { buildWatchUrl, isHindiServerName, normalizeServerName, resolvePreferredWatchType } from '@/utils/watchUrl';
 import BrandSpinner from '@/components/BrandSpinner';
 
 /**
@@ -534,6 +534,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const canonical = normalizeServerName(selectedServer.name) || selectedServer.name;
     const routeServer = normalizeServerName(watchRouteServer) || watchRouteServer;
     if (selectedServer?.type === 'aniflix' && (watchRouteType !== 'hindi' || routeServer !== canonical)) {
+      if (watchRouteType !== 'hindi' && routeServer && !isHindiServerName(routeServer)) {
+        return;
+      }
       syncWatchRoute('hindi', canonical, { navigate: false });
       return;
     }

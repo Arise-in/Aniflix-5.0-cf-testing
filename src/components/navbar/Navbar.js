@@ -44,6 +44,7 @@ function Navbarcomponent() {
     const notificationRef = useRef(null);
     const desktopMenuRef = useRef(null);
     const openHomeLayout = useHomeLayoutEditor((state) => state.open);
+    const showHomeMinimalChrome = false;
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -282,11 +283,11 @@ function Navbarcomponent() {
                             </svg>
                         </button>
 
-                    {user && (
+                    {!showHomeMinimalChrome && user && (
                         <EconomyStatusPill compact className="inline-flex" />
                     )}
 
-                    {user && (
+                    {!showHomeMinimalChrome && user && (
                         <div className="relative" ref={notificationRef}>
                             <button 
                                 onClick={() => setShowNotifications(!showNotifications)}
@@ -308,15 +309,7 @@ function Navbarcomponent() {
                                 )}
                             </button>
                             
-                            <AnimatePresence>
-                                {showNotifications && (
-                                    <NotificationPanel 
-                                        user={user} 
-                                        onClose={() => setShowNotifications(false)}
-                                        notificationType={notificationType}
-                                    />
-                                )}
-                            </AnimatePresence>
+
                         </div>
                     )}
 
@@ -327,8 +320,8 @@ function Navbarcomponent() {
                         <DropdownTrigger>
                             <Avatar
                                 isBordered
-                                className={`transition-transform cursor-pointer w-[27px] h-[27px] ${unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
-                                color={unreadCount > 0 ? "default" : "primary"}
+                                className={`transition-transform cursor-pointer w-[27px] h-[27px] ${!showHomeMinimalChrome && unreadCount > 0 ? `ring-2 ${getRingColor()} ring-offset-1 ring-offset-black/50` : ''}`}
+                                color={!showHomeMinimalChrome && unreadCount > 0 ? "default" : "primary"}
                                 name={userProfile?.username || user?.displayName || 'User'}
                                 size="sm"
                                 src={userProfile?.avatarURL || user?.photoURL || "https://iili.io/fiPveqJ.md.jpg"}
@@ -391,6 +384,16 @@ function Navbarcomponent() {
                     <Feedbackform isOpen={isOpen} onOpen={onOpen} onOpenChange={onOpenChange} />
                 </div>
             </motion.nav>
+
+            <AnimatePresence>
+                {showNotifications && (
+                    <NotificationPanel 
+                        user={user} 
+                        onClose={() => setShowNotifications(false)}
+                        notificationType={notificationType}
+                    />
+                )}
+            </AnimatePresence>
 
             <AnimatePresence>
                 {desktopMenuOpen && (
