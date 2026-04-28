@@ -1,8 +1,10 @@
 "use client"
 "use strict";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
+import HindiBadge from '@/components/HindiBadge';
+import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 import { useTitle } from '../../lib/store';
 import { useStore } from "zustand";
 import AnimeRouteLink from '@/components/AnimeRouteLink';
@@ -10,12 +12,17 @@ import AnimeRouteLink from '@/components/AnimeRouteLink';
 function PlayerAnimeCard({ data, id }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const [visibleItems, setVisibleItems] = useState(4);
+  const rawEntries = useMemo(
+    () => (Array.isArray(data) ? data.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean) : []),
+    [data],
+  );
+  const hindiSet = useHindiIdSet(rawEntries);
 
   useEffect(() => {
     if (id === 'Recommendations') {
       setVisibleItems(15);
     }
-  }, [data]);
+  }, [data, id]);
 
   const handleShowMore = () => setVisibleItems(data.length);
   const handleShowLess = () => setVisibleItems(4);
@@ -60,11 +67,13 @@ function PlayerAnimeCard({ data, id }) {
               : null;
             const year = node?.seasonYear || node?.startDate?.year;
             const status = node?.status;
+            const isHindi = hindiSet.has(String(nodeId));
 
             const metaParts = [format, season, year].filter(Boolean);
 
             const cardInner = (
               <div className="relative rounded-xl overflow-hidden h-[90px] w-full group cursor-pointer">
+                {isHindi && <HindiBadge className="top-2 right-2 text-[9px] px-2 py-1" />}
                 {/* Banner background */}
                 {bannerImg ? (
                   <Image

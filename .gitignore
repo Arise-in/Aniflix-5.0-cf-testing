@@ -59,3 +59,15 @@ tmp_*.js
 
 # Configuration files with potential secrets
 .pro/
+
+# Local debug artifacts
+build-output.txt
+dev-home-check.log
+dev-server.err.log
+dev-server.log
+dev-test.log
+devserver.log
+new.html
+scratch.mjs
+scratch.ts
+tmp-watch.png

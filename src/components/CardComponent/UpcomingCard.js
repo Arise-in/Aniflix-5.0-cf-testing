@@ -2,11 +2,14 @@
 import React, { useState } from 'react';
 import Image from 'next/image'
 import styles from '../../styles/Animecard.module.css'
+import HindiBadge from '@/components/HindiBadge';
+import { useIsHindiAnime } from '@/components/providers/HindiAvailabilityProvider';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 
 function UpcomingCard({ anime }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const isHindi = useIsHindiAnime(anime);
     const [imageLoaded, setImageLoaded] = useState(false);
 
     // Extract color from AniList data if available, default to primary
@@ -31,6 +34,7 @@ function UpcomingCard({ anime }) {
                 className={styles.upcomingCard}
                 style={{ '--glow-color': dynamicColor }}
             >
+                {isHindi && <HindiBadge className="left-3 right-auto top-3 px-3 py-1 text-[10px]" />}
                 <div className={styles.upcomingGlow} style={{ backgroundColor: dynamicColor }} />
                 
                 <Image

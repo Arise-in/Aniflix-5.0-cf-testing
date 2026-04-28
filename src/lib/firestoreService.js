@@ -432,11 +432,27 @@ export const firestoreService = {
 
     if ((updates.points !== undefined || updates.tokens !== undefined) && hasAtLeastRole(actorRole, 'editor')) {
       const nextPoints = Number(updates.points ?? updates.tokens ?? 0);
+      const unlimitedUntil = targetProfile.wallet?.unlimitedUntil ?? targetProfile.economy?.unlimitedUntil ?? null;
+      const dailyTasks = targetProfile.wallet?.dailyTasks || targetProfile.economy?.dailyTasks || { dateKey: null, tasks: {} };
       mergeUpdate.points = nextPoints;
       mergeUpdate.tokens = nextPoints;
       mergeUpdate.stats = {
         ...(targetProfile.stats || {}),
         points: nextPoints,
+      };
+      mergeUpdate.wallet = {
+        ...(targetProfile.wallet || {}),
+        points: nextPoints,
+        unlimitedUntil,
+        dailyTasks,
+      };
+      mergeUpdate.economy = {
+        ...(targetProfile.economy || {}),
+        points: nextPoints,
+        unlimitedUntil,
+        dailyTasks,
+        referralId: targetProfile.economy?.referralId ?? targetProfile.referralId ?? targetProfile.shortId ?? targetProfile.customId ?? null,
+        referralLink: targetProfile.economy?.referralLink ?? targetProfile.referralLink ?? null,
       };
     }
 
@@ -1057,7 +1073,9 @@ export const firestoreService = {
         'stats.referralCount': increment(1),
         'stats.points': increment(10),
         points: increment(10),
-        tokens: increment(10)
+        tokens: increment(10),
+        'wallet.points': increment(10),
+        'economy.points': increment(10)
       });
 
       // 6. Update referred user's profile to mark them as referred (use setDoc with merge for new users)

@@ -1,4 +1,11 @@
 export const ROLE_ORDER = ['user', 'creator', 'editor', 'moderator', 'admin', 'super_admin'];
+const ROLE_ALIASES = {
+  'super-admin': 'super_admin',
+  superadmin: 'super_admin',
+  master_admin: 'super_admin',
+  'master-admin': 'super_admin',
+  masteradmin: 'super_admin',
+};
 
 export const ROLE_LABELS = {
   super_admin: 'Master Admin',
@@ -28,8 +35,12 @@ export const ROLE_BADGE_STYLES = {
 };
 
 export function normalizeRole(role) {
-  const value = String(role || 'user').toLowerCase();
-  return ROLE_ORDER.includes(value) ? value : 'user';
+  const value = String(role || 'user')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  const canonical = ROLE_ALIASES[value] || value;
+  return ROLE_ORDER.includes(canonical) ? canonical : 'user';
 }
 
 export function getRoleRank(role) {
@@ -163,7 +174,14 @@ export function canViewProfile(viewerRole, viewerUid, targetProfile = {}) {
 export function normalizeUserProfile(profile = {}, uid = null) {
   const role = normalizeRole(profile.role);
   const permissions = getRolePermissions(role, profile.permissions || {});
-  const points = Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.stats?.points ?? 0);
+  const points = Number(
+    profile.points ??
+      profile.tokens ??
+      profile.wallet?.points ??
+      profile.economy?.points ??
+      profile.stats?.points ??
+      0,
+  );
   const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
   const dailyTasks = profile.economy?.dailyTasks ?? profile.wallet?.dailyTasks ?? { dateKey: null, tasks: {} };
   const stats = {

@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import { AuthProvider } from "@/components/providers/AuthContext";
+import { HindiAvailabilityProvider } from "@/components/providers/HindiAvailabilityProvider";
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
 import RouteProgressOverlay from "@/components/providers/RouteProgressOverlay";
 import PushNotificationsBridge from "@/components/providers/PushNotificationsBridge";
@@ -33,11 +34,13 @@ const APP_PROGRESS_STYLE = `
 export function FirebaseAuthProvider({ children }) {
     return (
         <AuthProvider>
-            <PushNotificationsBridge />
-            <NotificationPermissionPrompt />
-            <SkeletonTheme baseColor="#18181b" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
-                {children}
-            </SkeletonTheme>
+            <HindiAvailabilityProvider>
+                <PushNotificationsBridge />
+                <NotificationPermissionPrompt />
+                <SkeletonTheme baseColor="#18181b" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
+                    {children}
+                </SkeletonTheme>
+            </HindiAvailabilityProvider>
             <RouteProgressOverlay />
             <ProgressBar
                 height="3px"

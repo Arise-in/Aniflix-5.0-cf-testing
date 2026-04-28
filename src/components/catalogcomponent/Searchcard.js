@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { AdvancedSearch } from '@/lib/Anilistfunctions';
+import HindiBadge from '@/components/HindiBadge';
+import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 import { getAniflixDataClient } from '@/utils/aniflixFetcher';
 import React, { useEffect, useState } from 'react';
 import { Pagination } from "@nextui-org/react";
@@ -36,6 +38,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
     const [lastpage, setlastpage] = useState();
     const [loading, setLoading] = useState(true);
     const debouncedSearch = UseDebounce(searchvalue, 500)
+    const hindiSet = useHindiIdSet(searchdata || []);
     const fallbackPoster = React.useMemo(
         () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'poster', subtitle: 'DISCOVER . TRACK . WATCH' }),
         [currentTheme]
@@ -110,11 +113,18 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                     searchdata?.map((item) => {
                         const imageSrc = resolvePosterSrc(item, fallbackPoster);
                         const useBlur = !imageSrc.startsWith('data:image/svg+xml');
+                        const lookupId = item?.anilist_id || item?.id;
+                        const isHindi =
+                            dubvalue === 'hindi' ||
+                            item?._aniflixOnly === true ||
+                            item?._isAniflixOnly === true ||
+                            hindiSet.has(String(lookupId));
 
                         return (
                         <Link href={`/anime/info/${item.id}`} key={item.id}>
                             <div key={item.id} className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
+                                    {isHindi && <HindiBadge className="top-2 right-2 text-[9px] px-2 py-1" />}
                                     <Image
                                         src={imageSrc}
                                         alt={item.title.english ?? item.title.romaji}

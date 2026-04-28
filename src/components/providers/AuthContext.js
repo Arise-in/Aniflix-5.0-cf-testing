@@ -33,6 +33,83 @@ const AuthContext = createContext({
     refreshUserProfile: async () => null,
   });
 
+function buildProfileRepairPayload(rawProfile = {}, normalized = {}) {
+  const payload = {};
+  const rawRole = String(rawProfile.role || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '_');
+  const defaultDailyTasks = normalized.wallet?.dailyTasks || normalized.economy?.dailyTasks || { dateKey: null, tasks: {} };
+  const defaultUnlimitedUntil = normalized.wallet?.unlimitedUntil || normalized.economy?.unlimitedUntil || null;
+  const canonicalReferralId = normalized.referralId || normalized.shortId || normalized.customId || null;
+  const roleNeedsRepair = !rawProfile.role || rawRole !== normalized.role;
+
+  if (roleNeedsRepair) {
+    payload.role = normalized.role;
+  }
+
+  if (roleNeedsRepair || !rawProfile.permissions) {
+    payload.permissions = normalized.permissions;
+  }
+
+  if (rawProfile.isVerified === undefined) payload.isVerified = normalized.isVerified;
+  if (rawProfile.isBanned === undefined) payload.isBanned = normalized.isBanned;
+  if (rawProfile.isSuspended === undefined) payload.isSuspended = normalized.isSuspended;
+  if (rawProfile.points === undefined) payload.points = normalized.points;
+  if (rawProfile.tokens === undefined) payload.tokens = normalized.tokens;
+  if (rawProfile.referralId === undefined) payload.referralId = canonicalReferralId;
+  if (rawProfile.referralLink === undefined) payload.referralLink = normalized.referralLink || null;
+  if (rawProfile.notificationPreferences === undefined) {
+    payload.notificationPreferences = normalized.notificationPreferences;
+  }
+  if (rawProfile.crewId === undefined && normalized.crewId !== null) {
+    payload.crewId = normalized.crewId;
+  }
+
+  if (
+    rawProfile.stats?.points === undefined ||
+    rawProfile.stats?.totalWatchTimeSeconds === undefined
+  ) {
+    payload.stats = {
+      ...(normalized.stats || {}),
+      points: normalized.points,
+      totalWatchTimeSeconds: normalized.stats?.totalWatchTimeSeconds || 0,
+    };
+  }
+
+  if (
+    rawProfile.wallet?.points === undefined ||
+    rawProfile.wallet?.dailyTasks === undefined ||
+    rawProfile.wallet?.unlimitedUntil === undefined
+  ) {
+    payload.wallet = {
+      ...(normalized.wallet || {}),
+      points: normalized.points,
+      unlimitedUntil: defaultUnlimitedUntil,
+      dailyTasks: defaultDailyTasks,
+    };
+  }
+
+  if (
+    rawProfile.economy?.points === undefined ||
+    rawProfile.economy?.dailyTasks === undefined ||
+    rawProfile.economy?.unlimitedUntil === undefined ||
+    rawProfile.economy?.referralId === undefined ||
+    rawProfile.economy?.referralLink === undefined
+  ) {
+    payload.economy = {
+      ...(normalized.economy || {}),
+      points: normalized.points,
+      unlimitedUntil: defaultUnlimitedUntil,
+      dailyTasks: defaultDailyTasks,
+      referralId: canonicalReferralId,
+      referralLink: normalized.referralLink || null,
+    };
+  }
+
+  return payload;
+}
+
 
 export function useAuth() {
   return useContext(AuthContext);
@@ -71,6 +148,11 @@ export function AuthProvider({ children }) {
     if (!userSnap.exists()) {
       const shortId = firestoreService.generateShortId();
       const initialPoints = Number(data.points ?? data.tokens ?? data.stats?.points ?? 0);
+      const canonicalRole = normalizeRole(data.role);
+      const canonicalPermissions =
+        data.permissions && Object.keys(data.permissions).length > 0
+          ? data.permissions
+          : getRolePermissions(canonicalRole);
       // Default username to shortId if not provided, or clean the display name
       const baseUsername = (data.username || data.displayName || 'user').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
       const username = baseUsername || `user_${shortId}`;
@@ -88,14 +170,14 @@ export function AuthProvider({ children }) {
         avatarURL: data.photoURL || null,
         email: data.email || null,
         phone: data.phoneNumber || null,
-        role: data.role || 'user',
+        role: canonicalRole,
         isVerified: data.isVerified || false,
         isBanned: data.isBanned || false,
         isSuspended: data.isSuspended || false,
         points: initialPoints,
         tokens: initialPoints,
         crewId: data.crewId || null,
-        permissions: data.permissions || {},
+        permissions: canonicalPermissions,
         notificationPreferences: data.notificationPreferences || {
           inApp: true,
           push: true,
@@ -154,48 +236,12 @@ export function AuthProvider({ children }) {
     const userRef = doc(db, 'users', uid);
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
-      const data = normalizeUserProfile(userSnap.data(), uid);
-      if (
-        !userSnap.data().role ||
-        userSnap.data().isVerified === undefined ||
-        userSnap.data().points === undefined ||
-        userSnap.data().tokens === undefined ||
-        userSnap.data().stats?.points === undefined ||
-        userSnap.data().referralId === undefined ||
-        userSnap.data().wallet?.points === undefined ||
-        userSnap.data().economy?.dailyTasks === undefined
-      ) {
+      const rawData = userSnap.data() || {};
+      const data = normalizeUserProfile(rawData, uid);
+      const repairPayload = buildProfileRepairPayload(rawData, data);
+      if (Object.keys(repairPayload).length > 0) {
         await setDoc(userRef, {
-          role: data.role,
-          isVerified: data.isVerified,
-          isBanned: data.isBanned,
-          isSuspended: data.isSuspended,
-          points: data.points,
-          tokens: data.tokens,
-          referralId: data.referralId || data.shortId || data.customId || null,
-          referralLink: data.referralLink || null,
-          wallet: {
-            ...(data.wallet || {}),
-            points: data.points,
-            unlimitedUntil: data.wallet?.unlimitedUntil || data.economy?.unlimitedUntil || null,
-            dailyTasks: data.wallet?.dailyTasks || data.economy?.dailyTasks || { dateKey: null, tasks: {} },
-          },
-          economy: {
-            ...(data.economy || {}),
-            points: data.points,
-            unlimitedUntil: data.wallet?.unlimitedUntil || data.economy?.unlimitedUntil || null,
-            dailyTasks: data.wallet?.dailyTasks || data.economy?.dailyTasks || { dateKey: null, tasks: {} },
-            referralId: data.referralId || data.shortId || data.customId || null,
-            referralLink: data.referralLink || null,
-          },
-          stats: {
-            ...(data.stats || {}),
-            points: data.points,
-            totalWatchTimeSeconds: data.stats?.totalWatchTimeSeconds || 0,
-          },
-          permissions: data.permissions,
-          notificationPreferences: data.notificationPreferences,
-          crewId: data.crewId,
+          ...repairPayload,
           updatedAt: serverTimestamp(),
         }, { merge: true });
       }
@@ -218,7 +264,7 @@ export function AuthProvider({ children }) {
       const userSnap = await getDoc(userRef);
       const isNewUser = !userSnap.exists();
       
-      await createUserProfile(firebaseUser.uid, {
+      const profileRecord = await createUserProfile(firebaseUser.uid, {
         username: firebaseUser.displayName,
         email: firebaseUser.email,
         photoURL: firebaseUser.photoURL,
@@ -235,8 +281,8 @@ export function AuthProvider({ children }) {
             username: firebaseUser.displayName,
             avatarURL: firebaseUser.photoURL,
             email: firebaseUser.email,
-            referralId: userSnap.data()?.referralId || userSnap.data()?.shortId || null,
-            referralLink: userSnap.data()?.referralLink || null,
+            referralId: profileRecord?.referralId || profileRecord?.shortId || profileRecord?.customId || null,
+            referralLink: profileRecord?.referralLink || null,
           },
           source: 'google',
           fingerprint,
@@ -385,7 +431,7 @@ export function AuthProvider({ children }) {
         referredBy: referralCode
       };
       
-      await createUserProfile(result.user.uid, profileData);
+      const profileRecord = await createUserProfile(result.user.uid, profileData);
       
       const fingerprint = getClientFingerprint();
       const economyResult = await finalizeSignupEconomy({
@@ -394,8 +440,8 @@ export function AuthProvider({ children }) {
         profile: {
           username,
           email,
-          referralId: profileData.referralId || profileData.shortId || null,
-          referralLink: profileData.referralLink || null,
+          referralId: profileRecord?.referralId || profileRecord?.shortId || profileRecord?.customId || null,
+          referralLink: profileRecord?.referralLink || null,
         },
         source: 'email',
         fingerprint,

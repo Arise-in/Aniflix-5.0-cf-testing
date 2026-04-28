@@ -1,67 +1,17 @@
 import { GetMegaHomePageDataAnilist } from "@/lib/Anilistfunctions";
+import {
+  buildHindiIdSet,
+  buildHindiLookupFromDataset,
+} from "@/lib/hindiAvailability";
 import { getAniflixData } from "@/utils/aniflixFetcher";
 
 let hindiLookupPromise = null;
-
-function normalizeHindiTitle(value) {
-  if (!value) return "";
-  let text = String(value).toLowerCase();
-  text = text.replace(/\[[^\]]*]/g, " ").replace(/\([^\)]*\)/g, " ");
-  text = text.replace(/\b(\d+)(st|nd|rd|th)\s+season\b/g, " ");
-  text = text.replace(/\bseason\s*\d+\b/g, " ");
-  text = text.replace(/\bpart\s*\d+\b/g, " ");
-  text = text.replace(/\bcour\s*\d+\b/g, " ");
-  text = text.replace(/\bfinal\s+season\b/g, " ");
-  text = text.replace(/[^a-z0-9]+/g, " ");
-  text = text.replace(/\s{2,}/g, " ").trim();
-  return text;
-}
-
-function expandHindiTitleVariants(value) {
-  if (!value) return [];
-  const raw = String(value).trim();
-  if (!raw) return [];
-  const variants = new Set([raw]);
-  if (raw.includes(":")) {
-    const beforeColon = raw.split(":")[0]?.trim();
-    if (beforeColon) variants.add(beforeColon);
-  }
-  if (raw.includes(" - ")) {
-    const beforeDash = raw.split(" - ")[0]?.trim();
-    if (beforeDash) variants.add(beforeDash);
-  }
-  const noPart = raw.replace(/\bpart\s*\d+\b/gi, "").replace(/\s{2,}/g, " ").trim();
-  if (noPart && noPart !== raw) variants.add(noPart);
-  return Array.from(variants);
-}
 
 async function getHindiLookup() {
   if (!hindiLookupPromise) {
     hindiLookupPromise = (async () => {
       const aniflixData = await getAniflixData();
-      const byId = new Set();
-      const byNameLower = new Set();
-      const byNameNormalized = new Set();
-
-      const addName = (name) => {
-        if (!name) return;
-        const lower = String(name).toLowerCase().trim();
-        if (lower) byNameLower.add(lower);
-        const variants = expandHindiTitleVariants(name);
-        for (const variant of variants) {
-          const normalized = normalizeHindiTitle(variant);
-          if (normalized) byNameNormalized.add(normalized);
-        }
-      };
-
-      const dataToIterate = Array.isArray(aniflixData) ? aniflixData : [];
-      for (const item of dataToIterate) {
-        if (item?.anilist_id) byId.add(String(item.anilist_id));
-        addName(item?.name || item?._nameLower);
-        addName(item?.jname || item?._jnameLower);
-      }
-
-      return { byId, byNameLower, byNameNormalized };
+      return buildHindiLookupFromDataset(aniflixData);
     })();
   }
 
@@ -73,58 +23,8 @@ export async function buildHindiIds(lists) {
   const result = new Set();
 
   for (const list of lists || []) {
-    if (!Array.isArray(list)) continue;
-
-    for (const item of list) {
-      const id = item?.id || item?.mediaRecommendation?.id || item?.node?.id;
-      if (!id) continue;
-
-      const idStr = String(id);
-      if (lookup.byId.has(idStr)) {
-        result.add(idStr);
-        continue;
-      }
-
-      const titles = [
-        item?.title?.english,
-        item?.title?.romaji,
-        item?.title?.native,
-        item?.title?.userPreferred,
-        item?.mediaRecommendation?.title?.english,
-        item?.mediaRecommendation?.title?.romaji,
-        item?.mediaRecommendation?.title?.native,
-        item?.mediaRecommendation?.title?.userPreferred,
-        item?.node?.title?.english,
-        item?.node?.title?.romaji,
-        item?.node?.title?.native,
-        item?.node?.title?.userPreferred,
-      ].filter(Boolean);
-
-      let matched = false;
-
-      for (const title of titles) {
-        const lower = String(title).toLowerCase().trim();
-        if (lookup.byNameLower.has(lower)) {
-          matched = true;
-          break;
-        }
-
-        const variants = expandHindiTitleVariants(title);
-        for (const variant of variants) {
-          const normalized = normalizeHindiTitle(variant);
-          if (normalized && lookup.byNameNormalized.has(normalized)) {
-            matched = true;
-            break;
-          }
-        }
-
-        if (matched) break;
-      }
-
-      if (matched) {
-        result.add(idStr);
-      }
-    }
+    const next = buildHindiIdSet(list, lookup);
+    next.forEach((value) => result.add(value));
   }
 
   return result;

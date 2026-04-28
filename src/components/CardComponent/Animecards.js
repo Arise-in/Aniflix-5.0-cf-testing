@@ -7,9 +7,10 @@ import SectionHeading from '../home/SectionHeading';
 import UpcomingCard from './UpcomingCard';
 import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
+import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 
 function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding = false }) {
-  const hindiSet = new Set(hindiIds);
+  const hindiSet = useHindiIdSet(data, hindiIds);
   const containerRef = useRef();
   const { events } = useDraggable(containerRef);
   const [isLeftArrowActive, setIsLeftArrowActive] = useState(false);

@@ -5,9 +5,11 @@ import Image from 'next/image';
 import { useDraggable } from 'react-use-draggable-scroll';
 import { useStore } from 'zustand';
 import { useTitle } from '@/lib/store';
+import HindiBadge from '@/components/HindiBadge';
 import styles from '@/styles/TopUpcoming.module.css';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
+import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 
 const UPCOMING_PAGE_SIZE = 50;
 
@@ -94,6 +96,7 @@ function TopUpcomingSection({ data = [] }) {
   const [hasMore, setHasMore] = useState((data || []).length >= UPCOMING_PAGE_SIZE);
   const [loadingMore, setLoadingMore] = useState(false);
   const getUpcomingCacheKey = useCallback((p) => `upcoming_${p}_${UPCOMING_PAGE_SIZE}`, []);
+  const hindiSet = useHindiIdSet(items);
 
   useEffect(() => {
     setItems(data || []);
@@ -134,7 +137,7 @@ function TopUpcomingSection({ data = [] }) {
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, loadingMore, page]);
+  }, [getUpcomingCacheKey, hasMore, loadingMore, page]);
 
   const handleScroll = useCallback(() => {
     const node = containerRef.current;
@@ -194,10 +197,12 @@ function TopUpcomingSection({ data = [] }) {
               '--tint-rgb': tint,
               '--chip-text': chipText,
             };
+            const isHindi = hindiSet.has(String(anime.id));
 
             return (
               <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id} className={styles.card} style={cardStyle}>
                 <div className={styles.posterWrap}>
+                  {isHindi && <HindiBadge className="left-3 right-auto top-3 px-3 py-1 text-[10px]" />}
                   <Image
                     src={anime?.coverImage?.extraLarge || anime?.coverImage?.large || '/default-banner.svg'}
                     alt={getTitle(anime)}

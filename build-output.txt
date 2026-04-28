@@ -1,5 +1,0 @@
-yarn run v1.22.22
-$ next build
-  ▲ Next.js 14.2.13
-  - Environments: .env
-

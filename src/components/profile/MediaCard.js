@@ -1,6 +1,8 @@
 "use client"
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import HindiBadge from '@/components/HindiBadge';
+import { useIsHindiAnime } from '@/components/providers/HindiAvailabilityProvider';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import Link from 'next/link';
@@ -9,6 +11,10 @@ import Addtolist from '../details/Addtolist';
 
 function MediaCard({ anime, session }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const isHindi = useIsHindiAnime(
+        anime?.media || { id: anime?.mediaId, title: anime?.media?.title },
+        Boolean(anime?.media?._isAniflixOnly || anime?.media?._aniflixData),
+    );
     const [openlist, setOpenlist] = useState(false);
     const [list, setList] = useState(null);
 
@@ -26,6 +32,7 @@ function MediaCard({ anime, session }) {
             <div className="relative overflow-hidden rounded-lg shadow-lg group p-1 flex-shrink-0 group cursor-pointer">
                 <Link href={`/anime/info/${anime?.mediaId}`}>
                     <div className='aspect-[1/1.45] overflow-hidden rounded-lg'>
+                        {isHindi && <HindiBadge className="top-3 right-3 text-[9px] px-2 py-1" />}
                         <Image
                             src={anime?.media?.coverImage?.extraLarge}
                             alt={anime?.media?.title?.[animetitle] || anime?.media?.title?.romaji}

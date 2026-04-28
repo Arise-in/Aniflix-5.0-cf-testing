@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { Button, useDisclosure, Modal, ModalContent, ModalHeader, ModalBody } from "@nextui-org/react";
 import { Pencil, Plus, Film } from 'lucide-react';
 import styles from '../../styles/AnimeDetailsTop.module.css';
+import HindiBadge from '@/components/HindiBadge';
+import { useIsHindiAnime } from '@/components/providers/HindiAvailabilityProvider';
 import { findAniflixMatchByTitles, findAniflixMatchByAnilistId } from '@/utils/aniflixFetcher';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useAuthModal } from '@/components/AuthModal';
@@ -66,6 +68,7 @@ function AnimeDetailsTop({ data, url, session }) {
             data?._aniflixData?.producers?.some(p => p.toLowerCase().includes('aniflix'))
         );
     }, [data]);
+    const hasHindiLookup = useIsHindiAnime(data, Boolean(data?._aniflixData || data?._isAniflixOnly));
 
     useEffect(() => {
         if (user && anilistId) {
@@ -108,18 +111,8 @@ function AnimeDetailsTop({ data, url, session }) {
     }, [data, anilistId]); // animetitle intentionally excluded — irrelevant for API matching
 
     const isHindiDubbed = useMemo(() => {
-        if (data?._aniflixData || data?._isAniflixOnly) return true;
-        if (aniflixMatch) return true;
-        // Fallback: titles
-        const allTitles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
-        if (allTitles.some(t => t.toLowerCase().includes('hindi') || t.toLowerCase().includes('dubbed'))) return true;
-        // Check if the anime has been matched by ID or exists in the session cache
-        if (anilistId && typeof window !== 'undefined') {
-            const cached = sessionStorage.getItem('aniflix_data_cache');
-            if (cached && cached.includes(String(anilistId))) return true;
-        }
-        return false;
-    }, [aniflixMatch, data, anilistId]);
+        return hasHindiLookup || Boolean(aniflixMatch);
+    }, [aniflixMatch, hasHindiLookup]);
 
     const Handlelist = () => {
         if (!user) {
@@ -208,6 +201,9 @@ function AnimeDetailsTop({ data, url, session }) {
                     >
                         {data?.coverImage?.extraLarge && (
                             <Image src={data.coverImage.extraLarge} alt='Poster' fill priority className={styles.detailsimage} />
+                        )}
+                        {isHindiDubbed && (
+                            <HindiBadge className="left-3 right-auto top-3 px-3 py-1.5 text-[11px]" />
                         )}
                         {data?.trailer?.id && (
                             <div className={styles.posterTrailerBtn}>

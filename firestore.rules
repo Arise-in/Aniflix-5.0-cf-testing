@@ -19,7 +19,15 @@ service cloud.firestore {
 
     function normalizeRole(role) {
       return role == 'super_admin'
-        || role == 'admin'
+        || role == 'super admin'
+        || role == 'super-admin'
+        || role == 'superadmin'
+        || role == 'master admin'
+        || role == 'master_admin'
+        || role == 'master-admin'
+        || role == 'masteradmin'
+        ? 'super_admin'
+        : role == 'admin'
         || role == 'moderator'
         || role == 'editor'
         || role == 'creator'

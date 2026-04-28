@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useCallback } from 'react';
 import Image from 'next/image';
+import HindiBadge from '@/components/HindiBadge';
 import Link from 'next/link';
 import { useSWR } from '@/lib/swrCache';
 import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
@@ -106,13 +107,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
                   </div>
 
                   {/* Hindi badge */}
-                  {(
-                    <div className="ml-auto shrink-0">
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 uppercase tracking-wide">
-                        HIN
-                      </span>
-                    </div>
-                  )}
+                  <HindiBadge className="static ml-auto shrink-0 px-2 py-1 text-[9px]" />
                 </div>
               </div>
             </Link>
