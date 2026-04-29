@@ -29,7 +29,7 @@ Three data sources. All must work together:
 1. Aniflix API — fetch once on app mount from:
 https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt
 Parse as JSON array. Store in a module-level singleton — one variable, never re-fetched. Expose via React Context (AniflixContext). Fields available: aid, name, jname, poster, banner, genre, type, status, synopsis, mal_id, anilist_id, sanime, ranime, imdb_rating, studio, total_episodes, pg_rating.
-2. AniList GraphQL API — https://wtf.arise22k.workers.dev
+2. AniList GraphQL API — https://graphql.anilist.co
 Use for: score, popularity, season, episodes, cover images, trailer, relations. Query by anilist_id from Aniflix data. Always enrich Aniflix results with AniList data before showing to user.
 3. trace.moe — scene/image identification
 

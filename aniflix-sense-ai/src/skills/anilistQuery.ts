@@ -1,4 +1,4 @@
-const ANILIST_URL = 'https://wtf.arise22k.workers.dev';
+const ANILIST_URL = 'https://graphql.anilist.co';
 
 const MEDIA_QUERY = `
 query ($id: Int) {
