@@ -97,6 +97,34 @@ function jsonResponse(items, headers = {}) {
   );
 }
 
+function buildFallbackItems(aniflixData, limit, hideAdultContent) {
+  const validData = (aniflixData || []).filter((entry) => {
+    if (hideAdultContent && isAdultContent(entry)) return false;
+    const poster = pickFirst(entry.poster);
+    const banner = pickFirst(entry.banner);
+    return poster || banner;
+  });
+
+  return validData
+    .sort((a, b) => (Number(b.aid) || 0) - (Number(a.aid) || 0))
+    .slice(0, limit)
+    .map((match) => ({
+      fld_id: Array.isArray(match.cid) ? match.cid[0] : (match.cid ? match.cid.split(",")[0] : ""),
+      last_updated: new Date().toISOString(),
+      ep: null,
+      aid: match.aid,
+      anilist_id: match.anilist_id,
+      name: match.name,
+      jname: match.jname || "",
+      poster: pickFirst(match.poster),
+      banner: pickFirst(match.banner),
+      genre: Array.isArray(match.genre) ? match.genre.slice(0, 3) : [],
+      pg_rating: match.pg_rating || "",
+      type: match.type || "",
+      status: match.status || "",
+    }));
+}
+
 /* ──────────────────────────────────────────────
    🚀 MAIN API HANDLER
 ────────────────────────────────────────────── */
@@ -113,10 +141,17 @@ export async function GET(req) {
   /* ─── API KEY CHECK ─── */
   const apiKey = process.env.ANIFLIX_FILEMOON_API || "";
   if (!apiKey) {
-    return NextResponse.json(
-      { items: [], total: 0, error: "Missing Filemoon API key" },
-      { status: 500 }
-    );
+    try {
+      const fallbackData = await getAniflixData();
+      return jsonResponse(buildFallbackItems(fallbackData, limit, hideAdultContent), {
+        "X-Aniflix-Cache": "FALLBACK-NO-KEY",
+      });
+    } catch {
+      return NextResponse.json(
+        { items: [], total: 0, error: "Missing Filemoon API key" },
+        { status: 500 }
+      );
+    }
   }
 
   try {
@@ -221,35 +256,9 @@ export async function GET(req) {
       if (!aniflixData || !aniflixData.length) {
         return jsonResponse([]);
       }
-
-      // Sort by highest AID (newest additions) or airing status
-      const validData = aniflixData.filter(entry => {
-        if (hideAdultContent && isAdultContent(entry)) return false;
-        const poster = pickFirst(entry.poster);
-        const banner = pickFirst(entry.banner);
-        return poster || banner;
+      return jsonResponse(buildFallbackItems(aniflixData, limit, hideAdultContent), {
+        "X-Aniflix-Cache": "FALLBACK",
       });
-
-      const fallbackItems = validData
-        .sort((a, b) => (Number(b.aid) || 0) - (Number(a.aid) || 0))
-        .slice(0, limit)
-        .map((match) => ({
-          fld_id: Array.isArray(match.cid) ? match.cid[0] : (match.cid ? match.cid.split(",")[0] : ""),
-          last_updated: new Date().toISOString(),
-          ep: null,
-          aid: match.aid,
-          anilist_id: match.anilist_id,
-          name: match.name,
-          jname: match.jname || "",
-          poster: pickFirst(match.poster),
-          banner: pickFirst(match.banner),
-          genre: Array.isArray(match.genre) ? match.genre.slice(0, 3) : [],
-          pg_rating: match.pg_rating || "",
-          type: match.type || "",
-          status: match.status || "",
-        }));
-
-      return jsonResponse(fallbackItems, { "X-Aniflix-Cache": "FALLBACK" });
     } catch (fallbackError) {
       console.error("[/api/aniflix/latest] Fallback also failed:", fallbackError);
       return NextResponse.json(

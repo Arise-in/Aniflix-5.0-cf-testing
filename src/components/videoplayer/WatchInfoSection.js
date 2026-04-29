@@ -6,7 +6,7 @@ import { Captions } from 'lucide-react';
 
 import Image from "next/image";
 import Link from "next/link";
-import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWatchRoute, useSubtype, useEpisodeBundleStore } from "@/lib/store";
+import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWatchRoute, useSubtype, useEpisodeBundleStore, useDataInfo } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
@@ -16,6 +16,7 @@ import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession
 import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
 import { normalizeServerName } from "@/utils/watchUrl";
+import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
@@ -963,7 +964,8 @@ const WatchMobileEpisodeRail = memo(function WatchMobileEpisodeRail({
   );
 });
 
-export default function WatchInfoSection({ data, epNum, session, animeId, provider, initialEpTitle, initialEpDesc }) {
+export default function WatchInfoSection({ data: initialData, epNum, session, animeId, provider, initialEpTitle, initialEpDesc }) {
+  const [data, setData] = useState(initialData);
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [animeStats, setAnimeStats] = useState({ views: 0, likes: 0, collections: 0 });
@@ -986,6 +988,7 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [commentsCount, setCommentsCount] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
+  const setDataInfo = useDataInfo((state) => state.setDataInfo);
   const { user, userProfile } = useAuth();
   const userProfileRef = useRef(null);
   useEffect(() => {
@@ -1038,6 +1041,57 @@ export default function WatchInfoSection({ data, epNum, session, animeId, provid
   const watchAnimeId = useWatchRoute((s) => s.animeId);
   const watchEpNum = useWatchRoute((s) => s.epNum);
   const watchRouteType = useWatchRoute((s) => s.type);
+
+  useEffect(() => {
+    setData(initialData);
+    if (initialData) {
+      setDataInfo(initialData);
+    }
+  }, [initialData, setDataInfo]);
+
+  useEffect(() => {
+    if (!initialData?._fallback) return undefined;
+
+    let cancelled = false;
+
+    async function recoverAnimeInfo() {
+      try {
+        const response = await fetch(`/api/anime/info?id=${encodeURIComponent(String(animeId || initialData?.id || ""))}`, {
+          cache: "no-store",
+        });
+
+        let json = null;
+        try {
+          json = await response.json();
+        } catch {
+          json = null;
+        }
+
+        let nextData = json?.data || null;
+        const resolvedId =
+          json?.resolvedId ||
+          (Number.isFinite(Number(initialData?.id)) ? String(initialData.id) : null);
+
+        if (!nextData && resolvedId) {
+          nextData = await fetchDirectAnimeInfoById(resolvedId);
+        }
+
+        if (!cancelled && nextData) {
+          setData(nextData);
+          setDataInfo(nextData);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Failed to recover watch page anime info:", error);
+        }
+      }
+    }
+
+    recoverAnimeInfo();
+    return () => {
+      cancelled = true;
+    };
+  }, [animeId, initialData, setDataInfo]);
   const watchRouteServer = useWatchRoute((s) => s.server);
   const setWatchRoute = useWatchRoute((s) => s.setRoute);
   const watchSession = useEconomyStore((state) => state.watchSession);

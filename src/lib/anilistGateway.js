@@ -3,6 +3,7 @@ const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co"
 export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
   return fetch(ANILIST_API, {
     method: "POST",
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -11,7 +12,6 @@ export async function requestAniList({ query, variables, authorization, signal, 
     },
     body: JSON.stringify({ query, variables }),
     signal,
-    ...(revalidateSeconds ? { next: { revalidate: revalidateSeconds } } : {}),
   });
 }
 

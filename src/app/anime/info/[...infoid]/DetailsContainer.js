@@ -9,6 +9,7 @@ import BrandBufferLoader from '@/components/BrandBufferLoader'
 import { firestoreService } from '@/lib/firestoreService'
 import { cacheAnimeInfo, getAnimeInfoCache } from '@/lib/cacheManager'
 import { normalizeAnimePreview, readAnimeRoutePreview } from '@/lib/routePayloadCache'
+import { fetchDirectAnimeInfoById, searchDirectAniListByTitle } from '@/lib/browserAnilist'
 import { useAuth } from '@/components/providers/AuthContext'
 
 /**
@@ -146,15 +147,38 @@ function DetailsContainer({ data, aniflixData, id, session }) {
           cache: 'no-store',
         });
 
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+        let json = null;
+        try {
+          json = await response.json();
+        } catch {
+          json = null;
         }
 
-        const json = await response.json();
-        const nextData = json?.data || null;
+        let nextData = json?.data || null;
+        const resolvedId = json?.resolvedId || null;
+
+        if (!nextData) {
+          const directId =
+            resolvedId ||
+            (Number.isFinite(Number(id)) && Number(id) > 0 ? String(id) : null);
+
+          if (directId) {
+            nextData = await fetchDirectAnimeInfoById(directId);
+          } else {
+            const directMatch = await searchDirectAniListByTitle(String(id).replace(/[-_]+/g, ' '));
+            const matchedId = directMatch?.id || null;
+            if (matchedId) {
+              nextData = await fetchDirectAnimeInfoById(matchedId);
+            }
+          }
+        }
+
         if (!cancelled && nextData) {
           setResolvedData(nextData);
           cacheAnimeInfo(String(nextData?.id || id), nextData).catch(() => {});
+          setPreviewData(normalizeAnimePreview(nextData, nextData?.id || id));
+        } else if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
         }
       } catch (error) {
         if (!cancelled) {

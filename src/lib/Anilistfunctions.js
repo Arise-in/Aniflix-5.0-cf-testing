@@ -59,6 +59,16 @@ function parseCalendarDate(dateString) {
     };
 }
 
+function formatTimeFromOffset(airingAt, timezoneOffsetMinutes = 0) {
+    const offsetMinutes = Number.isFinite(Number(timezoneOffsetMinutes))
+        ? Number(timezoneOffsetMinutes)
+        : 0;
+    const localDate = new Date((Number(airingAt) - offsetMinutes * 60) * 1000);
+    const hours = String(localDate.getUTCHours()).padStart(2, '0');
+    const minutes = String(localDate.getUTCMinutes()).padStart(2, '0');
+    return `${hours}:${minutes}`;
+}
+
 function normalizeIdList(ids) {
     if (!Array.isArray(ids)) return [];
     return [...new Set(
@@ -250,19 +260,12 @@ export const GetScheduleAnilist = async (date, timezoneOffsetMinutes = 0) => {
         // Map AniList structure to the expected shape in EstimatedSchedule.js
         return {
             scheduledAnimes: schedules.map((s) => {
-                const airDate = new Date(s.airingAt * 1000);
-                const time = airDate.toLocaleTimeString('en-US', {
-                    hour12: false,
-                    hour: '2-digit',
-                    minute: '2-digit',
-                });
-
                 return {
                     id: String(s.media?.id),
                     anilistId: s.media?.id,
                     name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
                     poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge || s.media?.bannerImage || '/default-banner.svg',
-                    time,
+                    time: formatTimeFromOffset(s.airingAt, offsetMinutes),
                     episode: s.episode,
                     airingAt: s.airingAt,
                 };

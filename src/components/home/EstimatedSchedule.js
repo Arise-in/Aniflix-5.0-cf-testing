@@ -6,6 +6,7 @@ import Link from 'next/link';
 import SectionHeading from './SectionHeading';
 import { useSWR } from '@/lib/swrCache';
 import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
+import { fetchDirectSchedule } from '@/lib/browserAnilist';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -46,15 +47,31 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
     const fetchSchedule = useCallback(async () => {
         if (!formattedDate) return [];
         const tzOffset = new Date().getTimezoneOffset();
-        const response = await fetch(`/api/schedule?date=${formattedDate}&tzOffset=${tzOffset}`);
-        if (!response.ok) {
-            throw new Error(`Schedule request failed with HTTP ${response.status}`);
+        try {
+            const response = await fetch(`/api/schedule?date=${formattedDate}&tzOffset=${tzOffset}`);
+            if (response.ok) {
+                const result = await response.json();
+                const items = result.success && result.data?.scheduledAnimes
+                    ? result.data.scheduledAnimes
+                    : [];
+
+                if (items.length > 0) {
+                    return items;
+                }
+            }
+        } catch (error) {
+            console.warn('Primary schedule request failed, trying browser AniList fallback:', error);
         }
-        const result = await response.json();
-        if (result.success && result.data?.scheduledAnimes) {
-            return result.data.scheduledAnimes;
+
+        const fallbackItems = await fetchDirectSchedule({
+            date: formattedDate,
+            timezoneOffsetMinutes: tzOffset,
+        });
+        if (fallbackItems.length > 0) {
+            return fallbackItems;
         }
-        throw new Error(result?.message || 'Schedule request failed');
+
+        return [];
     }, [formattedDate]);
 
     useEffect(() => {

@@ -1,9 +1,12 @@
 import { filterContentList } from "@/lib/contentFilter";
 import {
   advancedsearch,
+  animeinfo,
   homePageCombinedQuery,
+  schedule as scheduleQuery,
   topUpcoming,
 } from "@/lib/anilistqueries";
+import { sanitizeAnilistMedia } from "@/lib/contentFilter";
 
 const ANILIST_URL = "https://graphql.anilist.co";
 const BROWSER_ANILIST_TIMEOUT_MS = 8000;
@@ -112,6 +115,27 @@ function normalizeHomeMedia(item) {
     },
     bannerImage: item?.bannerImage || coverExtraLarge || coverLarge,
   };
+}
+
+function parseCalendarDate(dateString) {
+  if (!dateString || typeof dateString !== "string") return null;
+  const match = dateString.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+  };
+}
+
+function formatOffsetTime(airingAt, timezoneOffsetMinutes = 0) {
+  const offsetMinutes = Number.isFinite(Number(timezoneOffsetMinutes))
+    ? Number(timezoneOffsetMinutes)
+    : 0;
+  const localDate = new Date((Number(airingAt) - offsetMinutes * 60) * 1000);
+  const hours = String(localDate.getUTCHours()).padStart(2, "0");
+  const minutes = String(localDate.getUTCMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
 }
 
 function buildAdvancedSearchVariables({
@@ -235,6 +259,59 @@ export async function searchDirectAniListByTitle(title, hideAdultContent = false
   });
 
   return page?.media?.[0] || null;
+}
+
+export async function fetchDirectAnimeInfoById(animeId, hideAdultContent = false) {
+  const numericId = Number(animeId);
+  if (!Number.isFinite(numericId) || numericId <= 0) return null;
+
+  const data = await requestBrowserAniList(animeinfo, { id: numericId });
+  const media = data?.Media || null;
+  return sanitizeAnilistMedia(media, hideAdultContent);
+}
+
+export async function fetchDirectSchedule({
+  date,
+  timezoneOffsetMinutes = 0,
+  hideAdultContent = false,
+} = {}) {
+  const parts = parseCalendarDate(date);
+  if (!parts) return [];
+
+  const offsetMinutes = Number.isFinite(Number(timezoneOffsetMinutes))
+    ? Number(timezoneOffsetMinutes)
+    : 0;
+  const startMs =
+    Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0) +
+    offsetMinutes * 60 * 1000;
+  const from = Math.floor(startMs / 1000);
+  const to = from + 86400;
+
+  const data = await requestBrowserAniList(scheduleQuery, {
+    page: 1,
+    perPage: 50,
+    from,
+    to,
+  });
+  const schedules = filterContentList(data?.Page?.airingSchedules || [], hideAdultContent);
+
+  return schedules.map((item) => ({
+    id: String(item.media?.id || ""),
+    anilistId: item.media?.id || null,
+    name:
+      item.media?.title?.english ||
+      item.media?.title?.romaji ||
+      item.media?.title?.userPreferred ||
+      "Unknown",
+    poster:
+      item.media?.coverImage?.large ||
+      item.media?.coverImage?.extraLarge ||
+      item.media?.bannerImage ||
+      "/default-banner.svg",
+    time: formatOffsetTime(item.airingAt, offsetMinutes),
+    episode: item.episode,
+    airingAt: item.airingAt,
+  }));
 }
 
 export async function fetchDirectUpcomingPage({

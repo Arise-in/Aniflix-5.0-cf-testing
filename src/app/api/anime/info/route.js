@@ -92,19 +92,43 @@ export async function GET(request) {
   const rawId = String(searchParams.get("id") || "").trim();
 
   if (!rawId) {
-    return NextResponse.json({ ok: false, error: "Missing anime id" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "Missing anime id" },
+      {
+        status: 400,
+        headers: {
+          "Cache-Control": "no-store, private, max-age=0",
+        },
+      },
+    );
   }
 
   const hideAdultContent = request.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
   const resolvedId = await resolveInfoId(rawId);
 
   if (!resolvedId) {
-    return NextResponse.json({ ok: false, data: null }, { status: 404 });
+    return NextResponse.json(
+      { ok: false, data: null },
+      {
+        status: 404,
+        headers: {
+          "Cache-Control": "no-store, private, max-age=0",
+        },
+      },
+    );
   }
 
   const data = await fetchInfo(resolvedId, hideAdultContent);
   if (!data) {
-    return NextResponse.json({ ok: false, data: null, resolvedId }, { status: 404 });
+    return NextResponse.json(
+      { ok: false, data: null, resolvedId },
+      {
+        status: 503,
+        headers: {
+          "Cache-Control": "no-store, private, max-age=0",
+        },
+      },
+    );
   }
 
   return NextResponse.json(

@@ -1,5 +1,4 @@
 "use client";
-import Link from 'next/link';
 import Image from 'next/image';
 import HindiBadge from '@/components/HindiBadge';
 import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
@@ -13,6 +12,7 @@ import { useStore } from 'zustand';
 import { useThemeStore } from '@/utils/themeStore';
 import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
 import { fetchDirectSearchPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
+import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function resolvePosterSrc(item, fallbackPoster) {
     const candidates = [
@@ -160,7 +160,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                             hindiSet.has(String(lookupId));
 
                         return (
-                        <Link href={`/anime/info/${item.id}`} key={item.id}>
+                        <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
                             <div key={item.id} className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
                                     {isHindi && <HindiBadge className="top-2 right-2 text-[9px] px-2 py-1" />}
@@ -189,7 +189,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                                     {item.title.english ? item.title.english : item.title.romaji}
                                 </span> */}
                             </div>
-                        </Link>
+                        </AnimeRouteLink>
                     )})
                 )}
 

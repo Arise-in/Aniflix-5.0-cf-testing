@@ -6,15 +6,24 @@ import Image from 'next/image';
 import HindiBadge from '@/components/HindiBadge';
 import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 import { useTitle } from '../../lib/store';
+import { useDataInfo } from '@/lib/store';
 import { useStore } from "zustand";
 import AnimeRouteLink from '@/components/AnimeRouteLink';
 
 function PlayerAnimeCard({ data, id }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
+  const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
   const [visibleItems, setVisibleItems] = useState(4);
+  const activeData = useMemo(() => {
+    if (Array.isArray(data) && data.length > 0) return data;
+    if (id === 'Recommendations' && Array.isArray(dataInfo?.recommendations?.nodes)) {
+      return dataInfo.recommendations.nodes;
+    }
+    return [];
+  }, [data, dataInfo?.recommendations?.nodes, id]);
   const rawEntries = useMemo(
-    () => (Array.isArray(data) ? data.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean) : []),
-    [data],
+    () => activeData.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean),
+    [activeData],
   );
   const hindiSet = useHindiIdSet(rawEntries);
 
@@ -24,7 +33,7 @@ function PlayerAnimeCard({ data, id }) {
     }
   }, [data, id]);
 
-  const handleShowMore = () => setVisibleItems(data.length);
+  const handleShowMore = () => setVisibleItems(activeData.length);
   const handleShowLess = () => setVisibleItems(4);
 
   return (
@@ -37,8 +46,8 @@ function PlayerAnimeCard({ data, id }) {
 
       {/* Cards list */}
       <div className="flex flex-col gap-2 px-2 lg:px-2">
-        {data &&
-          data.slice(0, visibleItems).map((item) => {
+        {activeData.length > 0 &&
+          activeData.slice(0, visibleItems).map((item) => {
             const node = item?.node || item?.mediaRecommendation;
             const nodeId = node?.id;
             const isMangaOrNovel =
@@ -144,7 +153,7 @@ function PlayerAnimeCard({ data, id }) {
           })}
 
         {/* Show more / less buttons */}
-        {id !== 'Recommendations' && data.length > visibleItems && (
+        {id !== 'Recommendations' && activeData.length > visibleItems && (
           <button
             onClick={handleShowMore}
             className="mt-2 w-full text-center text-[0.9em] font-semibold rounded-lg py-3 bg-[#4D148C] hover:bg-[#5e1aad] transition-colors"
