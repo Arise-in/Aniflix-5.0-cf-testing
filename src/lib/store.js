@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from 'zustand/middleware'
-import { serverNameToSegment } from "@/utils/watchUrl";
+import { serverNameToSegment, normalizeWatchType } from "@/utils/watchUrl";
 
 export const DEFAULT_SETTINGS = {
     autoplay: false,
@@ -343,7 +343,11 @@ export const useWatchRoute = create(
             const next = {
                 ...state,
                 ...route,
-                server: route?.server ? serverNameToSegment(route.server) || null : null,
+                animeId: route?.animeId !== undefined ? (route.animeId === null ? null : String(route.animeId)) : state.animeId,
+                epNum: route?.epNum !== undefined ? (route.epNum === null ? null : String(route.epNum)) : state.epNum,
+                epId: route?.epId !== undefined ? (route.epId === null ? null : String(route.epId)) : state.epId,
+                type: route?.type !== undefined ? (normalizeWatchType(route.type) || 'sub') : state.type,
+                server: route?.server !== undefined ? (route.server ? serverNameToSegment(route.server) || null : null) : state.server,
             };
             const unchanged =
                 state.animeId === next.animeId &&

@@ -97,7 +97,7 @@ const nextConfig = {
       imageSizes: [16, 32, 48, 64, 96],
       path: "/_next/image",
       loader: "default",
-      unoptimized: false,
+      unoptimized: true,
     },
 
   typescript: {

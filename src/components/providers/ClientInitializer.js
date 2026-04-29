@@ -115,14 +115,5 @@ export default function ClientInitializer({ children }) {
     }
   }, [playerUI, playerUIPinned]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      console.log(`anilist-installed-${pathname || 'home'}`);
-    } catch (error) {
-      console.error(`anilist-installed-error: ${error.message}`);
-    }
-  }, [pathname]);
-
   return children;
 }
