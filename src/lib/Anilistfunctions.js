@@ -3,6 +3,13 @@ import { trending, animeinfo, advancedsearch, top100anime, seasonal, popular, mo
 import { fetchAnilistJson } from "./anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList, sanitizeAnilistMedia } from "./contentFilter";
+import {
+    getFallbackAnimeInfo,
+    getFallbackHomePageData,
+    getFallbackMultipleMedia,
+    getFallbackRecentEpisodeExtras,
+    getFallbackSearchPage,
+} from "./anilistFallback";
 
 const ONE_HOUR = 60 * 60;
 const TWO_HOURS = 2 * ONE_HOUR;
@@ -195,10 +202,16 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
         };
     } catch (error) {
         console.error('Error fetching Mega Home Page data from AniList:', error);
-        return { 
-            trending: [], popular: [], top100: [], seasonal: [], movies: [], upcoming: [], 
-            schedule: [], genres: [] 
-        };
+        return getFallbackHomePageData({
+            includeSchedule,
+            includeTrending,
+            includePopular,
+            includeTop100,
+            includeSeasonal,
+            includeMovies,
+            includeUpcoming,
+            includeGenres,
+        }, hideAdultContent);
     }
 }
 
@@ -304,7 +317,15 @@ export const GetHomePageDataAnilist = async () => {
         };
     } catch (error) {
         console.error('Error fetching combined home page data from AniList:', error);
-        return { trending: [], popular: [], top100: [], seasonal: [], movies: [], upcoming: [] };
+        const fallback = await getFallbackHomePageData({}, hideAdultContent);
+        return {
+            trending: fallback.trending || [],
+            popular: fallback.popular || [],
+            top100: fallback.top100 || [],
+            seasonal: fallback.seasonal || [],
+            movies: fallback.movies || [],
+            upcoming: fallback.upcoming || [],
+        };
     }
 }
 
@@ -328,7 +349,7 @@ export const GetMultipleAnimeInfoAnilist = async (ids) => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching multiple media data from AniList:', error);
-        return [];
+        return getFallbackMultipleMedia(ids, hideAdultContent);
     }
 }
 
@@ -350,6 +371,16 @@ export const TrendingAnilist = async () => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
+        const fallback = await getFallbackHomePageData({
+            includePopular: false,
+            includeTop100: false,
+            includeSeasonal: false,
+            includeMovies: false,
+            includeUpcoming: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.trending || [];
     }
 }
 
@@ -371,6 +402,16 @@ export const PopularAnilist = async () => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching popular data from AniList:', error);
+        const fallback = await getFallbackHomePageData({
+            includeTrending: false,
+            includeTop100: false,
+            includeSeasonal: false,
+            includeMovies: false,
+            includeUpcoming: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.popular || [];
     }
 }
 
@@ -392,6 +433,16 @@ export const Top100Anilist = async () => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
+        const fallback = await getFallbackHomePageData({
+            includeTrending: false,
+            includePopular: false,
+            includeSeasonal: false,
+            includeMovies: false,
+            includeUpcoming: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.top100 || [];
     }
 }
 
@@ -413,6 +464,16 @@ export const SeasonalAnilist = async () => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
+        const fallback = await getFallbackHomePageData({
+            includeTrending: false,
+            includePopular: false,
+            includeTop100: false,
+            includeMovies: false,
+            includeUpcoming: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.seasonal || [];
     }
 }
 
@@ -434,6 +495,16 @@ export const MoviesAnilist = async () => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching movies from AniList:', error);
+        const fallback = await getFallbackHomePageData({
+            includeTrending: false,
+            includePopular: false,
+            includeTop100: false,
+            includeSeasonal: false,
+            includeUpcoming: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.movies || [];
     }
 }
 
@@ -461,7 +532,16 @@ export const TopUpcomingAnilist = async ({ page = 1, perPage = 50 } = {}) => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching top upcoming from AniList:', error);
-        return [];
+        const fallback = await getFallbackHomePageData({
+            includeTrending: false,
+            includePopular: false,
+            includeTop100: false,
+            includeSeasonal: false,
+            includeMovies: false,
+            includeGenres: false,
+            includeSchedule: false,
+        }, hideAdultContent);
+        return fallback.upcoming || [];
     }
 }
 
@@ -486,7 +566,7 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
         return filterContentList(data?.data?.Page?.media || [], hideAdultContent);
     } catch (error) {
         console.error('Error fetching recent episode extras from AniList:', error);
-        return [];
+        return getFallbackRecentEpisodeExtras(ids, hideAdultContent);
     }
 }
 
@@ -570,6 +650,7 @@ export const AnimeInfoAnilist = async (animeid) => {
         return sanitizeAnilistMedia(data.data.Media, hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
+        return getFallbackAnimeInfo(animeid, hideAdultContent);
     }
 }
 
@@ -632,5 +713,15 @@ export const AdvancedSearch = async (searchvalue, selectedYear = null, seasonval
         };
     } catch (error) {
         console.error('Error fetching search data from AniList:', error);
+        return getFallbackSearchPage({
+            searchvalue,
+            selectedYear,
+            seasonvalue,
+            formatvalue,
+            genrevalue,
+            sortbyvalue,
+            currentPage,
+            hideAdultContent,
+        });
     }
 };

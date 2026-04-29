@@ -1,7 +1,6 @@
 "use client";
 import Link from 'next/link';
 import Image from 'next/image';
-import { AdvancedSearch } from '@/lib/Anilistfunctions';
 import HindiBadge from '@/components/HindiBadge';
 import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 import { getAniflixDataClient } from '@/utils/aniflixFetcher';
@@ -73,7 +72,25 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                     setlastpage(1);
                     setLoading(false);
                 } else {
-                    const response = await AdvancedSearch(debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage);
+                    const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+                    const params = new URLSearchParams();
+                    if (debouncedSearch) params.set('q', debouncedSearch);
+                    if (selectedYear) params.set('year', String(selectedYear));
+                    if (seasonvalue) params.set('season', String(seasonvalue));
+                    if (formatvalue) params.set('format', String(formatvalue));
+                    if (sortbyvalue) params.set('sort', String(sortbyvalue));
+                    if (currentPage) params.set('page', String(currentPage));
+                    if (Array.isArray(genrevalue) && genrevalue.length > 0) {
+                        params.set('genres', JSON.stringify(genrevalue));
+                    }
+
+                    const apiUrl = workerUrl
+                        ? `${workerUrl}/api/anime/search?${params.toString()}`
+                        : `/api/anime/search?${params.toString()}`;
+                    const response = await fetch(apiUrl).then((res) => (res.ok ? res.json() : null));
+                    if (!response) {
+                        throw new Error('Failed to fetch anime search results');
+                    }
                     setsearchdata(response.media);
                     setlastpage(response.pageInfo.lastPage);
                     setLoading(false);

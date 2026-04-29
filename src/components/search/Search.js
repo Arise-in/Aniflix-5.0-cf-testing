@@ -4,7 +4,6 @@ import { Combobox, Dialog, Transition } from "@headlessui/react";
 import Image from "next/image";
 import Link from 'next/link'
 import UseDebounce from "@/utils/UseDebounce";
-import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { useRouter } from 'next/navigation';
 import { useSettings, useTitle, useSearchbar } from '@/lib/store';
 import { cacheSearchResults, getSearchResultsCache } from '@/lib/cacheManager';
@@ -42,19 +41,31 @@ function Search() {
             return;
         }
 
-        // Run AniList search and Aniflix-only search in parallel
         const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+        const animeSearchApiUrl = workerUrl
+            ? `${workerUrl}/api/anime/search?q=${encodeURIComponent(debouncedSearch)}`
+            : `/api/anime/search?q=${encodeURIComponent(debouncedSearch)}`;
         const aniflixApiUrl = workerUrl ? `${workerUrl}/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}` : `/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`;
         const [anilistRes, aniflixRes] = await Promise.all([
-            AdvancedSearch(debouncedSearch).catch(() => null),
+            fetch(animeSearchApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
             fetch(aniflixApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
         ]);
 
         const anilistItems = anilistRes?.media || [];
+        const usedFallback = anilistRes?.fallbackUsed === true;
         const aniflixItems = (aniflixRes?.results || []).map(item => ({
             ...item,
             _aniflixOnly: true,
         }));
+
+        if (usedFallback) {
+            const nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
+            cacheSearchResults(cacheKey, { items: anilistItems, nextPage: nextPageValue }).catch(() => {});
+            setData(anilistItems.length > 0 ? anilistItems : null);
+            setNextPage(nextPageValue);
+            setLoading(false);
+            return;
+        }
 
         const normalizeTitle = (value) => String(value || '').toLowerCase().trim();
         const aniflixByAnilistId = new Map();
@@ -294,5 +305,4 @@ function Search() {
 }
 
 export default Search;
-
 

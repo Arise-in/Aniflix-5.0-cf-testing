@@ -73,6 +73,19 @@ async function aniListRequest(query, variables) {
 
 export async function fetchAniListById(anilistId) {
   if (!anilistId) return null;
+
+  if (typeof window !== "undefined") {
+    try {
+      const response = await fetch(`/api/anime/info?id=${encodeURIComponent(String(anilistId))}`);
+      if (!response.ok) return null;
+      const json = await response.json();
+      return json?.data || null;
+    } catch (error) {
+      console.error("AniList info proxy error:", error);
+      return null;
+    }
+  }
+
   const json = await aniListRequest(MEDIA_QUERY, { id: parseInt(anilistId, 10) });
   return json?.data?.Media || null;
 }
@@ -80,6 +93,18 @@ export async function fetchAniListById(anilistId) {
 export async function searchAniListByTitle(title) {
   const query = String(title || "").trim();
   if (!query) return null;
+
+  if (typeof window !== "undefined") {
+    try {
+      const response = await fetch(`/api/anime/search?q=${encodeURIComponent(query)}`);
+      if (!response.ok) return null;
+      const json = await response.json();
+      return json?.media?.[0] || null;
+    } catch (error) {
+      console.error("AniList search proxy error:", error);
+      return null;
+    }
+  }
 
   const json = await aniListRequest(SEARCH_QUERY, { search: query });
   return json?.data?.Page?.media?.[0] || null;

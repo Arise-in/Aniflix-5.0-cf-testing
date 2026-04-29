@@ -2,6 +2,7 @@
 
 import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 import { requestAniList } from "./anilistGateway";
+import { redis } from "./rediscache";
 
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 const ANILIST_TIMEOUT_MS = 7000;
@@ -44,30 +45,21 @@ async function fetchAniListResponse(url, init, timeoutMs) {
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    // On Cloudflare Pages, gateway often fails - try direct API first
-    if (process.env.NODE_ENV === "production") {
-      try {
-        return await fetch(ANILIST_DIRECT_API, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "AniflixEdgeClient/1.0"
-          },
-          body: JSON.stringify({
-            query: init.query,
-            variables: init.variables,
-          }),
-          signal: controller.signal,
-          cache: "no-store",
-        });
-      } catch (directError) {
-        // Fall back to gateway if direct fails
-      }
-    }
-
     if (url === ANILIST_DIRECT_API) {
-      return await fetch(url, { ...init, signal: controller.signal });
+      return await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "User-Agent": "AniflixEdgeClient/1.0",
+        },
+        body: JSON.stringify({
+          query: init.query,
+          variables: init.variables,
+        }),
+        signal: controller.signal,
+        ...(init.revalidateSeconds ? { next: { revalidate: init.revalidateSeconds } } : {}),
+      });
     }
 
     return await requestAniList({
@@ -93,6 +85,10 @@ function getKvContext() {
   } catch {
     return null;
   }
+}
+
+function hasRedisCache() {
+  return Boolean(redis && typeof redis.get === "function" && typeof redis.set === "function");
 }
 
 function coerceTtl(ttlSeconds) {
@@ -139,6 +135,7 @@ export async function fetchAnilistJson({
   useProxy = true,
 }) {
   const kvContext = cacheKey ? getKvContext() : null;
+  const redisCacheEnabled = Boolean(cacheKey && !kvContext?.kv && hasRedisCache());
   const freshTtl = coerceTtl(ttlSeconds ?? revalidateSeconds);
   const staleTtl = coerceTtl(
     Math.max((freshTtl || 60) * ANILIST_STALE_MULTIPLIER, freshTtl || 60),
@@ -156,6 +153,20 @@ export async function fetchAnilistJson({
       }
     } catch {
       // KV read failure: fall through to origin fetch
+    }
+  }
+
+  if (cacheKey && redisCacheEnabled && !staleFallback) {
+    try {
+      const cached = parseCachedPayload(JSON.parse((await redis.get(cacheKey)) || "null"));
+      if (isFreshCacheEntry(cached, freshTtl)) {
+        return cached.data;
+      }
+      if (cached?.data) {
+        staleFallback = cached.data;
+      }
+    } catch {
+      // Redis read failure: fall through to origin fetch
     }
   }
 
@@ -231,6 +242,23 @@ export async function fetchAnilistJson({
       kvContext.ctx.waitUntil(write);
     } else {
       await write;
+    }
+  }
+
+  if (cacheKey && redisCacheEnabled && staleTtl && json?.data) {
+    try {
+      await redis.set(
+        cacheKey,
+        JSON.stringify({
+          __anilistCache: 1,
+          cachedAt: Date.now(),
+          data: json,
+        }),
+        "EX",
+        staleTtl,
+      );
+    } catch {
+      // Redis write failure: keep request successful without cache persistence
     }
   }
 
