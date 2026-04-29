@@ -23,7 +23,7 @@ const nextConfig = {
     serverMinification: true,
     serverSourceMaps: false,
   },
-  transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons'],
+  transpilePackages: ['@vidstack/react', 'vidstack', 'media-icons', 'aniflixkai', 'rpm-edge-scraper'],
   async headers() {
     return [
       {
