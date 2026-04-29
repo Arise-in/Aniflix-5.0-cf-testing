@@ -650,6 +650,12 @@ export default function AniflixExclusivesCarousel() {
                         className={styles.poster}
                         unoptimized
                         priority={perf.allowCarouselMotion && distance <= 1}
+                        onError={(e) => {
+                          const raw = isDesktopView ? item.banner || item.poster : item.poster || item.banner;
+                          if (raw && e.target.src !== raw) {
+                            e.target.src = raw;
+                          }
+                        }}
                       />
                     ) : (
                       <div className={styles.posterSkeleton} />

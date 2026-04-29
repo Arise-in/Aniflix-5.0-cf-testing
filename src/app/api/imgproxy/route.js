@@ -58,10 +58,20 @@ export async function GET(request) {
       upstreamHeaders.Referer = "https://animepahe.pw/";
     }
 
-    const res = await fetch(url, {
+    let res = await fetch(url, {
       headers: upstreamHeaders,
       next: { revalidate: 86400 },
     });
+
+    // Fallback for AnimePahe via DuckDuckGo proxy if direct fetch fails (often 403)
+    if (!res.ok && res.status === 403 && parsed.hostname.includes("animepahe")) {
+      const ddgProxyUrl = `https://external-content.duckduckgo.com/iu/?u=${encodeURIComponent(url)}`;
+      res = await fetch(ddgProxyUrl, {
+        headers: { "User-Agent": upstreamHeaders["User-Agent"] },
+        next: { revalidate: 86400 },
+      });
+    }
+
     if (!res.ok) return new NextResponse("Upstream error", { status: res.status });
 
     const buffer = await res.arrayBuffer();

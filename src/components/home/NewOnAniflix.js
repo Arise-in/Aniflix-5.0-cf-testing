@@ -272,14 +272,20 @@ export default function NewOnAniflix() {
 
               <div className={styles.imgWrap}>
                 {posterSource ? (
-                  <Image
-                    src={posterSource}
-                    alt={item.name}
-                    fill
-                    unoptimized
-                    sizes="(max-width: 640px) 78vw, (max-width: 1024px) 360px, 380px"
-                    className={styles.img}
-                  />
+                    <Image
+                      src={posterSource}
+                      alt={item.name}
+                      fill
+                      unoptimized
+                      sizes="(max-width: 640px) 78vw, (max-width: 1024px) 360px, 380px"
+                      className={styles.img}
+                      onError={(e) => {
+                        const raw = item.banner || item.poster;
+                        if (raw && e.target.src !== raw) {
+                          e.target.src = raw;
+                        }
+                      }}
+                    />
                 ) : (
                   <div className={styles.placeholder} />
                 )}
