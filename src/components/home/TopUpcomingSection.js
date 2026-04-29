@@ -4,12 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useDraggable } from 'react-use-draggable-scroll';
 import { useStore } from 'zustand';
-import { useTitle } from '@/lib/store';
+import { useSettings, useTitle } from '@/lib/store';
 import HindiBadge from '@/components/HindiBadge';
 import styles from '@/styles/TopUpcoming.module.css';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
 import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
+import { fetchDirectUpcomingPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
 
 const UPCOMING_PAGE_SIZE = 50;
 
@@ -87,6 +88,7 @@ function formatAiringValue(anime) {
 
 function TopUpcomingSection({ data = [] }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
+  const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
   const containerRef = useRef(null);
   const { events } = useDraggable(containerRef);
   const [showLeftFade, setShowLeftFade] = useState(false);
@@ -116,10 +118,23 @@ function TopUpcomingSection({ data = [] }) {
       const cacheKey = getUpcomingCacheKey(nextPage);
       const cached = await getCacheItem(cacheKey);
       let incoming = Array.isArray(cached) ? cached : null;
+      if (incoming && isFallbackAniListCollection(incoming)) {
+        incoming = null;
+      }
       if (!incoming) {
         const resp = await fetch(`/api/anilist/upcoming?page=${nextPage}&perPage=${UPCOMING_PAGE_SIZE}`);
-        const json = await resp.json();
+        const json = resp.ok ? await resp.json() : null;
         incoming = Array.isArray(json?.data) ? json.data : [];
+        if (incoming.length === 0 || isFallbackAniListCollection(incoming)) {
+          const directPage = await fetchDirectUpcomingPage({
+            page: nextPage,
+            perPage: UPCOMING_PAGE_SIZE,
+            hideAdultContent,
+          });
+          if (directPage?.media?.length) {
+            incoming = directPage.media;
+          }
+        }
         await setCacheItem(cacheKey, incoming, CACHE_TTL.HOME_PAGE, 'upcoming');
       }
 
@@ -137,7 +152,7 @@ function TopUpcomingSection({ data = [] }) {
     } finally {
       setLoadingMore(false);
     }
-  }, [getUpcomingCacheKey, hasMore, loadingMore, page]);
+  }, [getUpcomingCacheKey, hasMore, hideAdultContent, loadingMore, page]);
 
   const handleScroll = useCallback(() => {
     const node = containerRef.current;

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { cacheHomePageData, getHomePageDataCache } from '@/lib/cacheManager';
 import { useSettings } from '@/lib/store';
 import { useStore } from 'zustand';
+import { fetchDirectHomeSections, isFallbackAniListCollection } from '@/lib/browserAnilist';
 
 const HomeDataContext = createContext(null);
 
@@ -31,6 +32,20 @@ export default function HomePersistence({ initialData, children }) {
             payload.latestEpisodes,
         ];
         return candidates.some((list) => Array.isArray(list) && list.length > 0);
+    };
+
+    const shouldRefreshFromBrowserAniList = (payload) => {
+        if (!payload || typeof payload !== 'object') return true;
+
+        const hero = Array.isArray(payload.heroSorted) ? payload.heroSorted : [];
+        const movies = Array.isArray(payload.moviesdata) ? payload.moviesdata : [];
+
+        return (
+            hero.length === 0 ||
+            movies.length === 0 ||
+            isFallbackAniListCollection(hero) ||
+            isFallbackAniListCollection(movies)
+        );
     };
 
     // 1. On Mount: Try to load from IndexedDB if initialData is stale or missing
@@ -65,6 +80,33 @@ export default function HomePersistence({ initialData, children }) {
             cacheHomePageData(initialData, cacheVariant);
         }
     }, [initialData, cacheVariant]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        if (!shouldRefreshFromBrowserAniList(initialData)) return undefined;
+
+        let cancelled = false;
+
+        const refreshFromBrowser = async () => {
+            const directData = await fetchDirectHomeSections({ hideAdultContent });
+            if (!directData || cancelled) return;
+
+            setData((current) => {
+                const merged = {
+                    ...(current || initialData || {}),
+                    ...directData,
+                };
+                cacheHomePageData(merged, cacheVariant).catch(() => {});
+                return merged;
+            });
+        };
+
+        refreshFromBrowser();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [initialData, cacheVariant, hideAdultContent]);
 
     // Provide data to children
     return (

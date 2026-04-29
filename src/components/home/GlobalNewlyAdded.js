@@ -4,6 +4,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import SectionHeading from './SectionHeading';
 import styles from '@/styles/GlobalNewlyAdded.module.css';
+import { useStore } from 'zustand';
+import { useSettings } from '@/lib/store';
+import { fetchDirectRecentlyAddedPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
 
 /* ─────────────────────────────────────────────
    Single landscape tile with hover-trailer
@@ -112,6 +115,7 @@ function Skeleton() {
    Main section
 ───────────────────────────────────────────── */
 export default function GlobalNewlyAdded() {
+  const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
   const [items, setItems] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -126,12 +130,27 @@ export default function GlobalNewlyAdded() {
     setLoading(true);
 
     try {
+      let data = null;
       const res = await fetch(
         `/api/anilist/recently-added?page=${pageNum}&perPage=50`,
         { cache: 'no-store' }
       );
-      if (!res.ok) throw new Error('fetch failed');
-      const data = await res.json();
+      if (res.ok) {
+        data = await res.json();
+      }
+
+      if (!data?.media?.length || data?.fallbackUsed === true || isFallbackAniListCollection(data.media)) {
+        const directPage = await fetchDirectRecentlyAddedPage({
+          page: pageNum,
+          perPage: 50,
+          hideAdultContent,
+        });
+        if (directPage?.media?.length) {
+          data = directPage;
+        } else if (!data?.media?.length) {
+          throw new Error('fetch failed');
+        }
+      }
 
       setItems((prev) => {
         // Dedupe by id
@@ -150,7 +169,7 @@ export default function GlobalNewlyAdded() {
       fetchingRef.current = false;
       setInitialDone(true);
     }
-  }, []);
+  }, [hideAdultContent]);
 
   // Initial load
   useEffect(() => {

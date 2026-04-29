@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useSettings, useTitle, useSearchbar } from '@/lib/store';
 import { cacheSearchResults, getSearchResultsCache } from '@/lib/cacheManager';
 import { filterContentList } from '@/lib/contentFilter';
+import { fetchDirectSearchPage } from '@/lib/browserAnilist';
 import { useStore } from 'zustand';
 
 function Search() {
@@ -51,20 +52,43 @@ function Search() {
             fetch(aniflixApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
         ]);
 
-        const anilistItems = anilistRes?.media || [];
+        let anilistItems = anilistRes?.media || [];
+        let nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
         const usedFallback = anilistRes?.fallbackUsed === true;
         const aniflixItems = (aniflixRes?.results || []).map(item => ({
             ...item,
             _aniflixOnly: true,
         }));
 
+        if (!anilistRes) {
+            const directPage = await fetchDirectSearchPage({
+                searchvalue: queryValue,
+                currentPage: 1,
+                hideAdultContent,
+            });
+            if (directPage?.media?.length) {
+                anilistItems = directPage.media;
+                nextPageValue = directPage.pageInfo?.hasNextPage || false;
+            }
+        }
+
         if (usedFallback) {
-            const nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
-            cacheSearchResults(cacheKey, { items: anilistItems, nextPage: nextPageValue }).catch(() => {});
-            setData(anilistItems.length > 0 ? anilistItems : null);
-            setNextPage(nextPageValue);
-            setLoading(false);
-            return;
+            const directPage = await fetchDirectSearchPage({
+                searchvalue: queryValue,
+                currentPage: 1,
+                hideAdultContent,
+            });
+
+            if (directPage?.media?.length) {
+                anilistItems = directPage.media;
+                nextPageValue = directPage.pageInfo?.hasNextPage || false;
+            } else {
+                cacheSearchResults(cacheKey, { items: anilistItems, nextPage: nextPageValue }).catch(() => {});
+                setData(anilistItems.length > 0 ? anilistItems : null);
+                setNextPage(nextPageValue);
+                setLoading(false);
+                return;
+            }
         }
 
         const normalizeTitle = (value) => String(value || '').toLowerCase().trim();
@@ -96,7 +120,6 @@ function Search() {
 
         // Merge: AniList first, then remaining aniflix-only items
         const combined = filterContentList([...mergedAnilist, ...aniflixOnlyItems], hideAdultContent);
-        const nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
         const hadSuccess = Boolean(anilistRes || aniflixRes);
         if (hadSuccess) {
             cacheSearchResults(cacheKey, { items: combined, nextPage: nextPageValue }).catch(() => {});
@@ -305,4 +328,3 @@ function Search() {
 }
 
 export default Search;
-

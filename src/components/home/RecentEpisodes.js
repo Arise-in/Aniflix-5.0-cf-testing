@@ -10,6 +10,7 @@ import styles from '../../styles/RecentEpisodes.module.css';
 import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
+import { searchDirectAniListByTitle } from '@/lib/browserAnilist';
 
 let youtubeApiPromise;
 const DEFAULT_RECENT_PAGE_SIZE = 12;
@@ -21,6 +22,7 @@ const YT_API_TIMEOUT_MS = 6000;
 const trailerResumeTimes = new Map();
 const ambientRgbCache = new Map();
 const ambientRgbPromiseCache = new Map();
+const recentAniListResolutionCache = new Map();
 
 function getPreferredYouTubeHost() {
   if (typeof window !== 'undefined') {
@@ -205,6 +207,38 @@ function parseEpisode(item) {
   const ep = item?.currentEpisode || item?.episodes?.sub || item?.episodes?.dub;
   if (ep === null || ep === undefined || ep === '') return '?';
   return ep;
+}
+
+function getRecentEpisodeTitleCandidate(item) {
+  return (
+    item?.title?.english ||
+    item?.title?.romaji ||
+    item?.title?.userPreferred ||
+    item?.name ||
+    ''
+  ).trim();
+}
+
+function normalizeRecentAniListLookup(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function resolveRecentWatchAnimeId(item) {
+  const anilistId = Number(item?.anilistId);
+  if (Number.isFinite(anilistId) && anilistId > 0) {
+    return anilistId;
+  }
+
+  if (item?.source === 'animepahe') {
+    return null;
+  }
+
+  return item?.id || null;
 }
 
 function extractYouTubeId(value) {
@@ -971,6 +1005,87 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     };
   }, [dedupeEpisodes, getRecentCacheKey, items.length]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || items.length === 0) return undefined;
+
+    const cachedResolutions = new Map();
+    const pendingByLookup = new Map();
+
+    for (const item of items) {
+      if (!item || Number(item?.anilistId) > 0 || item?.source !== 'animepahe') continue;
+      const title = getRecentEpisodeTitleCandidate(item);
+      const lookupKey = normalizeRecentAniListLookup(title);
+      if (!lookupKey) continue;
+
+      if (recentAniListResolutionCache.has(lookupKey)) {
+        const cached = recentAniListResolutionCache.get(lookupKey);
+        if (cached?.id) {
+          cachedResolutions.set(lookupKey, cached);
+        }
+        continue;
+      }
+
+      if (!pendingByLookup.has(lookupKey)) {
+        pendingByLookup.set(lookupKey, title);
+      }
+    }
+
+    const applyResolutions = (resolvedMediaByLookup) => {
+      if (!resolvedMediaByLookup || resolvedMediaByLookup.size === 0) return;
+
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((entry) => {
+          if (!entry || Number(entry?.anilistId) > 0 || entry?.source !== 'animepahe') return entry;
+          const lookupKey = normalizeRecentAniListLookup(getRecentEpisodeTitleCandidate(entry));
+          const media = resolvedMediaByLookup.get(lookupKey);
+          if (!media?.id) return entry;
+
+          changed = true;
+          return {
+            ...entry,
+            anilistId: media.id,
+            anilistExtra: entry?.anilistExtra || media,
+            coverImageColor: entry?.coverImageColor || media?.coverImage?.color || null,
+          };
+        });
+
+        return changed ? next : prev;
+      });
+    };
+
+    if (cachedResolutions.size > 0) {
+      applyResolutions(cachedResolutions);
+    }
+
+    if (pendingByLookup.size === 0) return undefined;
+
+    let cancelled = false;
+
+    const resolveInBrowser = async () => {
+      const resolvedEntries = await Promise.all(
+        Array.from(pendingByLookup.entries()).map(async ([lookupKey, title]) => {
+          const media = await searchDirectAniListByTitle(title);
+          recentAniListResolutionCache.set(lookupKey, media || null);
+          return [lookupKey, media];
+        }),
+      );
+
+      if (cancelled) return;
+
+      const resolvedMediaByLookup = new Map(
+        resolvedEntries.filter(([, media]) => media?.id),
+      );
+      applyResolutions(resolvedMediaByLookup);
+    };
+
+    resolveInBrowser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
+
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore || loadMoreInFlightRef.current) return;
     loadMoreInFlightRef.current = true;
@@ -1061,19 +1176,21 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
   const preparedItems = useMemo(() => {
     return (items || []).map((item) => {
-      const animeId = item?.anilistId || item?.id;
+      const animeId = resolveRecentWatchAnimeId(item);
       const currentEpisode = parseEpisode(item);
       const watchType = resolvePreferredWatchType({
         hasHindi: hindiSet.has(String(animeId)),
         hasEnglish: Number(item?.episodes?.dub) > 0,
         hasJapanese: Number(item?.episodes?.sub) > 0,
       });
-      const watchUrl = buildWatchUrl({
-        animeId,
-        episodeNumber: currentEpisode,
-        type: watchType,
-        server: watchType === 'hindi' ? 'filemoon' : null,
-      });
+      const watchUrl = animeId
+        ? buildWatchUrl({
+            animeId,
+            episodeNumber: currentEpisode,
+            type: watchType,
+            server: watchType === 'hindi' ? 'filemoon' : null,
+          })
+        : null;
       const trailerCandidate =
         item?.episodeTrailer || item?.anizipEpisodeTrailer || item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = extractYouTubeId(trailerCandidate);
@@ -1109,6 +1226,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         animeId,
         previewId: `${item?.id || animeId}-${currentEpisode}`,
         watchUrl,
+        linkDisabled: !animeId,
         currentEpisode,
         trailerId,
         relativeTime: getTimeLabelFromItem(item),
@@ -1254,14 +1372,22 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   title={item.displayTitle}
                   isActive={activePreviewId === item.previewId}
                 />
-                <Link
-                  href={item.watchUrl}
-                  className={styles.mediaLink}
-                  aria-label={`Watch ${item.displayTitle} episode ${item.currentEpisode}`}
-                  onClick={(e) => {
-                    preventLongPressNavigation(e, item.previewId);
-                  }}
-                />
+                {item.linkDisabled ? (
+                  <span
+                    className={styles.mediaLink}
+                    aria-label={`Resolving ${item.displayTitle}`}
+                    aria-disabled="true"
+                  />
+                ) : (
+                  <Link
+                    href={item.watchUrl}
+                    className={styles.mediaLink}
+                    aria-label={`Watch ${item.displayTitle} episode ${item.currentEpisode}`}
+                    onClick={(e) => {
+                      preventLongPressNavigation(e, item.previewId);
+                    }}
+                  />
+                )}
 
                 <span className={styles.epBadge}>Ep {item.currentEpisode}</span>
                 {item.durationLabel && <span className={styles.durationBadge}>{item.durationLabel}</span>}
@@ -1277,15 +1403,19 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   {item.episodeTitle ? (
                     <p className={styles.episodeTitleLine}>{item.episodeTitle}</p>
                   ) : null}
-                  <Link
-                    href={item.watchUrl}
-                    className={styles.titleLink}
-                    onClick={(e) => {
-                      preventLongPressNavigation(e, item.previewId);
-                    }}
-                  >
-                    {item.displayTitle}
-                  </Link>
+                  {item.linkDisabled ? (
+                    <span className={styles.titleLink}>{item.displayTitle}</span>
+                  ) : (
+                    <Link
+                      href={item.watchUrl}
+                      className={styles.titleLink}
+                      onClick={(e) => {
+                        preventLongPressNavigation(e, item.previewId);
+                      }}
+                    >
+                      {item.displayTitle}
+                    </Link>
+                  )}
                   <p className={styles.timeLine}>{item.type ? `${item.type} | ` : ''}{item.relativeTime}</p>
                 </div>
               </div>

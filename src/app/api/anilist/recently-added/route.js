@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { fetchAnilistJson } from '@/lib/anilistFetch';
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
+import { getFallbackSearchPage } from '@/lib/anilistFallback';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,23 @@ export async function GET(req) {
     );
   } catch (err) {
     console.error('[/api/anilist/recently-added]', err);
-    return NextResponse.json({ media: [], pageInfo: null }, { status: 500 });
+    const fallback = await getFallbackSearchPage({
+      currentPage: page,
+      perPage,
+      hideAdultContent,
+    });
+    return NextResponse.json(
+      {
+        media: fallback?.media || [],
+        pageInfo: fallback?.pageInfo || null,
+        fallbackUsed: true,
+        source: 'aniflix',
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, max-age=0, must-revalidate',
+        },
+      }
+    );
   }
 }

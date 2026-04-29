@@ -1,0 +1,295 @@
+import { filterContentList } from "@/lib/contentFilter";
+import {
+  advancedsearch,
+  homePageCombinedQuery,
+  topUpcoming,
+} from "@/lib/anilistqueries";
+
+const ANILIST_URL = "https://graphql.anilist.co";
+const BROWSER_ANILIST_TIMEOUT_MS = 8000;
+
+const RECENTLY_ADDED_QUERY = `
+  query($page: Int = 1, $perPage: Int = 50) {
+    Page(page: $page, perPage: $perPage) {
+      media(sort: UPDATED_TIME_DESC, type: ANIME) {
+        id
+        title {
+          romaji
+          english
+          userPreferred
+        }
+        coverImage {
+          large
+          extraLarge
+          color
+        }
+        bannerImage
+        description
+        episodes
+        status
+        format
+        genres
+        isAdult
+        averageScore
+        popularity
+        seasonYear
+        startDate {
+          year
+          month
+          day
+        }
+        trailer {
+          id
+          site
+        }
+      }
+      pageInfo {
+        total
+        perPage
+        currentPage
+        lastPage
+        hasNextPage
+      }
+    }
+  }
+`;
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
+function getTodayFuzzy(now = new Date()) {
+  return Number(
+    `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(
+      now.getUTCDate(),
+    ).padStart(2, "0")}`,
+  );
+}
+
+function getCurrentSeasonInfo(now = new Date()) {
+  const month = now.getUTCMonth();
+  const season =
+    month >= 2 && month <= 4
+      ? "SPRING"
+      : month >= 5 && month <= 7
+        ? "SUMMER"
+        : month >= 8 && month <= 10
+          ? "FALL"
+          : "WINTER";
+
+  return {
+    season,
+    seasonYear: now.getUTCFullYear(),
+  };
+}
+
+function normalizeHomeMedia(item) {
+  if (!item || typeof item !== "object") return item;
+
+  const coverLarge =
+    item?.coverImage?.large ||
+    item?.coverImage?.extraLarge ||
+    item?.bannerImage ||
+    "/default-banner.svg";
+  const coverExtraLarge =
+    item?.coverImage?.extraLarge ||
+    item?.coverImage?.large ||
+    item?.bannerImage ||
+    coverLarge;
+
+  return {
+    ...item,
+    title: item?.title || {},
+    description: item?.description || "",
+    genres: Array.isArray(item?.genres) ? item.genres : [],
+    studios: item?.studios || { nodes: [] },
+    coverImage: {
+      ...(item?.coverImage || {}),
+      large: coverLarge,
+      extraLarge: coverExtraLarge,
+      medium: item?.coverImage?.medium || coverLarge,
+      color: item?.coverImage?.color || null,
+    },
+    bannerImage: item?.bannerImage || coverExtraLarge || coverLarge,
+  };
+}
+
+function buildAdvancedSearchVariables({
+  searchvalue,
+  selectedYear,
+  seasonvalue,
+  formatvalue,
+  genrevalue,
+  sortbyvalue,
+  currentPage,
+}) {
+  const types = {};
+
+  for (const item of genrevalue || []) {
+    const type = item?.type;
+    const value = item?.value;
+    if (!type || !value) continue;
+    if (!types[type]) {
+      types[type] = [];
+    }
+    types[type].push(value);
+  }
+
+  return {
+    ...(searchvalue
+      ? {
+          search: searchvalue,
+          ...(!sortbyvalue ? { sort: "SEARCH_MATCH" } : {}),
+        }
+      : {}),
+    type: "ANIME",
+    ...(selectedYear ? { seasonYear: selectedYear } : {}),
+    ...(seasonvalue ? { season: seasonvalue } : {}),
+    ...(formatvalue ? { format: formatvalue } : {}),
+    ...(sortbyvalue ? { sort: sortbyvalue } : {}),
+    ...(currentPage ? { page: currentPage } : {}),
+    ...types,
+  };
+}
+
+export function isFallbackAniListCollection(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return false;
+
+  return items.some(
+    (item) =>
+      Boolean(item?._aniflixData) ||
+      (typeof item?.id === "string" && /^a\d+$/i.test(item.id)),
+  );
+}
+
+export async function requestBrowserAniList(query, variables = {}) {
+  if (!isBrowser()) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BROWSER_ANILIST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(ANILIST_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const json = await response.json();
+    if (Array.isArray(json?.errors) && json.errors.length > 0) {
+      return null;
+    }
+
+    return json?.data || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchDirectSearchPage({
+  searchvalue = "",
+  selectedYear = null,
+  seasonvalue = null,
+  formatvalue = null,
+  genrevalue = [],
+  sortbyvalue = null,
+  currentPage = 1,
+  hideAdultContent = false,
+} = {}) {
+  const data = await requestBrowserAniList(
+    advancedsearch,
+    buildAdvancedSearchVariables({
+      searchvalue,
+      selectedYear,
+      seasonvalue,
+      formatvalue,
+      genrevalue,
+      sortbyvalue,
+      currentPage,
+    }),
+  );
+  const page = data?.Page;
+  if (!page) return null;
+
+  return {
+    ...page,
+    media: filterContentList(page.media || [], hideAdultContent),
+  };
+}
+
+export async function searchDirectAniListByTitle(title, hideAdultContent = false) {
+  const page = await fetchDirectSearchPage({
+    searchvalue: title,
+    currentPage: 1,
+    hideAdultContent,
+  });
+
+  return page?.media?.[0] || null;
+}
+
+export async function fetchDirectUpcomingPage({
+  page = 1,
+  perPage = 50,
+  hideAdultContent = false,
+} = {}) {
+  const data = await requestBrowserAniList(topUpcoming, {
+    page,
+    perPage,
+    today: getTodayFuzzy(),
+  });
+  const pageData = data?.Page;
+  if (!pageData) return null;
+
+  return {
+    media: filterContentList(pageData.media || [], hideAdultContent).map(normalizeHomeMedia),
+    pageInfo: pageData.pageInfo || null,
+  };
+}
+
+export async function fetchDirectRecentlyAddedPage({
+  page = 1,
+  perPage = 50,
+  hideAdultContent = false,
+} = {}) {
+  const data = await requestBrowserAniList(RECENTLY_ADDED_QUERY, {
+    page,
+    perPage,
+  });
+  const pageData = data?.Page;
+  if (!pageData) return null;
+
+  return {
+    media: filterContentList(pageData.media || [], hideAdultContent),
+    pageInfo: pageData.pageInfo || null,
+  };
+}
+
+export async function fetchDirectHomeSections({ hideAdultContent = false } = {}) {
+  const { season, seasonYear } = getCurrentSeasonInfo();
+  const data = await requestBrowserAniList(homePageCombinedQuery, {
+    season,
+    seasonYear,
+    todayFuzzy: getTodayFuzzy(),
+  });
+
+  if (!data) return null;
+
+  return {
+    heroSorted: filterContentList(data?.trending?.media || [], hideAdultContent).map(normalizeHomeMedia),
+    popularSorted: filterContentList(data?.popular?.media || [], hideAdultContent).map(normalizeHomeMedia),
+    upcomingSorted: filterContentList(data?.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia),
+    top100Sorted: filterContentList(data?.top100?.media || [], hideAdultContent).map(normalizeHomeMedia),
+    seasonalSorted: filterContentList(data?.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia),
+    moviesdata: filterContentList(data?.movies?.media || [], hideAdultContent).map(normalizeHomeMedia),
+  };
+}

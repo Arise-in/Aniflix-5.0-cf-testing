@@ -8,10 +8,11 @@ import React, { useEffect, useState } from 'react';
 import { Pagination } from "@nextui-org/react";
 import styles from '../../styles/Catalog.module.css'
 import UseDebounce from '@/utils/UseDebounce';
-import { useTitle } from '@/lib/store';
+import { useSettings, useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import { useThemeStore } from '@/utils/themeStore';
 import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
+import { fetchDirectSearchPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
 
 function resolvePosterSrc(item, fallbackPoster) {
     const candidates = [
@@ -31,6 +32,7 @@ function resolvePosterSrc(item, fallbackPoster) {
 
 function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
+    const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
     const currentTheme = useThemeStore((state) => state.theme);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchdata, setsearchdata] = useState(null);
@@ -88,11 +90,31 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                         ? `${workerUrl}/api/anime/search?${params.toString()}`
                         : `/api/anime/search?${params.toString()}`;
                     const response = await fetch(apiUrl).then((res) => (res.ok ? res.json() : null));
-                    if (!response) {
-                        throw new Error('Failed to fetch anime search results');
+                    let media = response?.media || [];
+                    let pageInfo = response?.pageInfo || { lastPage: 1 };
+
+                    if (!response || response.fallbackUsed === true || isFallbackAniListCollection(media)) {
+                        const directPage = await fetchDirectSearchPage({
+                            searchvalue: debouncedSearch,
+                            selectedYear,
+                            seasonvalue,
+                            formatvalue,
+                            genrevalue,
+                            sortbyvalue,
+                            currentPage,
+                            hideAdultContent,
+                        });
+
+                        if (directPage?.media?.length) {
+                            media = directPage.media;
+                            pageInfo = directPage.pageInfo || pageInfo;
+                        } else if (!response) {
+                            throw new Error('Failed to fetch anime search results');
+                        }
                     }
-                    setsearchdata(response.media);
-                    setlastpage(response.pageInfo.lastPage);
+
+                    setsearchdata(media);
+                    setlastpage(pageInfo?.lastPage || 1);
                     setLoading(false);
                 }
             } catch (error) {
@@ -101,7 +123,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
             }
         };
         fetchsearch();
-    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue]);
+    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue, hideAdultContent]);
 
     return (
         <div className={styles.searchcard}>

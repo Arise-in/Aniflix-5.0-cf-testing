@@ -3,6 +3,7 @@ import { isZoroEnabled } from '@/utils/serverConfig';
 import { getRandomServer } from '@/utils/serverRuntimeConfig';
 import { GetRecentEpisodeExtrasByIdsAnilist } from '@/lib/Anilistfunctions';
 import { fetchAnilistJson } from '@/lib/anilistFetch';
+import { getPaheExternalIds } from '@/lib/pahe';
 
 const TITLE_SEARCH_QUERY = `
 query ($search: String) {
@@ -154,6 +155,33 @@ async function resolveAnilistIdByTitle(title) {
   return null;
 }
 
+async function resolveAnilistIdByAnimePaheSession(session) {
+  const rawSession = String(session || '').trim();
+  if (!rawSession) return null;
+
+  const cacheKey = `recent:pahe-session2aid:${rawSession}`;
+  try {
+    if (redis) {
+      const cached = await redis.get(cacheKey);
+      const cachedId = Number(cached);
+      if (cachedId > 0) return cachedId;
+    }
+  } catch { }
+
+  try {
+    const ids = await getPaheExternalIds(rawSession);
+    const anilistId = Number(ids?.anilist_id || ids?.anilist) || null;
+    if (anilistId && redis) {
+      try {
+        await redis.set(cacheKey, String(anilistId), 'EX', ONE_DAY * 7);
+      } catch { }
+    }
+    return anilistId;
+  } catch {
+    return null;
+  }
+}
+
 async function getAnizipEpisodes(anilistId) {
   if (!anilistId) return [];
   const cacheKey = `anizip:${anilistId}`;
@@ -270,6 +298,7 @@ export async function enrichRecentEpisodes(
   const candidates = recentEpisodes.slice(0, Math.max(1, maxResolve));
   const idBySlug = new Map();
   const idByTitle = new Map();
+  const idByPaheSession = new Map();
 
   await Promise.all(
     candidates.map(async (episode) => {
@@ -292,6 +321,18 @@ export async function enrichRecentEpisodes(
         resolved = await resolveAnilistIdBySlug(rawSlug);
       }
 
+      const paheSession = String(episode?.animePaheSession || '').trim();
+      if (!resolved && paheSession) {
+        if (idByPaheSession.has(paheSession)) {
+          resolved = idByPaheSession.get(paheSession);
+        } else {
+          resolved = await resolveAnilistIdByAnimePaheSession(paheSession);
+          if (resolved) {
+            idByPaheSession.set(paheSession, resolved);
+          }
+        }
+      }
+
       if (!resolved && titleCandidate) {
         if (titleKey && idByTitle.has(titleKey)) {
           resolved = idByTitle.get(titleKey);
@@ -303,6 +344,7 @@ export async function enrichRecentEpisodes(
 
       if (resolved) {
         if (episode?.id) idBySlug.set(episode.id, resolved);
+        if (paheSession) idByPaheSession.set(paheSession, resolved);
         if (titleKey) idByTitle.set(titleKey, resolved);
       }
     })
@@ -315,6 +357,7 @@ export async function enrichRecentEpisodes(
           const titleKey = normalizeTitleForLookup(getTitleCandidate(episode));
           return (
             Number(episode?.anilistId) ||
+            (episode?.animePaheSession ? idByPaheSession.get(String(episode.animePaheSession).trim()) : null) ||
             idBySlug.get(episode?.id) ||
             (titleKey ? idByTitle.get(titleKey) : null) ||
             null
@@ -344,6 +387,7 @@ export async function enrichRecentEpisodes(
     const titleKey = normalizeTitleForLookup(getTitleCandidate(episode));
     const anilistId =
       Number(episode?.anilistId) ||
+      (episode?.animePaheSession ? idByPaheSession.get(String(episode.animePaheSession).trim()) : null) ||
       idBySlug.get(episode?.id) ||
       (titleKey ? idByTitle.get(titleKey) : null) ||
       null;

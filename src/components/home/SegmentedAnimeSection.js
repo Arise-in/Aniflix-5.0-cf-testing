@@ -8,7 +8,9 @@ import Animecards from '../CardComponent/Animecards';
 import SectionHeading from './SectionHeading';
 import TopUpcomingSection from './TopUpcomingSection';
 import VerticalList from './VerticalList';
-import { usePerf } from '@/lib/store';
+import { usePerf, useSettings } from '@/lib/store';
+import { useStore } from 'zustand';
+import { fetchDirectHomeSections, isFallbackAniListCollection } from '@/lib/browserAnilist';
 
 function LoadingShell() {
   return (
@@ -40,10 +42,12 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
   const [loadingSegment, setLoadingSegment] = useState('');
   const [segmentErrors, setSegmentErrors] = useState({});
   const requestedSegmentsRef = useRef(new Set());
+  const browserSectionPromiseRef = useRef(null);
   const perf = usePerf((state) => ({
     motionEnabled: state.motionEnabled,
     motionDurationFactor: state.motionDurationFactor,
   }));
+  const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
 
   useEffect(() => {
     setPopularData(popular || []);
@@ -59,6 +63,19 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
       seasonal: seasonal || [],
     });
   }, [seasonal, top100]);
+
+  const loadBrowserSections = useCallback(async () => {
+    if (!browserSectionPromiseRef.current) {
+      browserSectionPromiseRef.current = fetchDirectHomeSections({ hideAdultContent });
+    }
+
+    const data = await browserSectionPromiseRef.current;
+    if (!data) {
+      browserSectionPromiseRef.current = null;
+    }
+
+    return data;
+  }, [hideAdultContent]);
 
   const mergedHindiIds = useMemo(
     () => Array.from(new Set([...(hindiIds || []), ...remoteHindiIds])),
@@ -88,6 +105,31 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
       const json = await response.json();
       const payload = json?.data || {};
 
+      const shouldUseBrowserData =
+        (segment === 'popular' && (!Array.isArray(payload.popular) || payload.popular.length === 0 || isFallbackAniListCollection(payload.popular))) ||
+        (segment === 'topRated' && (
+          (!Array.isArray(payload.top100) || payload.top100.length === 0 || isFallbackAniListCollection(payload.top100)) &&
+          (!Array.isArray(payload.seasonal) || payload.seasonal.length === 0 || isFallbackAniListCollection(payload.seasonal))
+        )) ||
+        (segment === 'upcoming' && (!Array.isArray(payload.upcoming) || payload.upcoming.length === 0 || isFallbackAniListCollection(payload.upcoming)));
+
+      if (shouldUseBrowserData) {
+        const directData = await loadBrowserSections();
+        if (directData) {
+          if (segment === 'popular') {
+            setPopularData(directData.popularSorted || []);
+          } else if (segment === 'topRated') {
+            setTopRatedData({
+              top100: directData.top100Sorted || [],
+              seasonal: directData.seasonalSorted || [],
+            });
+          } else if (segment === 'upcoming') {
+            setUpcomingData(directData.upcomingSorted || []);
+          }
+          return;
+        }
+      }
+
       if (segment === 'popular') {
         setPopularData(Array.isArray(payload.popular) ? payload.popular : []);
       } else if (segment === 'topRated') {
@@ -104,6 +146,24 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
       }
     } catch (error) {
       if (error?.name === 'AbortError') return;
+      const directData = await loadBrowserSections();
+      if (directData) {
+        if (segment === 'popular') {
+          setPopularData(directData.popularSorted || []);
+          return;
+        }
+        if (segment === 'topRated') {
+          setTopRatedData({
+            top100: directData.top100Sorted || [],
+            seasonal: directData.seasonalSorted || [],
+          });
+          return;
+        }
+        if (segment === 'upcoming') {
+          setUpcomingData(directData.upcomingSorted || []);
+          return;
+        }
+      }
       setSegmentErrors((prev) => ({
         ...prev,
         [segment]: 'Failed to load this section right now.',
@@ -111,7 +171,7 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
     } finally {
       setLoadingSegment((current) => (current === segment ? '' : current));
     }
-  }, []);
+  }, [loadBrowserSections]);
 
   useEffect(() => {
     const needsPopular = activeSegment === 'popular' && popularData.length === 0;
