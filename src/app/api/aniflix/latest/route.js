@@ -31,8 +31,7 @@ async function fetchWithTimeout(url, options = {}, timeout = 12000, retries = 2)
       const fetchPromise = fetch(url, {
         ...options,
         signal: controller.signal,
-        // Cloudflare Workers: explicitly avoid caching the upstream call
-        cf: { cacheTtl: 0, cacheEverything: false },
+        next: { revalidate: 0 },
       });
 
       const res = await Promise.race([fetchPromise, timeoutPromise]);

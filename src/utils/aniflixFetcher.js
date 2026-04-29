@@ -135,8 +135,11 @@ export async function getAniflixData({ forceRefresh = false } = {}) {
   // 3. Network fetch
   try {
     const response = await fetch(ADATA_URL, {
-      cf: forceRefresh ? { cacheTtl: 0 } : { cacheTtl: 21600 },
-      cache: forceRefresh ? 'no-store' : 'default',
+      next: { revalidate: forceRefresh ? 0 : 21600 },
+      headers: {
+        'User-Agent': 'AniflixEdgeClient/1.0',
+        'Accept': 'application/json'
+      }
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 

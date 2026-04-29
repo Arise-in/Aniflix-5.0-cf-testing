@@ -11,44 +11,7 @@ const AUTO_SCROLL_MS = 10000;
 const LOCAL_CACHE_KEY = 'aniflix_exclusives_cache_v1';
 const LOCAL_CACHE_TTL = 1000 * 60 * 5;
 
-const FALLBACK_EXCLUSIVES = [
-  {
-    aid: 237,
-    name: 'Lost In Starlight',
-    jname: '',
-    poster: 'https://iili.io/3y6tqg4.webp',
-    banner: 'https://iili.io/3yP0ilI.webp',
-    trailer: 'https://www.youtube.com/embed/VvMbyw_vIcA?enablejsapi=1&wmode=opaque&autoplay=1&loop=1',
-    genre: ['Romance', 'Sci-Fi'],
-    type: 'Movie',
-    status: 'Finished',
-    total_episodes: 1,
-    synopsis:
-      'Nan-young, whose astronaut mom failed to return to Earth after a Mars probe accident, follows her dream to reach Mars and uncover what happened.',
-    imdb_rating: 7.2,
-    producers: ['Aniflix'],
-    anilist_id: '192002',
-    studio: 'Climax Studio',
-  },
-  {
-    aid: 999001,
-    name: 'Neon Orbit',
-    jname: '',
-    poster: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80',
-    banner: 'https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?auto=format&fit=crop&w=1200&q=80',
-    trailer: '',
-    genre: ['Sci-Fi', 'Adventure'],
-    type: 'TV',
-    status: 'Releasing',
-    total_episodes: 12,
-    synopsis:
-      'A drifting crew chases a failing star map while a forgotten station starts broadcasting memories from a future timeline.',
-    imdb_rating: 8.1,
-    producers: ['Aniflix'],
-    anilist_id: null,
-    studio: 'Aniflix Studio',
-  },
-];
+
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
@@ -357,17 +320,17 @@ export default function AniflixExclusivesCarousel() {
       .then((incoming) => {
         if (cancelled) return;
         if (!incoming.length) {
-          setItems(FALLBACK_EXCLUSIVES.map(normalizeItem));
+          setItems([]);
           setHasMore(false);
-          setCursor(FALLBACK_EXCLUSIVES.length);
+          setCursor(0);
         }
       })
       .catch(() => {
         if (cancelled) return;
-        setItems(FALLBACK_EXCLUSIVES.map(normalizeItem));
+        setItems([]);
         setHasMore(false);
-        setCursor(FALLBACK_EXCLUSIVES.length);
-        setFetchError('Unable to fetch exclusives right now. Showing fallback picks.');
+        setCursor(0);
+        setFetchError('Unable to fetch exclusives right now.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
