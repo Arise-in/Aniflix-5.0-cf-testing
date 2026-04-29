@@ -6,6 +6,7 @@ export async function requestAniList({ query, variables, authorization, signal, 
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      "User-Agent": "AniflixEdgeClient/1.0",
       ...(authorization ? { Authorization: authorization } : {}),
     },
     body: JSON.stringify({ query, variables }),

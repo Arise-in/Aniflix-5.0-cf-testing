@@ -10,8 +10,14 @@ let hindiLookupPromise = null;
 async function getHindiLookup() {
   if (!hindiLookupPromise) {
     hindiLookupPromise = (async () => {
-      const aniflixData = await getAniflixData();
-      return buildHindiLookupFromDataset(aniflixData);
+      try {
+        const aniflixData = await getAniflixData();
+        return buildHindiLookupFromDataset(aniflixData);
+      } catch (error) {
+        hindiLookupPromise = null;
+        console.error("Failed to build Hindi lookup:", error);
+        return { byId: new Set(), byNameLower: new Set(), byNameNormalized: new Set() };
+      }
     })();
   }
 

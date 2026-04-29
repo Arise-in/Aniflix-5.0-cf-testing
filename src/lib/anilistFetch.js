@@ -52,6 +52,7 @@ async function fetchAniListResponse(url, init, timeoutMs) {
           headers: {
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "AniflixEdgeClient/1.0"
           },
           body: JSON.stringify({
             query: init.query,
