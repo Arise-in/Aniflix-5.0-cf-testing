@@ -11,7 +11,7 @@
  */
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { getRouter } from '@/lib/clientRouter';
 import { cleanupExpiredCache, getCacheStats } from '@/lib/cacheManager';
 import { detectPerformanceProfile, applyPerformanceProfile } from '@/lib/performance';
