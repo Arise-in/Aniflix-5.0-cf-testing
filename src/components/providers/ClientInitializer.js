@@ -11,7 +11,7 @@
  */
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { getRouter } from '@/lib/clientRouter';
 import { cleanupExpiredCache, getCacheStats } from '@/lib/cacheManager';
 import { detectPerformanceProfile, applyPerformanceProfile } from '@/lib/performance';
@@ -20,6 +20,7 @@ import { syncHideAdultContentCookie } from '@/lib/contentFilter';
 
 export default function ClientInitializer({ children }) {
   const nextRouter = useRouter();
+  const pathname = usePathname();
   const setPerf = usePerf((state) => state.setPerf);
   const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false);
   const playerUI = useSettings((state) => state.settings?.playerUI);
@@ -113,6 +114,15 @@ export default function ClientInitializer({ children }) {
       });
     }
   }, [playerUI, playerUIPinned]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      console.log(`anilist-installed-${pathname || 'home'}`);
+    } catch (error) {
+      console.error(`anilist-installed-error: ${error.message}`);
+    }
+  }, [pathname]);
 
   return children;
 }
