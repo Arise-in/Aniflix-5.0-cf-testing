@@ -181,6 +181,8 @@ export function isFallbackAniListCollection(items = []) {
 
   return items.some(
     (item) =>
+      Boolean(item?._fallback) ||
+      item?._fallbackSource === "aniflix" ||
       Boolean(item?._aniflixData) ||
       (typeof item?.id === "string" && /^a\d+$/i.test(item.id)),
   );

@@ -97,6 +97,13 @@ function jsonResponse(items, headers = {}) {
   );
 }
 
+async function fallbackLatestResponse(limit, hideAdultContent, cacheLabel) {
+  const fallbackData = await getAniflixData();
+  return jsonResponse(buildFallbackItems(fallbackData, limit, hideAdultContent), {
+    "X-Aniflix-Cache": cacheLabel,
+  });
+}
+
 function buildFallbackItems(aniflixData, limit, hideAdultContent) {
   const validData = (aniflixData || []).filter((entry) => {
     if (hideAdultContent && isAdultContent(entry)) return false;
@@ -142,10 +149,7 @@ export async function GET(req) {
   const apiKey = process.env.ANIFLIX_FILEMOON_API || "";
   if (!apiKey) {
     try {
-      const fallbackData = await getAniflixData();
-      return jsonResponse(buildFallbackItems(fallbackData, limit, hideAdultContent), {
-        "X-Aniflix-Cache": "FALLBACK-NO-KEY",
-      });
+      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-NO-KEY");
     } catch {
       return NextResponse.json(
         { items: [], total: 0, error: "Missing Filemoon API key" },
@@ -190,7 +194,7 @@ export async function GET(req) {
       : [];
 
     if (!files.length) {
-      return jsonResponse([]);
+      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-EMPTY-UPSTREAM");
     }
 
     /* ─── PROCESS FILES ─── */
@@ -245,6 +249,10 @@ export async function GET(req) {
       .filter(entry => entry.poster || entry.banner)
       .slice(0, limit);
 
+    if (!items.length) {
+      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-NO-MATCHES");
+    }
+
     return jsonResponse(items, { "X-Aniflix-Cache": "BYPASS" });
 
   } catch (error) {
@@ -252,13 +260,7 @@ export async function GET(req) {
 
     /* ─── FALLBACK TO LOCAL DATA ─── */
     try {
-      const aniflixData = await getAniflixData();
-      if (!aniflixData || !aniflixData.length) {
-        return jsonResponse([]);
-      }
-      return jsonResponse(buildFallbackItems(aniflixData, limit, hideAdultContent), {
-        "X-Aniflix-Cache": "FALLBACK",
-      });
+      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK");
     } catch (fallbackError) {
       console.error("[/api/aniflix/latest] Fallback also failed:", fallbackError);
       return NextResponse.json(

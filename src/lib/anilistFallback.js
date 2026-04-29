@@ -143,8 +143,9 @@ function buildSearchScore(item, query) {
   return score;
 }
 
-export function mapAniflixEntryToAniListMedia(item) {
+export function mapAniflixEntryToAniListMedia(item, options = {}) {
   if (!item || typeof item !== "object") return null;
+  const includeRawAniflixData = options?.includeRawAniflixData !== false;
 
   const cover = getPrimaryPoster(item);
   const banner = getPrimaryBanner(item) || cover;
@@ -153,7 +154,7 @@ export function mapAniflixEntryToAniListMedia(item) {
   const averageScore = toAverageScore(item?.imdb_rating);
   const episodes = toEpisodeCount(item?.total_episodes);
 
-  return {
+  const media = {
     id: toAniListId(item),
     aid: item?.aid || null,
     anilist_id: item?.anilist_id || null,
@@ -211,21 +212,28 @@ export function mapAniflixEntryToAniListMedia(item) {
     studios: {
       nodes: studioName ? [{ name: studioName }] : [],
     },
-    _aniflixData: item,
+    _fallback: true,
+    _fallbackSource: "aniflix",
     pg_rating: item?.pg_rating || "",
   };
+
+  if (includeRawAniflixData) {
+    media._aniflixData = item;
+  }
+
+  return media;
 }
 
 export async function getFallbackHomePageData(options = {}, hideAdultContent = false) {
   const data = await getAniflixData();
   const mapped = filterContentList(
-    data.map((item) => mapAniflixEntryToAniListMedia(item)).filter(Boolean),
+    data
+      .map((item) => mapAniflixEntryToAniListMedia(item, { includeRawAniflixData: false }))
+      .filter(Boolean),
     hideAdultContent,
   );
 
-  const airing = mapped.filter(
-    (item) => item?.status === "RELEASING" || item?._aniflixData?.airing,
-  );
+  const airing = mapped.filter((item) => item?.status === "RELEASING");
   const scored = sortByScore(mapped);
   const notYetReleased = sortByScore(
     mapped.filter((item) => item?.status === "NOT_YET_RELEASED"),
@@ -308,7 +316,9 @@ export async function getFallbackSearchPage({
   });
 
   const mapped = filterContentList(
-    filtered.map((item) => mapAniflixEntryToAniListMedia(item)).filter(Boolean),
+    filtered
+      .map((item) => mapAniflixEntryToAniListMedia(item, { includeRawAniflixData: false }))
+      .filter(Boolean),
     hideAdultContent,
   );
 
@@ -336,7 +346,10 @@ export async function getFallbackAnimeInfo(animeid, hideAdultContent = false) {
   if (!animeid) return null;
   const data = await getAniflixData();
   const match = data.find((item) => String(item?.anilist_id || "") === String(animeid)) || null;
-  return sanitizeAnilistMedia(match ? mapAniflixEntryToAniListMedia(match) : null, hideAdultContent);
+  return sanitizeAnilistMedia(
+    match ? mapAniflixEntryToAniListMedia(match, { includeRawAniflixData: true }) : null,
+    hideAdultContent,
+  );
 }
 
 export async function getFallbackMultipleMedia(ids = [], hideAdultContent = false) {

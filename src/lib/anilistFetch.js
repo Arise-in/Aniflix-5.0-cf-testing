@@ -48,7 +48,6 @@ async function fetchAniListResponse(url, init, timeoutMs) {
     if (url === ANILIST_DIRECT_API) {
       return await fetch(url, {
         method: "POST",
-        cache: "no-store",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -59,6 +58,7 @@ async function fetchAniListResponse(url, init, timeoutMs) {
           variables: init.variables,
         }),
         signal: controller.signal,
+        ...(init.revalidateSeconds ? { next: { revalidate: init.revalidateSeconds } } : {}),
       });
     }
 

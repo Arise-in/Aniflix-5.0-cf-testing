@@ -12,7 +12,7 @@ import HomeClient from '../HomeClient';
 
 async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
-  const cacheKey = `homepage_v17:critical:${hideAdultContent ? 'safe' : 'all'}`;
+  const cacheKey = `homepage_v18:critical:${hideAdultContent ? 'safe' : 'all'}`;
   const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
   try {
