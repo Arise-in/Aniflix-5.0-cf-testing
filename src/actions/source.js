@@ -9,7 +9,7 @@ import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
 import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
-import { getAppBaseUrl } from "@/lib/appIdentity";
+import { getAppHost } from "@/lib/appIdentity";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -268,29 +268,51 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
 
     const rpmData = await scrapeRpmVideo(resolvedFileCode, {
       embedUrl,
-      viewerHost: getAppBaseUrl(),
+      viewerHost: getAppHost(),
     });
 
     if (!rpmData?.masterPlaylist) return null;
 
-    const sources = (rpmData.qualities || []).map((q) => ({
-      file: q.url,
-      url: q.url,
-      link: q.url,
-      streamUrl: q.url,
-      resolution: q.resolution || "auto",
-      quality: q.resolution || "auto",
-      type: "hls",
-      isM3U8: true,
-      isDub: true,
+    const playlistReferer = embedUrl || null;
+    const sources = await Promise.all((rpmData.qualities || []).map(async (q) => {
+      const protectedUrl = q.url
+        ? await buildProtectedMediaUrl(q.url, playlistReferer)
+        : null;
+      return {
+        file: protectedUrl,
+        url: protectedUrl,
+        link: protectedUrl,
+        streamUrl: protectedUrl,
+        directUrl: q.url || null,
+        rawUrl: q.url || null,
+        referer: playlistReferer,
+        embed: embedUrl || null,
+        serverLink: embedUrl || null,
+        directDownload: null,
+        resolution: q.resolution || "auto",
+        quality: q.resolution || "auto",
+        type: "hls",
+        isM3U8: true,
+        isDub: true,
+      };
     }));
 
     if (sources.length === 0) {
+      const protectedMasterPlaylist = await buildProtectedMediaUrl(
+        rpmData.masterPlaylist,
+        playlistReferer,
+      );
       sources.push({
-        file: rpmData.masterPlaylist,
-        url: rpmData.masterPlaylist,
-        link: rpmData.masterPlaylist,
-        streamUrl: rpmData.masterPlaylist,
+        file: protectedMasterPlaylist,
+        url: protectedMasterPlaylist,
+        link: protectedMasterPlaylist,
+        streamUrl: protectedMasterPlaylist,
+        directUrl: rpmData.masterPlaylist,
+        rawUrl: rpmData.masterPlaylist,
+        referer: playlistReferer,
+        embed: embedUrl || null,
+        serverLink: embedUrl || null,
+        directDownload: null,
         resolution: "auto",
         quality: "auto",
         type: "hls",
@@ -303,16 +325,44 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       type: "aniflix-direct",
       serverName: canonicalName,
       sources,
-      subtitles: (rpmData.subtitles || []).map((s) => ({
-        file: s.url,
-        url: s.url,
-        label: s.label || "Unknown",
-        kind: "captions",
-      })),
-      thumbnails: rpmData.thumbnail ? [rpmData.thumbnail] : [],
-      thumbnail: rpmData.thumbnail || null,
+      subtitles: (
+        await Promise.all((rpmData.subtitles || []).map(async (s) => {
+          const proxiedUrl = s.url
+            ? await buildProtectedMediaUrl(s.url, playlistReferer)
+            : null;
+          return {
+            file: proxiedUrl,
+            url: proxiedUrl,
+            directUrl: s.url || null,
+            label: s.label || "Unknown",
+            kind: "captions",
+          };
+        }))
+      ).filter((track) => track?.file || track?.url),
+      thumbnails: rpmData.thumbnail
+        ? [
+            {
+              kind: "thumbnails",
+              file: await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer),
+              url: await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer),
+              directUrl: rpmData.thumbnail,
+              label: "Thumbnails",
+            },
+          ]
+        : [],
+      thumbnail: rpmData.thumbnail
+        ? await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer)
+        : null,
       poster: rpmData.poster || null,
-      downloads: rpmData.download ? [{ url: rpmData.download, quality: "auto" }] : [],
+      downloads: rpmData.download
+        ? [
+            {
+              url: await buildProtectedMediaUrl(rpmData.download, playlistReferer),
+              directUrl: rpmData.download,
+              quality: "auto",
+            },
+          ]
+        : [],
     };
   };
 
@@ -566,6 +616,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
           (firstPlayable.sources || []).map(async (source) => {
             const rawUrl = source?.url || source?.file || null;
             if (!rawUrl) return null;
+            const proxiedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl);
             const resolution =
               source?.resolution ||
               source?.quality ||
@@ -574,10 +625,13 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
 
             return {
               ...source,
-              file: rawUrl,
-              url: rawUrl,
-              link: rawUrl,
-              streamUrl: rawUrl,
+              file: proxiedUrl,
+              url: proxiedUrl,
+              link: proxiedUrl,
+              streamUrl: proxiedUrl,
+              directUrl: rawUrl,
+              rawUrl,
+              referer: embedUrl,
               resolution,
               quality: resolution,
               isDub,
@@ -598,12 +652,14 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
           (firstPlayable.tracks || firstPlayable.subtitles || []).map(async (track) => {
             const rawUrl = track?.url || track?.file || null;
             if (!rawUrl) return null;
+            const proxiedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl);
 
             return {
               kind: track?.kind || "subtitles",
-              src: rawUrl,
-              file: rawUrl,
-              url: rawUrl,
+              src: proxiedUrl,
+              file: proxiedUrl,
+              url: proxiedUrl,
+              directUrl: rawUrl,
               label: track?.label || track?.lang || "",
               lang: track?.lang || track?.label || "",
               srcLang: track?.srcLang || track?.srclang || null,
@@ -617,7 +673,9 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
       const subtitles = tracks.filter((track) => track.kind !== "thumbnails");
       const thumbnails = tracks.filter((track) => track.kind === "thumbnails");
       const rawDownloadUrl = firstPlayable?.download || null;
-      const downloadUrl = rawDownloadUrl || null;
+      const downloadUrl = rawDownloadUrl
+        ? await buildProtectedMediaUrl(rawDownloadUrl, embedUrl)
+        : null;
       const skip = {
         intro: streamData?.intro || null,
         outro: streamData?.outro || null,
@@ -637,8 +695,8 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
         download: downloadUrl,
         downloadUrl,
         directDownload: rawDownloadUrl || null,
-        proxiedDownloadUrl: null,
-        proxy: false,
+        proxiedDownloadUrl: downloadUrl,
+        proxy: true,
         _animeKaiLinkId: firstPlayable?.link_id || null,
         _animeKaiServerId: firstPlayable?.server_id || null,
         _animeKaiEpisodeId: firstPlayable?.episode_id || null,
@@ -655,7 +713,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
                 link: downloadUrl,
                 streamUrl: null,
                 mp4: null,
-                proxiedDownload: null,
+                proxiedDownload: downloadUrl,
                 directDownload: rawDownloadUrl || null,
                 embed: embedUrl || null,
                 isDub,

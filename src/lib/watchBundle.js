@@ -23,9 +23,12 @@ const ANILIST_INFO_RETRY_DELAYS_MS = [0, 180, 420];
 
 const ANIFLIX_PRIORITY = ["Cloudio", "Filemoon", "RpmShare"];
 const ANIFLIX_CNAME_ALIAS_MAP = {
+  igris: "Filemoon",
   filemoon: "Filemoon",
+  tusk: "RpmShare",
   rpmshare: "RpmShare",
   rpmdshare: "RpmShare",
+  tank: "Cloudio",
   aniflix: "Cloudio",
   cloudio: "Cloudio",
 };

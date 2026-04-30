@@ -9,6 +9,43 @@ import {
 } from "./serverRuntimeConfig";
 
 const MAX_PAGES = parseInt(process.env.MAX_FETCH_PAGES || "3", 10);
+const ANIFLIX_FETCH_TIMEOUT_MS = parseInt(process.env.ANIFLIX_FETCH_TIMEOUT_MS || "8000", 10);
+const ANIFLIX_FETCH_RETRIES = parseInt(process.env.ANIFLIX_FETCH_RETRIES || "2", 10);
+
+async function fetchAniflixJson(apiUrl) {
+  for (let attempt = 0; attempt <= ANIFLIX_FETCH_RETRIES; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANIFLIX_FETCH_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(apiUrl, {
+        next: { revalidate: 300 },
+        signal: controller.signal,
+        headers: {
+          Accept: "application/json,text/plain;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Cache-Control": "no-cache",
+          "User-Agent": "Mozilla/5.0 (compatible; AniflixEdgeClient/1.0)",
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      return await response.json();
+    } catch (error) {
+      if (attempt === ANIFLIX_FETCH_RETRIES) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return null;
+}
 
 function extractEpisodeNumber(title) {
   let match = title.match(/^(\d{1,4})\s*[-–]/);
@@ -50,9 +87,7 @@ export async function fetchAniflixEpisodes(cname, folderId) {
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const apiUrl = buildAniflixApiUrl(config, folderId, page);
     try {
-      const resp = await fetch(apiUrl, { next: { revalidate: 300 } });
-      if (!resp.ok) break;
-      const data = await resp.json();
+      const data = await fetchAniflixJson(apiUrl);
       const files = data?.result?.files || data?.files || data?.data?.files || [];
       if (!files.length) break;
       allFiles.push(...files);
@@ -133,13 +168,7 @@ export async function fetchCloudioEpisodes(folderId) {
   const apiUrl = config.apiUrlTemplate.replace("{FOLDER_ID}", folderId);
   try {
     console.log(`[AniflixFetcher] Fetching Cloudio episodes from:`, apiUrl);
-    const resp = await fetch(apiUrl, { next: { revalidate: 300 } });
-    if (!resp.ok) {
-      console.error(`[AniflixFetcher] Cloudio endpoint returned error HTTP:`, resp.status);
-      return [];
-    }
-
-    const data = await resp.json();
+    const data = await fetchAniflixJson(apiUrl);
     console.log(
       `[AniflixFetcher] Cloudio episodes fetch success. Returned files count:`,
       data?.result?.files?.length || 0,

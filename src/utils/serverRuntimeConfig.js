@@ -39,9 +39,12 @@ export const ANIFLIX_SERVER_CONFIGS = {
 };
 
 const CNAME_ALIAS_MAP = {
+  igris: "Filemoon",
   filemoon: "Filemoon",
+  tusk: "RpmShare",
   rpmshare: "RpmShare",
   rpmdshare: "RpmShare",
+  tank: "Cloudio",
   aniflix: "Cloudio",
   cloudio: "Cloudio",
 };

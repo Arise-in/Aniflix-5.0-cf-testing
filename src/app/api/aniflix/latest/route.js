@@ -68,8 +68,25 @@ function pickFirst(value) {
 }
 
 function parseEpisode(title) {
-  const parsed = Number.parseInt(String(title || "").trim(), 10);
-  return Number.isFinite(parsed) ? parsed : null;
+  const text = String(title || "").trim();
+  if (!text) return null;
+
+  let match = text.match(/^(\d{1,4})\s*[-–]/);
+  if (match) return Number.parseInt(match[1], 10);
+
+  match = text.match(/\bEP\s*(\d{1,4})\b/i);
+  if (match) return Number.parseInt(match[1], 10);
+
+  match = text.match(/S\d+E(\d+)/i);
+  if (match) return Number.parseInt(match[1], 10);
+
+  match = text.match(/(?:^|\D)(\d{1,4})(?:\D|$)/);
+  return match ? Number.parseInt(match[1], 10) : null;
+}
+
+function parseEpisodeFallback(value) {
+  const parsed = Number.parseInt(String(value || "").trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 function hasFolderMatch(item, folderId) {
@@ -118,7 +135,7 @@ function buildFallbackItems(aniflixData, limit, hideAdultContent) {
     .map((match) => ({
       fld_id: Array.isArray(match.cid) ? match.cid[0] : (match.cid ? match.cid.split(",")[0] : ""),
       last_updated: new Date().toISOString(),
-      ep: null,
+      ep: parseEpisodeFallback(match.total_episodes),
       aid: match.aid,
       anilist_id: match.anilist_id,
       name: match.name,

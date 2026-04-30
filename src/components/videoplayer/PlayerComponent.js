@@ -1316,6 +1316,67 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: result.src, isAniflix: false, download: result.downloadUrl || null, skiptimes: [] } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
+                    if (result?.type === 'aniflix-direct' && Array.isArray(result?.sources) && result.sources.length > 0) {
+                        const directUrl =
+                            result.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
+                            result.sources.find(i => i.quality === "1080p")?.url ||
+                            result.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
+                            result.sources[0]?.url;
+                        if (directUrl) {
+                            const directSubtitles = (result.subtitles || []).map(i => ({
+                                src: i?.file || i?.url || i?.src,
+                                label: i?.label || i?.lang,
+                                kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
+                                default: i?.default || (i?.lang === "English"),
+                                srcLang: i?.srcLang || i?.srclang || null,
+                                srclang: i?.srcLang || i?.srclang || null,
+                            }));
+                            const directThumbnails = [
+                                ...directSubtitles.filter(s => s.kind === 'thumbnails'),
+                                ...(Array.isArray(result.thumbnails)
+                                    ? result.thumbnails.map((thumb) => typeof thumb === 'string'
+                                        ? { src: thumb, file: thumb, url: thumb, label: 'Thumbnails', kind: 'thumbnails' }
+                                        : {
+                                            src: thumb?.file || thumb?.url || thumb?.src,
+                                            file: thumb?.file || thumb?.url || thumb?.src,
+                                            url: thumb?.file || thumb?.url || thumb?.src,
+                                            label: thumb?.label || 'Thumbnails',
+                                            kind: 'thumbnails',
+                                        })
+                                    : []),
+                            ].filter(t => t?.src || t?.file || t?.url);
+                            const qualitySources = result.sources
+                                .filter(s => s?.url)
+                                .map(s => ({ quality: s.quality || s.resolution || 'auto', url: s.url }));
+                            const directDownload =
+                                result?.downloads?.[0]?.url ||
+                                result?.downloads?.[0]?.download ||
+                                null;
+
+                            setPlayerMode('zoro');
+                            setSrc(directUrl);
+                            setSubtitles(directSubtitles.filter(s => s.kind !== 'thumbnails'));
+                            setThumbnails(directThumbnails);
+                            setSkipTimes([]);
+                            setZoroDownloadUrl(directDownload);
+                            setZoroSources(qualitySources);
+                            setCurrentSubdub('hindi');
+                            setCloudioMode(false);
+                            useNowPlaying.setState({
+                                nowPlaying: {
+                                    epId: epId || null,
+                                    provider: srvAlias,
+                                    epNum: epNum || null,
+                                    subtype: 'hindi',
+                                    src: directUrl,
+                                    isAniflix: false,
+                                    download: directDownload,
+                                    skiptimes: [],
+                                },
+                            });
+                            saveIframeHistory(srvAlias); setLoading(false); return;
+                        }
+                    }
                     if (result?.type === 'aniflix' && result.embedUrl) {
                         setPlayerMode('aniflix'); setAniflixEmbedUrl(result.embedUrl); setAniflixServerName(result.serverName);
                         setCurrentSubdub('dub'); setIsPlayerReady(true);

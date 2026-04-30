@@ -111,9 +111,12 @@ export async function GET(req) {
 
   // Map cname aliases to canonical names
   const CNAME_ALIAS_MAP = {
+    igris: 'Filemoon',
     filemoon: 'Filemoon',
+    tusk: 'RpmShare',
     rpmshare: 'RpmShare',
     rpmdshare: 'RpmShare',
+    tank: 'Cloudio',
     aniflix: 'Cloudio',
     cloudio: 'Cloudio',
   };

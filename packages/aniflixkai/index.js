@@ -19,6 +19,10 @@ const ANIMEKAI_DECODER_API = String(
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+const FETCH_TIMEOUT_MS = Number.parseInt(
+  process.env.ANIMEKAI_FETCH_TIMEOUT_MS || "8000",
+  10,
+);
 const SEARCH_CACHE_TTL = 15 * 60 * 1000;
 const INFO_CACHE_TTL = 60 * 60 * 1000;
 const PROVIDER_CACHE_TTL = 60 * 60 * 1000;
@@ -163,25 +167,41 @@ function buildHeaders(referer = `${ANIMEKAI_BASE_CANDIDATES[0] || "https://anime
 }
 
 async function fetchJson(url, init = {}) {
-  const response = await fetch(url, {
-    cache: "no-store",
-    ...init,
-  });
-  if (!response.ok) {
-    throw new Error(`Request failed: ${response.status} ${url}`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      ...init,
+      signal: init?.signal || controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status} ${url}`);
+    }
+    return response.json();
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return response.json();
 }
 
 async function fetchText(url, init = {}) {
-  const response = await fetch(url, {
-    cache: "no-store",
-    ...init,
-  });
-  if (!response.ok) {
-    throw new Error(`Request failed: ${response.status} ${url}`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      ...init,
+      signal: init?.signal || controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status} ${url}`);
+    }
+    return response.text();
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return response.text();
 }
 
 async function fetchAniListTitles(id) {

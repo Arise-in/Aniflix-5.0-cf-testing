@@ -260,9 +260,9 @@ function resolveAniflixFolder(match, canonicalName) {
   if (!match?.servers) return null;
   const serverKeys = Object.keys(match.servers);
   const aliases = {
-    Filemoon: ["Filemoon"],
-    RpmShare: ["RpmShare", "RpmDShare", "RpmdShare", "RpmDshare", "rpmdshare"],
-    Cloudio: ["Cloudio", "Aniflix", "cloudio", "aniflix"],
+    Filemoon: ["Filemoon", "Igris", "filemoon", "igris"],
+    RpmShare: ["RpmShare", "RpmDShare", "RpmdShare", "RpmDshare", "rpmdshare", "Tusk", "tusk"],
+    Cloudio: ["Cloudio", "Aniflix", "cloudio", "aniflix", "Tank", "tank"],
   }[canonicalName] || [canonicalName];
 
   for (const alias of aliases) {
@@ -477,7 +477,7 @@ export async function GET(req) {
   });
 
   try {
-    const cacheKey = `anime:bundle:v14:${anilistId}`;
+    const cacheKey = `anime:bundle:v15:${anilistId}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
