@@ -208,36 +208,44 @@ async function fetchAniListTitles(id) {
   const numericId = Number.parseInt(String(id || ""), 10);
   if (!Number.isFinite(numericId)) return [];
 
-  const response = await fetch("https://graphql.anilist.co", {
-    method: "POST",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({
-      query: `
-        query ($id: Int) {
-          Media(id: $id, type: ANIME) {
-            title {
-              romaji
-              english
-              native
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      cache: "no-store",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        query: `
+          query ($id: Int) {
+            Media(id: $id, type: ANIME) {
+              title {
+                romaji
+                english
+                native
+              }
             }
           }
-        }
-      `,
-      variables: { id: numericId },
-    }),
-  });
+        `,
+        variables: { id: numericId },
+      }),
+    });
 
-  if (!response.ok) {
-    throw new Error(`AniList request failed: ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`AniList request failed: ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const title = payload?.data?.Media?.title;
+    return [title?.english, title?.romaji, title?.native].filter(Boolean);
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const payload = await response.json();
-  const title = payload?.data?.Media?.title;
-  return [title?.english, title?.romaji, title?.native].filter(Boolean);
 }
 
 export class AnimeKai {

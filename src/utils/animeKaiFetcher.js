@@ -150,6 +150,49 @@ function normalizeAnimeKaiTrackEntry(track, subtitleType = "soft") {
   };
 }
 
+function normalizeAnimeKaiInfo(info, anilistId = null) {
+  if (!info) return null;
+
+  const episodes = (info.episodes || []).map((episode) => {
+    const numericEpisode = Number.parseInt(episode?.number, 10);
+    const number = Number.isFinite(numericEpisode) ? numericEpisode : episode?.number;
+    const token = extractAnimeKaiEpisodeToken(episode?.id || episode?.token);
+
+    return {
+      id: episode?.id || `${info.id || info.aniId || "animekai"}$ep=${episode?.number}$token=${token}`,
+      number,
+      title: episode?.title || `Episode ${episode?.number}`,
+      isFiller: episode?.isFiller === true,
+      isSubbed: episode?.isSubbed !== false,
+      isDubbed: episode?.isDubbed === true,
+      url: episode?.url || null,
+    };
+  });
+
+  const hasDub = episodes.some((episode) => episode.isDubbed === true);
+  const hasSub = episodes.some((episode) => episode.isSubbed !== false);
+  const resolvedAniListId =
+    anilistId != null && anilistId !== ""
+      ? String(anilistId)
+      : info?.anilistId != null && info?.anilistId !== ""
+        ? String(info.anilistId)
+        : null;
+
+  return {
+    id: info.id || info.aniId || null,
+    aniId: info.aniId || info.id || null,
+    title: info.title || null,
+    japaneseTitle: info.japaneseTitle || null,
+    description: info.description || "",
+    totalEpisodes: Number(info.totalEpisodes || episodes.length || 0),
+    episodes,
+    anilistId: resolvedAniListId,
+    hasSub,
+    hasDub,
+    subOrDub: hasSub && hasDub ? "both" : hasDub ? "dub" : "sub",
+  };
+}
+
 function normalizeProviderInfo(payload, anilistId = null) {
   if (!payload?.info) return null;
 
@@ -196,41 +239,60 @@ export async function resolveAnimeKaiSource(linkId) {
 }
 
 export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
-  if (!anilistId) {
-    logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
-      reason: "missing anilist id",
-      titles,
-    });
-    return null;
-  }
+  const titleVariants = [...new Set((titles || []).map((title) => String(title || "").trim()).filter(Boolean))];
+  const errors = [];
 
-  try {
-    const payload = await kai.getInfoByProviderId("anilist", String(anilistId));
-    const normalized = normalizeProviderInfo(payload, anilistId);
-    if (!normalized) {
-      logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
-        reason: "provider mapping returned no payload",
-        anilistId,
-        titles: titles.slice(0, 4),
+  if (titleVariants.length) {
+    try {
+      const info = await kai.findInfoByTitles(titleVariants, anilistId);
+      const normalized = normalizeAnimeKaiInfo(info, anilistId);
+      if (normalized?.episodes?.length) {
+        logAnimeKaiDebug("findAnimeKaiInfoByTitles.selected", {
+          strategy: "titles",
+          anilistId,
+          id: normalized.id || null,
+          title: normalized.title || null,
+          episodeCount: normalized.episodes.length,
+        });
+        return normalized;
+      }
+    } catch (error) {
+      errors.push({
+        strategy: "titles",
+        error: error instanceof Error ? error.message : String(error),
       });
-      return null;
     }
-
-    logAnimeKaiDebug("findAnimeKaiInfoByTitles.selected", {
-      anilistId,
-      id: normalized.id || null,
-      title: normalized.title || null,
-      episodeCount: normalized.episodes.length,
-    });
-    return normalized;
-  } catch (error) {
-    logAnimeKaiDebug("findAnimeKaiInfoByTitles.failure", {
-      anilistId,
-      titles: titles.slice(0, 4),
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
   }
+
+  if (anilistId) {
+    try {
+      const payload = await kai.getInfoByProviderId("anilist", String(anilistId));
+      const normalized = normalizeProviderInfo(payload, anilistId);
+      if (normalized?.episodes?.length) {
+        logAnimeKaiDebug("findAnimeKaiInfoByTitles.selected", {
+          strategy: "provider",
+          anilistId,
+          id: normalized.id || null,
+          title: normalized.title || null,
+          episodeCount: normalized.episodes.length,
+        });
+        return normalized;
+      }
+    } catch (error) {
+      errors.push({
+        strategy: "provider",
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  logAnimeKaiDebug("findAnimeKaiInfoByTitles.empty", {
+    reason: "all strategies returned no payload",
+    anilistId,
+    titles: titleVariants.slice(0, 4),
+    errors,
+  });
+  return null;
 }
 
 export async function fetchAnimeKaiStreams(episodeId, type = "softsub") {
