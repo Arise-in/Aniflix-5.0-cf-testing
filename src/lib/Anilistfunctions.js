@@ -187,10 +187,32 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
 
         // Map genres (dedupe anime across genre banners)
         const usedGenreIds = new Set();
+        
+        // Optional: Add IDs from other main sections if available to avoid redundancy
+        const mainSections = [res.trending, res.popular, res.top100, res.seasonal, res.movies, res.upcoming];
+        mainSections.forEach(section => {
+            section?.media?.forEach(item => {
+                if (item?.id) usedGenreIds.add(String(item.id));
+            });
+        });
+
         const mappedGenres = includeGenres ? genres.map((genre, index) => {
             const list = filterContentList(res[`g${index + 1}`]?.media || [], hideAdultContent);
-            const picked = list.find((item) => item?.id && !usedGenreIds.has(item.id)) || list[0] || null;
-            if (picked?.id) usedGenreIds.add(picked.id);
+            // Strictly find the first one that hasn't been used yet
+            let picked = list.find((item) => item?.id && !usedGenreIds.has(String(item.id)));
+            
+            // If all 15 in this genre were already used in other sections or previous genres, 
+            // fallback to the first one available in the list that wasn't used BY A PREVIOUS GENRE
+            // (Actually, if it's already in usedGenreIds, it might be in a main section OR a previous genre.
+            // Let's just pick the first one if we absolutely run out of unique ones)
+            if (!picked && list.length > 0) {
+                picked = list[0];
+            }
+
+            if (picked?.id) {
+                usedGenreIds.add(String(picked.id));
+            }
+
             return {
                 genre,
                 id: picked?.id || null,
@@ -613,10 +635,16 @@ export const TopGenrePostersAnilist = async (genres = ['Action', 'Adventure', 'C
         const usedAnimeIds = new Set();
 
         return candidatesByGenre.map(({ genre, media }) => {
-            const picked = media.find((item) => item?.id && !usedAnimeIds.has(item.id)) || media[0] || null;
+            // Find the first anime in the list that hasn't been picked for another genre yet
+            let picked = media.find((item) => item?.id && !usedAnimeIds.has(String(item.id)));
+            
+            // Fallback if all 15 are somehow already taken (highly unlikely)
+            if (!picked && media.length > 0) {
+                picked = media[0];
+            }
 
             if (picked?.id) {
-                usedAnimeIds.add(picked.id);
+                usedAnimeIds.add(String(picked.id));
             }
 
             return {
