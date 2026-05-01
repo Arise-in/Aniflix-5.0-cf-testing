@@ -18,10 +18,15 @@ import {
   arrayRemove,
   writeBatch
 } from 'firebase/firestore';
-import { onValue, ref as rtdbRef, runTransaction } from 'firebase/database';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, rtdb, storage } from './firebase';
+import { db, storage } from './firebase';
 import { normalizeRole, normalizeUserProfile, hasAtLeastRole, canManageRole, getRolePermissions } from './rbac';
+import {
+  getAnimeLikeState,
+  recordAnimeView,
+  subscribeToAnimeStatsEdge,
+  toggleAnimeLikeEdge,
+} from './animeStatsEdge';
 
 const ANIME_VIEW_DEDUPE_MS = 6 * 60 * 60 * 1000;
 const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
@@ -125,41 +130,55 @@ function createAnimeStatsFeed(animeId) {
   };
 
   const animeRef = doc(db, 'anime', key);
-  const viewsRef = rtdbRef(rtdb, `animeStats/views/${key}`);
+  const applyEdgeStats = (payload = {}) => {
+    const nextViews = parsePositiveInteger(payload?.views, state.views);
+    const nextLikes = parsePositiveInteger(payload?.likes, state.likes);
+    const nextCollections = parsePositiveInteger(payload?.collections, state.collections);
+    const shouldUpdateCollections = payload?.collections !== undefined && payload?.collections !== null;
+    const changed =
+      nextViews !== state.views ||
+      nextLikes !== state.likes ||
+      (shouldUpdateCollections && nextCollections !== state.collections);
+
+    state.views = nextViews;
+    state.likes = nextLikes;
+    if (shouldUpdateCollections) {
+      state.collections = nextCollections;
+    }
+
+    if (nextViews > 0) {
+      animeViewBootstrapCache.set(key, { views: nextViews, ts: Date.now() });
+    }
+
+    if (changed) emit();
+  };
 
   const unsubscribeAnime = onSnapshot(
     animeRef,
     (snap) => {
       if (snap.exists()) {
         const data = snap.data() || {};
-        state.likes = data.likeCount || 0;
-        state.collections = data.collectionCount || 0;
-        state.views = Math.max(state.views, data.viewCount || 0);
+        const nextCollections = parsePositiveInteger(data.collectionCount, 0);
+        if (nextCollections !== state.collections) {
+          state.collections = nextCollections;
+          emit();
+        }
       } else {
-        state.likes = 0;
-        state.collections = 0;
+        if (state.collections !== 0) {
+          state.collections = 0;
+          emit();
+        }
       }
-      emit();
     },
     () => {
-      state.likes = 0;
-      state.collections = 0;
-      emit();
+      if (state.collections !== 0) {
+        state.collections = 0;
+        emit();
+      }
     },
   );
 
-  const unsubscribeViews = onValue(
-    viewsRef,
-    (snapshot) => {
-      const views = parsePositiveInteger(snapshot.val(), 0);
-      state.views = Math.max(state.views, views);
-      animeViewBootstrapCache.set(key, { views: state.views, ts: Date.now() });
-      emit();
-    },
-    () => {
-      emit();
-    },
-  );
+  const unsubscribeEdge = subscribeToAnimeStatsEdge(key, applyEdgeStats);
 
   return {
     state,
@@ -168,7 +187,7 @@ function createAnimeStatsFeed(animeId) {
     dispose() {
       disposed = true;
       unsubscribeAnime();
-      unsubscribeViews();
+      unsubscribeEdge();
       listeners.clear();
     },
   };
@@ -1464,45 +1483,33 @@ export const firestoreService = {
 
     const promise = (async () => {
       try {
-        const viewsRef = rtdbRef(rtdb, `animeStats/views/${safeAnimeId}`);
-        const episodeRef = rtdbRef(rtdb, `animeStats/episodes/${safeAnimeId}/${safeEpNum}`);
-        const animeRef = doc(db, 'anime', safeAnimeId);
-        const epKey = `ep_${safeEpNum}_views`;
-
-        const viewsTx = await runTransaction(viewsRef, (current) => {
-          const currentViews = parsePositiveInteger(current, safeFallbackViews);
-          return currentViews + 1;
+        const feed = animeStatsFeeds.get(safeAnimeId);
+        const result = await recordAnimeView(safeAnimeId, {
+          epNum: safeEpNum,
+          uid: uid || null,
+          fallbackViews: safeFallbackViews,
+          fallbackLikes: parsePositiveInteger(feed?.state?.likes, 0),
+          fallbackCollections: parsePositiveInteger(feed?.state?.collections, 0),
         });
 
-        await runTransaction(episodeRef, (current) => {
-          const currentViews = parsePositiveInteger(current, 0);
-          return currentViews + 1;
-        });
-
-        await setDoc(
-          animeRef,
-          {
-            viewCount: increment(1),
-            [epKey]: increment(1),
-            lastWatchedAt: serverTimestamp(),
-          },
-          { merge: true },
-        );
-
-        const nextViews = parsePositiveInteger(viewsTx.snapshot?.val?.(), safeFallbackViews + 1);
+        const nextViews = parsePositiveInteger(result?.views, safeFallbackViews);
         animeViewBootstrapCache.set(safeAnimeId, { views: nextViews, ts: Date.now() });
 
-        const feed = animeStatsFeeds.get(safeAnimeId);
         if (feed) {
-          feed.state.views = nextViews;
-          feed.notify?.();
+          if (nextViews > parsePositiveInteger(feed.state.views, 0)) {
+            feed.state.views = nextViews;
+            feed.notify?.();
+          }
         }
 
-        markEpisodeView(safeAnimeId, safeEpNum, uid || null);
+        if (result?.counted || result?.reason === 'locked') {
+          markEpisodeView(safeAnimeId, safeEpNum, uid || null);
+        }
 
         return {
-          counted: Boolean(viewsTx.committed),
+          counted: result?.counted === true,
           views: nextViews,
+          reason: result?.reason || null,
         };
       } catch {
         return {
@@ -1520,29 +1527,30 @@ export const firestoreService = {
   async toggleAnimeLike(animeId, uid) {
     if (!uid) return { liked: false };
     try {
-      const likeRef = doc(db, 'anime', String(animeId), 'likes', uid);
-      const animeRef = doc(db, 'anime', String(animeId));
-      const snap = await getDoc(likeRef);
-      if (snap.exists()) {
-        await deleteDoc(likeRef);
-        await setDoc(animeRef, { likeCount: increment(-1) }, { merge: true });
-        return { liked: false };
-      } else {
-        await setDoc(likeRef, { uid, likedAt: serverTimestamp() });
-        await setDoc(animeRef, { likeCount: increment(1) }, { merge: true });
-        return { liked: true };
+      const safeAnimeId = String(animeId || '').trim();
+      const feed = animeStatsFeeds.get(safeAnimeId);
+      const result = await toggleAnimeLikeEdge(safeAnimeId, uid, {
+        fallbackViews: parsePositiveInteger(feed?.state?.views, 0),
+        fallbackLikes: parsePositiveInteger(feed?.state?.likes, 0),
+        fallbackCollections: parsePositiveInteger(feed?.state?.collections, 0),
+      });
+
+      const nextLikes = parsePositiveInteger(result?.likes, parsePositiveInteger(feed?.state?.likes, 0));
+      if (feed) {
+        feed.state.likes = nextLikes;
+        feed.notify?.();
       }
+
+      return { liked: result?.liked === true, likes: nextLikes, ok: true };
     } catch (e) {
-      return { liked: false };
+      return { liked: false, ok: false };
     }
   },
 
   async getUserAnimeLiked(animeId, uid) {
     if (!uid) return false;
     try {
-      const likeRef = doc(db, 'anime', String(animeId), 'likes', uid);
-      const snap = await getDoc(likeRef);
-      return snap.exists();
+      return await getAnimeLikeState(animeId, uid);
     } catch {
       return false;
     }

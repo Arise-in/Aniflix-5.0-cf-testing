@@ -38,7 +38,9 @@ interface Env extends CacheEnv {
   UPSTASH_REDIS_REST_URL: string;
   UPSTASH_REDIS_REST_TOKEN: string;
   SEARCH_CACHE: KVNamespace;
+  ANIME_STATS_KV?: KVNamespace;
   ANIME_EPISODE_API_SECRET?: string;
+  ABLY_API_KEY_ROOT?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -55,6 +57,10 @@ const TTL = {
   METADATA: { redis: 86400, kv: 3600 },
   /** Default fallback */
   DEFAULT: { redis: 300, kv: 60 },
+} as const;
+
+const STATS = {
+  VIEW_LOCK_TTL: 60 * 60 * 8,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -105,6 +111,303 @@ function buildCacheHeaders(ttl: { redis: number; kv: number }): HeadersInit {
   };
 }
 
+function parsePositiveInteger(value: unknown, fallback = 0): number {
+  const num = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(num) && num >= 0 ? num : fallback;
+}
+
+function normalizeAnimeId(value: unknown): string {
+  return String(value || '').trim();
+}
+
+function getStatsKv(env: Env): KVNamespace {
+  return env.ANIME_STATS_KV ?? env.SEARCH_CACHE;
+}
+
+function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  if (forwardedFor) {
+    const first = forwardedFor.split(',')[0]?.trim();
+    if (first) return first;
+  }
+
+  const directIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-real-ip') ||
+    request.headers.get('x-client-ip') ||
+    '';
+
+  if (directIp) return directIp.trim();
+
+  const userAgent = request.headers.get('user-agent') || 'unknown';
+  return `unknown:${userAgent.slice(0, 80)}`;
+}
+
+function buildViewCountKey(animeId: string): string {
+  return `anime:stats:v4:views:${animeId}`;
+}
+
+function buildLikeCountKey(animeId: string): string {
+  return `anime:stats:v4:likes:${animeId}`;
+}
+
+function buildEpisodeCountKey(animeId: string, epNum: number): string {
+  return `anime:stats:v4:episode:${animeId}:${epNum}`;
+}
+
+function buildViewLockKey(animeId: string, epNum: number, ip: string, uid?: string | null, viewerId?: string | null): string {
+  const viewerScope = uid
+    ? `user:${uid}:ip:${ip}`
+    : viewerId
+      ? `anon:${viewerId}:ip:${ip}`
+      : `anon:${ip}`;
+  return `anime:stats:v4:viewlock:${animeId}:${epNum}:${viewerScope}`;
+}
+
+function buildUserLikeKey(animeId: string, uid: string): string {
+  return `anime:stats:v4:user-like:${animeId}:${uid}`;
+}
+
+function statsCorsHeaders(): HeadersInit {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+
+function jsonResponse(payload: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set('Content-Type', 'application/json');
+  Object.entries(statsCorsHeaders()).forEach(([key, value]) => headers.set(key, String(value)));
+  if (!headers.has('Cache-Control')) {
+    headers.set('Cache-Control', 'no-store');
+  }
+
+  return new Response(JSON.stringify(payload), {
+    ...init,
+    headers,
+  });
+}
+
+async function getCounter(kv: KVNamespace, key: string, fallback = 0): Promise<number> {
+  const raw = await kv.get(key);
+  return Math.max(parsePositiveInteger(raw, 0), fallback);
+}
+
+async function ensureCounterFloor(kv: KVNamespace, key: string, fallback = 0): Promise<void> {
+  if (fallback <= 0) return;
+  const current = await getCounter(kv, key, 0);
+  if (current < fallback) {
+    await kv.put(key, String(fallback));
+  }
+}
+
+async function readAnimeStats(
+  env: Env,
+  animeId: string,
+  fallbackViews = 0,
+  fallbackLikes = 0,
+  fallbackCollections = 0,
+  uid?: string | null,
+): Promise<{ animeId: string; views: number; likes: number; collections: number; liked: boolean }> {
+  const kv = getStatsKv(env);
+  const [views, likes, likedValue] = await Promise.all([
+    getCounter(kv, buildViewCountKey(animeId), fallbackViews),
+    getCounter(kv, buildLikeCountKey(animeId), fallbackLikes),
+    uid ? kv.get(buildUserLikeKey(animeId, uid)) : Promise.resolve(null),
+  ]);
+
+  return {
+    animeId,
+    views,
+    likes,
+    collections: parsePositiveInteger(fallbackCollections, 0),
+    liked: likedValue === '1',
+  };
+}
+
+async function publishAnimeStats(env: Env, payload: { animeId: string; views: number; likes: number; collections: number; source: string }): Promise<void> {
+  if (!env.ABLY_API_KEY_ROOT) return;
+
+  const channel = encodeURIComponent(`anime:stats:${payload.animeId}`);
+  const response = await fetch(`https://rest.ably.io/channels/${channel}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${btoa(env.ABLY_API_KEY_ROOT)}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: 'stats.update',
+      data: {
+        ...payload,
+        updatedAt: Date.now(),
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Ably publish failed: ${response.status}`);
+  }
+}
+
+async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: statsCorsHeaders(),
+    });
+  }
+
+  const url = new URL(request.url);
+  const kv = getStatsKv(env);
+
+  if (request.method === 'GET') {
+    const animeId = normalizeAnimeId(url.searchParams.get('animeId'));
+    const fallbackViews = parsePositiveInteger(url.searchParams.get('fallbackViews'), 0);
+    const fallbackLikes = parsePositiveInteger(url.searchParams.get('fallbackLikes'), 0);
+    const fallbackCollections = parsePositiveInteger(url.searchParams.get('fallbackCollections'), 0);
+    const uid = url.searchParams.get('uid')?.trim() || null;
+
+    if (!animeId) {
+      return jsonResponse({ error: 'Missing animeId' }, { status: 400 });
+    }
+
+    const payload = await readAnimeStats(
+      env,
+      animeId,
+      fallbackViews,
+      fallbackLikes,
+      fallbackCollections,
+      uid,
+    );
+    return jsonResponse(payload);
+  }
+
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, { status: 405 });
+  }
+
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const action = String(body?.action || 'view').trim().toLowerCase();
+  const animeId = normalizeAnimeId(body?.animeId);
+  const epNum = parsePositiveInteger(body?.epNum, 0);
+  const fallbackViews = parsePositiveInteger(body?.fallbackViews, 0);
+  const fallbackLikes = parsePositiveInteger(body?.fallbackLikes, 0);
+  const fallbackCollections = parsePositiveInteger(body?.fallbackCollections, 0);
+  const uid = typeof body?.uid === 'string' && body.uid.trim() ? body.uid.trim() : null;
+  const viewerId = typeof body?.viewerId === 'string' && body.viewerId.trim() ? body.viewerId.trim() : null;
+
+  if (!animeId) {
+    return jsonResponse({ error: 'Missing animeId' }, { status: 400 });
+  }
+
+  await Promise.all([
+    ensureCounterFloor(kv, buildViewCountKey(animeId), fallbackViews),
+    ensureCounterFloor(kv, buildLikeCountKey(animeId), fallbackLikes),
+  ]);
+
+  if (action === 'toggle_like') {
+    if (!uid) {
+      return jsonResponse({ error: 'Missing uid' }, { status: 400 });
+    }
+
+    const likeKey = buildUserLikeKey(animeId, uid);
+    const existing = await kv.get(likeKey);
+    const currentLikes = await getCounter(kv, buildLikeCountKey(animeId), fallbackLikes);
+    const liked = existing !== '1';
+    const nextLikes = liked ? currentLikes + 1 : Math.max(0, currentLikes - 1);
+
+    if (liked) {
+      await kv.put(likeKey, '1');
+    } else {
+      await kv.delete(likeKey);
+    }
+
+    await kv.put(buildLikeCountKey(animeId), String(nextLikes));
+    const payload = await readAnimeStats(
+      env,
+      animeId,
+      fallbackViews,
+      nextLikes,
+      fallbackCollections,
+      uid,
+    );
+
+    ctx.waitUntil(
+      publishAnimeStats(env, {
+        animeId,
+        views: payload.views,
+        likes: payload.likes,
+        collections: payload.collections,
+        source: 'like',
+      }).catch(() => {}),
+    );
+
+    return jsonResponse({
+      ...payload,
+      liked,
+    });
+  }
+
+  const safeEpNum = epNum > 0 ? epNum : 0;
+  const lockKey = buildViewLockKey(animeId, safeEpNum, getClientIp(request), uid, viewerId);
+  const alreadyCounted = await kv.get(lockKey);
+
+  if (alreadyCounted) {
+    const payload = await readAnimeStats(
+      env,
+      animeId,
+      fallbackViews,
+      fallbackLikes,
+      fallbackCollections,
+      uid,
+    );
+    return jsonResponse({
+      ...payload,
+      counted: false,
+      reason: 'locked',
+    });
+  }
+
+  await kv.put(lockKey, '1', { expirationTtl: STATS.VIEW_LOCK_TTL });
+
+  // KV counters are best-effort and last-write-wins; if exact atomic counters are
+  // needed later, this route should graduate to a Durable Object or Redis backing.
+  const nextViews = (await getCounter(kv, buildViewCountKey(animeId), fallbackViews)) + 1;
+  await kv.put(buildViewCountKey(animeId), String(nextViews));
+
+  if (safeEpNum > 0) {
+    const nextEpisodeViews = (await getCounter(kv, buildEpisodeCountKey(animeId, safeEpNum), 0)) + 1;
+    await kv.put(buildEpisodeCountKey(animeId, safeEpNum), String(nextEpisodeViews));
+  }
+
+  const payload = await readAnimeStats(
+    env,
+    animeId,
+    nextViews,
+    fallbackLikes,
+    fallbackCollections,
+    uid,
+  );
+
+  ctx.waitUntil(
+    publishAnimeStats(env, {
+      animeId,
+      views: payload.views,
+      likes: payload.likes,
+      collections: payload.collections,
+      source: 'view',
+    }).catch(() => {}),
+  );
+
+  return jsonResponse({
+    ...payload,
+    counted: true,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Origin fetch with timeout
 // ---------------------------------------------------------------------------
@@ -142,6 +445,11 @@ async function fetchOrigin(originUrl: string, req: Request, url: URL, env: Env):
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const isAnimeStatsRoute = url.pathname === '/api/anime/stats';
+
+    if (isAnimeStatsRoute && request.method === 'OPTIONS') {
+      return handleAnimeStats(request, env, ctx);
+    }
 
     // ------------------------------------------------------------------
     // 1. Cache invalidation webhook: POST /api/cache/invalidate?key=...
@@ -163,6 +471,15 @@ export default {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       const { allowed, retryAfter } = await rateLimit(env, ip, 200, 60);
       if (!allowed) {
+        if (isAnimeStatsRoute) {
+          return jsonResponse(
+            { error: 'Too Many Requests' },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(retryAfter ?? 60) },
+            },
+          );
+        }
         return new Response('Too Many Requests', {
           status: 429,
           headers: { 'Retry-After': String(retryAfter ?? 60) },
@@ -173,6 +490,10 @@ export default {
     // ------------------------------------------------------------------
     // 3. Non-cacheable requests — pass directly to origin
     // ------------------------------------------------------------------
+    if (isAnimeStatsRoute) {
+      return handleAnimeStats(request, env, ctx);
+    }
+
     if (!isCacheable(request, url)) {
       return fetchOrigin(env.ORIGIN_URL, request, url, env);
     }

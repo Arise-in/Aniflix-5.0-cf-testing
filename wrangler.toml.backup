@@ -29,6 +29,15 @@ binding = "ANILIST_CACHE"
 id = "d42798f258f34761a0ea992854088f29"
 
 # ---------------------------------------------------------------------------
+# ANIME_STATS_KV — views/likes counters + viewer/like membership keys.
+# Can reuse the same namespace while the project is small, or point at a
+# dedicated namespace later without changing the worker code.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "ANIME_STATS_KV"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
 # WORKERS AI
 # Used by /api/ai so Aniflix Sense can run on an open Cloudflare model
 # without requiring an OpenAI key. Keep this remote for local dev.
@@ -54,6 +63,12 @@ ARISE_DOMAIN           = "arise.aniflix.uno"
 # Set this as a secret in Cloudflare for production.
 # ============================================================================
 ANIME_EPISODE_API_SECRET = "change-me"
+
+# ============================================================================
+# REALTIME EDGE STATS
+# ABLY_API_KEY_ROOT should be set as a Cloudflare secret, not committed here.
+# ============================================================================
+# ABLY_API_KEY_ROOT = "set-as-secret"
 
 # ============================================================================
 # ANILIST OAUTH (NextAuth v5)
