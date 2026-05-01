@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS = {
     load: 'idle',
     audio: false,
     herotrailer: true,
-    ambilight: true,
+    ambilight: true, 
     playerUI: 'jwplayer-s2',
     playerUIPinned: false,
     nextDelay: 5,
