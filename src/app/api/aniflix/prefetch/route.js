@@ -26,7 +26,7 @@ import { protectAniflixEmbedUrl } from '@/lib/protectedPlayback';
 
 export const runtime = 'edge';
 
-const PRIORITY_ORDER = ['Cloudio', 'Filemoon', 'RpmShare'];
+const PRIORITY_ORDER = ['Filemoon', 'Cloudio', 'RpmShare'];
 
 function normalizeTitleText(title) {
   return String(title || '')

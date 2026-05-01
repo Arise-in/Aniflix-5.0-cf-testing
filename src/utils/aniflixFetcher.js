@@ -42,6 +42,15 @@ function parseUrlList(str) {
     .filter((s) => s.startsWith('http'));
 }
 
+function normalizeComparableTitle(title) {
+  return String(title || '')
+    .toLowerCase()
+    .replace(/\b&\b/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Parse a raw anime record into our canonical internal format.
  * All array fields are parsed from comma-separated strings.
@@ -227,6 +236,13 @@ function extractSeasonInfo(title) {
   let name = title.trim();
   let season = 1;
 
+  // Cour/part markers are release splits, not always database season numbers.
+  // Strip them before the trailing-number rule so "Cour 3" does not become S3.
+  name = name
+    .replace(/\b(?:cour|part)\s*(\d+|[ivxlcdm]+)\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
   const patterns = [
     // "Season 2", "Season II"
     /\bseason\s*(\d+)\b/i,
@@ -278,26 +294,34 @@ function scoreMatch(item, queryLower, queryBaseLower, querySeason) {
   // Also extract base from jname for Japanese title matching
   const { baseName: itemJBase } = extractSeasonInfo(item.jname || '');
   const itemJBaseLower = itemJBase.toLowerCase();
+  const nameNorm = normalizeComparableTitle(item.name);
+  const jnameNorm = normalizeComparableTitle(item.jname);
+  const queryNorm = normalizeComparableTitle(queryLower);
+  const itemBaseNorm = normalizeComparableTitle(itemBaseLower);
+  const itemJBaseNorm = normalizeComparableTitle(itemJBaseLower);
+  const queryBaseNorm = normalizeComparableTitle(queryBaseLower);
 
   let score = 0;
 
   // Exact full name match (best possible)
-  if (nameLower === queryLower || jnameLower === queryLower) {
+  if (nameLower === queryLower || jnameLower === queryLower || nameNorm === queryNorm || jnameNorm === queryNorm) {
     score += 1000;
   }
 
   // Exact base name match (after season stripping)
-  if (itemBaseLower === queryBaseLower || itemJBaseLower === queryBaseLower) {
+  if (itemBaseLower === queryBaseLower || itemJBaseLower === queryBaseLower || itemBaseNorm === queryBaseNorm || itemJBaseNorm === queryBaseNorm) {
     score += 800;
   } else {
     // Partial match — only reward if the overlap ratio is very high
     // to avoid false positives like "Magister" matching inside a long unrelated title
-    const longer = Math.max(itemBaseLower.length, queryBaseLower.length);
-    const shorter = Math.min(itemBaseLower.length, queryBaseLower.length);
+    const itemComparable = itemBaseNorm || itemBaseLower;
+    const queryComparable = queryBaseNorm || queryBaseLower;
+    const longer = Math.max(itemComparable.length, queryComparable.length);
+    const shorter = Math.min(itemComparable.length, queryComparable.length);
     const ratio = shorter / longer;
 
     if (
-      (itemBaseLower.includes(queryBaseLower) || queryBaseLower.includes(itemBaseLower)) &&
+      (itemComparable.includes(queryComparable) || queryComparable.includes(itemComparable)) &&
       ratio >= 0.85  // names must be at least 85% the same length
     ) {
       score += 200;

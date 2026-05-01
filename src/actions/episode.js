@@ -258,7 +258,7 @@ async function resolveHindiEpisodes(aniflixMatch) {
     try {
       const serverEntries = Object.entries(aniflixMatch.servers).filter(([, folderId]) => !!folderId);
       if (serverEntries.length > 0) {
-        const priority = ['Cloudio', 'Aniflix', 'Filemoon', 'RpmShare'];
+        const priority = ['Filemoon', 'Cloudio', 'Aniflix', 'RpmShare'];
         const orderedEntries = serverEntries.sort(([a], [b]) => {
           const ai = priority.indexOf(a);
           const bi = priority.indexOf(b);
