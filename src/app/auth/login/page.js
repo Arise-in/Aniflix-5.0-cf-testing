@@ -3,6 +3,8 @@ import { getAppBaseUrl } from '@/lib/appIdentity';
 import { getPublicUserProfile } from '@/lib/publicUserProfile';
 import { Suspense } from 'react';
 
+export const runtime = 'edge';
+
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;
   const baseUrl = getAppBaseUrl();

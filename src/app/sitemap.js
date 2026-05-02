@@ -1,14 +1,16 @@
 import { TrendingAnilist, Top100Anilist, SeasonalAnilist } from '@/lib/Anilistfunctions';
 import { getAppBaseUrl } from '@/lib/appIdentity';
 
+export const runtime = 'edge';
+
 export default async function sitemap() {
   const baseUrl = getAppBaseUrl();
   
   try {
     const [data, data2, data3] = await Promise.all([
-      TrendingAnilist().catch(() => []),
-      Top100Anilist().catch(() => []),
-      SeasonalAnilist().catch(() => []),
+      TrendingAnilist({ timeoutMs: 3000 }).catch(() => []),
+      Top100Anilist({ timeoutMs: 3000 }).catch(() => []),
+      SeasonalAnilist({ timeoutMs: 3000 }).catch(() => []),
     ]);
 
     const trending = (data || []).map((anime) => ({

@@ -126,13 +126,8 @@ function isFreshCacheEntry(entry, freshTtlSeconds) {
 /**
  * Fetch AniList GraphQL JSON with optional Cloudflare KV caching.
  */
-export async function fetchAnilistJson({
-  query,
-  variables,
-  cacheKey,
-  ttlSeconds,
-  revalidateSeconds,
   useProxy = true,
+  timeoutMs,
 }) {
   const kvContext = cacheKey ? getKvContext() : null;
   const redisCacheEnabled = Boolean(cacheKey && !kvContext?.kv && hasRedisCache());
@@ -182,7 +177,7 @@ export async function fetchAnilistJson({
           variables,
           revalidateSeconds,
         },
-        ANILIST_TIMEOUT_MS,
+        timeoutMs || ANILIST_TIMEOUT_MS,
       );
 
       if (!res.ok) {

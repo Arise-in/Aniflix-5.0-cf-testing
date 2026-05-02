@@ -1,12 +1,18 @@
 "use client";
 
 import React, { Suspense } from 'react';
-import Notifications from '@/components/settingscomponent/Notifications';
+import dynamic from 'next/dynamic';
 import { useAuth } from '@/components/providers/AuthContext';
+
+export const runtime = 'edge';
+
+const Notifications = dynamic(() => import('@/components/settingscomponent/Notifications'), {
+    ssr: false,
+    loading: () => <div className="min-h-screen bg-[#0a0a0a]" />
+});
 
 function NotificationsContent() {
     const { user } = useAuth();
-    // Notifications component will handle its own loading/session state
     return (
         <div className='min-h-[100vh]'>
             <Notifications session={user ? { user } : null}/>

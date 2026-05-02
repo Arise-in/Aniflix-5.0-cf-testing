@@ -1,5 +1,5 @@
 import React from 'react'
-
+export const runtime = 'edge';
 
 import Catalog from '@/components/catalogcomponent/Catalog'
 
