@@ -35,28 +35,61 @@ function getClientIp(request) {
 }
 
 function buildViewCountKey(animeId) {
-  return `anime:stats:v3:views:${animeId}`;
+  return `anime:stats:v4:views:${animeId}`;
 }
 
 function buildLikeCountKey(animeId) {
-  return `anime:stats:v3:likes:${animeId}`;
+  return `anime:stats:v4:likes:${animeId}`;
 }
 
 function buildEpisodeCountKey(animeId, epNum) {
-  return `anime:stats:v3:episode:${animeId}:${epNum}`;
+  return `anime:stats:v4:episode:${animeId}:${epNum}`;
 }
 
 function buildViewerLockKey(animeId, epNum, ip, uid, viewerId) {
+  const dateStr = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   const viewerScope = uid
     ? `user:${uid}:ip:${ip}`
     : viewerId
       ? `anon:${viewerId}:ip:${ip}`
       : `anon:${ip}`;
-  return `anime:stats:v3:viewlock:${animeId}:${epNum}:${viewerScope}`;
+  return `anime:stats:v4:viewlock:${animeId}:${epNum}:${viewerScope}:${dateStr}`;
 }
 
-function buildUserLikeKey(animeId, uid) {
-  return `anime:stats:v3:user-like:${animeId}:${uid}`;
+function buildUserLikeKey(animeId, identifier) {
+  // identifier can be 'uid' or 'anon:viewerId'
+  return `anime:stats:v4:user-like:${animeId}:${identifier}`;
+}
+
+async function publishAnimeStats(payload) {
+  const apiKey = process.env.ABLY_API_KEY_ROOT;
+  if (!apiKey) return;
+
+  try {
+    const [appId, appSecret] = apiKey.split(":");
+    const authHeader = btoa(`${appId}:${appSecret}`);
+    const channel = `anime:stats:${payload.animeId}`;
+
+    await fetch(`https://rest.ably.io/channels/${channel}/messages`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Basic ${authHeader}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: "stats.update",
+        data: {
+          animeId: payload.animeId,
+          views: payload.views,
+          likes: payload.likes,
+          collections: payload.collections,
+          source: payload.source || "update",
+        },
+      }),
+    });
+  } catch (err) {
+    console.error("Ably publish error:", err);
+  }
 }
 
 async function getStoredViews(animeId, fallbackViews = 0) {
@@ -79,11 +112,14 @@ async function ensureBaseCounter(key, fallbackValue = 0) {
   }
 }
 
-async function getPayloadStats({ animeId, fallbackViews = 0, fallbackLikes = 0, fallbackCollections = 0, uid = null }) {
+async function getPayloadStats({ animeId, fallbackViews = 0, fallbackLikes = 0, fallbackCollections = 0, uid = null, viewerId = null }) {
+  const userIdentifier = uid || (viewerId ? `anon:${viewerId}` : null);
+  const userLikeKey = userIdentifier ? buildUserLikeKey(animeId, userIdentifier) : null;
+
   const [views, likes, likedFlag] = await Promise.all([
     getStoredViews(animeId, fallbackViews),
     getStoredLikes(animeId, fallbackLikes),
-    uid && redis ? redis.get(buildUserLikeKey(animeId, uid)) : Promise.resolve(null),
+    userLikeKey && redis ? redis.get(userLikeKey) : Promise.resolve(null),
   ]);
 
   return {
@@ -101,9 +137,8 @@ export async function GET(request) {
   const fallbackViews = parsePositiveInteger(searchParams.get("fallbackViews"), 0);
   const fallbackLikes = parsePositiveInteger(searchParams.get("fallbackLikes"), 0);
   const fallbackCollections = parsePositiveInteger(searchParams.get("fallbackCollections"), 0);
-  const uid = typeof searchParams.get("uid") === "string" && searchParams.get("uid")?.trim()
-    ? searchParams.get("uid").trim()
-    : null;
+  const uid = searchParams.get("uid")?.trim() || null;
+  const viewerId = searchParams.get("viewerId")?.trim() || null;
 
   if (!animeId) {
     return NextResponse.json({ error: "Missing animeId" }, { status: 400 });
@@ -115,6 +150,7 @@ export async function GET(request) {
     fallbackLikes,
     fallbackCollections,
     uid,
+    viewerId,
   });
 
   return NextResponse.json(payload, {
@@ -153,11 +189,12 @@ export async function POST(request) {
   }
 
   if (action === "toggle_like") {
-    if (!uid) {
-      return NextResponse.json({ error: "Missing uid" }, { status: 400 });
+    const userIdentifier = uid || (viewerId ? `anon:${viewerId}` : null);
+    if (!userIdentifier) {
+      return NextResponse.json({ error: "Missing identifier (uid or viewerId)" }, { status: 400 });
     }
 
-    const likeKey = buildUserLikeKey(animeId, uid);
+    const likeKey = buildUserLikeKey(animeId, userIdentifier);
     const likeCountKey = buildLikeCountKey(animeId);
     await ensureBaseCounter(likeCountKey, fallbackLikes);
 
@@ -177,16 +214,19 @@ export async function POST(request) {
 
     await redis.set(likeCountKey, String(likes));
 
-    return NextResponse.json(
-      {
-        animeId,
-        liked,
-        likes,
-        views: await getStoredViews(animeId, fallbackViews),
-        collections: fallbackCollections,
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const finalViews = await getStoredViews(animeId, fallbackViews);
+    const statsPayload = {
+      animeId,
+      liked,
+      likes,
+      views: finalViews,
+      collections: fallbackCollections,
+    };
+
+    // Publish to Ably
+    void publishAnimeStats({ ...statsPayload, source: "like" });
+
+    return NextResponse.json(statsPayload, { headers: { "Cache-Control": "no-store" } });
   }
 
   const safeEpNum = epNum > 0 ? epNum : 0;
@@ -224,15 +264,21 @@ export async function POST(request) {
     await redis.incr(buildEpisodeCountKey(animeId, safeEpNum));
   }
 
+  const finalPayload = await getPayloadStats({
+    animeId,
+    fallbackViews: views,
+    fallbackLikes,
+    fallbackCollections,
+    uid,
+    viewerId,
+  });
+
+  // Publish to Ably
+  void publishAnimeStats({ ...finalPayload, source: "view" });
+
   return NextResponse.json(
     {
-      ...(await getPayloadStats({
-        animeId,
-        fallbackViews: views,
-        fallbackLikes,
-        fallbackCollections,
-        uid,
-      })),
+      ...finalPayload,
       counted: true,
       views,
     },

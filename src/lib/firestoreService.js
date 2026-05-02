@@ -22,13 +22,14 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from './firebase';
 import { normalizeRole, normalizeUserProfile, hasAtLeastRole, canManageRole, getRolePermissions } from './rbac';
 import {
+  fetchAnimeStats,
   getAnimeLikeState,
   recordAnimeView,
   subscribeToAnimeStatsEdge,
   toggleAnimeLikeEdge,
 } from './animeStatsEdge';
 
-const ANIME_VIEW_DEDUPE_MS = 6 * 60 * 60 * 1000;
+const ANIME_VIEW_DEDUPE_MS = 60 * 1000;
 const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
 
 const animeStatsFeeds = new Map();
@@ -54,7 +55,7 @@ function getAnonymousViewerId() {
   if (typeof window === 'undefined') return 'server';
 
   try {
-    const storageKey = 'arise:viewer-id';
+    const storageKey = 'arise:edge-stats-viewer-id';
     const existing = window.localStorage.getItem(storageKey);
     if (existing) return existing;
 
@@ -179,6 +180,19 @@ function createAnimeStatsFeed(animeId) {
   );
 
   const unsubscribeEdge = subscribeToAnimeStatsEdge(key, applyEdgeStats);
+
+  // Initial bootstrap from Edge API
+  fetchAnimeStats(key, {
+    fallbackViews: state.views,
+    fallbackLikes: state.likes,
+    fallbackCollections: state.collections,
+  }).then((initial) => {
+    if (initial && !disposed) {
+      applyEdgeStats(initial);
+    }
+  }).catch(() => {
+    // Ignore bootstrap failures.
+  });
 
   return {
     state,
@@ -1525,7 +1539,6 @@ export const firestoreService = {
     return promise;
   },
   async toggleAnimeLike(animeId, uid) {
-    if (!uid) return { liked: false };
     try {
       const safeAnimeId = String(animeId || '').trim();
       const feed = animeStatsFeeds.get(safeAnimeId);
@@ -1548,7 +1561,6 @@ export const firestoreService = {
   },
 
   async getUserAnimeLiked(animeId, uid) {
-    if (!uid) return false;
     try {
       return await getAnimeLikeState(animeId, uid);
     } catch {

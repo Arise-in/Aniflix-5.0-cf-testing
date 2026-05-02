@@ -71,3 +71,12 @@ new.html
 scratch.mjs
 scratch.ts
 tmp-watch.png
+
+# Graphify output
+graphify-out/
+
+# Graphify cache (extra safety)
+graphify-out/cache/
+
+# Optional: if present
+.raw/

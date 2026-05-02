@@ -30,15 +30,31 @@ function buildStatsUrl(searchParams) {
 }
 
 function normalizeStatsPayload(payload, fallback = {}) {
-  return {
-    animeId: normalizeAnimeId(payload?.animeId || fallback.animeId),
-    views: parsePositiveInteger(payload?.views, parsePositiveInteger(fallback.views, 0)),
-    likes: parsePositiveInteger(payload?.likes, parsePositiveInteger(fallback.likes, 0)),
-    collections: parsePositiveInteger(payload?.collections, parsePositiveInteger(fallback.collections, 0)),
-    liked: payload?.liked === true,
-    counted: payload?.counted === true,
-    reason: payload?.reason || null,
-  };
+  const animeId = normalizeAnimeId(payload?.animeId || fallback.animeId);
+  const views = parsePositiveInteger(payload?.views, -1);
+  const likes = parsePositiveInteger(payload?.likes, -1);
+  const collections = parsePositiveInteger(payload?.collections, -1);
+
+  const out = { animeId };
+  
+  if (views >= 0) out.views = views;
+  else if (fallback.views !== undefined) out.views = parsePositiveInteger(fallback.views, 0);
+
+  if (likes >= 0) out.likes = likes;
+  else if (fallback.likes !== undefined) out.likes = parsePositiveInteger(fallback.likes, 0);
+
+  if (collections >= 0) out.collections = collections;
+  else if (fallback.collections !== undefined) out.collections = parsePositiveInteger(fallback.collections, 0);
+
+  if (typeof payload?.liked === "boolean") out.liked = payload.liked;
+  else if (typeof fallback.liked === "boolean") out.liked = fallback.liked;
+
+  if (typeof payload?.counted === "boolean") out.counted = payload.counted;
+  else if (typeof fallback.counted === "boolean") out.counted = fallback.counted;
+
+  out.reason = payload?.reason || fallback.reason || null;
+  
+  return out;
 }
 
 async function readJsonSafe(response) {
@@ -101,6 +117,7 @@ export async function fetchAnimeStats(animeId, options = {}) {
     buildStatsUrl({
       animeId: safeAnimeId,
       uid: options.uid || undefined,
+      viewerId: options.viewerId || getAnonymousViewerId(),
       fallbackViews: options.fallbackViews ?? 0,
       fallbackLikes: options.fallbackLikes ?? 0,
       fallbackCollections: options.fallbackCollections ?? 0,
@@ -172,7 +189,9 @@ export async function recordAnimeView(animeId, options = {}) {
 export async function toggleAnimeLikeEdge(animeId, uid, options = {}) {
   const safeAnimeId = normalizeAnimeId(animeId);
   const safeUid = String(uid || "").trim();
-  if (!safeAnimeId || !safeUid) {
+  const viewerId = getAnonymousViewerId();
+
+  if (!safeAnimeId || (!safeUid && !viewerId)) {
     return normalizeStatsPayload(
       { animeId: safeAnimeId, liked: false },
       { animeId: safeAnimeId, likes: options.fallbackLikes ?? 0 },
@@ -189,7 +208,8 @@ export async function toggleAnimeLikeEdge(animeId, uid, options = {}) {
     body: JSON.stringify({
       action: "toggle_like",
       animeId: safeAnimeId,
-      uid: safeUid,
+      uid: safeUid || null,
+      viewerId: viewerId,
       fallbackViews: options.fallbackViews ?? 0,
       fallbackLikes: options.fallbackLikes ?? 0,
       fallbackCollections: options.fallbackCollections ?? 0,
@@ -208,7 +228,8 @@ export async function toggleAnimeLikeEdge(animeId, uid, options = {}) {
 export async function getAnimeLikeState(animeId, uid, options = {}) {
   const stats = await fetchAnimeStats(animeId, {
     ...options,
-    uid,
+    uid: uid || null,
+    viewerId: getAnonymousViewerId(),
   });
   return stats?.liked === true;
 }
@@ -243,7 +264,7 @@ export function subscribeToAnimeStatsEdge(animeId, callback, options = {}) {
 
       channel = client.channels.get(`anime:stats:${safeAnimeId}`);
       listener = (message) => {
-        const next = normalizeStatsPayload(message?.data, initialFallback);
+        const next = normalizeStatsPayload(message?.data, { animeId: safeAnimeId });
         if (!next.animeId || next.animeId !== safeAnimeId) return;
         callback(next);
       };

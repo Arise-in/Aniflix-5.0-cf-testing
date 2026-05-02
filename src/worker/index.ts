@@ -164,8 +164,9 @@ function buildViewLockKey(animeId: string, epNum: number, ip: string, uid?: stri
   return `anime:stats:v4:viewlock:${animeId}:${epNum}:${viewerScope}`;
 }
 
-function buildUserLikeKey(animeId: string, uid: string): string {
-  return `anime:stats:v4:user-like:${animeId}:${uid}`;
+function buildUserLikeKey(animeId: string, uid?: string | null, viewerId?: string | null): string {
+  const identifier = uid || (viewerId ? `anon:${viewerId}` : 'unknown');
+  return `anime:stats:v4:user-like:${animeId}:${identifier}`;
 }
 
 function statsCorsHeaders(): HeadersInit {
@@ -211,12 +212,13 @@ async function readAnimeStats(
   fallbackLikes = 0,
   fallbackCollections = 0,
   uid?: string | null,
+  viewerId?: string | null,
 ): Promise<{ animeId: string; views: number; likes: number; collections: number; liked: boolean }> {
   const kv = getStatsKv(env);
   const [views, likes, likedValue] = await Promise.all([
     getCounter(kv, buildViewCountKey(animeId), fallbackViews),
     getCounter(kv, buildLikeCountKey(animeId), fallbackLikes),
-    uid ? kv.get(buildUserLikeKey(animeId, uid)) : Promise.resolve(null),
+    (uid || viewerId) ? kv.get(buildUserLikeKey(animeId, uid, viewerId)) : Promise.resolve(null),
   ]);
 
   return {
@@ -269,6 +271,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
     const fallbackLikes = parsePositiveInteger(url.searchParams.get('fallbackLikes'), 0);
     const fallbackCollections = parsePositiveInteger(url.searchParams.get('fallbackCollections'), 0);
     const uid = url.searchParams.get('uid')?.trim() || null;
+    const viewerId = url.searchParams.get('viewerId')?.trim() || null;
 
     if (!animeId) {
       return jsonResponse({ error: 'Missing animeId' }, { status: 400 });
@@ -281,6 +284,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
       fallbackLikes,
       fallbackCollections,
       uid,
+      viewerId,
     );
     return jsonResponse(payload);
   }
@@ -309,11 +313,11 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
   ]);
 
   if (action === 'toggle_like') {
-    if (!uid) {
-      return jsonResponse({ error: 'Missing uid' }, { status: 400 });
+    if (!uid && !viewerId) {
+      return jsonResponse({ error: 'Missing uid or viewerId' }, { status: 400 });
     }
 
-    const likeKey = buildUserLikeKey(animeId, uid);
+    const likeKey = buildUserLikeKey(animeId, uid, viewerId);
     const existing = await kv.get(likeKey);
     const currentLikes = await getCounter(kv, buildLikeCountKey(animeId), fallbackLikes);
     const liked = existing !== '1';
@@ -333,6 +337,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
       nextLikes,
       fallbackCollections,
       uid,
+      viewerId,
     );
 
     ctx.waitUntil(
@@ -363,6 +368,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
       fallbackLikes,
       fallbackCollections,
       uid,
+      viewerId,
     );
     return jsonResponse({
       ...payload,
@@ -390,6 +396,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
     fallbackLikes,
     fallbackCollections,
     uid,
+    viewerId,
   );
 
   ctx.waitUntil(

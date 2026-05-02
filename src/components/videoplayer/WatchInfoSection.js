@@ -1763,8 +1763,8 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
 
   // Load user's like state
   useEffect(() => {
-    if (!user || !data?.id) return;
-    firestoreService.getUserAnimeLiked(data.id, user.uid).then(setLiked);
+    if (!data?.id) return;
+    firestoreService.getUserAnimeLiked(data.id, user?.uid).then(setLiked);
   }, [user, data?.id]);
 
   useEffect(() => {
@@ -1959,7 +1959,6 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   }, []);
 
   const handleLike = useCallback(async () => {
-    if (!user) { openAuthModal(); return; }
     const prev = liked;
     const nextLiked = !prev;
     const optimisticDelta = nextLiked ? 1 : -1;
@@ -1970,7 +1969,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       likes: Math.max(0, Number(current?.likes || 0) + optimisticDelta),
     }));
 
-    const result = await firestoreService.toggleAnimeLike(data.id, user.uid);
+    const result = await firestoreService.toggleAnimeLike(data.id, user?.uid);
     if (result?.ok === false) {
       setLiked(prev);
       setAnimeStats((current) => ({
