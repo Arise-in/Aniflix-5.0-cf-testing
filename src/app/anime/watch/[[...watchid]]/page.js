@@ -226,8 +226,8 @@ async function AnimeWatchContent({ params, searchParams }) {
         </div>
 
         {/* ── Right: Episode list + Related/Similar ── */}
-        <div className="lg:h-[calc(100vh-80px)] lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0 lg:sticky lg:top-[70px]">
-          <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full overflow-y-auto scrollbar-hide gap-4 overscroll-contain" data-lenis-prevent>
+        <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
+          <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
             <div className="px-1">
               <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
@@ -296,8 +296,8 @@ async function AnimeWatchContent({ params, searchParams }) {
       </div>
 
       {/* ── Right: Episodes + Seasons + Recommendations ── */}
-      <div className="lg:h-[calc(100vh-80px)] lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0 lg:sticky lg:top-[70px]">
-        <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] h-full overflow-y-auto scrollbar-hide overscroll-contain" data-lenis-prevent>
+      <div className="mt-0 gap-8 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
+        <div className="hidden h-full min-h-0 overflow-y-auto rounded-lg scrollbar-hide overscroll-contain lg:block lg:w-[320px] lg:flex-1 xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
           <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>

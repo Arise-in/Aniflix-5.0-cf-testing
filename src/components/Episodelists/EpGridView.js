@@ -32,6 +32,8 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
         const thumb = episode?.img || episode?.image || fallback
         const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype)
         const ratingLabel = formatEpisodeRating(episode?.rating)
+        const nextEp = data?.nextAiringEpisode?.episode
+        const isReleased = nextEp ? episode.number < nextEp : true
         const watchHref = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,
@@ -42,18 +44,32 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
         return (
           <Link
             key={episode?.id || episode?.episodeId || episode?.number}
-            href={watchHref}
+            href={isReleased ? watchHref : '#'}
             ref={isActive ? activeRef : null}
-            onClick={onEpisodeSelect ? (event) => {
-              event.preventDefault()
-              onEpisodeSelect(episode, watchHref)
-            } : undefined}
+            onClick={(event) => {
+              if (!isReleased) {
+                event.preventDefault()
+                return
+              }
+              if (onEpisodeSelect) {
+                event.preventDefault()
+                onEpisodeSelect(episode, watchHref)
+              }
+            }}
           >
             <div
-              className={`relative rounded-lg overflow-hidden group transition-all duration-200 ${isActive ? 'ring-2 ring-white/60 opacity-60 pointer-events-none scale-[0.97]' : 'hover:scale-[0.97] hover:ring-1 hover:ring-white/20'} ${episode?.isFiller ? 'ring-1 ring-yellow-500/50' : ''}`}
+              className={`group relative overflow-hidden rounded-lg transition-all duration-200 ${isActive ? 'pointer-events-none scale-[0.97] ring-2 ring-white/60 opacity-60' : isReleased ? 'hover:scale-[0.97] hover:ring-1 hover:ring-white/20' : 'cursor-not-allowed opacity-55 saturate-[0.7]'} ${episode?.isFiller ? 'ring-1 ring-yellow-500/50' : ''}`}
             >
               <div className="relative w-full aspect-video bg-[#18181b]">
                 <EpGridThumb src={thumb} alt={episode?.title || 'Episode ' + episode?.number} />
+
+                {!isReleased && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+                    <span className="rounded-md border border-white/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90">
+                      Not Released
+                    </span>
+                  </div>
+                )}
 
                 <span className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}>
                   EP {episode.number}

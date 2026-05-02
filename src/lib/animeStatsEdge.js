@@ -31,14 +31,21 @@ function buildStatsUrl(searchParams) {
 
 function normalizeStatsPayload(payload, fallback = {}) {
   const animeId = normalizeAnimeId(payload?.animeId || fallback.animeId);
+  const epNum = parsePositiveInteger(payload?.epNum ?? fallback.epNum, 0);
   const views = parsePositiveInteger(payload?.views, -1);
+  const episodeViews = parsePositiveInteger(payload?.episodeViews, -1);
   const likes = parsePositiveInteger(payload?.likes, -1);
   const collections = parsePositiveInteger(payload?.collections, -1);
 
   const out = { animeId };
-  
+
+  if (epNum > 0) out.epNum = epNum;
+
   if (views >= 0) out.views = views;
   else if (fallback.views !== undefined) out.views = parsePositiveInteger(fallback.views, 0);
+
+  if (episodeViews >= 0) out.episodeViews = episodeViews;
+  else if (fallback.episodeViews !== undefined) out.episodeViews = parsePositiveInteger(fallback.episodeViews, 0);
 
   if (likes >= 0) out.likes = likes;
   else if (fallback.likes !== undefined) out.likes = parsePositiveInteger(fallback.likes, 0);
@@ -116,9 +123,11 @@ export async function fetchAnimeStats(animeId, options = {}) {
   const response = await fetch(
     buildStatsUrl({
       animeId: safeAnimeId,
+      epNum: options.epNum ?? undefined,
       uid: options.uid || undefined,
       viewerId: options.viewerId || getAnonymousViewerId(),
       fallbackViews: options.fallbackViews ?? 0,
+      fallbackEpisodeViews: options.fallbackEpisodeViews ?? 0,
       fallbackLikes: options.fallbackLikes ?? 0,
       fallbackCollections: options.fallbackCollections ?? 0,
     }),
@@ -134,7 +143,9 @@ export async function fetchAnimeStats(animeId, options = {}) {
       { animeId: safeAnimeId },
       {
         animeId: safeAnimeId,
+        epNum: options.epNum ?? 0,
         views: options.fallbackViews ?? 0,
+        episodeViews: options.fallbackEpisodeViews ?? 0,
         likes: options.fallbackLikes ?? 0,
         collections: options.fallbackCollections ?? 0,
       },
@@ -143,7 +154,9 @@ export async function fetchAnimeStats(animeId, options = {}) {
 
   return normalizeStatsPayload(json, {
     animeId: safeAnimeId,
+    epNum: options.epNum ?? 0,
     views: options.fallbackViews ?? 0,
+    episodeViews: options.fallbackEpisodeViews ?? 0,
     likes: options.fallbackLikes ?? 0,
     collections: options.fallbackCollections ?? 0,
   });
@@ -172,6 +185,7 @@ export async function recordAnimeView(animeId, options = {}) {
       uid: options.uid || null,
       viewerId: getAnonymousViewerId(),
       fallbackViews: options.fallbackViews ?? 0,
+      fallbackEpisodeViews: options.fallbackEpisodeViews ?? 0,
       fallbackLikes: options.fallbackLikes ?? 0,
       fallbackCollections: options.fallbackCollections ?? 0,
     }),
@@ -180,7 +194,9 @@ export async function recordAnimeView(animeId, options = {}) {
   const json = await readJsonSafe(response);
   return normalizeStatsPayload(json || { animeId: safeAnimeId }, {
     animeId: safeAnimeId,
+    epNum: options.epNum ?? 0,
     views: options.fallbackViews ?? 0,
+    episodeViews: options.fallbackEpisodeViews ?? 0,
     likes: options.fallbackLikes ?? 0,
     collections: options.fallbackCollections ?? 0,
   });

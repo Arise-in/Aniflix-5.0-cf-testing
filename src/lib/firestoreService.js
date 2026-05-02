@@ -29,7 +29,6 @@ import {
   toggleAnimeLikeEdge,
 } from './animeStatsEdge';
 
-const ANIME_VIEW_DEDUPE_MS = 60 * 1000;
 const ANIME_STATS_BOOTSTRAP_TTL_MS = 10 * 1000;
 
 const animeStatsFeeds = new Map();
@@ -75,18 +74,6 @@ function getEpisodeViewLockKey(animeId, epNum, uid) {
   return `anime:view-lock:${animeId}:${epNum}:${viewerKey}`;
 }
 
-function readLocalTimestamp(key) {
-  if (typeof window === 'undefined') return 0;
-
-  try {
-    const value = window.localStorage.getItem(key);
-    const timestamp = Number.parseInt(String(value || ''), 10);
-    return Number.isFinite(timestamp) ? timestamp : 0;
-  } catch {
-    return 0;
-  }
-}
-
 function writeLocalTimestamp(key, value = Date.now()) {
   if (typeof window === 'undefined') return;
 
@@ -100,12 +87,6 @@ function writeLocalTimestamp(key, value = Date.now()) {
 function parsePositiveInteger(value, fallback = 0) {
   const num = Number.parseInt(String(value ?? ''), 10);
   return Number.isFinite(num) && num >= 0 ? num : fallback;
-}
-
-function shouldSkipEpisodeView(animeId, epNum, uid) {
-  const key = getEpisodeViewLockKey(animeId, epNum, uid);
-  const lastSeen = readLocalTimestamp(key);
-  return lastSeen > 0 && (Date.now() - lastSeen) < ANIME_VIEW_DEDUPE_MS;
 }
 
 function markEpisodeView(animeId, epNum, uid) {
@@ -1474,22 +1455,18 @@ export const firestoreService = {
     };
   },
 
-  async trackEpisodeView(animeId, epNum, uid, fallbackViews = 0) {
+  async trackEpisodeView(animeId, epNum, uid, fallbackViews = 0, fallbackEpisodeViews = 0) {
     const safeAnimeId = String(animeId || '').trim();
     const safeEpNum = parsePositiveInteger(epNum, 0);
     const safeFallbackViews = parsePositiveInteger(fallbackViews, 0);
+    const safeFallbackEpisodeViews = parsePositiveInteger(fallbackEpisodeViews, 0);
 
     if (!safeAnimeId || safeEpNum <= 0) {
-      return { counted: false, views: safeFallbackViews };
+      return { counted: false, views: safeFallbackViews, episodeViews: safeFallbackEpisodeViews };
     }
 
-    if (shouldSkipEpisodeView(safeAnimeId, safeEpNum, uid || null)) {
-      const cachedViews = animeViewBootstrapCache.get(safeAnimeId)?.views;
-      return {
-        counted: false,
-        views: Number.isFinite(Number(cachedViews)) ? cachedViews : safeFallbackViews,
-      };
-    }
+    // Removed frontend skip logic to let backend handle the 3-views-per-day rule.
+    // if (shouldSkipEpisodeView(safeAnimeId, safeEpNum, uid || null)) { ... }
 
     const submissionKey = getEpisodeViewLockKey(safeAnimeId, safeEpNum, uid || null);
     const existingPromise = animeViewSubmissionPromises.get(submissionKey);
@@ -1502,11 +1479,13 @@ export const firestoreService = {
           epNum: safeEpNum,
           uid: uid || null,
           fallbackViews: safeFallbackViews,
+          fallbackEpisodeViews: safeFallbackEpisodeViews,
           fallbackLikes: parsePositiveInteger(feed?.state?.likes, 0),
           fallbackCollections: parsePositiveInteger(feed?.state?.collections, 0),
         });
 
         const nextViews = parsePositiveInteger(result?.views, safeFallbackViews);
+        const nextEpisodeViews = parsePositiveInteger(result?.episodeViews, safeFallbackEpisodeViews);
         animeViewBootstrapCache.set(safeAnimeId, { views: nextViews, ts: Date.now() });
 
         if (feed) {
@@ -1523,12 +1502,14 @@ export const firestoreService = {
         return {
           counted: result?.counted === true,
           views: nextViews,
+          episodeViews: nextEpisodeViews,
           reason: result?.reason || null,
         };
       } catch {
         return {
           counted: false,
           views: Number.isFinite(Number(fallbackViews)) ? Math.max(0, Number(fallbackViews)) : 0,
+          episodeViews: safeFallbackEpisodeViews,
         };
       } finally {
         animeViewSubmissionPromises.delete(submissionKey);

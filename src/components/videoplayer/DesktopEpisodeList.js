@@ -19,13 +19,15 @@ function DesktopEpisodeList({ id, data, provider, epNum }) {
   if (!isDesktop) return null;
 
   return (
-    <PlayerEpisodeList
-      id={id}
-      data={data}
-      setwatchepdata={noopSetWatchEpisodeData}
-      onprovider={provider}
-      epnum={epNum}
-    />
+    <div className="min-h-0">
+      <PlayerEpisodeList
+        id={id}
+        data={data}
+        setwatchepdata={noopSetWatchEpisodeData}
+        onprovider={provider}
+        epnum={epNum}
+      />
+    </div>
   );
 }
 

@@ -60,7 +60,8 @@ const TTL = {
 } as const;
 
 const STATS = {
-  VIEW_LOCK_TTL: 60 * 60 * 8,
+  VIEW_LOCK_TTL: 60 * 60 * 24,
+  MAX_VIEWS_PER_DAY: 3,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -156,12 +157,13 @@ function buildEpisodeCountKey(animeId: string, epNum: number): string {
 }
 
 function buildViewLockKey(animeId: string, epNum: number, ip: string, uid?: string | null, viewerId?: string | null): string {
+  const dateStr = new Date().toISOString().split('T')[0];
   const viewerScope = uid
     ? `user:${uid}:ip:${ip}`
     : viewerId
       ? `anon:${viewerId}:ip:${ip}`
       : `anon:${ip}`;
-  return `anime:stats:v4:viewlock:${animeId}:${epNum}:${viewerScope}`;
+  return `anime:stats:v4:viewlock:${animeId}:${epNum}:${viewerScope}:${dateStr}`;
 }
 
 function buildUserLikeKey(animeId: string, uid?: string | null, viewerId?: string | null): string {
@@ -208,29 +210,43 @@ async function ensureCounterFloor(kv: KVNamespace, key: string, fallback = 0): P
 async function readAnimeStats(
   env: Env,
   animeId: string,
+  epNum = 0,
   fallbackViews = 0,
+  fallbackEpisodeViews = 0,
   fallbackLikes = 0,
   fallbackCollections = 0,
   uid?: string | null,
   viewerId?: string | null,
-): Promise<{ animeId: string; views: number; likes: number; collections: number; liked: boolean }> {
+): Promise<{ animeId: string; views: number; likes: number; collections: number; liked: boolean; epNum?: number; episodeViews?: number }> {
   const kv = getStatsKv(env);
-  const [views, likes, likedValue] = await Promise.all([
+  const safeEpNum = epNum > 0 ? epNum : 0;
+  const [views, episodeViews, likes, likedValue] = await Promise.all([
     getCounter(kv, buildViewCountKey(animeId), fallbackViews),
+    safeEpNum > 0 ? getCounter(kv, buildEpisodeCountKey(animeId, safeEpNum), fallbackEpisodeViews) : Promise.resolve(fallbackEpisodeViews),
     getCounter(kv, buildLikeCountKey(animeId), fallbackLikes),
     (uid || viewerId) ? kv.get(buildUserLikeKey(animeId, uid, viewerId)) : Promise.resolve(null),
   ]);
 
-  return {
-    animeId,
-    views,
-    likes,
-    collections: parsePositiveInteger(fallbackCollections, 0),
-    liked: likedValue === '1',
-  };
+  return safeEpNum > 0
+    ? {
+        animeId,
+        epNum: safeEpNum,
+        views,
+        episodeViews,
+        likes,
+        collections: parsePositiveInteger(fallbackCollections, 0),
+        liked: likedValue === '1',
+      }
+    : {
+        animeId,
+        views,
+        likes,
+        collections: parsePositiveInteger(fallbackCollections, 0),
+        liked: likedValue === '1',
+      };
 }
 
-async function publishAnimeStats(env: Env, payload: { animeId: string; views: number; likes: number; collections: number; source: string }): Promise<void> {
+async function publishAnimeStats(env: Env, payload: { animeId: string; views: number; likes: number; collections: number; source: string; epNum?: number; episodeViews?: number }): Promise<void> {
   if (!env.ABLY_API_KEY_ROOT) return;
 
   const channel = encodeURIComponent(`anime:stats:${payload.animeId}`);
@@ -267,7 +283,9 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
 
   if (request.method === 'GET') {
     const animeId = normalizeAnimeId(url.searchParams.get('animeId'));
+    const epNum = parsePositiveInteger(url.searchParams.get('epNum'), 0);
     const fallbackViews = parsePositiveInteger(url.searchParams.get('fallbackViews'), 0);
+    const fallbackEpisodeViews = parsePositiveInteger(url.searchParams.get('fallbackEpisodeViews'), 0);
     const fallbackLikes = parsePositiveInteger(url.searchParams.get('fallbackLikes'), 0);
     const fallbackCollections = parsePositiveInteger(url.searchParams.get('fallbackCollections'), 0);
     const uid = url.searchParams.get('uid')?.trim() || null;
@@ -280,7 +298,9 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
     const payload = await readAnimeStats(
       env,
       animeId,
+      epNum,
       fallbackViews,
+      fallbackEpisodeViews,
       fallbackLikes,
       fallbackCollections,
       uid,
@@ -298,6 +318,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
   const animeId = normalizeAnimeId(body?.animeId);
   const epNum = parsePositiveInteger(body?.epNum, 0);
   const fallbackViews = parsePositiveInteger(body?.fallbackViews, 0);
+  const fallbackEpisodeViews = parsePositiveInteger(body?.fallbackEpisodeViews, 0);
   const fallbackLikes = parsePositiveInteger(body?.fallbackLikes, 0);
   const fallbackCollections = parsePositiveInteger(body?.fallbackCollections, 0);
   const uid = typeof body?.uid === 'string' && body.uid.trim() ? body.uid.trim() : null;
@@ -333,7 +354,9 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
     const payload = await readAnimeStats(
       env,
       animeId,
+      epNum,
       fallbackViews,
+      fallbackEpisodeViews,
       nextLikes,
       fallbackCollections,
       uid,
@@ -358,13 +381,15 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
 
   const safeEpNum = epNum > 0 ? epNum : 0;
   const lockKey = buildViewLockKey(animeId, safeEpNum, getClientIp(request), uid, viewerId);
-  const alreadyCounted = await kv.get(lockKey);
+  const viewLockCount = parsePositiveInteger(await kv.get(lockKey), 0);
 
-  if (alreadyCounted) {
+  if (viewLockCount >= STATS.MAX_VIEWS_PER_DAY) {
     const payload = await readAnimeStats(
       env,
       animeId,
+      safeEpNum,
       fallbackViews,
+      fallbackEpisodeViews,
       fallbackLikes,
       fallbackCollections,
       uid,
@@ -377,22 +402,25 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
     });
   }
 
-  await kv.put(lockKey, '1', { expirationTtl: STATS.VIEW_LOCK_TTL });
+  await kv.put(lockKey, String(viewLockCount + 1), { expirationTtl: STATS.VIEW_LOCK_TTL });
 
   // KV counters are best-effort and last-write-wins; if exact atomic counters are
   // needed later, this route should graduate to a Durable Object or Redis backing.
   const nextViews = (await getCounter(kv, buildViewCountKey(animeId), fallbackViews)) + 1;
   await kv.put(buildViewCountKey(animeId), String(nextViews));
 
+  let nextEpisodeViews = fallbackEpisodeViews;
   if (safeEpNum > 0) {
-    const nextEpisodeViews = (await getCounter(kv, buildEpisodeCountKey(animeId, safeEpNum), 0)) + 1;
+    nextEpisodeViews = (await getCounter(kv, buildEpisodeCountKey(animeId, safeEpNum), fallbackEpisodeViews)) + 1;
     await kv.put(buildEpisodeCountKey(animeId, safeEpNum), String(nextEpisodeViews));
   }
 
   const payload = await readAnimeStats(
     env,
     animeId,
+    safeEpNum,
     nextViews,
+    nextEpisodeViews,
     fallbackLikes,
     fallbackCollections,
     uid,
@@ -405,6 +433,7 @@ async function handleAnimeStats(request: Request, env: Env, ctx: ExecutionContex
       views: payload.views,
       likes: payload.likes,
       collections: payload.collections,
+      ...(safeEpNum > 0 ? { epNum: safeEpNum, episodeViews: payload.episodeViews } : {}),
       source: 'view',
     }).catch(() => {}),
   );

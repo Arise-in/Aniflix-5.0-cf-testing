@@ -42,11 +42,12 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
                                     onEpisodeSelect(episode, watchHref);
                                 }
                             }}
-                            className={!isReleased ? 'opacity-40 cursor-not-allowed pointer-events-none' : ''}
+                            className={!isReleased ? 'cursor-not-allowed pointer-events-none opacity-55' : ''}
+                            title={!isReleased ? 'Episode not released yet' : undefined}
                         >
                             <div
                                 ref={parseInt(epnum) === episode.number ? activeRef : null}
-                                className={`${episode.isFiller === true ? 'bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40' : 'bg-[#67686f]/40'} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ''}`}
+                                className={`${episode.isFiller === true ? 'bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40' : 'bg-[#67686f]/40'} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ''} ${!isReleased ? 'saturate-[0.7]' : ''}`}
                             >
                                 {episode.number}
                             </div>

@@ -10,6 +10,7 @@ import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWat
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
 import { firestoreService } from "@/lib/firestoreService";
+import { fetchAnimeStats } from "@/lib/animeStatsEdge";
 import { useEconomyStore } from "@/lib/store";
 import { EconomyWatchBanner } from "@/components/economy/EconomyWidgets";
 import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession } from "@/lib/economyService";
@@ -969,7 +970,10 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [animeStats, setAnimeStats] = useState({ views: 0, likes: 0, collections: 0 });
+  const [episodeViews, setEpisodeViews] = useState(0);
+  const [episodeViewsLoaded, setEpisodeViewsLoaded] = useState(false);
   const animeStatsRef = useRef(animeStats);
+  const episodeViewsRef = useRef(0);
   const [openlist, setOpenlist] = useState(false);
   const [list, setList] = useState(null);
   const [showMobileServers, setShowMobileServers] = useState(false);
@@ -1002,6 +1006,9 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   useEffect(() => {
     animeStatsRef.current = animeStats;
   }, [animeStats]);
+  useEffect(() => {
+    episodeViewsRef.current = episodeViews;
+  }, [episodeViews]);
   useEffect(() => {
     userProfileRef.current = userProfile || null;
   }, [userProfile]);
@@ -1340,9 +1347,53 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   // Realtime stats subscription
   useEffect(() => {
     if (!data?.id) return;
-    const unsub = firestoreService.subscribeToAnimeStats(data.id, setAnimeStats);
+    const unsub = firestoreService.subscribeToAnimeStats(data.id, (nextStats) => {
+      setAnimeStats((prev) => ({
+        ...prev,
+        views: Number.isFinite(Number(nextStats?.views)) ? Number(nextStats.views) : (prev?.views || 0),
+        likes: Number.isFinite(Number(nextStats?.likes)) ? Number(nextStats.likes) : (prev?.likes || 0),
+        collections: Number.isFinite(Number(nextStats?.collections)) ? Number(nextStats.collections) : (prev?.collections || 0),
+      }));
+    });
     return () => unsub();
   }, [data?.id]);
+
+  useEffect(() => {
+    if (!data?.id || !currentEpNum) {
+      setEpisodeViews(0);
+      setEpisodeViewsLoaded(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setEpisodeViewsLoaded(false);
+
+    Promise.resolve(
+      fetchAnimeStats(data.id, {
+        epNum: currentEpNum,
+        uid: user?.uid || null,
+        fallbackViews: animeStatsRef.current.views || 0,
+        fallbackLikes: animeStatsRef.current.likes || 0,
+        fallbackCollections: animeStatsRef.current.collections || 0,
+        fallbackEpisodeViews: 0,
+      }),
+    ).then((result) => {
+      if (cancelled || !result) return;
+      const nextEpisodeViews = Number.isFinite(Number(result.episodeViews))
+        ? Math.max(0, Number(result.episodeViews))
+        : 0;
+      setEpisodeViews(nextEpisodeViews);
+      setEpisodeViewsLoaded(true);
+    }).catch(() => {
+      if (!cancelled) {
+        setEpisodeViewsLoaded(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentEpNum, data?.id, user?.uid]);
 
   // Track view: only after user clicks the player AND stays 60 seconds
   useEffect(() => {
@@ -1367,10 +1418,14 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
             currentEpNum,
             user?.uid || null,
             animeStatsRef.current.views || 0,
+            episodeViewsRef.current || 0,
           ),
         ).then((result) => {
           if (cancelled || !result) return;
           const nextViews = Number.isFinite(Number(result.views)) ? Number(result.views) : 0;
+          const nextEpisodeViews = Number.isFinite(Number(result.episodeViews))
+            ? Math.max(0, Number(result.episodeViews))
+            : 0;
           if (nextViews > 0) {
             setAnimeStats((prev) => (
               nextViews > (prev?.views || 0)
@@ -1378,6 +1433,8 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
                 : prev
             ));
           }
+          setEpisodeViews(nextEpisodeViews);
+          setEpisodeViewsLoaded(true);
         });
       }, viewQualificationMs);
     };
@@ -2037,6 +2094,9 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     image: currentEpisode?.img || currentEpisode?.image || currentEpisode?.thumbnail || null,
     description: epDescription,
   } : null;
+  const displayViews = currentEpNum
+    ? (episodeViewsLoaded ? episodeViews : (animeStats.views || 0))
+    : (animeStats.views || 0);
 
   const pill = "flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white flex-shrink-0";
 
@@ -2242,7 +2302,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
         onCollapse={() => setCardExpanded(false)}
         cardBg={cardBg}
         infoHref={infoHref}
-        viewsLabel={`${formatCount(animeStats.views || 0)} views`}
+        viewsLabel={`${formatCount(displayViews)} views`}
         startDate={startDate}
         endDate={endDate}
         epDescription={epDescription}

@@ -382,7 +382,7 @@ function Catalog({ searchParams }) {
                             <AccordionItem key="2" aria-label="Accordion 1" title="Season">
                                 <>
                                     <RadioGroup
-                                        color="secondary"
+                                        color="primary"
                                         rounded="lg"
                                         value={seasonvalue}
                                         onValueChange={setSeasonvalue}
@@ -399,7 +399,7 @@ function Catalog({ searchParams }) {
                         <Accordion isCompact variant="splitted" defaultExpandedKeys={["3"]}>
                             <AccordionItem key="3" aria-label="Accordion 1" title="Format">
                                 <RadioGroup
-                                    color="secondary"
+                                    color="primary"
                                     value={formatvalue}
                                     onValueChange={setFormatvalue}
                                 >

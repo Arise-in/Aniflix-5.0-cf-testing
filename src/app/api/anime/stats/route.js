@@ -3,7 +3,8 @@ import { redis } from "@/lib/rediscache";
 
 export const runtime = "edge";
 
-const VIEW_LOCK_TTL_SECONDS = 60 * 60 * 8;
+const VIEW_LOCK_TTL_SECONDS = 60 * 60 * 24;
+const MAX_VIEWS_PER_DAY = 3;
 const HAS_REDIS = Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 
 function parsePositiveInteger(value, fallback = 0) {
@@ -104,6 +105,12 @@ async function getStoredLikes(animeId, fallbackLikes = 0) {
   return Math.max(stored, fallbackLikes);
 }
 
+async function getStoredEpisodeViews(animeId, epNum, fallbackEpisodeViews = 0) {
+  if (!redis || epNum <= 0) return fallbackEpisodeViews;
+  const stored = parsePositiveInteger(await redis.get(buildEpisodeCountKey(animeId, epNum)), 0);
+  return Math.max(stored, fallbackEpisodeViews);
+}
+
 async function ensureBaseCounter(key, fallbackValue = 0) {
   if (!redis || fallbackValue <= 0) return;
   const current = parsePositiveInteger(await redis.get(key), 0);
@@ -112,29 +119,49 @@ async function ensureBaseCounter(key, fallbackValue = 0) {
   }
 }
 
-async function getPayloadStats({ animeId, fallbackViews = 0, fallbackLikes = 0, fallbackCollections = 0, uid = null, viewerId = null }) {
+async function getPayloadStats({
+  animeId,
+  epNum = 0,
+  fallbackViews = 0,
+  fallbackEpisodeViews = 0,
+  fallbackLikes = 0,
+  fallbackCollections = 0,
+  uid = null,
+  viewerId = null,
+}) {
   const userIdentifier = uid || (viewerId ? `anon:${viewerId}` : null);
   const userLikeKey = userIdentifier ? buildUserLikeKey(animeId, userIdentifier) : null;
+  const safeEpNum = epNum > 0 ? epNum : 0;
 
-  const [views, likes, likedFlag] = await Promise.all([
+  const [views, episodeViews, likes, likedFlag] = await Promise.all([
     getStoredViews(animeId, fallbackViews),
+    getStoredEpisodeViews(animeId, safeEpNum, fallbackEpisodeViews),
     getStoredLikes(animeId, fallbackLikes),
     userLikeKey && redis ? redis.get(userLikeKey) : Promise.resolve(null),
   ]);
 
-  return {
+  const payload = {
     animeId,
     views,
     likes,
     collections: parsePositiveInteger(fallbackCollections, 0),
     liked: likedFlag === "1",
   };
+
+  if (safeEpNum > 0) {
+    payload.epNum = safeEpNum;
+    payload.episodeViews = episodeViews;
+  }
+
+  return payload;
 }
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const animeId = normalizeAnimeId(searchParams.get("animeId"));
+  const epNum = parsePositiveInteger(searchParams.get("epNum"), 0);
   const fallbackViews = parsePositiveInteger(searchParams.get("fallbackViews"), 0);
+  const fallbackEpisodeViews = parsePositiveInteger(searchParams.get("fallbackEpisodeViews"), 0);
   const fallbackLikes = parsePositiveInteger(searchParams.get("fallbackLikes"), 0);
   const fallbackCollections = parsePositiveInteger(searchParams.get("fallbackCollections"), 0);
   const uid = searchParams.get("uid")?.trim() || null;
@@ -146,7 +173,9 @@ export async function GET(request) {
 
   const payload = await getPayloadStats({
     animeId,
+    epNum,
     fallbackViews,
+    fallbackEpisodeViews,
     fallbackLikes,
     fallbackCollections,
     uid,
@@ -164,6 +193,7 @@ export async function POST(request) {
   const animeId = normalizeAnimeId(body?.animeId);
   const epNum = parsePositiveInteger(body?.epNum, 0);
   const fallbackViews = parsePositiveInteger(body?.fallbackViews, 0);
+  const fallbackEpisodeViews = parsePositiveInteger(body?.fallbackEpisodeViews, 0);
   const fallbackLikes = parsePositiveInteger(body?.fallbackLikes, 0);
   const fallbackCollections = parsePositiveInteger(body?.fallbackCollections, 0);
   const uid = typeof body?.uid === "string" && body.uid.trim() ? body.uid.trim() : null;
@@ -179,6 +209,7 @@ export async function POST(request) {
         animeId,
         counted: false,
         views: fallbackViews,
+        ...(epNum > 0 ? { epNum, episodeViews: fallbackEpisodeViews } : {}),
         likes: fallbackLikes,
         collections: fallbackCollections,
         liked: false,
@@ -220,6 +251,7 @@ export async function POST(request) {
       liked,
       likes,
       views: finalViews,
+      ...(epNum > 0 ? { epNum, episodeViews: await getStoredEpisodeViews(animeId, epNum, fallbackEpisodeViews) } : {}),
       collections: fallbackCollections,
     };
 
@@ -237,16 +269,23 @@ export async function POST(request) {
   await ensureBaseCounter(viewCountKey, fallbackViews);
   await ensureBaseCounter(buildLikeCountKey(animeId), fallbackLikes);
 
-  const lockResult = await redis.set(lockKey, "1", "NX", "EX", VIEW_LOCK_TTL_SECONDS);
-  if (lockResult !== "OK") {
+  const currentCount = parsePositiveInteger(await redis.incr(lockKey), 1);
+  if (currentCount === 1) {
+    await redis.expire(lockKey, VIEW_LOCK_TTL_SECONDS);
+  }
+
+  if (currentCount > MAX_VIEWS_PER_DAY) {
     return NextResponse.json(
       {
         ...(await getPayloadStats({
           animeId,
+          epNum: safeEpNum,
           fallbackViews,
+          fallbackEpisodeViews,
           fallbackLikes,
           fallbackCollections,
           uid,
+          viewerId,
         })),
         counted: false,
         reason: "locked",
@@ -260,13 +299,19 @@ export async function POST(request) {
     fallbackViews > 0 ? fallbackViews + 1 : 1,
   );
 
+  let episodeViews = fallbackEpisodeViews;
   if (safeEpNum > 0) {
-    await redis.incr(buildEpisodeCountKey(animeId, safeEpNum));
+    episodeViews = parsePositiveInteger(
+      await redis.incr(buildEpisodeCountKey(animeId, safeEpNum)),
+      fallbackEpisodeViews > 0 ? fallbackEpisodeViews + 1 : 1,
+    );
   }
 
   const finalPayload = await getPayloadStats({
     animeId,
+    epNum: safeEpNum,
     fallbackViews: views,
+    fallbackEpisodeViews: episodeViews,
     fallbackLikes,
     fallbackCollections,
     uid,
@@ -281,6 +326,7 @@ export async function POST(request) {
       ...finalPayload,
       counted: true,
       views,
+      ...(safeEpNum > 0 ? { epNum: safeEpNum, episodeViews } : {}),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -159,8 +159,8 @@ function Search() {
                     <div className="fixed inset-0 bg-black/90" />
                 </Transition.Child>
 
-                <div className="fixed inset-0 overflow-y-auto">
-                    <div className="flex min-h-full items-center justify-center p-4 text-center">
+                <div className="fixed inset-0 overflow-y-auto" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
+                    <div className="flex min-h-full items-start justify-center p-4 pt-8 text-center sm:p-6 sm:pt-10">
                         <Transition.Child
                             as={Fragment}
                             enter="ease-out duration-200"
@@ -170,11 +170,11 @@ function Search() {
                             leaveFrom="opacity-100 scale-100"
                             leaveTo="opacity-0 scale-95"
                         >
-                            <Dialog.Panel className="w-full max-w-2xl max-h-[68dvh] transform text-left transition-all">
+                            <Dialog.Panel className="flex max-h-[calc(100dvh-4rem)] w-full max-w-2xl transform flex-col overflow-hidden text-left transition-all">
                                 <Combobox
                                     as="div"
-                                    className="max-w-[600px] mx-auto rounded-lg shadow-2xl relative flex flex-col"
-                                    onChange={(e) => {
+                                    className="relative mx-auto flex max-w-[600px] min-h-0 flex-col rounded-lg shadow-2xl"
+                                    onChange={() => {
                                         useSearchbar.setState({ Isopen: false });
                                         setData(null);
                                         setQuery("");
@@ -208,7 +208,10 @@ function Search() {
                                     </div>
                                     <Combobox.Options
                                         static
-                                        className="bg-[#1a1a1f] rounded-xl mt-2 max-h-[50dvh] overflow-y-auto flex flex-col scrollbar-thin scrollbar-thumb-primary scrollbar-thumb-rounded "
+                                        data-lenis-prevent
+                                        data-lenis-prevent-wheel
+                                        data-lenis-prevent-touch
+                                        className="mt-2 flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain rounded-xl bg-[#1a1a1f] scrollbar-thin scrollbar-thumb-primary scrollbar-thumb-rounded"
                                     >
                                         {!loading ? (
                                             <Fragment>
@@ -304,7 +307,7 @@ function Search() {
                                                                 useSearchbar.setState({ Isopen: false });
                                                                 setQuery("");
                                                             }}
-                                                            className="flex w-full items-center justify-center gap-2 py-4 transition duration-300 ease-in-out cursor-pointer border-none bg-[#4d148c] text-white text-base z-[5]">
+                                                            className="z-[5] flex w-full cursor-pointer items-center justify-center gap-2 border-none bg-primary py-4 text-base text-white shadow-[0_12px_30px_-16px_rgba(var(--primary-color),0.7)] transition duration-300 ease-in-out hover:brightness-110">
                                                             View Results
                                                         </button>
                                                     </Link>

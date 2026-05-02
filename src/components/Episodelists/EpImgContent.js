@@ -139,7 +139,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
           onEpisodeSelect(episode, watchHref);
         }
       }}
-      className={`relative flex flex-row items-center transition-all duration-300 ease-out ${isReleased ? 'hover:scale-[0.985]' : 'opacity-40 cursor-not-allowed'} rounded-lg ${compact ? 'my-[3px]' : 'my-[5px]'} ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
+      className={`relative flex flex-row items-center rounded-lg transition-all duration-300 ease-out ${isReleased ? 'hover:scale-[0.985]' : 'cursor-not-allowed opacity-55 saturate-[0.7]'} ${compact ? 'my-[3px]' : 'my-[5px]'} ${episode?.isFiller === true ? 'bg-amber-900/30' : ''} ${isActive ? 'scale-[0.99] ring-1 opacity-60 pointer-events-none ring-white' : ''} ${isWatched ? 'opacity-80' : ''}`}
       style={{
         backgroundColor: isActive
           ? activeBg
@@ -205,9 +205,9 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
             </svg>
           </div>
         )}
-        {!isReleased && hovered && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-[2px] transition-all duration-300">
-             <span className="text-[10px] font-bold text-white/90 uppercase tracking-wider px-2 py-1 border border-white/20 rounded-md">Not Released</span>
+        {!isReleased && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px] transition-all duration-300">
+             <span className="rounded-md border border-white/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90">Not Released</span>
           </div>
         )}
         <span className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}>{"EP " + episode?.number}</span>
