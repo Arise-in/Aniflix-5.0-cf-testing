@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parse } from "node-html-parser";
 
 const ANIMEKAI_BASE_CANDIDATES = [
   process.env.ANIMEKAI_BASE_URL,
@@ -335,38 +335,36 @@ export class AnimeKai {
 
         if (typeof serverData?.result !== "string") continue;
 
-        const $ = cheerio.load(serverData.result);
+        const root = parse(serverData.result);
         const grouped = {
           sub: [],
           softsub: [],
           dub: [],
         };
 
-        $(".server-items.lang-group").each((_, groupElement) => {
-          const groupId = String($(groupElement).attr("data-id") || "").trim().toLowerCase();
+        root.querySelectorAll(".server-items.lang-group").forEach((groupElement) => {
+          const groupId = String(groupElement.getAttribute("data-id") || "").trim().toLowerCase();
           if (!Object.prototype.hasOwnProperty.call(grouped, groupId)) return;
 
-          $(groupElement)
-            .find(".server")
-            .each((__, item) => {
-              const linkId = $(item).attr("data-lid") || "";
-              if (!linkId) return;
+          groupElement.querySelectorAll(".server").forEach((item) => {
+            const linkId = item.getAttribute("data-lid") || "";
+            if (!linkId) return;
 
-              const serverId = $(item).attr("data-sid") || "";
-              const episodeId =
-                $(item).attr("data-eid") ||
-                $(item).attr("data-episode-id") ||
-                $(groupElement).attr("data-eid") ||
-                $(groupElement).attr("data-episode-id") ||
-                null;
+            const serverId = item.getAttribute("data-sid") || "";
+            const episodeId =
+              item.getAttribute("data-eid") ||
+              item.getAttribute("data-episode-id") ||
+              groupElement.getAttribute("data-eid") ||
+              groupElement.getAttribute("data-episode-id") ||
+              null;
 
-              grouped[groupId].push({
-                name: normalizeTitleText($(item).text()) || null,
-                server_id: serverId || null,
-                episode_id: episodeId || null,
-                link_id: linkId,
-              });
+            grouped[groupId].push({
+              name: normalizeTitleText(item.textContent) || null,
+              server_id: serverId || null,
+              episode_id: episodeId || null,
+              link_id: linkId,
             });
+          });
         });
 
         const dedupeAndNumber = (items = []) => {
@@ -388,7 +386,7 @@ export class AnimeKai {
 
         const normalized = {
           base_url: baseUrl,
-          watching: normalizeTitleText($(".server-note p").text()),
+          watching: normalizeTitleText(root.querySelector(".server-note p")?.textContent || ""),
           servers: {
             sub: dedupeAndNumber(grouped.sub || []),
             softsub: dedupeAndNumber(grouped.softsub || []),
@@ -538,23 +536,25 @@ export class AnimeKai {
       },
     );
 
-    const $ = cheerio.load(html);
+    const root = parse(html);
     const results = [];
 
-    $(".aitem").each((_, element) => {
-      const card = $(element);
-      const titleAnchor = card.find("a.title").first();
-      const posterAnchor = card.find("a.poster").first();
-      const anchor = posterAnchor.length ? posterAnchor : titleAnchor;
-      const slug = anchor.attr("href")?.replace("/watch/", "") || "";
+    root.querySelectorAll(".aitem").forEach((element) => {
+      const card = element;
+      const titleAnchor = card.querySelector("a.title");
+      const posterAnchor = card.querySelector("a.poster");
+      const anchor = posterAnchor || titleAnchor;
+      if (!anchor) return;
+      
+      const slug = anchor.getAttribute("href")?.replace("/watch/", "") || "";
       if (!slug) return;
 
       results.push({
         id: slug,
         title:
-          normalizeTitleText(titleAnchor.attr("title") || titleAnchor.text() || anchor.text() || slug) ||
+          normalizeTitleText(titleAnchor?.getAttribute("title") || titleAnchor?.textContent || anchor.textContent || slug) ||
           slug,
-        japaneseTitle: titleAnchor.attr("data-jp")?.trim() || null,
+        japaneseTitle: titleAnchor?.getAttribute("data-jp")?.trim() || null,
       });
     });
 
@@ -572,27 +572,28 @@ export class AnimeKai {
     const html = await fetchText(`${baseUrl}/watch/${animeSlug}`, {
       headers: buildHeaders(`${baseUrl}/`),
     });
-    const $ = cheerio.load(html);
+    const root = parse(html);
 
     const info = {
       id: animeSlug,
-      aniId: $(".rate-box#anime-rating").attr("data-id") || null,
-      title: $(".entity-scroll > .title").text().trim() || animeSlug,
-      japaneseTitle: $(".entity-scroll > .title").attr("data-jp")?.trim() || null,
-      description: $(".entity-scroll > .desc").text().trim() || "",
+      aniId: root.querySelector(".rate-box#anime-rating")?.getAttribute("data-id") || null,
+      title: root.querySelector(".entity-scroll > .title")?.textContent?.trim() || animeSlug,
+      japaneseTitle: root.querySelector(".entity-scroll > .title")?.getAttribute("data-jp")?.trim() || null,
+      description: root.querySelector(".entity-scroll > .desc")?.textContent?.trim() || "",
       anilistId: null,
       episodes: [],
       totalEpisodes: 0,
     };
 
-    $(".entity-scroll > .detail div")
-      .filter((_, element) => $(element).text().includes("Links:"))
-      .find("a")
-      .each((_, element) => {
-        const href = $(element).attr("href") || "";
-        if (href.includes("anilist")) {
-          info.anilistId = href.match(/anime\/(\d+)/)?.[1] || null;
-        }
+    root.querySelectorAll(".entity-scroll > .detail div")
+      .filter((element) => element.textContent.includes("Links:"))
+      .forEach((element) => {
+        element.querySelectorAll("a").forEach((a) => {
+          const href = a.getAttribute("href") || "";
+          if (href.includes("anilist")) {
+            info.anilistId = href.match(/anime\/(\d+)/)?.[1] || null;
+          }
+        });
       });
 
     if (!info.aniId) {
@@ -611,20 +612,22 @@ export class AnimeKai {
     );
 
     if (typeof episodeData?.result === "string") {
-      const $$ = cheerio.load(episodeData.result);
-      const subCount = parseInt($(".entity-scroll > .info > span.sub").text(), 10) || 0;
-      const dubCount = parseInt($(".entity-scroll > .info > span.dub").text(), 10) || 0;
+      const episodeRoot = parse(episodeData.result);
+      const subCountText = root.querySelector(".entity-scroll > .info > span.sub")?.textContent || "0";
+      const dubCountText = root.querySelector(".entity-scroll > .info > span.dub")?.textContent || "0";
+      const subCount = parseInt(subCountText, 10) || 0;
+      const dubCount = parseInt(dubCountText, 10) || 0;
 
-      $$("div.eplist > ul > li > a").each((_, element) => {
-        const numberText = $$(element).attr("num") || "";
-        const episodeToken = $$(element).attr("token") || "";
+      episodeRoot.querySelectorAll("div.eplist > ul > li > a").forEach((element) => {
+        const numberText = element.getAttribute("num") || "";
+        const episodeToken = element.getAttribute("token") || "";
         const number = parseInt(numberText, 10);
         if (!Number.isFinite(number) || !episodeToken) return;
 
         info.episodes.push({
           id: `${animeSlug}$ep=${numberText}$token=${episodeToken}`,
           number,
-          title: $$(element).children("span").text().trim() || `Episode ${number}`,
+          title: element.querySelector("span")?.textContent?.trim() || `Episode ${number}`,
           isSubbed: number <= subCount,
           isDubbed: number <= dubCount,
         });
