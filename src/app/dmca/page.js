@@ -1,4 +1,4 @@
-import Navbarcomponent from "@/components/navbar/Navbar";
+
 import React from "react";
 import Link from 'next/link';
 
@@ -8,7 +8,7 @@ function page() {
   return (
     <div>
       <div className="h-16">
-        <Navbarcomponent />
+
       </div>
       <div className="mx-auto w-[94%] lg:w-[80%]">
         <h1 className="text-3xl font-bold mt-4 md:mt-8">DMCA - Disclaimer</h1>

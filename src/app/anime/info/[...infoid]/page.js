@@ -6,7 +6,6 @@ export const runtime = 'edge';
 import React from 'react'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'
-import Navbarcomponent from '@/components/navbar/Navbar'
 import Animecards from '@/components/CardComponent/Animecards'
 import { getAuthSessionEdge } from '@/lib/auth-edge'
 import { headers } from 'next/headers'
@@ -167,7 +166,6 @@ async function AnimeDetails({ params }) {
     }
     return (
       <div className="">
-        <Navbarcomponent />
         <DetailsContainer data={anilistData} aniflixData={aniflixData} id={rawId} session={session} />
       </div>
     );
@@ -176,7 +174,6 @@ async function AnimeDetails({ params }) {
   const data = await getInfo(rawId, hideAdultContent);
   return (
     <div className="">
-      <Navbarcomponent />
       <DetailsContainer data={data || null} aniflixData={null} id={rawId} session={session} />
     </div>
   )

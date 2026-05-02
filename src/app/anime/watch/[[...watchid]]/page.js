@@ -4,7 +4,6 @@ import { getAniflixInfo, getWatchBundle, buildSyntheticData } from "@/lib/watchB
 
 export const runtime = 'edge';
 
-import Navbarcomponent from "@/components/navbar/Navbar";
 import { getAuthSessionEdge } from "@/lib/auth-edge";
 import { headers } from "next/headers";
 import { cookies } from "next/headers";
@@ -323,7 +322,6 @@ export default async function AnimeWatch({ params, searchParams }) {
   return (
     <>
       <TransitionClearSignal />
-      <Navbarcomponent />
       <Suspense fallback={<WatchSkeleton />}>
         <AnimeWatchContentWrapper params={params} searchParams={searchParams} sessionPromise={sessionPromise} />
       </Suspense>

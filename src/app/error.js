@@ -1,6 +1,5 @@
 "use client"; // Error components must be Client Components
 
-import Navbarcomponent from "@/components/navbar/Navbar";
 import { useRouter } from 'next-nprogress-bar';
 
 export default function ErrorPage({
@@ -16,7 +15,6 @@ export default function ErrorPage({
 
   return (
     <>
-      <Navbarcomponent/>
       <div className="flex h-screen flex-col items-center justify-center gap-8">
         <h2 className="text-center font-bold text-3xl leading-tight">
           Oops! Something went wrong!

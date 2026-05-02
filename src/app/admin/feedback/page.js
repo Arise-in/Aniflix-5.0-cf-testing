@@ -3,14 +3,10 @@
 export const runtime = 'edge';
 
 import React from 'react';
-import Navbarcomponent from "@/components/navbar/Navbar";
 
 export default function FeedbackAdminPage() {
     return (
         <div className="min-h-screen bg-[#0a0a0a] text-white">
-            <div className="h-16">
-                <Navbarcomponent />
-            </div>
             <main className="mx-auto w-[94%] lg:w-[85%] xl:w-[75%] py-12">
                 <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-purple-400 to-purple-600 bg-clip-text text-transparent mb-4">
                     Feedback Dashboard

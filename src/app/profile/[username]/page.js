@@ -6,7 +6,6 @@ import { db } from '@/lib/firebase';
 import { doc, collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { firestoreService } from '@/lib/firestoreService';
 import { calculateLocalStats } from '@/utils/statsCalculator';
-import Navbarcomponent from '@/components/navbar/Navbar';
 import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -1190,7 +1189,6 @@ export default function UserProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a]">
-      <Navbarcomponent home={true} />
       
         <div className="relative">
           <div className="relative w-full h-[250px] sm:h-[350px]">

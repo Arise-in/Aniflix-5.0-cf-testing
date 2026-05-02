@@ -5,7 +5,7 @@ export const runtime = 'edge';
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
-import Navbarcomponent from "@/components/navbar/Navbar";
+
 import BrandBufferLoader from "@/components/BrandBufferLoader";
 
 function ErrorContent() {
@@ -32,7 +32,7 @@ function ErrorContent() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a]">
-      <Navbarcomponent home={true} />
+
       <div className="flex flex-col items-center justify-center min-h-[70vh] px-4">
         <div className="bg-[#1a1a1a] rounded-xl p-8 max-w-md w-full text-center border border-red-500/20">
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/10 flex items-center justify-center">

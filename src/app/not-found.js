@@ -1,14 +1,12 @@
 "use client"
 import React from 'react';
 import Image from 'next/image';
-import Navbarcomponent from '@/components/navbar/Navbar'
 import { useRouter } from 'next-nprogress-bar';
 
 function NotFound() {
     const router = useRouter();
     return (
         <div className='h-[100vh]'>
-            <Navbarcomponent home={true} />
             <div className='flex items-center flex-col justify-center h-full'>
                 <div className='text-[25px] font-semibold'>
                     Ooopsie!

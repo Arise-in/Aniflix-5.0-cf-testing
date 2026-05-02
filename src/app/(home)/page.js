@@ -1,6 +1,5 @@
 export const runtime = 'edge';
 
-import Navbarcomponent from '@/components/navbar/Navbar';
 import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
 import { redis } from '@/lib/rediscache';
@@ -153,7 +152,6 @@ async function Home() {
 
   return (
     <div>
-      <Navbarcomponent home={true} />
       <HomeClient
         initialData={initialData}
         hindiIds={hindiIds}

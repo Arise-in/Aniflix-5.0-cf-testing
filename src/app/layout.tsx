@@ -3,22 +3,25 @@ export const runtime = 'edge';
 import { Inter, Space_Grotesk, Rajdhani, Outfit } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
-import Search from '@/components/search/Search'
-import GoToTop from '@/components/GoToTop'
-import Footer from '@/components/Footer'
-import Script from "next/script";
-import { Toaster } from 'sonner'
-import FloatingButton from '@/components/FloatingButton';
 import { FirebaseAuthProvider } from './SessionProvider';
-import AuthModalWrapper from '@/components/AuthModalWrapper';
 import { ReactNode } from 'react';
-import Navbarcomponent from '@/components/navbar/Navbar';
+import dynamic from 'next/dynamic';
+import Script from "next/script";
+import GoToTop from '@/components/GoToTop';
+
+const Navbarcomponent = dynamic(() => import('@/components/navbar/Navbar'), { ssr: false });
+const Search = dynamic(() => import('@/components/search/Search'), { ssr: false });
+const Footer = dynamic(() => import('@/components/Footer'), { ssr: false });
+const FloatingButton = dynamic(() => import('@/components/FloatingButton'), { ssr: false });
+const AuthModalWrapper = dynamic(() => import('@/components/AuthModalWrapper'), { ssr: false });
+const LenisScroll = dynamic(() => import('@/components/LenisScroll'), { ssr: false });
+
 import { TransitionProvider } from '@/components/providers/TransitionContext';
 import HeroPlayerTransitionOverlay from '@/components/providers/HeroPlayerTransitionOverlay';
 import RouteSettleListener from '@/components/providers/RouteSettleListener';
 import ClientInitializer from '@/components/providers/ClientInitializer';
 import { PartialRenderProvider } from '@/lib/partialRender';
-import LenisScroll from '@/components/LenisScroll';
+import { Toaster } from 'sonner';
 import { APP_NAME as BRAND_NAME, getAppBaseUrl } from '@/lib/appIdentity';
 
 const inter = Inter({ subsets: ['latin'] })
