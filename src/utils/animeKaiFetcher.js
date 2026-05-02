@@ -244,6 +244,7 @@ export async function findAnimeKaiInfoByTitles(titles = [], anilistId = null) {
 
   if (titleVariants.length) {
     try {
+      console.log(`[Bellion] Searching info for titles: ${titleVariants.slice(0, 3).join(", ")}`);
       const info = await kai.findInfoByTitles(titleVariants, anilistId);
       const normalized = normalizeAnimeKaiInfo(info, anilistId);
       if (normalized?.episodes?.length) {
@@ -314,6 +315,7 @@ export async function fetchAnimeKaiStreams(episodeId, type = "softsub") {
   }
 
   try {
+    console.log(`[Bellion] Fetching streams for episodeId: ${episodeId}`);
     const serverInfo = await fetchAnimeKaiServers(token);
     const isDubRequest = type === "dub";
     const targetGroup = isDubRequest

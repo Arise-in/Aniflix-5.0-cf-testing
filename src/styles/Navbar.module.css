@@ -146,12 +146,12 @@
     min-width: 280px;
     z-index: 60;
     overflow: hidden;
-    background: rgba(8, 8, 10, 0.65);
+    background: rgba(8, 8, 10, 0.4);
     display: flex;
     flex-direction: column;
-    backdrop-filter: blur(32px) saturate(140%);
+    backdrop-filter: blur(40px) saturate(180%);
     box-shadow: 28px 0 80px rgba(0, 0, 0, 0.45);
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
 }
 
 .desktopMenuScrollArea {
@@ -196,9 +196,8 @@
     z-index: 1;
     border-radius: 16px;
     padding: 12px 14px;
-    background: rgba(28, 28, 30, 0.56);
+    background: rgba(255, 255, 255, 0.04);
     backdrop-filter: blur(16px);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
 }
 
 .desktopMenuTopIcon {
@@ -249,15 +248,13 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 18px;
     padding: 14px 14px 14px 13px;
     text-align: left;
     color: #ffffff;
     background: rgba(255, 255, 255, 0.03);
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.15);
     cursor: pointer;
-    transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+    transition: transform 180ms ease, background 180ms ease;
 }
 
 .desktopMenuHomeLayoutCard:hover {
@@ -279,9 +276,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(180deg, rgba(var(--primary-color), 0.28), rgba(var(--primary-color), 0.1));
-    border: 1px solid rgba(var(--primary-color), 0.2);
-    box-shadow: 0 10px 24px rgba(var(--primary-color), 0.16);
+    background: rgba(var(--primary-color), 0.1);
 }
 
 .desktopMenuHomeLayoutIconSvg {
@@ -322,7 +317,6 @@
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .desktopMenuItem {
@@ -379,10 +373,8 @@
     z-index: 10;
     border-radius: 20px 20px 0 0;
     padding: 18px;
-    background: rgba(12, 12, 14, 0.6);
+    background: rgba(12, 12, 14, 0.3);
     backdrop-filter: blur(28px);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.5);
 }
 
 .desktopMenuBottomText {

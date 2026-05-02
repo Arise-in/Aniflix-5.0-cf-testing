@@ -162,7 +162,6 @@ function buildHeaders(referer = `${ANIMEKAI_BASE_CANDIDATES[0] || "https://anime
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.5",
     Referer: referer,
-    Cookie: "__p_mov=1; usertype=guest; session=vLrU4aKItp0QltI2asH83yugyWDsSSQtyl9sxWKO",
   };
 }
 
@@ -322,6 +321,7 @@ export class AnimeKai {
 
     for (const baseUrl of this.getOrderedCandidates("watch")) {
       try {
+        console.log(`[Anikai] Fetching server list from: ${baseUrl}/ajax/links/list?token=${token}`);
         const ajaxToken = await this.generateToken(token);
         const serverData = await fetchJson(
           `${baseUrl}/ajax/links/list?token=${token}&_=${ajaxToken}`,
@@ -423,6 +423,7 @@ export class AnimeKai {
 
     for (const baseUrl of this.getOrderedCandidates("watch")) {
       try {
+        console.log(`[Anikai] Resolving source from: ${baseUrl}/ajax/links/view?id=${safeLinkId}`);
         const viewToken = await this.generateToken(safeLinkId);
         const viewData = await fetchJson(
           `${baseUrl}/ajax/links/view?id=${safeLinkId}&_=${viewToken}`,

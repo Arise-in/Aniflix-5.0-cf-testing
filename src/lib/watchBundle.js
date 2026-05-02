@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redis } from "@/lib/rediscache";
-import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
+import { AnimeInfoAnilist } from "@/lib/anilist/watch";
 import {
   findAniflixMatchByTitles,
   findAniflixMatchByAnilistId,

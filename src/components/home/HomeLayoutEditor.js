@@ -209,13 +209,13 @@ export default function HomeLayoutEditor() {
       animate={{ opacity: 1, y: 0, x: 0 }}
       exit={{ opacity: 0, y: 18, x: 24 }}
       transition={{ duration: 0.24, ease: [0.2, 0.9, 0.2, 1] }}
-      className="relative pointer-events-auto flex h-[min(88svh,820px)] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] border border-white/[0.08] bg-black/60 shadow-[0_28px_100px_rgba(0,0,0,0.6)] backdrop-blur-[32px] md:h-[calc(100svh-2rem)] md:w-[min(92vw,520px)] md:rounded-l-[28px] md:rounded-tr-none"
+      className="relative pointer-events-auto flex h-[min(90svh,820px)] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] bg-black/40 shadow-[0_28px_100px_rgba(0,0,0,0.6)] backdrop-blur-[40px] md:h-[calc(100svh-2rem)] md:w-[min(92vw,520px)] md:rounded-l-[28px] md:rounded-tr-none"
     >
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(var(--primary-color),0.12),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.03),transparent_40%)]" />
 
-      <div className="relative z-10 flex items-center justify-between gap-4 border-b border-white/[0.05] px-4 py-4 sm:px-5">
+      <div className="relative z-10 flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/8 bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/55">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/55">
             <Sparkles size={12} />
             Home Layout
           </div>
@@ -237,8 +237,8 @@ export default function HomeLayoutEditor() {
         </button>
       </div>
 
-      <div className="relative z-10 border-b border-white/[0.05] px-4 py-4 sm:px-5">
-        <div className="flex gap-2 rounded-[18px] bg-white/[0.03] p-1.5 border border-white/[0.05]">
+      <div className="relative z-10 px-4 py-4 sm:px-5">
+        <div className="flex gap-2 rounded-[18px] bg-white/[0.03] p-1.5">
           {HOME_LAYOUT_MODES.map((option) => (
             <ModePill
               key={option.value}
@@ -255,8 +255,8 @@ export default function HomeLayoutEditor() {
         </div>
       </div>
 
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 py-3 sm:px-4 custom-scrollbar" data-lenis-prevent>
-        <div className="mb-3 rounded-[20px] border border-white/[0.05] bg-white/[0.02] px-4 py-3 text-[12px] leading-snug text-white/50">
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 py-3 sm:px-4 custom-scrollbar overscroll-contain" data-lenis-prevent>
+        <div className="mb-3 rounded-[20px] bg-white/[0.02] px-4 py-3 text-[12px] leading-snug text-white/50">
           <strong className="font-semibold text-white/75">Tip:</strong> drag the grip to reorder. Hidden sections stay in your custom layout so you can turn them back on later.
         </div>
 
