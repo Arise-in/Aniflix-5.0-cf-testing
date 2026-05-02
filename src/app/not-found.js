@@ -54,4 +54,14 @@ function NotFound() {
     )
 }
 
-export default NotFound
+import { Suspense } from 'react';
+
+function NotFoundPage() {
+    return (
+        <Suspense fallback={null}>
+            <NotFound />
+        </Suspense>
+    );
+}
+
+export default NotFoundPage;

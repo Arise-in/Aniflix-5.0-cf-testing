@@ -1,8 +1,7 @@
 import LoginClient from './LoginClient';
 import { getAppBaseUrl } from '@/lib/appIdentity';
 import { getPublicUserProfile } from '@/lib/publicUserProfile';
-
-
+import { Suspense } from 'react';
 
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;
@@ -68,5 +67,9 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default function LoginPage() {
-  return <LoginClient />;
+  return (
+    <Suspense fallback={null}>
+      <LoginClient />
+    </Suspense>
+  );
 }

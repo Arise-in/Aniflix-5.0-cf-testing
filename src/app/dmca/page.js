@@ -1,15 +1,10 @@
-
-import React from "react";
+import React, { Suspense } from "react";
 import Link from 'next/link';
 
-
-
-function page() {
+function DMCAContent() {
   return (
     <div>
-      <div className="h-16">
-
-      </div>
+      <div className="h-16"></div>
       <div className="mx-auto w-[94%] lg:w-[80%]">
         <h1 className="text-3xl font-bold mt-4 md:mt-8">DMCA - Disclaimer</h1>
           <p className="mt-4 text-[#bdbdbd]">
@@ -94,6 +89,14 @@ function page() {
       </div>
     </div>
   );
+}
+
+function page() {
+    return (
+        <Suspense fallback={null}>
+            <DMCAContent />
+        </Suspense>
+    )
 }
 
 export default page;

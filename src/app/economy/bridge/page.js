@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -33,7 +33,7 @@ function safeReturnPath(value) {
   return candidate.startsWith("/") ? candidate : "/economy";
 }
 
-export default function EconomyBridgePage() {
+function BridgeContent() {
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") === "points" ? "points" : "unlock";
   const provider = searchParams.get("provider") || "bridge";
@@ -270,5 +270,13 @@ export default function EconomyBridgePage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function EconomyBridgePage() {
+  return (
+    <Suspense fallback={null}>
+      <BridgeContent />
+    </Suspense>
   );
 }

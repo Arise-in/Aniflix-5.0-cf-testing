@@ -1,12 +1,11 @@
 import SettingsPage from '@/components/settingscomponent/SettingsPage'
-import React from 'react'
-
+import React, { Suspense } from 'react'
 
 function page() {
     return (
-        <div>
+        <Suspense fallback={null}>
             <SettingsPage/>
-        </div>
+        </Suspense>
     )
 }
 

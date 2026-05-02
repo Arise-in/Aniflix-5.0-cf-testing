@@ -2,7 +2,7 @@ import { Inter, Space_Grotesk, Rajdhani, Outfit } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
 import { FirebaseAuthProvider } from './SessionProvider';
-import { ReactNode } from 'react';
+import { ReactNode, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import Script from "next/script";
 import GoToTop from '@/components/GoToTop';
@@ -157,19 +157,25 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <PartialRenderProvider>
             <TransitionProvider>
               <HeroPlayerTransitionOverlay />
-              <RouteSettleListener />
+              <Suspense fallback={null}>
+                <RouteSettleListener />
+              </Suspense>
               <FirebaseAuthProvider>
                 <NextUiProvider>
-                  <Navbarcomponent />
+                  <Suspense fallback={null}>
+                    <Navbarcomponent />
+                  </Suspense>
                   <main className="relative z-[1]" style={{ minHeight: 'calc(100vh - 70px)' }}>
                     {children}
                   </main>
-                  <AuthModalWrapper />
+                  <Suspense fallback={null}>
+                    <AuthModalWrapper />
+                    <Search />
+                    <FloatingButton />
+                    <Footer />
+                  </Suspense>
                   <Toaster richColors={true} closeButton={true} theme="dark" className="app-toaster" />
-                  <Search />
-                  <FloatingButton />
                   <GoToTop />
-                  <Footer />
                 </NextUiProvider>
               </FirebaseAuthProvider>
             </TransitionProvider>

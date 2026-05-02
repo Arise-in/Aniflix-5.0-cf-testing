@@ -1,12 +1,18 @@
-import React from 'react'
+import React, { Suspense } from 'react'
 
-
-
-function page() {
+function PopularContent() {
   return (
     <div>
       
     </div>
+  )
+}
+
+function page() {
+  return (
+    <Suspense fallback={null}>
+      <PopularContent />
+    </Suspense>
   )
 }
 

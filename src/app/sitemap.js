@@ -1,31 +1,30 @@
 import { TrendingAnilist, Top100Anilist, SeasonalAnilist } from '@/lib/Anilistfunctions';
 import { getAppBaseUrl } from '@/lib/appIdentity';
+
 export default async function sitemap() {
   const baseUrl = getAppBaseUrl();
-  const data = await TrendingAnilist();
-  const data2 = await Top100Anilist();
-  const data3 = await SeasonalAnilist();
+  
+  try {
+    const [data, data2, data3] = await Promise.all([
+      TrendingAnilist().catch(() => []),
+      Top100Anilist().catch(() => []),
+      SeasonalAnilist().catch(() => []),
+    ]);
 
-  const trending = data.map((anime)=>{
-    return {
+    const trending = (data || []).map((anime) => ({
       url: `${baseUrl}/anime/info/${anime.id}`,
       lastModified: new Date(),
-    }
-  })
+    }));
 
-  const top100 = data2.map((anime)=>{
-    return {
+    const top100 = (data2 || []).map((anime) => ({
       url: `${baseUrl}/anime/info/${anime.id}`,
       lastModified: new Date(),
-    }
-  })
+    }));
 
-  const seasonal = data3.map((anime)=>{
-    return {
+    const seasonal = (data3 || []).map((anime) => ({
       url: `${baseUrl}/anime/info/${anime.id}`,
       lastModified: new Date(),
-    }
-  })
+    }));
 
     return [
       {
@@ -37,5 +36,16 @@ export default async function sitemap() {
       ...trending,
       ...top100,
       ...seasonal
-    ]
+    ];
+  } catch (error) {
+    console.error("Sitemap generation error:", error);
+    return [
+      {
+        url: baseUrl,
+        lastModified: new Date(),
+        changeFrequency: 'yearly',
+        priority: 1,
+      },
+    ];
   }
+}
