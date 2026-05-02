@@ -216,7 +216,7 @@ async function AnimeWatchContent({ params, searchParams }) {
               data={data}
               epNum={epNum}
               epId={epId}
-              session={session}
+              session={null}
               animeId={rawId}
               provider={provider}
               initialEpTitle={null}
@@ -271,7 +271,7 @@ async function AnimeWatchContent({ params, searchParams }) {
             data={data}
             episodeData={bundle?.anizipEpisodes || null}
             subdub={subdub}
-            session={session}
+            session={null}
             savedep={null}
             prefetchSeed={bundle?.prefetch || null}
           />
@@ -285,7 +285,7 @@ async function AnimeWatchContent({ params, searchParams }) {
               data={data}
               epNum={epNum}
               epId={epId}
-              session={session}
+              session={null}
               animeId={rawId}
               provider={provider}
               initialEpTitle={null}
