@@ -126,6 +126,12 @@ function isFreshCacheEntry(entry, freshTtlSeconds) {
 /**
  * Fetch AniList GraphQL JSON with optional Cloudflare KV caching.
  */
+export async function fetchAnilistJson({
+  query,
+  variables,
+  cacheKey,
+  ttlSeconds,
+  revalidateSeconds,
   useProxy = true,
   timeoutMs,
 }) {

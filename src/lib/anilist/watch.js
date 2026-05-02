@@ -16,7 +16,7 @@ function shouldHideAdultContent() {
     }
 }
 
-export const AnimeInfoAnilist = async (animeid) => {
+export const AnimeInfoAnilist = async (animeid, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
     try {
         const cacheKey = `anilist:info:${animeid}`;
@@ -28,6 +28,7 @@ export const AnimeInfoAnilist = async (animeid) => {
             cacheKey,
             ttlSeconds: SIX_HOURS,
             revalidateSeconds: ONE_HOUR,
+            timeoutMs: options?.timeoutMs,
         });
 
         if (!data?.data?.Media) {
