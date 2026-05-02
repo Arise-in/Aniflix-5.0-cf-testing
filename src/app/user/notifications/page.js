@@ -3,7 +3,7 @@ import { getAuthSessionEdge } from '@/lib/auth-edge';
 import { headers } from 'next/headers';
 import Notifications from '@/components/settingscomponent/Notifications';
 
-export const runtime = 'edge';
+
 
 async function Page() {
     const reqHeaders = headers();

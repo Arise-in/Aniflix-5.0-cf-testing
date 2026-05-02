@@ -4,8 +4,6 @@ import { getAniflixInfo, getWatchBundle, buildSyntheticData } from "@/lib/watchB
 
 export const runtime = 'edge';
 
-import { getAuthSessionEdge } from "@/lib/auth-edge";
-import { headers } from "next/headers";
 import { cookies } from "next/headers";
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
@@ -167,7 +165,7 @@ export async function generateViewport({ params, searchParams }) {
   }
 }
 
-async function AnimeWatchContent({ params, searchParams, session }) {
+async function AnimeWatchContent({ params, searchParams }) {
   const route = parseWatchRoute({
     watchSegments: params?.watchid,
     searchParams,
@@ -209,7 +207,7 @@ async function AnimeWatchContent({ params, searchParams, session }) {
             data={data}
             episodeData={bundle?.anizipEpisodes || null}
             subdub={subdub}
-            session={session}
+            session={null}
             savedep={null}
             prefetchSeed={bundle?.prefetch || null}
           />
@@ -316,20 +314,12 @@ async function AnimeWatchContent({ params, searchParams, session }) {
 }
 
 export default async function AnimeWatch({ params, searchParams }) {
-  const reqHeaders = headers();
-  const sessionPromise = getAuthSessionEdge({ headers: reqHeaders });
-
   return (
     <>
       <TransitionClearSignal />
       <Suspense fallback={<WatchSkeleton />}>
-        <AnimeWatchContentWrapper params={params} searchParams={searchParams} sessionPromise={sessionPromise} />
+        <AnimeWatchContent params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
-}
-
-async function AnimeWatchContentWrapper({ params, searchParams, sessionPromise }) {
-  const session = await sessionPromise;
-  return <AnimeWatchContent params={params} searchParams={searchParams} session={session} />;
 }

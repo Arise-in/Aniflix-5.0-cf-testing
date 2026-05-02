@@ -1,5 +1,3 @@
-export const runtime = 'edge';
-
 import { Inter, Space_Grotesk, Rajdhani, Outfit } from 'next/font/google'
 import './globals.css'
 import { NextUiProvider } from "./NextUiProvider";
@@ -96,7 +94,7 @@ export const metadata = {
     description: APP_DESCRIPTION,
     images: [
       {
-        url: "/api/og?title=Aniflix&description=Watch+Anime+Online+without+Interruptions",
+        url: "/branding/aniflix.svg",
         width: 1200,
         height: 630,
       },
@@ -106,7 +104,7 @@ export const metadata = {
     card: "summary_large_image",
     title: APP_DEFAULT_TITLE,
     description: APP_DESCRIPTION,
-    images: ["/api/og?title=Aniflix&description=Watch+Anime+Online+without+Interruptions"],
+    images: ["/branding/aniflix.svg"],
   },
   other: {
     "msapplication-TileColor": "#ef4444",

@@ -1,4 +1,3 @@
-export const runtime = 'edge';
 
 import EstimatedSchedule from '@/components/home/EstimatedSchedule';
 import SectionHeading from '@/components/home/SectionHeading';

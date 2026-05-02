@@ -2,7 +2,7 @@ import LoginClient from './LoginClient';
 import { getAppBaseUrl } from '@/lib/appIdentity';
 import { getPublicUserProfile } from '@/lib/publicUserProfile';
 
-export const runtime = 'edge';
+
 
 export async function generateMetadata({ searchParams }) {
   const ref = searchParams.ref;

@@ -1,4 +1,4 @@
-export const runtime = 'edge';
+
 
 export const metadata = {
   title: "Join Aniflix - Watch Anime without Interruptions",

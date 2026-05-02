@@ -2,7 +2,7 @@
 import React from "react";
 import Link from 'next/link';
 
-export const runtime = 'edge';
+
 
 function page() {
   return (

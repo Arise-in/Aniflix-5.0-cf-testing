@@ -7,8 +7,6 @@ import React from 'react'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'
 import Animecards from '@/components/CardComponent/Animecards'
-import { getAuthSessionEdge } from '@/lib/auth-edge'
-import { headers } from 'next/headers'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
@@ -140,8 +138,6 @@ export async function generateMetadata({ params }) {
 }
 
 async function AnimeDetails({ params }) {
-  const reqHeaders = headers();
-  const session = await getAuthSessionEdge({ headers: reqHeaders });
   const rawId = params.infoid[0];
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
@@ -166,7 +162,7 @@ async function AnimeDetails({ params }) {
     }
     return (
       <div className="">
-        <DetailsContainer data={anilistData} aniflixData={aniflixData} id={rawId} session={session} />
+        <DetailsContainer data={anilistData} aniflixData={aniflixData} id={rawId} session={null} />
       </div>
     );
   }
@@ -174,7 +170,7 @@ async function AnimeDetails({ params }) {
   const data = await getInfo(rawId, hideAdultContent);
   return (
     <div className="">
-      <DetailsContainer data={data || null} aniflixData={null} id={rawId} session={session} />
+      <DetailsContainer data={data || null} aniflixData={null} id={rawId} session={null} />
     </div>
   )
 }
