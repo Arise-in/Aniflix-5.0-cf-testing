@@ -1,6 +1,7 @@
 "use server"
 import { userprofile, userFullProfile, updatelist } from "../queries/profile";
-import { fetchAnilistJson, requestAniListJson } from "../anilistFetch";
+import { fetchAnilistJson } from "../anilistFetch";
+import { requestAniListJson } from "../anilistGateway";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 

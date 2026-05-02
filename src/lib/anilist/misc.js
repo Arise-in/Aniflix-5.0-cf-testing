@@ -1,6 +1,7 @@
 "use server"
 import { schedule, topUpcoming, recentEpisodeExtrasByIds, notifications } from "../queries/misc";
-import { fetchAnilistJson, requestAniListJson } from "../anilistFetch";
+import { fetchAnilistJson } from "../anilistFetch";
+import { requestAniListJson } from "../anilistGateway";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackRecentEpisodeExtras } from "../anilistFallback";
@@ -30,6 +31,22 @@ export const GetScheduleAnilist = async (from, to, page = 1) => {
         return filterContentList(schedules, hideAdultContent);
     } catch (error) {
         console.error('Error in GetScheduleAnilist:', error);
+        return [];
+    }
+};
+
+export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
+    if (!ids || ids.length === 0) return [];
+    try {
+        const data = await fetchAnilistJson({
+            query: `query($ids: [Int]) { Page(page: 1, perPage: 50) { media(id_in: $ids) { id bannerImage coverImage { large extraLarge } title { english romaji userPreferred } format episodes nextAiringEpisode { episode airingAt } } } }`,
+            variables: { ids: ids.map(id => Number(id)) },
+            cacheKey: `anilist:extras:${ids.join(',')}`,
+            ttlSeconds: 3600,
+        });
+        return data?.data?.Page?.media || [];
+    } catch (error) {
+        console.error('Error in GetRecentEpisodeExtrasByIdsAnilist:', error);
         return [];
     }
 };

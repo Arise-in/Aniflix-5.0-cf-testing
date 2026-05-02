@@ -116,3 +116,33 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
         return getFallbackHomePageData();
     }
 };
+
+export const TrendingAnilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: true, includePopular: false, includeTop100: false, includeSeasonal: false, includeMovies: false, includeUpcoming: false, includeGenres: false, includeSchedule: false });
+    return data.trending;
+};
+
+export const PopularAnilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: false, includePopular: true, includeTop100: false, includeSeasonal: false, includeMovies: false, includeUpcoming: false, includeGenres: false, includeSchedule: false });
+    return data.popular;
+};
+
+export const Top100Anilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: false, includePopular: false, includeTop100: true, includeSeasonal: false, includeMovies: false, includeUpcoming: false, includeGenres: false, includeSchedule: false });
+    return data.top100;
+};
+
+export const SeasonalAnilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: false, includePopular: false, includeTop100: false, includeSeasonal: true, includeMovies: false, includeUpcoming: false, includeGenres: false, includeSchedule: false });
+    return data.seasonal;
+};
+
+export const MoviesAnilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: false, includePopular: false, includeTop100: false, includeSeasonal: false, includeMovies: true, includeUpcoming: false, includeGenres: false, includeSchedule: false });
+    return data.movies;
+};
+
+export const TopUpcomingAnilist = async () => {
+    const data = await GetMegaHomePageDataAnilist(null, { includeTrending: false, includePopular: false, includeTop100: false, includeSeasonal: false, includeMovies: false, includeUpcoming: true, includeGenres: false, includeSchedule: false });
+    return data.upcoming;
+};
