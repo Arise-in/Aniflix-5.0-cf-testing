@@ -229,8 +229,8 @@ async function AnimeWatchContent({ params, searchParams, session }) {
         </div>
 
         {/* ── Right: Episode list + Related/Similar ── */}
-        <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0">
-          <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full xl:overflow-y-scroll xl:overflow-x-hidden scrollbar-hide gap-4">
+        <div className="lg:h-[calc(100vh-80px)] lg:flex lg:flex-col md:max-lg:w-full gap-4 mt-0 lg:mt-0 lg:shrink-0 lg:sticky lg:top-[70px]">
+          <div className="hidden lg:flex lg:flex-col lg:w-[320px] xl:w-[420px] h-full overflow-y-auto scrollbar-hide gap-4 overscroll-contain" data-lenis-prevent>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
             <div className="px-1">
               <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
@@ -299,8 +299,8 @@ async function AnimeWatchContent({ params, searchParams, session }) {
       </div>
 
       {/* ── Right: Episodes + Seasons + Recommendations ── */}
-      <div className="h-full lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0">
-        <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] xl:overflow-y-scroll xl:overflow-x-hidden overflow-hidden scrollbar-hide overflow-y-hidden">
+      <div className="lg:h-[calc(100vh-80px)] lg:flex lg:flex-col md:max-lg:w-full gap-8 mt-0 lg:mt-0 lg:shrink-0 lg:sticky lg:top-[70px]">
+        <div className="rounded-lg hidden lg:block lg:w-[320px] xl:w-[420px] h-full overflow-y-auto scrollbar-hide overscroll-contain" data-lenis-prevent>
           <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>

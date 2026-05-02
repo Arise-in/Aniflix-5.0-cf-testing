@@ -1,11 +1,22 @@
-"use server"
+// Centralized proxy for modular AniList functions.
 
-export * from "./anilist/home";
-export * from "./anilist/watch";
-export * from "./anilist/search";
-export * from "./anilist/profile";
-export * from "./anilist/misc";
+// This file acts as a centralized hub for AniList functions.
+// We use explicit re-exports here because Next.js prohibits the use of 'export *' 
+// in files marked with "use server".
 
-// Re-export common utilities if needed
-import { filterContentList, sanitizeAnilistMedia } from "./contentFilter";
-export { filterContentList, sanitizeAnilistMedia };
+export { GetMegaHomePageDataAnilist } from "./anilist/home";
+export { AnimeInfoAnilist } from "./anilist/watch";
+export { AdvancedSearchAnilist } from "./anilist/search";
+export { 
+    GetUserProfileAnilist, 
+    GetUserFullProfileAnilist, 
+    UpdateMediaListEntryAnilist 
+} from "./anilist/profile";
+export { 
+    GetScheduleAnilist, 
+    GetRecentEpisodeExtrasAnilist, 
+    GetNotificationsAnilist 
+} from "./anilist/misc";
+
+// Common utilities
+export { filterContentList, sanitizeAnilistMedia } from "./contentFilter";

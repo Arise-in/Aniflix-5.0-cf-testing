@@ -1,3 +1,4 @@
+"use server"
 import { animeinfo } from "../queries/watch";
 import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
