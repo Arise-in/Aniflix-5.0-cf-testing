@@ -299,8 +299,8 @@ function SettingsMenu({
         </p>
       </div>
       <div className="space-y-3 p-4">
-        <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3">
-          <div className="mb-2 flex items-center gap-3">
+        <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-3 space-y-3">
+          <div className="flex items-center gap-3">
             <AmbientIcon className="h-9 w-9 text-white" />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-white">Ambient mode</p>
@@ -321,6 +321,28 @@ function SettingsMenu({
               }`}
             >
               {settings?.ambilight ? "On" : "Off"}
+            </button>
+          </div>
+          <div className="flex items-center gap-3 border-t border-white/5 pt-3">
+            <Play className="h-4 w-4 text-white/60" />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-white">Autoplay</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                useSettings.setState({
+                  settings: {
+                    ...useSettings.getState().settings,
+                    autoplay: !settings?.autoplay,
+                  },
+                });
+              }}
+              className={`ml-auto rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                settings?.autoplay ? "bg-white text-black" : "bg-white/10 text-white/70"
+              }`}
+            >
+              {settings?.autoplay ? "On" : "Off"}
             </button>
           </div>
         </div>

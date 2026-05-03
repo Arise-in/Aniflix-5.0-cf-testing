@@ -103,7 +103,7 @@ function PlayerAnimeCard({ data, id }) {
                 <div className="absolute inset-0 flex flex-row items-center gap-3 px-3">
                   {/* Cover thumbnail */}
                   {coverImg && (
-                    <div className="relative shrink-0 w-[46px] h-[65px] rounded-lg overflow-hidden shadow-lg ring-1 ring-white/10">
+                    <div className="relative shrink-0 w-[46px] h-[65px] rounded-lg overflow-hidden shadow-lg">
                       <Image
                         src={coverImg}
                         alt={title}

@@ -1667,9 +1667,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     if (shouldBlockControlledPlayback) {
         return (
-            <div className='relative z-20 overflow-visible xl:w-[99%]' id="player-container">
-                <div className="relative w-full aspect-video rounded-[8px] overflow-hidden border border-white/10 bg-[#060608]">
-                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(244,211,94,0.16),transparent_42%),linear-gradient(180deg,rgba(255,255,255,0.03),transparent_45%)]" />
+            <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className='relative z-20 overflow-visible xl:w-[99%]' 
+                id="player-container"
+            >
+                <div className="relative w-full aspect-video rounded-[12px] overflow-hidden bg-[#060608]">
+                    <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(244,211,94,0.12),transparent_50%)]" />
                     <div className="relative flex h-full w-full items-center justify-center p-4 sm:p-6">
                         <EconomyWatchBanner className="w-full max-w-2xl" isGuest={!user} isControlled blocked
                             blockReason={watchSession.blockedReason || 'points_exhausted'}
@@ -1677,7 +1682,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             sourceType={selectedServer?.type || null} />
                     </div>
                 </div>
-            </div>
+            </motion.div>
         );
     }
 

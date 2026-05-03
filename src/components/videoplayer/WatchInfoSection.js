@@ -303,9 +303,10 @@ const DownloadIcon = () => (
 // ── Helpers ────────────────────────────────────────────────────────────────────
 const formatCount = (n) => {
   if (n === null || n === undefined) return "0";
-  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
-  return String(n);
+  const num = Number(n);
+  if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(num);
 };
 const formatDate = (dateObj) => {
   if (!dateObj?.year) return null;
@@ -882,9 +883,9 @@ const WatchOverviewCard = memo(function WatchOverviewCard({
                   key={genre}
                   className="px-3 py-1 rounded-full text-[12px] font-semibold text-white"
                   style={dc ? {
-                    background: `hsl(${dc.h.toFixed(1)}, ${Math.min(70, Math.max(45, dc.s * 0.8)).toFixed(1)}%, 28%)`,
-                    border: `1px solid hsl(${dc.h.toFixed(1)}, ${Math.min(80, Math.max(50, dc.s)).toFixed(1)}%, 38%)`,
-                  } : { background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.15)" }}
+                    background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
+                    boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
+                  } : { background: "rgba(255,255,255,0.20)" }}
                 >
                   {genre}
                 </span>
@@ -2059,6 +2060,35 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
 
   if (!data) return null;
 
+  // ── Color Utilities ──────────────────────────────────────────────────────────
+  const hexToHSL = (hex) => {
+    if (!hex) return null;
+    let r = 0, g = 0, b = 0;
+    if (hex.length === 4) {
+      r = parseInt(hex[1] + hex[1], 16);
+      g = parseInt(hex[2] + hex[2], 16);
+      b = parseInt(hex[3] + hex[3], 16);
+    } else if (hex.length === 7) {
+      r = parseInt(hex.substring(1, 3), 16);
+      g = parseInt(hex.substring(3, 5), 16);
+      b = parseInt(hex.substring(5, 7), 16);
+    }
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) { h = s = 0; } else {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return { h: h * 360, s: s * 100, l: l * 100 };
+  };
+
   // Use states for metadata to allow shallow updates
   const validEpList = bundle?.anime?.episodes
     ? bundle.anime.episodes
@@ -2072,16 +2102,16 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const title = data?.title?.[animetitle] || data?.title?.english || data?.title?.romaji || data?.title?.native;
   const startDate = formatDate(data?.startDate);
   const endDate = formatDate(data?.endDate);
-  const dc = dominantColor;
+
+  const anilistColor = useMemo(() => hexToHSL(data?.coverImage?.color), [data?.coverImage?.color]);
+  const dc = dominantColor || anilistColor;
 
   // Cinematic solid card background:
-  // Extract hue → clamp lightness 6-12%, saturation 30-55% → flat solid dark color
-  const hslToCSS = (h, s, l) => `hsl(${h.toFixed(1)}, ${s.toFixed(1)}%, ${l.toFixed(1)}%)`;
   const cardBg = dc ? {
-    background: hslToCSS(dc.h, Math.min(55, Math.max(30, dc.s * 0.6)), Math.min(12, Math.max(6, dc.l * 0.25))),
-    transition: "background 0.7s ease",
+    background: `hsl(${dc.h.toFixed(1)}, ${Math.max(55, dc.s).toFixed(1)}%, 11.5%)`,
+    transition: "all 0.8s cubic-bezier(0.4, 0, 0.2, 1)",
   } : {
-    background: "hsl(0, 0%, 8%)",
+    background: "hsl(225, 20%, 10%)", 
   };
 
   const description = data?.description?.replace(/<[^>]*>?/gm, "") || "";
@@ -2436,9 +2466,9 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
                     key={g}
                     className="px-3 py-1 rounded-full text-[12px] font-semibold text-white"
                     style={dc ? {
-                      background: `hsl(${dc.h.toFixed(1)}, ${Math.min(70, Math.max(45, dc.s * 0.8)).toFixed(1)}%, 28%)`,
-                      border: `1px solid hsl(${dc.h.toFixed(1)}, ${Math.min(80, Math.max(50, dc.s)).toFixed(1)}%, 38%)`,
-                    } : { background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.15)" }}
+                      background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
+                      boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
+                    } : { background: "rgba(255,255,255,0.20)" }}
                   >{g}</span>
                 ))}
               </div>

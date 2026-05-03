@@ -163,20 +163,19 @@ export function EconomyWatchBanner({
             <ShieldIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className={`${compact ? 'text-[13px]' : 'text-sm'} font-bold text-white`}>Your points are exhausted.</p>
-            <p className={`mt-1 ${compact ? 'text-[12px]' : 'text-sm'} text-white/65`}>
-              Complete tasks or use a bypass to continue watching.
+            <h3 className={`${compact ? 'text-[15px]' : 'text-lg'} font-black text-white uppercase tracking-tight`}>Please top up credits</h3>
+            <p className={`mt-1 ${compact ? 'text-[12px]' : 'text-sm'} font-medium text-white/70`}>
+              Your current balance is exhausted. Complete tasks or buy a bypass to keep watching.
             </p>
-            <p className={`mt-2 text-[11px] uppercase tracking-[0.2em] text-white/35 ${compact ? 'hidden' : ''}`}>
-              {blockReason || 'Watch block active'}
-            </p>
-            <Link
-              href="/economy"
-              className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/15"
-            >
-              <PointsIcon className="h-3.5 w-3.5 text-[#f4d35e]" />
-              Open quests
-            </Link>
+            <div className="mt-4 flex items-center gap-3">
+              <Link
+                href="/economy"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#f4d35e] px-5 py-2.5 text-[13px] font-bold text-black transition-all hover:scale-105 active:scale-95 shadow-[0_10px_25px_rgba(244,211,94,0.3)]"
+              >
+                <PointsIcon className="h-5 w-5" />
+                Go to shop
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -187,16 +186,21 @@ export function EconomyWatchBanner({
     return (
       <div className={`${shellClass} ${className}`}>
         <div className={`flex ${compact ? 'items-center gap-3' : 'items-start gap-3'}`}>
-          <div className={`rounded-full bg-[#f4d35e]/15 p-2 text-[#f4d35e] ${compact ? 'mt-0' : 'mt-0.5'}`}>
-            <PointsIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+          <div className={`rounded-full bg-[#f4d35e]/20 p-2.5 text-[#f4d35e] ${compact ? 'mt-0' : 'mt-0.5 shadow-[0_0_20px_rgba(244,211,94,0.2)]'}`}>
+            <PointsIcon className={compact ? 'h-6 w-6' : 'h-8 w-8'} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className={`${compact ? 'text-[13px]' : 'text-sm'} font-bold text-white`}>Guest shadow balance: <span className="text-[#f4d35e]">{ECONOMY_RULES.guestHiddenBalance} credits</span></p>
-            <p className={`mt-1 ${compact ? 'text-[12px]' : 'text-sm'} text-white/65`}>
-              Sign in to keep rewards, unlock 24h bypasses, and access your full wallet.
+            <p className={`${compact ? 'text-[13px]' : 'text-sm'} font-bold text-white leading-tight`}>
+              Guest shadow balance: <span className="text-[#f4d35e]">{ECONOMY_RULES.guestHiddenBalance} credits</span>
             </p>
-            <p className={`mt-2 text-[11px] uppercase tracking-[0.2em] text-white/35 ${compact ? 'hidden' : ''}`}>
-              {note}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-white/80">
+                <ClockIcon className="h-3 w-3 text-cyan-400" />
+                <span>{countdownLabel ? `${countdownLabel} to next point` : '0 credits'}</span>
+              </div>
+            </div>
+            <p className={`mt-2 ${compact ? 'text-[11px]' : 'text-[12px]'} text-white/45 leading-tight`}>
+              Sign in to keep rewards, unlock 24h bypasses, and access your full wallet.
             </p>
           </div>
         </div>

@@ -340,22 +340,41 @@ export const useWatchRoute = create(
         type: 'sub',
         server: null,
         setRoute: (route) => set((state) => {
-            const next = {
-                ...state,
-                ...route,
-                animeId: route?.animeId !== undefined ? (route.animeId === null ? null : String(route.animeId)) : state.animeId,
-                epNum: route?.epNum !== undefined ? (route.epNum === null ? null : String(route.epNum)) : state.epNum,
-                epId: route?.epId !== undefined ? (route.epId === null ? null : String(route.epId)) : state.epId,
-                type: route?.type !== undefined ? (normalizeWatchType(route.type) || 'sub') : state.type,
-                server: route?.server !== undefined ? (route.server ? serverNameToSegment(route.server) || null : null) : state.server,
-            };
+            if (!route) return state;
+
+            const nextAnimeId = route.animeId !== undefined 
+                ? (route.animeId === null ? null : String(route.animeId)) 
+                : state.animeId;
+            const nextEpNum = route.epNum !== undefined 
+                ? (route.epNum === null ? null : String(route.epNum)) 
+                : state.epNum;
+            const nextEpId = route.epId !== undefined 
+                ? (route.epId === null ? null : String(route.epId)) 
+                : state.epId;
+            const nextType = route.type !== undefined 
+                ? (normalizeWatchType(route.type) || 'sub') 
+                : state.type;
+            const nextServer = route.server !== undefined 
+                ? (route.server ? serverNameToSegment(route.server) || null : null) 
+                : state.server;
+
             const unchanged =
-                state.animeId === next.animeId &&
-                state.epNum === next.epNum &&
-                state.epId === next.epId &&
-                state.type === next.type &&
-                state.server === next.server;
-            return unchanged ? state : next;
+                state.animeId === nextAnimeId &&
+                state.epNum === nextEpNum &&
+                state.epId === nextEpId &&
+                state.type === nextType &&
+                state.server === nextServer;
+
+            if (unchanged) return state;
+
+            return {
+                ...state,
+                animeId: nextAnimeId,
+                epNum: nextEpNum,
+                epId: nextEpId,
+                type: nextType,
+                server: nextServer,
+            };
         }),
         resetRoute: () => set({
             animeId: null,

@@ -306,7 +306,7 @@ async function AnimeWatchContent({ params, searchParams }) {
         </div>
         <div className="lg:hidden px-2 mt-2 space-y-4">
           <SeasonsSection data={data} currentId={rawId} />
-          {data?.recommendations?.nodes?.length > 0 && <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />}
+          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
         </div>
       </div>
     </div>
