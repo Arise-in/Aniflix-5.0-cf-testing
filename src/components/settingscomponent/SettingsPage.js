@@ -752,7 +752,9 @@ function SettingsPage() {
 
             <div className={cn(
                 'mx-auto -mt-8 relative z-10 transition-all duration-700',
-                activeSection === 'content' ? 'max-w-[98%] px-4 md:px-8' : 'max-w-[96%] md:max-w-[90%] lg:max-w-[85%] xl:max-w-[75%]'
+                activeSection === 'content' 
+                    ? 'max-w-[98%] ml-0 mr-auto px-2 md:px-8' 
+                    : 'max-w-[96%] md:max-w-[90%] lg:max-w-[85%] xl:max-w-[75%] mx-auto'
             )}>
                 <div className="flex flex-col md:flex-row gap-8">
                     

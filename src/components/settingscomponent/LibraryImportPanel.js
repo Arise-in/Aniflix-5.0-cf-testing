@@ -396,7 +396,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
   const hasLoadedPreview = Boolean(importSummary);
 
   const visualPreviewContent = (
-    <div className="rounded-[3rem] bg-black/40 p-6 md:p-8 shadow-2xl backdrop-blur-3xl">
+    <div className="rounded-[3rem] bg-black/40 px-2 py-6 md:p-8 shadow-2xl backdrop-blur-3xl">
       <div className="flex flex-col gap-5">
         {previewListOptions.length > 0 && (
           <div className="rounded-[2rem] bg-white/[0.04] p-6 shadow-lg">
@@ -563,7 +563,7 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
   );
 
   return (
-    <section className="relative overflow-hidden rounded-[3rem] bg-[radial-gradient(circle_at_top_left,rgba(var(--primary-color),0.12),transparent_40%),linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-6 md:p-8 shadow-2xl backdrop-blur-3xl">
+    <section className="relative overflow-hidden rounded-[3rem] bg-[radial-gradient(circle_at_top_left,rgba(var(--primary-color),0.12),transparent_40%),linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02))] p-2 md:p-8 shadow-2xl backdrop-blur-3xl">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.05),transparent_30%)]" />
       <div className="relative flex flex-col md:flex-row md:items-center gap-6">
         <div className="flex h-16 w-16 items-center justify-center rounded-[1.5rem] bg-primary/10 shadow-inner">
@@ -604,13 +604,13 @@ export default function LibraryImportPanel({ user, refreshUserProfile }) {
                 </p>
               </div>
               {hasLoadedPreview && (
-                <div className="rounded-full bg-primary/10 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
+                <div className="rounded-full bg-primary/10 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
                   {activeSource.label}
                 </div>
               )}
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid gap-3 grid-cols-2 md:grid-cols-4">
               <SummaryBadge
                 label="Selected"
                 value={filteredImportEntries.length}
