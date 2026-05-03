@@ -653,6 +653,36 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // ── Keep avail ref in sync WITHOUT re-triggering effects ──
     useEffect(() => { serverAvailabilityRef.current = serverAvailability; }, [serverAvailability]);
     useEffect(() => { aniflixReadyRef.current = isPlayerReady; }, [isPlayerReady]);
+    useEffect(() => {
+        if (typeof window === 'undefined' || !isPlayerReady) return;
+
+        const iframeSource =
+            playerMode === 'aniflix'
+                ? aniflixEmbedUrl
+                : (playerMode === 'animepahe' && !animePaheHasDirectSource ? animePaheEmbedUrl : null);
+
+        if (!iframeSource) return;
+
+        window.dispatchEvent(
+            new CustomEvent('arise-player-state', {
+                detail: {
+                    source: iframeSource,
+                    track: currentSubdub || null,
+                    currentTime: 0,
+                    duration: 0,
+                    paused: false,
+                    variant: playerMode === 'aniflix' ? 'aniflix-iframe' : 'beru-iframe',
+                },
+            }),
+        );
+    }, [
+        animePaheEmbedUrl,
+        animePaheHasDirectSource,
+        aniflixEmbedUrl,
+        currentSubdub,
+        isPlayerReady,
+        playerMode,
+    ]);
 
     const setGlobalAvailability = useServerAvailability(s => s.setAvailability);
     const resetGlobalAvailability = useServerAvailability(s => s.resetAvailability);

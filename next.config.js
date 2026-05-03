@@ -19,6 +19,9 @@ const nextConfig = {
   swcMinify: true,
   productionBrowserSourceMaps: false,
   compress: true,
+  compiler: {
+    removeConsole: process.env.NODE_ENV === "production",
+  },
   experimental: {
     serverMinification: true,
     serverSourceMaps: false,
@@ -120,10 +123,7 @@ if (
         setupDevPlatform,
       } = await import("@cloudflare/next-on-pages/next-dev");
       setupDevPlatform();
-      console.log("[Cloudflare] Dev platform initialized");
-    } catch (err) {
-      console.warn("[Cloudflare] Dev platform setup skipped:", err.message);
-    }
+    } catch {}
   })();
 }
 

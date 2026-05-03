@@ -275,7 +275,7 @@
 </head>
 <body>
 
-<div class="af-toast" id="afToast">Opening download link…</div>
+<div class="af-toast" id="afToast">Opening download linkâ€¦</div>
 
 <!-- ===== CUSTOM SETTINGS OVERLAY ===== -->
 <div class="af-settings-overlay" id="afOverlay">
@@ -350,10 +350,10 @@
           </div>
           <span class="af-row-label">Download</span>
         </div>
-        <span class="af-row-value">MP4 ↗</span>
+        <span class="af-row-value">MP4 â†—</span>
       </div>
 
-      <!-- More → -->
+      <!-- More â†’ -->
       <div class="af-row" id="rowMore">
         <div class="af-row-left">
           <div class="af-row-icon">
@@ -537,7 +537,7 @@ let currentMp4 = () => {
 /* ========== PLAYER INIT ========== */
 const playerInstance = jwplayer("player").setup({
   sources: [{ file: currentMp4(), type: "video/mp4" }],
-  title: "Jujutsu Kaisen — Episode 01",
+  title: "Jujutsu Kaisen â€” Episode 01",
   width: "100%",
   height: "100%",
   stretching: "fit",
@@ -591,8 +591,7 @@ async function tryGenerateSprites(videoUrl) {
     const pos = playerInstance.getPosition();
     playerInstance.load([{ file: videoUrl, type: "video/mp4", tracks:[{file:vttUrl,kind:"thumbnails"}] }]);
     playerInstance.once("firstFrame", () => playerInstance.seek(pos));
-    console.log("✓ Sprites generated", timestamps.length, "frames");
-  } catch(e) { console.warn("Sprites skipped:", e.message); }
+  } catch(e) {}
 }
 
 /* ========== LOAD SOURCE ========== */
@@ -872,7 +871,7 @@ document.getElementById("afAspectOverlay").addEventListener("click", e => {
 document.getElementById("rowDownload").addEventListener("click", () => {
   const url = currentMp4();
   window.open(url, "_blank");
-  showToast("Opening download link…");
+  showToast("Opening download linkâ€¦");
   overlay.classList.remove("open");
 });
 
@@ -918,9 +917,7 @@ document.getElementById("rowCC").addEventListener("click", () => {
       src.connect(gainNode);
       gainNode.connect(audioCtx.destination);
       connected = true;
-      console.log("✓ AudioBoost connected");
     } catch(e) {
-      console.warn("AudioBoost fallback to volume:", e.message);
       connected = true; // stop retrying
     }
   }

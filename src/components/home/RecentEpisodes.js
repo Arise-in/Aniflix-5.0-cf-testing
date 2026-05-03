@@ -1297,9 +1297,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     };
   }, [ambientColors, preparedItems]);
 
-  const startHoldPreview = () => {
+  const startHoldPreview = (previewId) => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = null;
+    holdTimerRef.current = setTimeout(() => {
+      longPressedIdRef.current = previewId;
+      setActivePreviewId(previewId);
+      holdTimerRef.current = null;
+    }, 360);
   };
 
   const clearHold = () => {
@@ -1313,9 +1317,12 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     longPressedIdRef.current = null;
   };
 
-  const startHoverPreview = () => {
+  const startHoverPreview = (previewId) => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-    hoverTimerRef.current = null;
+    hoverTimerRef.current = setTimeout(() => {
+      setActivePreviewId(previewId);
+      hoverTimerRef.current = null;
+    }, 240);
   };
 
   const clearHoverPreview = (previewId) => {
@@ -1350,9 +1357,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           >
             <div
               className={styles.tile}
-              onMouseEnter={() => startHoverPreview()}
+              onMouseEnter={() => startHoverPreview(item.previewId)}
               onMouseLeave={() => clearHoverPreview(item.previewId)}
-              onTouchStart={() => startHoldPreview()}
+              onTouchStart={() => startHoldPreview(item.previewId)}
               onTouchMove={clearHold}
               onTouchEnd={clearHold}
               onTouchCancel={clearHold}
@@ -1367,7 +1374,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   </div>
                 )}
                 <TrailerPreview
-                  trailerId={null}
+                  trailerId={item.trailerId}
                   posterCandidates={item.posterCandidates}
                   title={item.displayTitle}
                   isActive={activePreviewId === item.previewId}

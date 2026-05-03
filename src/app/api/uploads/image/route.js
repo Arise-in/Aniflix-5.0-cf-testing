@@ -2,15 +2,16 @@ export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
 function getApiKey() {
-  return (
-    process.env.FREEIMAGE_HOST_API_KEY ||
-    process.env.NEXT_PUBLIC_FREEIMAGE_HOST_API_KEY ||
-    '6d207e02198a847aa98d0a2a901485a5'
-  );
+  return String(process.env.FREEIMAGE_HOST_API_KEY || '').trim();
 }
 
 export async function POST(req) {
   try {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return Response.json({ error: 'Image upload is not configured' }, { status: 503 });
+    }
+
     const contentType = req.headers.get('content-type') || '';
     let source = null;
     let sourceUrl = null;
@@ -29,7 +30,7 @@ export async function POST(req) {
     }
 
     const upstream = new FormData();
-    upstream.set('key', getApiKey());
+    upstream.set('key', apiKey);
     upstream.set('action', 'upload');
     upstream.set('format', 'json');
 

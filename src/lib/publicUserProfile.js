@@ -1,8 +1,9 @@
 import "server-only";
 
-const FIRESTORE_PROJECT_ID = "arise-crew";
+const FIRESTORE_PROJECT_ID =
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "arise-crew";
 const FIREBASE_PUBLIC_API_KEY =
-  process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyBVoSnDKtVoLfjazYKBHBlDviB0JP59IVw";
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || "";
 
 function parseFirestoreValue(value) {
   if (!value || typeof value !== "object") return null;
@@ -40,6 +41,7 @@ function parseFirestoreDocument(doc) {
 }
 
 async function runUserQueryByUsername(username) {
+  if (!FIREBASE_PUBLIC_API_KEY) return null;
   const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents:runQuery?key=${FIREBASE_PUBLIC_API_KEY}`;
   const body = {
     structuredQuery: {
@@ -68,6 +70,7 @@ async function runUserQueryByUsername(username) {
 }
 
 async function fetchUserDocumentById(id) {
+  if (!FIREBASE_PUBLIC_API_KEY) return null;
   const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents/users/${encodeURIComponent(id)}?key=${FIREBASE_PUBLIC_API_KEY}`;
   const response = await fetch(url, { next: { revalidate: 60 } });
   if (!response.ok) return null;

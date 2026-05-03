@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const runtime = "edge";
 
-const TMDB_KEY = process.env.TMDB_API_KEY || "06859765d731200f79990231ac2c48c2";
+const TMDB_KEY = String(process.env.TMDB_API_KEY || "").trim();
 const LOGO_TTL_MS = 1000 * 60 * 60 * 12;
 const logoCache = new Map();
 
@@ -224,6 +224,10 @@ export async function GET(request) {
 
   if (!titles.length) {
     return NextResponse.json({ logo: null }, { status: 400 });
+  }
+
+  if (!TMDB_KEY) {
+    return NextResponse.json({ logo: null }, { status: 200 });
   }
 
   const cacheKey = normalizeCacheKey(`${format}|${Number.isFinite(year) ? year : ""}|${titles.join("|")}`);

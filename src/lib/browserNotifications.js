@@ -2,9 +2,27 @@
 
 import { app } from '@/lib/firebase';
 
-const FIREBASE_MESSAGING_SW_URL = '/firebase-messaging-sw.js';
+const FIREBASE_MESSAGING_SW_PATH = '/firebase-messaging-sw.js';
 const FIREBASE_MESSAGING_SW_SCOPE = '/firebase-push/';
 const FIREBASE_VAPID_KEY = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY || '';
+const FIREBASE_SW_PUBLIC_CONFIG = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '',
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '',
+};
+
+function hasMessagingConfig() {
+  return Object.values(FIREBASE_SW_PUBLIC_CONFIG).every((value) => String(value || '').trim().length > 0);
+}
+
+function buildMessagingServiceWorkerUrl() {
+  if (!hasMessagingConfig()) return FIREBASE_MESSAGING_SW_PATH;
+  const params = new URLSearchParams(FIREBASE_SW_PUBLIC_CONFIG);
+  return `${FIREBASE_MESSAGING_SW_PATH}?${params.toString()}`;
+}
 
 export function isSystemNotificationSupported() {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator;
@@ -17,11 +35,12 @@ export function getNotificationPermissionState() {
 
 export async function registerMessagingServiceWorker() {
   if (!isSystemNotificationSupported()) return null;
+  if (!hasMessagingConfig()) return null;
 
   const existing = await navigator.serviceWorker.getRegistration(FIREBASE_MESSAGING_SW_SCOPE);
   if (existing) return existing;
 
-  return navigator.serviceWorker.register(FIREBASE_MESSAGING_SW_URL, {
+  return navigator.serviceWorker.register(buildMessagingServiceWorkerUrl(), {
     scope: FIREBASE_MESSAGING_SW_SCOPE,
   });
 }

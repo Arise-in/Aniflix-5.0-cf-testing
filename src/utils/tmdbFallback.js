@@ -1,6 +1,6 @@
 const tmdbAnimeMap = {};
 
-const TMDB_KEY = process.env.TMDB_API_KEY || "06859765d731200f79990231ac2c48c2";
+const TMDB_KEY = String(process.env.TMDB_API_KEY || "").trim();
 
 const tmdbIdCache = {};
 const tmdbShowCache = {};
@@ -30,6 +30,7 @@ export async function getOrSearchTMDBId(animeName) {
 
   if (tmdbIdCache[animeName]) return { id: tmdbIdCache[animeName], detectedSeason };
   if (tmdbIdCache[cleanName]) return { id: tmdbIdCache[cleanName], detectedSeason };
+  if (!TMDB_KEY) return { id: null, detectedSeason };
 
   if (pendingIdRequests.has(cleanName)) {
     const id = await pendingIdRequests.get(cleanName);
@@ -69,6 +70,7 @@ export async function getOrSearchTMDBId(animeName) {
 }
 
 export async function getTMDBShowDetails(tmdbId, forceRefresh = false) {
+  if (!TMDB_KEY) return null;
   if (!forceRefresh && tmdbShowCache[tmdbId]) return tmdbShowCache[tmdbId];
   
   const now = Date.now();
@@ -150,6 +152,7 @@ export function generateTMDBSeasonMap(showDetails) {
 }
 
 export async function getTMDBSeasonData(tmdbId, season, debugLogs = null) {
+  if (!TMDB_KEY) return null;
   const cacheKey = `${tmdbId}-S${season}`;
   
   const log = (msg, color = "#ffaa00") => {

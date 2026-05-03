@@ -1,16 +1,26 @@
 importScripts('https://www.gstatic.com/firebasejs/9.x/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/9.x/firebase-messaging-compat.js');
 
-firebase.initializeApp({
-  apiKey: "NEXT_PUBLIC_FIREBASE_API_KEY",
-  authDomain: "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
-  projectId: "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
-  storageBucket: "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
-  messagingSenderId: "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
-  appId: "NEXT_PUBLIC_FIREBASE_APP_ID"
-});
+const params = new URL(self.location.href).searchParams;
+const firebaseConfig = {
+  apiKey: params.get('apiKey') || '',
+  authDomain: params.get('authDomain') || '',
+  projectId: params.get('projectId') || '',
+  storageBucket: params.get('storageBucket') || '',
+  messagingSenderId: params.get('messagingSenderId') || '',
+  appId: params.get('appId') || '',
+};
 
-const messaging = firebase.messaging();
+const hasFirebaseConfig = Object.values(firebaseConfig).every(
+  (value) => typeof value === 'string' && value.trim().length > 0,
+);
+
+const messaging = hasFirebaseConfig
+  ? (() => {
+      firebase.initializeApp(firebaseConfig);
+      return firebase.messaging();
+    })()
+  : null;
 
 function buildNotificationOptions(payload) {
   const notification = payload && payload.notification ? payload.notification : {};
@@ -31,10 +41,12 @@ function buildNotificationOptions(payload) {
   };
 }
 
-messaging.onBackgroundMessage((payload) => {
-  const { title, options } = buildNotificationOptions(payload);
-  self.registration.showNotification(title, options);
-});
+if (messaging) {
+  messaging.onBackgroundMessage((payload) => {
+    const { title, options } = buildNotificationOptions(payload);
+    self.registration.showNotification(title, options);
+  });
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

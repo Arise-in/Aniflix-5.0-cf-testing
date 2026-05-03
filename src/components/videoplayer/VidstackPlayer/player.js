@@ -206,6 +206,23 @@ function Player({
 
   const [localSavedEp, setLocalSavedEp] = useState(null);
 
+  function emitPlaybackState(paused) {
+    if (typeof window === "undefined") return;
+
+    window.dispatchEvent(
+      new CustomEvent("arise-player-state", {
+        detail: {
+          source: ambientSource || null,
+          track: subtype || null,
+          currentTime: Number(playerRef.current?.currentTime) || 0,
+          duration: Number(playerRef.current?.duration) || Number(duration) || 0,
+          paused,
+          variant: "vidstack",
+        },
+      }),
+    );
+  }
+
   useLayoutEffect(() => {
     if (!requiresGlobalNoReferrer || typeof document === "undefined") {
       setGlobalReferrerReady(true);
@@ -342,6 +359,7 @@ function Player({
 
   function onEnd() {
     setIsPlaying(false);
+    emitPlaybackState(true);
   }
 
   function onEnded() {
@@ -372,10 +390,12 @@ function Player({
 
   function onPlay() {
     setIsPlaying(true);
+    emitPlaybackState(false);
   }
 
   function onPause() {
     setIsPlaying(false);
+    emitPlaybackState(true);
   }
 
   function onPlayerError() {
