@@ -614,6 +614,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [cloudioMode, setCloudioMode] = useState(false);
     const [animePaheEmbedUrl, setAnimePaheEmbedUrl] = useState(null);
     const [animePaheSources, setAnimePaheSources] = useState([]);
+    const animePaheHasDirectSource = useMemo(() => animePaheSources.some(s => s?.streamUrl), [animePaheSources]);
     const [animePaheQuality, setAnimePaheQuality] = useState(null);
     const [showQualityMenu, setShowQualityMenu] = useState(false);
     const [animePaheDownloads, setAnimePaheDownloads] = useState([]);
@@ -733,7 +734,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         return [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
     }, [data]);
 
-    const animePaheHasDirectSource = useMemo(() => animePaheSources.some(s => s?.streamUrl), [animePaheSources]);
+
 
     const overlayLoading =
         loading ||
