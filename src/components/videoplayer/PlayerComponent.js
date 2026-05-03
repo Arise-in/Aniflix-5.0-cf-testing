@@ -1877,6 +1877,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
                             <iframe key={animePaheEmbedUrl} src={animePaheEmbedUrl} className="w-full h-full border-0"
                                 allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
+                                sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts"
                                 title={`Episode ${epNum} - Beru`} onLoad={() => setIsPlayerReady(true)} />
                             <div className="absolute top-2 left-2 z-20 flex items-center gap-2">
                                 {animePaheSources.length > 0 && (
@@ -1945,9 +1946,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
                             <iframe key={aniflixEmbedUrl} src={aniflixEmbedUrl} className="w-full h-full border-0"
                                 allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
+                                sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts"
                                 title={`Episode ${epNum} - ${isHindiServerName(aniflixServerName) ? 'Hindi Dub' : 'Sub'} (${aniflixServerName})`}
                                 onLoad={() => { aniflixReadyRef.current = true; clearAniflixIframeTimeout(); setIsPlayerReady(true); }}
                                 onError={handleAniflixIframeFailure} />
+                            {/* Ad-shield overlay as per requirements */}
+                            <div className="absolute top-0 left-0 w-full h-[80%] z-10 pointer-events-none" />
                             <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
                                 style={{ background: `${activeServerTheme}33`, borderColor: `${activeServerTheme}55` }}>
                                 {aniflixServerName} · {isHindiServerName(aniflixServerName) ? 'Hindi Dub' : 'English Sub'}

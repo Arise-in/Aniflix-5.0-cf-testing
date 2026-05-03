@@ -438,6 +438,7 @@ export default function BeruFramePlayer({
             srcDoc={srcDoc}
             className="h-full w-full border-0"
             allow="autoplay; fullscreen; picture-in-picture"
+            sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts"
             allowFullScreen
           />
         ) : (
