@@ -220,7 +220,7 @@ function Footer() {
                 {/* Bottom Bar */}
                 <div className="mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between gap-8">
                     <div className="text-[0.75rem] font-light text-white/30 tracking-tight">
-                        © {year} <span className="text-primary font-bold font-space-grotesk">ARISE</span>. All rights reserved. 
+                        © {year} <span className="text-primary font-bold font-space-grotesk">ANIFLIX</span>. All rights reserved. 
                         <span className="mx-3 text-white/10">|</span> 
                         Crafted by <Link href="https://www.instagram.com/aniflix.in_" target="_blank" className="text-white/40 hover:text-white transition-colors">Ankit</Link>
                     </div>
