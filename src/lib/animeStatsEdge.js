@@ -95,7 +95,10 @@ async function getAblyClient() {
   if (typeof window === "undefined") return null;
 
   const subscribeKey = String(process.env.NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY || "").trim();
-  if (!subscribeKey) return null;
+  if (!subscribeKey) {
+    console.warn("Ably subscribe key missing (NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY). Real-time stats updates are disabled.");
+    return null;
+  }
 
   const globalScope = window;
   if (!globalScope[ABLY_CLIENT_PROMISE_KEY]) {
@@ -106,12 +109,18 @@ async function getAblyClient() {
         clientId: getAnonymousViewerId(),
         autoConnect: typeof window !== "undefined",
       });
+    }).catch(err => {
+      console.error("Failed to initialize Ably Realtime:", err);
+      return null;
     });
   }
 
   try {
-    return await globalScope[ABLY_CLIENT_PROMISE_KEY];
-  } catch {
+    const client = await globalScope[ABLY_CLIENT_PROMISE_KEY];
+    if (!client) throw new Error("Ably client is null");
+    return client;
+  } catch (err) {
+    console.error("Ably client resolution failed:", err);
     return null;
   }
 }

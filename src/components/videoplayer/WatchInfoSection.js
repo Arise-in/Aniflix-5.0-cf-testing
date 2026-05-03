@@ -21,6 +21,7 @@ import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
+import NumberTicker from "@/components/ui/NumberTicker";
 
 const CommentsSection = dynamic(() => import("@/components/comments/CommentsSection").then((mod) => mod.CommentsSection), {
   ssr: false,
@@ -2136,7 +2137,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
           <div className="w-px h-6 bg-white/10 flex-shrink-0" />
           <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-9 flex-shrink-0">
             <button onClick={handleLike} className={`flex items-center gap-1.5 px-3.5 h-full text-[13px] font-semibold border-r border-white/10 hover:bg-white/10 transition-colors ${liked ? "text-white" : "text-white/65"}`}>
-              <ThumbUp filled={liked} /><span>{formatCount(animeStats.likes)}</span>
+              <ThumbUp filled={liked} /><NumberTicker value={formatCount(animeStats.likes)} />
             </button>
             <button onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }} className={`flex items-center px-3.5 h-full hover:bg-white/10 transition-colors ${disliked ? "text-white" : "text-white/65"}`}>
               <ThumbDown filled={disliked} />
@@ -2220,7 +2221,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-0.5">
             <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-8 flex-shrink-0">
               <button onClick={handleLike} className={`flex items-center gap-1.5 px-3 h-full text-[12px] font-semibold border-r border-white/10 ${liked ? "text-white" : "text-white/65"}`}>
-                <ThumbUp filled={liked} /><span>{formatCount(animeStats.likes)}</span>
+                <ThumbUp filled={liked} /><NumberTicker value={formatCount(animeStats.likes)} />
               </button>
               <button onClick={() => { setDisliked(d => !d); if (liked) setLiked(false); }} className={`flex items-center px-3 h-full ${disliked ? "text-white" : "text-white/65"}`}>
                 <ThumbDown filled={disliked} />
@@ -2349,7 +2350,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
           <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[13px] font-bold text-white">{formatCount(animeStats.views || 0)} views</span>
+                <span className="text-[13px] font-bold text-white"><NumberTicker value={formatCount(animeStats.views || 0)} /> views</span>
                 {startDate && (
                   <span className="text-[13px] text-white/55">{startDate}</span>
                 )}

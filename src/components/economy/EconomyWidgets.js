@@ -191,9 +191,9 @@ export function EconomyWatchBanner({
             <PointsIcon className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className={`${compact ? 'text-[13px]' : 'text-sm'} font-bold text-white`}>Guest shadow balance is active.</p>
+            <p className={`${compact ? 'text-[13px]' : 'text-sm'} font-bold text-white`}>Guest shadow balance: <span className="text-[#f4d35e]">{ECONOMY_RULES.guestHiddenBalance} credits</span></p>
             <p className={`mt-1 ${compact ? 'text-[12px]' : 'text-sm'} text-white/65`}>
-              Sign in to see your wallet, keep rewards, and unlock 24h bypasses.
+              Sign in to keep rewards, unlock 24h bypasses, and access your full wallet.
             </p>
             <p className={`mt-2 text-[11px] uppercase tracking-[0.2em] text-white/35 ${compact ? 'hidden' : ''}`}>
               {note}
