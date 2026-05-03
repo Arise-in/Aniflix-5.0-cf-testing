@@ -2062,7 +2062,6 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     }
   }, [user, liked, disliked, data?.id, openAuthModal]);
 
-  if (!data) return null;
 
   // ── Color Utilities ──────────────────────────────────────────────────────────
   const hexToHSL = (hex) => {
@@ -2134,6 +2133,8 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     : (animeStats.views || 0);
 
   const pill = "flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors text-[13px] font-semibold text-white flex-shrink-0";
+
+  if (!data) return null;
 
   return (
     <div className="relative z-10 w-full">
