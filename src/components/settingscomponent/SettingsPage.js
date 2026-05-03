@@ -760,8 +760,8 @@ function SettingsPage() {
                     
                     {/* Desktop Sidebar / Mobile Top Nav */}
                     <div className="md:w-64 lg:w-72 flex-shrink-0">
-                        {/* Mobile Top Nav (Sticky) */}
-                        <div className='md:hidden sticky top-4 z-50 mb-6 px-2 py-2 bg-black/40 backdrop-blur-2xl rounded-3xl border-none flex items-center gap-1 overflow-x-auto no-scrollbar shadow-2xl'>
+                        {/* Mobile Top Nav (Sticky Grid) */}
+                        <div className='md:hidden sticky top-4 z-50 mb-8 p-1.5 bg-black/40 backdrop-blur-2xl rounded-3xl border border-white/5 grid grid-cols-3 gap-1.5 shadow-2xl'>
                             {SECTIONS.map((section) => {
                                 const isActive = activeSection === section.id;
                                 const Icon = section.icon;
@@ -770,8 +770,8 @@ function SettingsPage() {
                                         key={section.id}
                                         onClick={() => setActiveSection(section.id)}
                                         className={cn(
-                                            "relative flex items-center gap-2 px-6 py-3 rounded-2xl transition-all duration-500 whitespace-nowrap group",
-                                            isActive ? "text-white" : "text-white/40 hover:text-white/60"
+                                            "relative flex flex-col items-center justify-center py-2.5 rounded-2xl transition-all duration-500 overflow-hidden",
+                                            isActive ? "text-white" : "text-white/40 hover:text-white/60 hover:bg-white/5"
                                         )}
                                     >
                                         {isActive && (
@@ -781,8 +781,8 @@ function SettingsPage() {
                                                 transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                                             />
                                         )}
-                                        <Icon className={cn("w-5 h-5 relative z-10 transition-transform group-hover:scale-110", isActive ? "text-white" : "text-white/40")} />
-                                        <span className="relative z-10 font-bold text-sm">{section.label}</span>
+                                        <Icon className={cn("relative z-10 w-4 h-4 mb-1", isActive ? "text-white" : "text-white/40")} />
+                                        <span className="relative z-10 text-[9px] font-bold uppercase tracking-wider">{section.label}</span>
                                     </button>
                                 );
                             })}

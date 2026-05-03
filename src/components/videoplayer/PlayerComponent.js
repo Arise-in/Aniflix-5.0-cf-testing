@@ -1846,18 +1846,20 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 )}
                                 {error ? (
                                     <div className='relative z-30 flex h-full w-full items-center justify-center px-4 py-5'>
-                                        <div className="w-[min(92vw,30rem)] space-y-4 rounded-[24px] border border-white/15 bg-black/55 p-5 text-center shadow-[0_18px_45px_rgba(0,0,0,0.45)] backdrop-blur-lg sm:max-w-md sm:space-y-5 sm:rounded-[28px] sm:p-8">
+                                        <div className="w-[min(92vw,24rem)] space-y-4 rounded-[22px] border border-white/10 bg-black/60 p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:max-w-md sm:space-y-6 sm:rounded-[28px] sm:p-10">
                                             <div className="flex justify-center">
-                                                <div className="rounded-full bg-red-500/20 p-3 sm:p-4">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-8 w-8 text-red-500 sm:h-10 sm:w-10">
+                                                <div className="rounded-full bg-red-500/20 p-2.5 sm:p-4">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-7 w-7 text-red-500 sm:h-10 sm:w-10">
                                                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
                                                     </svg>
                                                 </div>
                                             </div>
-                                            <h2 className="text-[1.35rem] font-bold tracking-tight text-white sm:text-2xl">Stream Unavailable</h2>
-                                            <p className="mx-auto max-w-[28ch] text-sm leading-relaxed text-white/70 sm:text-base">This episode is unavailable on the current server. Please try switching to a different server.</p>
-                                            <div className="pt-3 sm:pt-4">
-                                                <button onClick={() => window.location.reload()} className="w-full rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition-all hover:bg-white/90 active:scale-95 sm:w-auto">
+                                            <div className="space-y-2">
+                                                <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Stream Unavailable</h2>
+                                                <p className="mx-auto max-w-[28ch] text-[13px] leading-relaxed text-white/60 sm:text-base">This episode is unavailable on the current server. Please try switching to a different server.</p>
+                                            </div>
+                                            <div className="pt-2 sm:pt-4">
+                                                <button onClick={() => window.location.reload()} className="w-full rounded-full bg-white px-6 py-3 text-sm font-bold text-black transition-all hover:bg-white/90 active:scale-95 sm:w-auto">
                                                     Refresh Page
                                                 </button>
                                             </div>
