@@ -1,4 +1,4 @@
-import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON, SERVER_5_ICON } from "./serverIcons";
+import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON, SERVER_5_ICON, SERVER_6_ICON } from "./serverIcons";
 
 function hexToRgb(hex) {
   const normalized = String(hex || "#ef4444").replace("#", "");
@@ -152,12 +152,29 @@ export function getServers() {
     alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
     type: "zoro",
     language: "english",
-    priority: 5,
+    priority: 6,
     icon: SERVER_4_ICON || null,
     theme,
     accentBg: `rgba(${rgb},0.14)`,
     accentBorder: `rgba(${rgb},0.4)`,
     accentText: theme,
+  });
+  
+  // Anikoto (Iron) - Server 6
+  const anikotoTheme = (process.env.NEXT_PUBLIC_SERVER_6_THEME || "#ff0000").replace(/"/g, "");
+  const anikotoRgb = hexToRgb(anikotoTheme);
+  servers.push({
+    name: "Anikoto",
+    alias: process.env.NEXT_PUBLIC_SERVER_6_NAME || "Iron",
+    type: "aniflix",
+    language: "english",
+    priority: 5,
+    icon: SERVER_6_ICON || null,
+    theme: anikotoTheme,
+    accentBg: `rgba(${anikotoRgb},0.14)`,
+    accentBorder: `rgba(${anikotoRgb},0.4)`,
+    accentText: anikotoTheme,
+    mode: "iframe",
   });
 
   return servers;

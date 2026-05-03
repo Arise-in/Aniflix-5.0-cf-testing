@@ -344,12 +344,15 @@ function prefetchAllServers(titles, epNum, animeId) {
     return promise;
 }
 
-function getBufferedEmbed(animeId, epNum, serverName) {
+function getBufferedEmbed(animeId, epNum, serverName, track = null) {
     const key = getPrefetchKey(animeId, epNum);
     const buf = _serverBuffer[key];
     if (!buf) return null;
     const entry = buf[serverName];
     if (!entry?.available) return null;
+    if (track === 'hindi' && entry.hindi) return entry.hindi;
+    if (track === 'dub' && entry.dub) return entry.dub;
+    if (track === 'sub' && entry.sub) return entry.sub;
     return entry.embedUrl || null;
 }
 
@@ -1023,6 +1026,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setSelectedServer,
     ]);
 
+    useEffect(() => {
+        if (!isRouteForCurrentAnime) return;
+        if (routeTypeParam !== currentSubdub) {
+            setCurrentSubdub(routeTypeParam);
+            if (routeTypeParam === 'hindi') {
+                setDubLanguage('sub'); 
+            } else {
+                setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
+            }
+        }
+    }, [routeTypeParam, currentSubdub, isRouteForCurrentAnime, id]);
+
     // ─────────────────────────────────────────────────────────────────────────
     // Bundle-based availability seeding (fast path — no network fetch)
     // ─────────────────────────────────────────────────────────────────────────
@@ -1039,9 +1054,20 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         }
         const availability = buildServerAvailability(bundleEpisode);
         const buffer = {};
-        for (const entry of bundleEpisode?.servers?.hindi || []) {
+        const allBundleServers = [
+            ...(bundleEpisode?.servers?.hindi || []),
+            ...(bundleEpisode?.servers?.eng || []),
+            ...(bundleEpisode?.servers?.jap || []),
+        ];
+        for (const entry of allBundleServers) {
             const canonical = normalizeServerName(entry?.server_name || entry?.server_alias || entry?.name);
-            if (canonical && entry?.link) buffer[canonical] = { available: true, embedUrl: entry.link, serverName: canonical };
+            if (canonical && entry?.link) {
+                if (!buffer[canonical]) buffer[canonical] = { available: true, serverName: canonical };
+                if (bundleEpisode?.servers?.hindi?.includes(entry)) buffer[canonical].hindi = entry.link;
+                if (bundleEpisode?.servers?.eng?.includes(entry)) buffer[canonical].dub = entry.link;
+                if (bundleEpisode?.servers?.jap?.includes(entry)) buffer[canonical].sub = entry.link;
+                buffer[canonical].embedUrl = entry.link; // Snapshot fallback
+            }
         }
         _serverBuffer[key] = buffer;
         serverAvailabilityRef.current = availability;
@@ -1292,7 +1318,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // ── Aniflix path ──
             if (isAniflixServer) {
-                const autoKey = `${id}:${epNum}:${serverName}`;
+                const autoKey = `${id}:${epNum}:${serverName}:${currentSubdub}`;
                 if (autoSwitchedRef.current === autoKey) return;
 
                 setError(false); setLoading(true); setIsPlayerReady(false);
@@ -1304,12 +1330,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const allServers = getServers();
                 const activeSrv = allServers.find(s => s.name === serverName);
                 const srvAlias = activeSrv?.alias || serverName || 'Bellion';
+                const track = currentSubdub || 'sub';
 
-                const buffered = getBufferedEmbed(id, epNum, serverName);
+                const buffered = getBufferedEmbed(id, epNum, serverName, track);
                 if (buffered) {
                     setAniflixEmbedUrl(buffered); setAniflixServerName(serverName);
-                    setCurrentSubdub('hindi'); setIsPlayerReady(true);
-                    useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
+                    setIsPlayerReady(true);
+                    useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: track, src: null, isAniflix: true } });
                     saveIframeHistory(srvAlias); setLoading(false); return;
                 }
 
@@ -1317,11 +1344,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     const key = getPrefetchKey(id, epNum);
                     const json = await (_prefetchPromises[key] || Promise.resolve(null));
                     if (json?.match) { aniflixMatchRef.current = json.match; setAniflixMatch(json.match); }
-                    const nowBuffered = getBufferedEmbed(id, epNum, serverName);
+                    const nowBuffered = getBufferedEmbed(id, epNum, serverName, track);
                     if (nowBuffered) {
                         setAniflixEmbedUrl(nowBuffered); setAniflixServerName(serverName);
-                        setCurrentSubdub('hindi'); setIsPlayerReady(true);
-                        useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
+                        setIsPlayerReady(true);
+                        useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: track, src: null, isAniflix: true } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
                     if (prefersHindiRoute && !isManualHindiSelected) {

@@ -260,12 +260,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
         </div>
       )}
 
-      {/* ── AniList: Recommendations ────────────────────────────────────────── */}
-      {displayData?.recommendations?.nodes?.length > 0 && (
-        <div className="recommendationglobal">
-          <Animecards data={displayData.recommendations.nodes} cardid={"Recommendations"} />
-        </div>
-      )}
+
     </>
   )
 }

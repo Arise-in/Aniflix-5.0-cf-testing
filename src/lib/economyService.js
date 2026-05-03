@@ -313,7 +313,7 @@ export function classifyWatchSource({
     (nowPlaying?.isAniflix ? 'aniflix' : null) ||
     (normalizedProvider === 'AnimePahe' ? 'animepahe' : null) ||
     (normalizedProvider === 'Anikai' ? 'zoro' : null) ||
-    (['Filemoon', 'Cloudio', 'RpmShare'].includes(normalizedProvider) ? 'aniflix' : null) ||
+    (['Filemoon', 'Cloudio', 'RpmShare', 'Anikoto'].includes(normalizedProvider) ? 'aniflix' : null) ||
     null;
 
   const isControlled = sourceType === 'animepahe' || sourceType === 'zoro';

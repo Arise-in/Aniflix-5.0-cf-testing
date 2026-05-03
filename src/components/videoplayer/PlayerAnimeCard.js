@@ -13,14 +13,18 @@ import AnimeRouteLink from '@/components/AnimeRouteLink';
 function PlayerAnimeCard({ data, id }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
-  const [visibleItems, setVisibleItems] = useState(4);
+  const [visibleItems, setVisibleItems] = useState(id === 'Recommendations' ? 15 : 4);
+  const [recommendations, setRecommendations] = useState([]);
+  const [loading, setLoading] = useState(false);
+
   const activeData = useMemo(() => {
     if (Array.isArray(data) && data.length > 0) return data;
-    if (id === 'Recommendations' && Array.isArray(dataInfo?.recommendations?.nodes)) {
-      return dataInfo.recommendations.nodes;
+    if (id === 'Recommendations') {
+      if (recommendations.length > 0) return recommendations;
+      if (Array.isArray(dataInfo?.recommendations?.nodes)) return dataInfo.recommendations.nodes;
     }
     return [];
-  }, [data, dataInfo?.recommendations?.nodes, id]);
+  }, [data, dataInfo?.recommendations?.nodes, id, recommendations]);
   const rawEntries = useMemo(
     () => activeData.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean),
     [activeData],
@@ -28,10 +32,20 @@ function PlayerAnimeCard({ data, id }) {
   const hindiSet = useHindiIdSet(rawEntries);
 
   useEffect(() => {
-    if (id === 'Recommendations') {
-      setVisibleItems(15);
-    }
-  }, [data, id]);
+      const animeId = dataInfo?.id;
+      const hasInitialData = (data && data.length > 0) || (dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
+      
+      if (animeId && !hasInitialData) {
+        setLoading(true);
+        fetch(`/api/anime/recommendations?id=${animeId}`)
+          .then(res => res.json())
+          .then(json => {
+            if (json.data) setRecommendations(json.data);
+          })
+          .catch(err => console.error('Failed to fetch recommendations:', err))
+          .finally(() => setLoading(false));
+      }
+  }, [data, id, dataInfo?.id, dataInfo?.recommendations?.nodes]);
 
   const handleShowMore = () => setVisibleItems(activeData.length);
   const handleShowLess = () => setVisibleItems(4);
@@ -46,6 +60,13 @@ function PlayerAnimeCard({ data, id }) {
 
       {/* Cards list */}
       <div className="flex flex-col gap-2 px-2 lg:px-2">
+        {loading && (
+          <div className="flex flex-col gap-2 animate-pulse">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="h-[90px] w-full rounded-xl bg-white/5" />
+            ))}
+          </div>
+        )}
         {activeData.length > 0 &&
           activeData.slice(0, visibleItems).map((item) => {
             const node = item?.node || item?.mediaRecommendation;

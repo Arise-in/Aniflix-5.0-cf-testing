@@ -67,5 +67,6 @@ export const redis = {
    * DEL key → number of keys deleted
    */
   incr: (key) => cmd('INCR', key),
+  expire: (key, ttl) => cmd('EXPIRE', key, ttl),
   del: (...keys) => cmd('DEL', ...keys),
 };

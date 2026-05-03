@@ -30,6 +30,8 @@ const SERVER_CANONICAL = {
   zoro: "Zoro",
   anikai: "Anikai",
   animekai: "Anikai",
+  iron: "Anikoto",
+  anikoto: "Anikoto",
 };
 
 const SERVER_ALIASES = {
@@ -39,6 +41,7 @@ const SERVER_ALIASES = {
   Anikai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   animekai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   AnimePahe: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
+  Anikoto: "Iron",
 };
 
 function nowMs() {
@@ -126,6 +129,7 @@ function getServerToggles() {
     // Always probe Bellion and let the returned bundle decide if it renders.
     bellion: true,
     zoro: envBool(process.env.SERVER_ZORO_ENABLED, false),
+    anikoto: envBool(process.env.SERVER_ANIKOTO_ENABLED, true),
   };
 }
 
@@ -827,6 +831,27 @@ export async function GET(req) {
           servers.eng.push(
             mapServerEntry("AnimePahe", protectedAnimePaheLinks[0], false, {
               stream_provider: "animepahe",
+            }),
+          );
+        }
+
+        // Anikoto (Iron) - Server 6
+        // Dynamic URL: https://megaplay.buzz/stream/ani/[anilistid]/[episode]/[sub/dub]
+        const anikotoAnilistId = anilistId;
+        if (toggles.anikoto && anikotoAnilistId && num) {
+          const anikotoSubUrl = `https://megaplay.buzz/stream/ani/${anikotoAnilistId}/${num}/sub`;
+          const anikotoDubUrl = `https://megaplay.buzz/stream/ani/${anikotoAnilistId}/${num}/dub`;
+
+          servers.jap.push(
+            mapServerEntry("Anikoto", anikotoSubUrl, false, {
+              stream_provider: "anikoto",
+              is_embed: true,
+            }),
+          );
+          servers.eng.push(
+            mapServerEntry("Anikoto", anikotoDubUrl, false, {
+              stream_provider: "anikoto",
+              is_embed: true,
             }),
           );
         }

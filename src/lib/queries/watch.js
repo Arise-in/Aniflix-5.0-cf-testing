@@ -84,69 +84,75 @@ query ($id: Int) {
               }
             }
         }
-       recommendations {
-       nodes {
-           mediaRecommendation {
-               id
-               title {
-                   romaji
-                   english
-                   userPreferred
-               }
-               coverImage {
-                   extraLarge
-                   large
-               }
-               bannerImage
-               episodes
-               status
-               isAdult
-               genres
-               format
-               season
-               seasonYear
-               nextAiringEpisode {
-                 airingAt
-                 timeUntilAiring
-                 episode
-               }
-           }
-       }
-}
-characters {
-  edges { 
-    id
-    role
-    node {
-      name {
-        first
-        last
-        full
-        native
-        userPreferred
-      }
-      image {
-        large
-      }
-    }
-    voiceActorRoles {
-      voiceActor {
+
+    characters {
+      edges { 
         id
-        name {
-          first
-          middle
-          last
-          full
-          native
-          userPreferred
+        role
+        node {
+          name {
+            first
+            last
+            full
+            native
+            userPreferred
+          }
+          image {
+            large
+          }
         }
-        image {
-          large
+        voiceActorRoles {
+          voiceActor {
+            id
+            name {
+              first
+              middle
+              last
+              full
+              native
+              userPreferred
+            }
+            image {
+              large
+            }
+          }
         }
       }
     }
-  }
-}
+    recommendations {
+      nodes {
+        id
+        mediaRecommendation {
+          id
+          title {
+            romaji
+            english
+            native
+            userPreferred
+          }
+          status
+          format
+          episodes
+          coverImage {
+            large
+            extraLarge
+          }
+          bannerImage
+          description
+          isAdult
+          genres
+          season
+          seasonYear
+          averageScore
+          startDate {
+            year
+          }
+          nextAiringEpisode {
+            episode
+          }
+        }
+      }
+    }
     }
   }
 `;
@@ -189,26 +195,7 @@ query ($id: Int) {
           }
         }
       }
-      recommendations {
-      nodes {
-        mediaRecommendation {
-          id
-          title {
-            romaji
-            english
-          }
-          coverImage {
-            extraLarge
-          }
-          episodes
-          status
-          format
-          nextAiringEpisode {
-            episode
-          }
-        }
-      }
-    }
+
   }
 }
 `;

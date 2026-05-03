@@ -399,12 +399,14 @@ function ServerIcon({ icon, size = 28 }) {
 function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState(() => {
-    if (activeServer && ["Filemoon", "RpmShare", "Cloudio"].includes(activeServer)) return "hindi";
+    const activeObj = servers.find(s => s.name === activeServer);
+    if (activeObj?.language === "hindi") return "hindi";
     if (activeLanguage === "sub") return "sub";
     return "eng";
   });
   useEffect(() => {
-    if (activeServer && ["Filemoon", "RpmShare", "Cloudio"].includes(activeServer)) {
+    const activeObj = servers.find(s => s.name === activeServer);
+    if (activeObj?.language === "hindi") {
       setCategory("hindi");
       return;
     }
@@ -413,7 +415,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     } else {
       setCategory("eng");
     }
-  }, [activeLanguage, activeServer]);
+  }, [activeLanguage, activeServer, servers]);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -431,7 +433,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const grouped = useMemo(() => {
     const out = { hindi: [], eng: [], sub: [] };
     for (const s of allServers) {
-      if (s.type === "aniflix") {
+      if (s.language === "hindi") {
         out.hindi.push(s);
       } else {
         out.eng.push(s);
@@ -441,7 +443,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     return out;
   }, [allServers]);
   const visible = grouped[category] || [];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
 
   const tabs = useMemo(() => {
     const hasHindi = grouped.hindi.length > 0;
@@ -559,12 +561,14 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
 // ── Mobile Server Glass Toast ──────────────────────────────────────────────────
 function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, onClose }) {
   const [category, setCategory] = useState(() => {
-    if (activeServer && ["Filemoon", "RpmShare", "Cloudio"].includes(activeServer)) return "hindi";
+    const activeObj = servers.find(s => s.name === activeServer);
+    if (activeObj?.language === "hindi") return "hindi";
     if (activeLanguage === "sub") return "sub";
     return "eng";
   });
   useEffect(() => {
-    if (activeServer && ["Filemoon", "RpmShare", "Cloudio"].includes(activeServer)) {
+    const activeObj = servers.find(s => s.name === activeServer);
+    if (activeObj?.language === "hindi") {
       setCategory("hindi");
       return;
     }
@@ -573,7 +577,7 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
     } else {
       setCategory("eng");
     }
-  }, [activeLanguage, activeServer]);
+  }, [activeLanguage, activeServer, servers]);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
@@ -583,11 +587,11 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
     const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "animepahe"), ...servers.filter(s => s.type === "zoro")];
   const grouped = { hindi: [], eng: [], sub: [] };
   for (const s of allServers) {
-    if (s.type === "aniflix") grouped.hindi.push(s);
+    if (s.language === "hindi") grouped.hindi.push(s);
     else { grouped.eng.push(s); grouped.sub.push(s); }
   }
   const visible = grouped[category] || [];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
   
   const hasHindi = grouped.hindi.length > 0;
   const hasEng = grouped.eng.length > 0;

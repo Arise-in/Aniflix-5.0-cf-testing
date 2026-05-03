@@ -5,6 +5,8 @@ import Animecards from "../CardComponent/Animecards";
 import { AnimatePresence, motion } from "framer-motion";
 import Characters from "./Characters";
 import Overview from "./tabs/Overview";
+import Recommendations from "./tabs/Recommendations";
+
 
 function AnimeDetailsBottom({ data }) {
   const tabs = [
@@ -19,6 +21,10 @@ function AnimeDetailsBottom({ data }) {
     {
       name: "Characters",
       label: "Characters",
+    },
+    {
+      name: "Recommendations",
+      label: "Recommendations",
     },
   ];
 
@@ -79,6 +85,9 @@ function AnimeDetailsBottom({ data }) {
                 <h3 className={styles.relationsheading}>Anime Characters</h3>
                 <Characters data={data?.characters?.edges} />
               </div>
+            )}
+            {activeTab.name === "Recommendations" && (
+              <Recommendations animeId={data?.id} initialData={data?.recommendations?.nodes || []} />
             )}
           </motion.div>
         </AnimatePresence>

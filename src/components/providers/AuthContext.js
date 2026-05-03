@@ -116,14 +116,35 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [userProfile, setUserProfile] = useState(null);
+  const [user, setUser] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('arise:auth:user');
+        return saved ? JSON.parse(saved) : null;
+      } catch { return null; }
+    }
+    return null;
+  });
+  const [userProfile, setUserProfile] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('arise:auth:profile');
+        return saved ? JSON.parse(saved) : null;
+      } catch { return null; }
+    }
+    return null;
+  });
   const [accountStatus, setAccountStatus] = useState({ blocked: false, reason: null });
   const [loading, setLoading] = useState(true);
 
   const applyUserProfile = useCallback((profileData) => {
     const normalized = normalizeUserProfile(profileData || {});
     setUserProfile(normalized);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('arise:auth:profile', JSON.stringify(normalized));
+      } catch { }
+    }
     useEconomyStore.getState().setWallet(normalized.wallet || normalized.economy || null);
     const role = normalizeRole(normalized.role);
     const privileged = hasAtLeastRole(role, 'admin');
@@ -347,6 +368,17 @@ export function AuthProvider({ children }) {
         try {
       if (firebaseUser) {
         setUser(firebaseUser);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('arise:auth:user', JSON.stringify({
+              uid: firebaseUser.uid,
+              email: firebaseUser.email,
+              displayName: firebaseUser.displayName,
+              photoURL: firebaseUser.photoURL,
+              emailVerified: firebaseUser.emailVerified,
+            }));
+          } catch { }
+        }
         const profile = await fetchUserProfile(firebaseUser.uid);
         if (profile?.isBanned || profile?.isSuspended) {
           // Keep the signed-in user available for admins, but block the app for normal users.
@@ -370,6 +402,10 @@ export function AuthProvider({ children }) {
           } else {
             setUser(null);
             setUserProfile(null);
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('arise:auth:user');
+              localStorage.removeItem('arise:auth:profile');
+            }
             setAccountStatus({ blocked: false, reason: null });
             useEconomyStore.getState().resetWatchSession();
             useEconomyStore.getState().setWallet(null);
@@ -392,6 +428,11 @@ export function AuthProvider({ children }) {
       if (!snapshot.exists()) return;
       const normalized = normalizeUserProfile(snapshot.data(), user.uid);
       setUserProfile(normalized);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('arise:auth:profile', JSON.stringify(normalized));
+        } catch { }
+      }
       const role = normalizeRole(normalized.role);
       const privileged = hasAtLeastRole(role, 'admin');
       const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
@@ -408,6 +449,23 @@ export function AuthProvider({ children }) {
 
     return () => unsubscribe();
   }, [user?.uid]);
+
+  // Token refresh interval to prevent session expiry (24h issue)
+  useEffect(() => {
+    if (!user) return undefined;
+    
+    // Refresh token every 50 minutes
+    const interval = setInterval(async () => {
+      try {
+        await user.getIdToken(true);
+        console.log("[Auth] Background token refresh successful");
+      } catch (e) {
+        console.warn("[Auth] Background token refresh failed:", e.message);
+      }
+    }, 50 * 60 * 1000);
+    
+    return () => clearInterval(interval);
+  }, [user]);
 
   const signInWithEmail = async (email, password) => {
     try {

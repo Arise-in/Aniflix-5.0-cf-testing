@@ -8,6 +8,7 @@ const ANIKAI_SERVER_SLUGS = new Set([
   "animekai",
   "aniflixkai",
   "bellion",
+  "anikoto",
 ]);
 
 const SERVER_SLUG_TO_NAME = {
@@ -30,6 +31,8 @@ const SERVER_SLUG_TO_NAME = {
   bellion: ANIKAI_CANONICAL_NAME,
   beru: ANIMEPAHE_CANONICAL_NAME,
   animepahe: ANIMEPAHE_CANONICAL_NAME,
+  anikoto: "Anikoto",
+  iron: "Anikoto",
 };
 
 const SERVER_NAME_TO_ALIAS_SEGMENT = {
@@ -47,6 +50,8 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   bellion: "bellion",
   animepahe: "beru",
   beru: "beru",
+  anikoto: "iron",
+  iron: "iron",
 };
 
 const WATCH_TYPE_ALIASES = {
