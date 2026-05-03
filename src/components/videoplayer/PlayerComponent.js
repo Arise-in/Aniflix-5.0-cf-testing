@@ -598,6 +598,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         return () => window.removeEventListener('popstate', handlePopState);
     }, [id, setWatchRoute]);
 
+
     // ── Episode list ──
     const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
     useEffect(() => { if (initialEpisodeData) setepisodeData(initialEpisodeData); }, [initialEpisodeData]);
@@ -724,10 +725,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const isExplicitNonHindiRoute = !wantsHindiRoute && Boolean(routeServerHint);
     const isExplicitAnimePaheRoute = !wantsHindiRoute && (routeServerHint === 'AnimePahe' || routeServerHint === 'Beru');
     const isAnimePaheRoute = isAnimePaheServer || isExplicitAnimePaheRoute;
-    const prefersHindiRoute = wantsHindiRoute || selectedServer?.type === 'aniflix';
+    const prefersHindiRoute = wantsHindiRoute || (selectedServer?.type === 'aniflix' && isHindiServerName(serverName));
 
     const loadingMessage = playerMode === 'aniflix'
-        ? 'Loading Hindi Dub...'
+        ? (isHindiServerName(serverName) ? 'Loading Hindi Dub...' : 'Loading English Player...')
         : playerMode === 'animepahe'
             ? 'Loading Beru...'
             : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
@@ -1002,9 +1003,21 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setPlayerMode('animepahe');
     }, [animePaheServerConfig, isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, selectedServer?.type, id, setDubLanguage, setSelectedServer]);
 
-    // Explicit English routes such as /eng/bellion must win over any stale Hindi selection.
+    // Explicit English routes such as /eng/bellion or /eng/iron must win over any stale Hindi selection.
     useEffect(() => {
         if (!isRouteForCurrentAnime || !isExplicitNonHindiRoute) return;
+
+        // Honour English aniflix servers (like Anikoto/Iron)
+        const explicitSrv = getServers().find(s => s.name === routeServerHint || s.alias === routeServerHint);
+        if (explicitSrv?.type === 'aniflix' && explicitSrv?.language === 'english') {
+            if (selectedServer?.name !== explicitSrv.name) {
+                setSelectedServer(explicitSrv, id);
+                setAniflixServerName(explicitSrv.name);
+                setPlayerMode('aniflix');
+            }
+            return;
+        }
+
         if (selectedServer?.type !== 'aniflix' && !manualHindiServer) return;
         setSelectedServer(null, id);
         clearManualHindiServer();
@@ -1022,8 +1035,115 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         manualHindiServer,
         routeTypeParam,
         selectedServer?.type,
+        selectedServer?.name,
         setDubLanguage,
         setSelectedServer,
+        routeServerHint,
+    ]);
+
+    // ── MegaPlay Iframe Event Listener (optimized watch time & security) ──
+    const megaPlayTimeRef = useRef(0);
+    const megaPlayDurationRef = useRef(0);
+    const megaPlayStartTimeRef = useRef(Date.now());
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+
+        const handleMegaPlayMessage = (event) => {
+            const trustedOrigins = ["https://megaplay.buzz", "https://megacloud.tv"];
+            if (!trustedOrigins.includes(event.origin)) return;
+
+            let eventData = event.data;
+            if (typeof eventData === "string") {
+                try { eventData = JSON.parse(eventData); } catch (e) { return; }
+            }
+
+            // Always log for debugging if channel is megacloud or type is watching-log/complete
+            if (eventData.channel === "megacloud") console.log('[MegaPlay] Channel Message:', eventData);
+            if (eventData.type === "watching-log") console.log('[MegaPlay] Watch Log:', eventData);
+            if (eventData.type === "complete" || eventData.event === "complete") console.log('[MegaPlay] Episode Complete:', eventData);
+
+            // Update local refs for watch time (no re-renders)
+            if (eventData.event === "time" || eventData.type === "time" || eventData.type === "watching-log") {
+                megaPlayTimeRef.current = eventData.time || eventData.currentTime || megaPlayTimeRef.current;
+                megaPlayDurationRef.current = eventData.duration || megaPlayDurationRef.current;
+            }
+
+            // Handle auto-next episode
+            const isComplete = eventData.event === "complete" || eventData.type === "complete";
+            if (isComplete && settings?.autonext) {
+                const next = groupedEp?.nextep?.number;
+                if (next) {
+                    const watchType = normalizeWatchType(currentSubdub || 'sub');
+                    const srv = aniflixServerName || provider || null;
+                    const nextUrl = buildWatchUrl({ animeId: id, episodeNumber: next, type: watchType, server: srv });
+                    setWatchRoute({ animeId: id, epNum: String(next), epId: null, type: watchType, server: srv });
+                    if (typeof window !== 'undefined') window.history.pushState({ watch: true }, '', nextUrl);
+                }
+            }
+
+            // Handle playback failure
+            if (eventData.event === "error" || eventData.type === "error") handleAniflixIframeFailure();
+        };
+
+        const triggerFinalSave = () => {
+            const currentTime = megaPlayTimeRef.current;
+            const duration = megaPlayDurationRef.current;
+            const sessionDuration = Math.floor((Date.now() - megaPlayStartTimeRef.current) / 1000);
+
+            if (currentTime > 0 && id && epNum) {
+                const username = userProfile?.username || session?.user?.name || session?.user?.email || 'Guest';
+                const historyData = {
+                    aniId: String(id),
+                    aniTitle: data?.title?.[animetitle] || data?.title?.romaji,
+                    epTitle: `EP ${epNum}`,
+                    image: thumbnail || data?.bannerImage || '',
+                    epId: resolvedEpId,
+                    epNum: Number(epNum),
+                    timeWatched: currentTime,
+                    duration: duration,
+                    provider: aniflixServerName || provider || 'MegaPlay',
+                    subtype: currentSubdub || 'sub',
+                    genres: data?.genres || [],
+                    isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
+                    createdAt: new Date().toISOString(),
+                };
+                
+                UpdateVideoProgress(String(id), historyData);
+                try { updateEp(historyData, username); } catch { }
+
+                // Firebase sync on leave (only if session was meaningful)
+                if (user?.uid && sessionDuration > 5) {
+                    import('@/lib/firestoreService').then(({ firestoreService }) => {
+                        firestoreService.updateWatchStats(
+                            user.uid, 
+                            sessionDuration, 
+                            false, 
+                            id, 
+                            { 
+                                title: data?.title?.[animetitle] || data?.title?.romaji,
+                                image: thumbnail || data?.bannerImage || '',
+                                epNum: Number(epNum)
+                            }
+                        );
+                    }).catch(err => console.error('[MegaPlay] Firebase save failed:', err));
+                }
+            }
+        };
+
+        window.addEventListener("message", handleMegaPlayMessage);
+        window.addEventListener("beforeunload", triggerFinalSave);
+
+        return () => {
+            window.removeEventListener("message", handleMegaPlayMessage);
+            window.removeEventListener("beforeunload", triggerFinalSave);
+            triggerFinalSave();
+        };
+    }, [
+        id, epNum, userProfile, session, data, animetitle, thumbnail, resolvedEpId,
+        aniflixServerName, provider, currentSubdub, UpdateVideoProgress,
+        settings?.autonext, groupedEp?.nextep?.number, handleAniflixIframeFailure,
+        setWatchRoute, user?.uid
     ]);
 
     useEffect(() => {
@@ -1825,12 +1945,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
                             <iframe key={aniflixEmbedUrl} src={aniflixEmbedUrl} className="w-full h-full border-0"
                                 allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
-                                title={`Episode ${epNum} - Hindi Dub (${aniflixServerName})`}
+                                title={`Episode ${epNum} - ${isHindiServerName(aniflixServerName) ? 'Hindi Dub' : 'Sub'} (${aniflixServerName})`}
                                 onLoad={() => { aniflixReadyRef.current = true; clearAniflixIframeTimeout(); setIsPlayerReady(true); }}
                                 onError={handleAniflixIframeFailure} />
                             <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"
                                 style={{ background: `${activeServerTheme}33`, borderColor: `${activeServerTheme}55` }}>
-                                {aniflixServerName} · Hindi Dub
+                                {aniflixServerName} · {isHindiServerName(aniflixServerName) ? 'Hindi Dub' : 'English Sub'}
                             </div>
                         </div>
                     )}

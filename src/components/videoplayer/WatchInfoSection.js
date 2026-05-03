@@ -16,7 +16,7 @@ import { EconomyWatchBanner } from "@/components/economy/EconomyWidgets";
 import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession } from "@/lib/economyService";
 import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
-import { normalizeServerName } from "@/utils/watchUrl";
+import { normalizeServerName, isHindiServerName } from "@/utils/watchUrl";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
@@ -1250,14 +1250,17 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       setActiveDubLang('sub');
       return;
     }
-    if (selectedServer?.type === 'aniflix') {
+    if (selectedServer?.type === 'aniflix' && isHindiServerName(selectedServer.name)) {
       setActiveDubLang('hindi');
+    } else if (selectedServer?.type === 'aniflix') {
+      // For non-hindi aniflix servers (like Anikoto), default to sub if not already set to dub
+      if (activeDubLang === 'hindi') setActiveDubLang('sub');
     }
   }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
 
   useEffect(() => {
     if (selectedServer?.type !== 'aniflix' || !selectedServer?.name) return;
-    if (manualHindiServer !== selectedServer.name) {
+    if (isHindiServerName(selectedServer.name) && manualHindiServer !== selectedServer.name) {
       setManualHindiServer(selectedServer.name);
     }
   }, [manualHindiServer, selectedServer, setManualHindiServer]);
@@ -1297,7 +1300,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const selectedAnimePaheName = selectedServer?.type === "animepahe" && visibleServerNames.has(selectedServer.name)
     ? selectedServer.name
     : null;
-  const selectedHindiName = selectedServer?.type === "aniflix" && visibleServerNames.has(selectedServer.name)
+  const selectedHindiName = selectedServer?.type === "aniflix" && isHindiServerName(selectedServer.name) && visibleServerNames.has(selectedServer.name)
     ? (normalizeServerName(selectedServer?.name) || selectedServer.name)
     : null;
   const activeServerName =

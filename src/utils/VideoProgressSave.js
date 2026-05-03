@@ -1,5 +1,5 @@
 "use client"
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 function useVideoProgressSave() {
   const [settings, setSettings] = useState({});
@@ -15,18 +15,19 @@ function useVideoProgressSave() {
     }
   }, []);
 
-  const getVideoProgress = (id) => {
+  const getVideoProgress = useCallback((id) => {
     return settings[id];
-  };
+  }, [settings]);
 
-  const UpdateVideoProgress = (id, data) => {
-    const updatedSettings = { ...settings, [id]: data };
-    setSettings(updatedSettings);
-
-    if (typeof window !== 'undefined') {
-      localStorage.setItem("vidstack_settings", JSON.stringify(updatedSettings));
-    }
-  };
+  const UpdateVideoProgress = useCallback((id, data) => {
+    setSettings(prev => {
+      const updatedSettings = { ...prev, [id]: data };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem("vidstack_settings", JSON.stringify(updatedSettings));
+      }
+      return updatedSettings;
+    });
+  }, []);
 
   return [getVideoProgress, UpdateVideoProgress];
 }
