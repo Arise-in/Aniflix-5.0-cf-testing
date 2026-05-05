@@ -229,7 +229,7 @@ function FloatingButton() {
                         style={{ y }}
                         className="absolute bottom-0 left-0 right-0 mx-auto w-full max-w-[480px]
                                    rounded-t-3xl border border-white/10 
-                                   bg-gradient-to-b from-white/10 to-white/5 
+                                   bg-gradient-to-b from-[#0c0c0e]/55 to-[#0c0c0e]/30
                                    backdrop-blur-3xl shadow-2xl"
                     >
                         {/* DRAG HANDLE */}
@@ -263,7 +263,7 @@ function FloatingButton() {
                                     <motion.button
                                         key={item.key}
                                         onClick={item.action}
-                                        className="group flex flex-col items-center justify-center gap-2.5 py-3 px-2 rounded-xl text-[12px] font-medium bg-white/5 hover:bg-white/12 active:bg-white/20 text-white/90 transition-all"
+                                        className="group flex flex-col items-center justify-center gap-2.5 py-3 px-2 rounded-xl text-[12px] font-medium bg-white/[0.04] border border-white/5 hover:bg-white/[0.08] active:bg-white/[0.12] text-white/90 transition-all"
                                         initial={{ opacity: 0, y: 20 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{ delay: 0.05 + i * 0.02, duration: 0.3 }}

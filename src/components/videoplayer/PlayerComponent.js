@@ -548,7 +548,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             routeServerNormalized !== normalizeServerName(propRouteServer || null)
         )
     );
-    const shouldUseRouteState = Boolean(isRouteForCurrentAnime && !hasStaleRouteState);
+    const shouldUseRouteState = Boolean(isRouteForCurrentAnime);
     const epNum = shouldUseRouteState && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
     const epId = shouldUseRouteState ? (routeEpId ?? null) : propEpId;
     const provider = shouldUseRouteState ? (routeServer ?? null) : propProvider;
@@ -558,9 +558,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const animePaheSourceHint = useMemo(() => extractAnimePaheSourceHint(bundleEpisode), [bundleEpisode]);
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
 
-    // ── Seed route from props on mount / when not yet tracking this anime ──
+    // ── Seed route from props ONLY on mount or when switching anime ──
     useEffect(() => {
-        if (isRouteForCurrentAnime && !hasStaleRouteState) return;
+        if (isRouteForCurrentAnime) return;
         setWatchRoute({
             animeId: id,
             epNum: String(propEpNum || 1),
@@ -568,16 +568,24 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             type: propRouteType,
             server: propRouteServer,
         });
-    }, [
-        hasStaleRouteState,
-        id,
-        isRouteForCurrentAnime,
-        propEpId,
-        propEpNum,
-        propRouteServer,
-        propRouteType,
-        setWatchRoute,
-    ]);
+    }, [id, propEpId, propEpNum, propRouteServer, propRouteType, setWatchRoute, isRouteForCurrentAnime]);
+
+    // ── Sync route state back to URL (silent replace) ──
+    useEffect(() => {
+        if (!isRouteForCurrentAnime || typeof window === 'undefined') return;
+
+        const currentUrl = buildWatchUrl({
+            animeId: id,
+            episodeNumber: epNum,
+            type: subdub,
+            server: provider,
+        });
+
+        const fullPath = window.location.pathname + window.location.search;
+        if (fullPath !== currentUrl) {
+            window.history.replaceState({ watch: true }, '', currentUrl);
+        }
+    }, [id, epNum, subdub, provider, isRouteForCurrentAnime]);
 
     // ── Handle browser back/forward ──
     useEffect(() => {

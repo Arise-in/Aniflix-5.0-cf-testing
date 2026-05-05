@@ -551,7 +551,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                             {trailerId && fallbackMode && shouldShowTrailer && (
                                 <div className={`${styles.videoWrapper} ${styles.videoVisible} ${styles.fallbackMode}`}>
                                     <iframe
-                                        src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=1&playsinline=1&modestbranding=1&rel=0`}
+                                        src={`https://www.youtube.com/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&playsinline=1&modestbranding=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&autohide=1`}
                                         title="Trailer Fallback"
                                         className={styles.iframeVideo}
                                     />

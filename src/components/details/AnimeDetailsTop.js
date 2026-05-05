@@ -172,7 +172,7 @@ function AnimeDetailsTop({ data, url, session }) {
                                                 <div className={styles.videoAspectRatio}>
                                                     <iframe
                                                         className="trailer-iframe"
-                                                        src={`https://www.youtube.com/embed/${data.trailer.id}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&loop=1&playlist=${data.trailer.id}`}
+                                                        src={`https://www.youtube.com/embed/${data.trailer.id}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&loop=1&playlist=${data.trailer.id}&disablekb=1&fs=0&iv_load_policy=3&autohide=1`}
                                                         title="Anime Trailer"
                                                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
                                                         allowFullScreen

@@ -560,6 +560,10 @@ function TrailerPreview({ trailerId, posterCandidates, title, isActive }) {
             disablekb: 1,
             playsinline: 1,
             mute: 1,
+            modestbranding: 1,
+            rel: 0,
+            iv_load_policy: 3,
+            autohide: 1,
           },
           events: {
             onReady: (event) => {
@@ -778,7 +782,7 @@ function TrailerPreview({ trailerId, posterCandidates, title, isActive }) {
   };
 
   const fallbackSrc = trailerId
-    ? `${YT_MAIN_HOST}/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&playsinline=1&controls=1&rel=0&modestbranding=1&iv_load_policy=3`
+    ? `${YT_MAIN_HOST}/embed/${trailerId}?autoplay=1&mute=${isMuted ? 1 : 0}&playsinline=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&autohide=1`
     : '';
   const handlePosterError = () => {
     setPosterIndex((idx) => {
