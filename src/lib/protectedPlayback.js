@@ -24,11 +24,7 @@ function shouldBypassAniflixFrameProtection(embedUrl) {
 }
 
 export async function protectAniflixEmbedUrl(embedUrl) {
-  if (!embedUrl) return null;
-  if (shouldBypassAniflixFrameProtection(embedUrl)) {
-    return embedUrl;
-  }
-  return buildProtectedFrameUrl(embedUrl);
+  return embedUrl || null;
 }
 
 export async function protectAnimePaheLinks(links = []) {

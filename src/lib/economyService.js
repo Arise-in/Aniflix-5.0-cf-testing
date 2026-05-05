@@ -165,7 +165,7 @@ export function getClientFingerprint() {
   };
 }
 
-function readGuestWallet() {
+export function readGuestWallet() {
   const fallback = {
     points: ECONOMY_RULES.guestHiddenBalance,
     unlimitedUntil: null,
@@ -194,7 +194,7 @@ function readGuestWallet() {
   };
 }
 
-function writeGuestWallet(nextWallet) {
+export function writeGuestWallet(nextWallet) {
   if (!isBrowser()) return nextWallet;
   const normalized = {
     points: Number.isFinite(Number(nextWallet?.points)) ? Number(nextWallet.points) : ECONOMY_RULES.guestHiddenBalance,

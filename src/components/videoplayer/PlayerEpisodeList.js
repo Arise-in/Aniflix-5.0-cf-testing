@@ -15,7 +15,7 @@ import { fetchEpisodeBundle, buildLegacyEpisodeProviders, getBundleEpisode } fro
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
 import { buildWatchUrl, isHindiServerName, normalizeServerName, resolvePreferredWatchType } from '@/utils/watchUrl';
-import BrandSpinner from '@/components/BrandSpinner';
+
 
 /**
  * Server + Language UI rules (from PRD):
@@ -49,6 +49,7 @@ const UI_SERVERS = [
   { name: 'RpmShare', alias: 'Tusk', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#22c55e' },
   { name: 'AnimePahe', alias: 'Beru', type: 'animepahe', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#a855f7' },
   { name: ENGLISH_PRIMARY_SERVER, alias: 'Bellion', type: 'zoro', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#ff0000' },
+  { name: 'Anikoto', alias: 'Iron', type: 'aniflix', language: 'english', description: 'Sub/Dub (English)', theme: '#ff0000' },
 ];
 
 // Language modes
@@ -215,9 +216,12 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       return bundleEpisode ? bundleHasAnimePahe : true;
     }
     if (s.type === 'aniflix') {
-      if (langMode !== LANG_DUB_HI) return false;
-      if (!bundleEpisode) return true;
-      return hindiServerNames.has(s.name);
+      if (s.language === 'hindi') {
+          if (langMode !== LANG_DUB_HI) return false;
+          if (!bundleEpisode) return true;
+          return hindiServerNames.has(s.name);
+      }
+      return true;
     }
     return false;
   });
@@ -258,8 +262,8 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const getAvailableRouteServers = useCallback((type) => {
     return UI_SERVERS.filter((server) => {
       if (!enabledServerNames.has(server.name)) return false;
-      if (type === 'hindi') return server.type === 'aniflix';
-      return server.type === 'zoro' || server.type === 'animepahe';
+      if (type === 'hindi') return server.type === 'aniflix' && server.language === 'hindi';
+      return server.type === 'zoro' || server.type === 'animepahe' || (server.type === 'aniflix' && server.language === 'english');
     }).map((server) => server.name);
   }, [enabledServerNames]);
   const getPreferredHindiServer = useCallback((candidate = null) => {
@@ -279,7 +283,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     if (type === 'hindi') return getPreferredHindiServer(canonical);
     if (canonical) {
       const candidateServer = UI_SERVERS.find((server) => server.name === canonical);
-      if (candidateServer && candidateServer.type !== 'aniflix' && enabledServerNames.has(candidateServer.name)) {
+      if (candidateServer && enabledServerNames.has(candidateServer.name)) {
         return candidateServer.name;
       }
     }
@@ -666,16 +670,26 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       toast.info('Switched to Beru');
       syncWatchRoute(nextLang === LANG_SUB ? 'sub' : 'dub', ENGLISH_SECONDARY_SERVER);
     } else {
-      // Aniflix server: force Hindi dub
-      if (langMode !== LANG_DUB_HI) {
-        setLangMode(LANG_DUB_HI);
-        setSubtype('dub');
+      // Aniflix server
+      if (server.language === 'english') {
+        const nextLang = langMode === LANG_SUB ? LANG_SUB : LANG_DUB_EN;
+        setLangMode(nextLang);
+        setSubtype(nextLang === LANG_SUB ? 'sub' : 'dub');
+        setDubLanguage(nextLang === LANG_SUB ? 'sub' : 'english');
+        setSelectedServer({ name: serverName, type: 'aniflix' });
+        toast.info(`Switched to ${serverName}`);
+        syncWatchRoute(nextLang === LANG_SUB ? 'sub' : 'dub', serverName);
+      } else {
+        if (langMode !== LANG_DUB_HI) {
+          setLangMode(LANG_DUB_HI);
+          setSubtype('dub');
+        }
+        setDubLanguage('hindi');
+        setSelectedServer({ name: serverName, type: 'aniflix' });
+        setManualHindiServer(serverName);
+        toast.info(`Switched to ${serverName} (Hindi)`);
+        syncWatchRoute('hindi', serverName);
       }
-      setDubLanguage('hindi');
-      setSelectedServer({ name: serverName, type: 'aniflix' });
-      setManualHindiServer(serverName);
-      toast.info(`Switched to ${serverName} (Hindi)`);
-      syncWatchRoute('hindi', serverName);
     }
     setProviderChanged(true);
   }, [langMode, setDubLanguage, setSelectedServer, setSubtype, syncWatchRoute, setManualHindiServer]);
@@ -690,7 +704,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     setdefaultProvider(onprovider);
     setProviderChanged(true);
   }, [onprovider]);
-
   const refreshEpisodes = async () => {
     setRefreshLoading(true);
     try {

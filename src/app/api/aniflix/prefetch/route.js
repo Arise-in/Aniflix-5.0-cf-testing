@@ -138,7 +138,7 @@ export async function GET(req) {
             canonicalName,
             cname,
             available: true,
-            embedUrl: embedUrl ? await protectAniflixEmbedUrl(embedUrl) : null,
+            embedUrl: embedUrl || null,
             serverName: canonicalName,
             fileCode: entry?.file_code || null,
             elapsed,

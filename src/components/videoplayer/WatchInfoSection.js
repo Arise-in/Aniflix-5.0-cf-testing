@@ -3,9 +3,10 @@ import React, { memo, useState, useEffect, useCallback, useRef, useMemo } from "
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { Captions } from 'lucide-react';
-
+import { toast } from 'sonner';
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useServerConfig, useTitle, useServerAvailability, useNowPlaying, useWatchRoute, useSubtype, useEpisodeBundleStore, useDataInfo } from "@/lib/store";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
@@ -13,7 +14,7 @@ import { firestoreService } from "@/lib/firestoreService";
 import { fetchAnimeStats } from "@/lib/animeStatsEdge";
 import { useEconomyStore } from "@/lib/store";
 import { EconomyWatchBanner } from "@/components/economy/EconomyWidgets";
-import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession } from "@/lib/economyService";
+import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession, readGuestWallet } from "@/lib/economyService";
 import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
 import { normalizeServerName, isHindiServerName } from "@/utils/watchUrl";
@@ -397,6 +398,14 @@ function ServerIcon({ icon, size = 28 }) {
 
 // ── Desktop Server Dropdown ────────────────────────────────────────────────────
 function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
+  const { user } = useAuth();
+  const { watchSession, wallet } = useEconomyStore();
+  const router = useRouter();
+  const hasPoints = (watchSession?.pointsRemaining > 0) || (wallet?.points > 0);
+  const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
+  const lockPremium = !hasPoints && !hasUnlimited;
+  const isPremiumServer = (s) => s.type === "zoro" || s.type === "animepahe" || (s.type === "aniflix" && s.language === "english");
+
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState(() => {
     const activeObj = servers.find(s => s.name === activeServer);
@@ -509,12 +518,22 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
           )}
           {visible.map((s) => {
             const active = activeServer === s.name;
+            const isLocked = lockPremium && isPremiumServer(s);
             return (
               <button
                 key={s.name}
-                onClick={() => { onSelect(s); setOpen(false); }}
-                className="w-full flex items-center gap-3.5 rounded-[20px] px-3.5 py-3 text-left transition-all"
-                style={active ? {
+                onClick={() => { 
+                  if (isLocked) {
+                    if (!user) toast.error("Free watch time exhausted. Please sign in to continue watching.");
+                    else toast.error("You are out of points. Complete tasks to watch more.");
+                    router.push('/economy');
+                    return;
+                  }
+                  onSelect(s); 
+                  setOpen(false); 
+                }}
+                className={`w-full flex items-center gap-3.5 rounded-[20px] px-3.5 py-3 text-left transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                style={active && !isLocked ? {
                   background: `linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), ${s.accentBg}`,
                   boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 14px 28px rgba(0,0,0,0.24)`,
                 } : {}}
@@ -544,9 +563,15 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
                     {descs[s.name] || "Multi quality"}
                   </p>
                 </div>
-                {active && (
+                {active && !isLocked && (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3.5 h-3.5 flex-shrink-0" style={{ color: s.accentText }}>
                     <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+                {isLocked && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 flex-shrink-0 text-white/40">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                   </svg>
                 )}
               </button>
@@ -560,6 +585,14 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
 
 // ── Mobile Server Glass Toast ──────────────────────────────────────────────────
 function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, onClose }) {
+  const { user } = useAuth();
+  const { watchSession, wallet } = useEconomyStore();
+  const router = useRouter();
+  const hasPoints = (watchSession?.pointsRemaining > 0) || (wallet?.points > 0);
+  const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
+  const lockPremium = !hasPoints && !hasUnlimited;
+  const isPremiumServer = (s) => s.type === "zoro" || s.type === "animepahe" || (s.type === "aniflix" && s.language === "english");
+
   const [category, setCategory] = useState(() => {
     const activeObj = servers.find(s => s.name === activeServer);
     if (activeObj?.language === "hindi") return "hindi";
@@ -640,12 +673,22 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
           )}
           {visible.map((s) => {
             const active = activeServer === s.name;
+            const isLocked = lockPremium && isPremiumServer(s);
             return (
               <button
                 key={s.name}
-                onClick={() => { onSelect(s); onClose(); }}
-                className="w-full flex items-center gap-3.5 rounded-[20px] px-4 py-3 text-left transition-all backdrop-blur-sm"
-                style={active ? {
+                onClick={() => { 
+                  if (isLocked) {
+                    if (!user) toast.error("Free watch time exhausted. Please sign in to continue watching.");
+                    else toast.error("You are out of points. Complete tasks to watch more.");
+                    router.push('/economy');
+                    return;
+                  }
+                  onSelect(s); 
+                  onClose(); 
+                }}
+                className={`w-full flex items-center gap-3.5 rounded-[20px] px-4 py-3 text-left transition-all backdrop-blur-sm ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                style={active && !isLocked ? {
                   background: `linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)), ${s.accentBg}`,
                   boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 8px 24px rgba(0,0,0,0.3)`,
                 } : {}}
@@ -670,9 +713,15 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
                     {descs[s.name] || "Multi quality"}
                   </p>
                 </div>
-                {active && (
+                {active && !isLocked && (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4 flex-shrink-0" style={{ color: s.accentText }}>
                     <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+                {isLocked && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 flex-shrink-0 text-white/40">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                   </svg>
                 )}
               </button>
@@ -998,8 +1047,21 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [commentsCount, setCommentsCount] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
-  const setDataInfo = useDataInfo((state) => state.setDataInfo);
   const { user, userProfile } = useAuth();
+  const watchSession = useEconomyStore((state) => state.watchSession);
+  const wallet = useEconomyStore((state) => state.wallet);
+  const setWallet = useEconomyStore((state) => state.setWallet);
+  const setWatchSession = useEconomyStore((state) => state.setWatchSession);
+  const resetWatchSession = useEconomyStore((state) => state.resetWatchSession);
+
+  // Initialize guest wallet if not logged in
+  useEffect(() => {
+    if (!user && !wallet && typeof window !== 'undefined') {
+      setWallet(readGuestWallet());
+    }
+  }, [user, wallet, setWallet]);
+
+  const setDataInfo = useDataInfo((state) => state.setDataInfo);
   const userProfileRef = useRef(null);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -1028,8 +1090,6 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const economySourceRef = useRef(null);
   const economySessionKeyRef = useRef('');
   const isVisibleRef = useRef(true);
-  const setWatchSession = useEconomyStore((state) => state.setWatchSession);
-  const resetWatchSession = useEconomyStore((state) => state.resetWatchSession);
   const { openAuthModal } = useAuthModal();
   const animetitle = useTitle((s) => s.animetitle) ?? 'english';
   const serverScopeAnimeId = useServerConfig((s) => s.currentAnimeId);
@@ -1107,7 +1167,6 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   }, [animeId, initialData, setDataInfo]);
   const watchRouteServer = useWatchRoute((s) => s.server);
   const setWatchRoute = useWatchRoute((s) => s.setRoute);
-  const watchSession = useEconomyStore((state) => state.watchSession);
   const infoHref = useMemo(() => (data?.id ? `/anime/info/${data.id}` : "#"), [data?.id]);
   const nowPlayingSnapshot = useMemo(() => ({
     download: nowPlayingDownload,
@@ -1195,14 +1254,14 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     return false;
   }), [servers, bundleEpisode, prefetchDone, serverAvailability]);
 
-  // Show Hindi option if any aniflix server is visible
+  // Show Hindi option if any aniflix server is visible AND it's a Hindi server
   const hindiAvailable = useMemo(
-    () => visibleServers.some((s) => s.type === 'aniflix'),
+    () => visibleServers.some((s) => s.type === 'aniflix' && isHindiServerName(s.name)),
     [visibleServers],
   );
 
   const preferredHindiServer = useMemo(() => {
-    const availableHindi = visibleServers.filter(s => s.type === 'aniflix').map(s => s.name);
+    const availableHindi = visibleServers.filter(s => s.type === 'aniflix' && isHindiServerName(s.name)).map(s => s.name);
     const availableSet = new Set(availableHindi);
     const pick = (candidate) => {
       if (!candidate) return null;
@@ -1523,11 +1582,12 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     const getProfile = () => userProfileRef.current || null;
     const getCurrentPoints = () => {
       const profile = getProfile();
-      if (!user) return ECONOMY_RULES.guestHiddenBalance;
+      if (!user) return Number(wallet?.points ?? ECONOMY_RULES.guestHiddenBalance);
       return Number(profile?.points ?? profile?.wallet?.points ?? profile?.stats?.points ?? 0);
     };
     const getUnlimitedUntil = () => {
       const profile = getProfile();
+      if (!user) return wallet?.unlimitedUntil || null;
       return profile?.unlimitedUntil || profile?.wallet?.unlimitedUntil || null;
     };
     const syncWatchSession = (patch) => {
@@ -1938,17 +1998,25 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       return;
     }
 
-    // Aniflix server forces Hindi mode.
-    setActiveDubLang("hindi");
-    setSubtype("dub");
+    // Aniflix server logic: check for Hindi vs non-Hindi (like Iron/Anikoto)
+    const isHindi = isHindiServerName(server.name);
+    const nextLang = isHindi ? "hindi" : (activeDubLang === "hindi" ? "sub" : activeDubLang);
+    const nextRouteType = nextLang === "hindi" ? "hindi" : (nextLang === "english" ? "dub" : "sub");
+
+    setActiveDubLang(nextLang);
+    setDubLanguage(nextLang);
+    setSubtype(nextRouteType === "sub" ? "sub" : "dub");
     setSelectedServer({ name: server.name, type: server.type });
-    setManualHindiServer(server.name);
-    setDubLanguage("hindi");
+    
+    if (isHindi) {
+      setManualHindiServer(server.name);
+    }
+    
     setWatchRoute({
       animeId,
       epNum: String(currentEpNum || 1),
       epId: null,
-      type: "hindi",
+      type: nextRouteType,
       server: server.alias || server.name,
     });
   }, [activeDubLang, animeId, currentEpNum, setDubLanguage, setSelectedServer, setSubtype, setWatchRoute, setManualHindiServer]);
@@ -1961,7 +2029,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     if (lang === "hindi") {
       const hindiServer =
         visibleServers.find(s => s.type === "aniflix" && s.name === preferredHindiServer) ||
-        visibleServers.find(s => s.type === "aniflix");
+        visibleServers.find(s => s.type === "aniflix" && isHindiServerName(s.name));
       if (hindiServer) {
         setSelectedServer({ name: hindiServer.name, type: "aniflix" });
         setManualHindiServer(hindiServer.name);

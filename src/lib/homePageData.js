@@ -5,23 +5,14 @@ import {
 } from "@/lib/hindiAvailability";
 import { getAniflixData } from "@/utils/aniflixFetcher";
 
-let hindiLookupPromise = null;
-
 async function getHindiLookup() {
-  if (!hindiLookupPromise) {
-    hindiLookupPromise = (async () => {
-      try {
-        const aniflixData = await getAniflixData();
-        return buildHindiLookupFromDataset(aniflixData);
-      } catch (error) {
-        hindiLookupPromise = null;
-        console.error("Failed to build Hindi lookup:", error);
-        return { byId: new Set(), byNameLower: new Set(), byNameNormalized: new Set() };
-      }
-    })();
+  try {
+    const aniflixData = await getAniflixData();
+    return buildHindiLookupFromDataset(aniflixData);
+  } catch (error) {
+    console.error("Failed to build Hindi lookup:", error);
+    return { byId: new Set(), byNameLower: new Set(), byNameNormalized: new Set() };
   }
-
-  return hindiLookupPromise;
 }
 
 export async function buildHindiIds(lists) {

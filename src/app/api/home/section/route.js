@@ -37,7 +37,7 @@ export async function GET(request) {
       { success: true, name, data },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600",
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
         },
       },
     );

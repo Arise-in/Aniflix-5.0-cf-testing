@@ -1,4 +1,5 @@
 export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
 
 import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
@@ -11,20 +12,7 @@ import HomeClient from '../HomeClient';
 
 async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
-  const cacheKey = `homepage_v18:critical:${hideAdultContent ? 'safe' : 'all'}`;
-  const redisEnabled = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
-
   try {
-    if (redis && redisEnabled) {
-      const cachedData = await redis.get(cacheKey);
-      if (cachedData) {
-        const parsedData = typeof cachedData === 'string' ? JSON.parse(cachedData) : cachedData;
-        if (parsedData?.herodata?.length > 0) {
-          return parsedData;
-        }
-        await redis.del(cacheKey);
-      }
-    }
 
     const megaAnilistData = await GetMegaHomePageDataAnilist(null, {
       includeSchedule: false,
@@ -66,6 +54,8 @@ async function getHomePage() {
         format: x.type !== 'N/A' ? x.type : null,
         averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
         episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+        aid: x.aid,
+        _aniflixData: true,
       }));
     }
 
@@ -83,12 +73,11 @@ async function getHomePage() {
         format: x.type !== 'N/A' ? x.type : null,
         averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
         episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+        aid: x.aid,
+        _aniflixData: true,
       })).filter(entry => entry.coverImage.extraLarge || entry.bannerImage);
     }
 
-    if (redis && redisEnabled && data.herodata.length > 0) {
-      await redis.set(cacheKey, JSON.stringify(data), 'EX', 60 * 60);
-    }
 
     return data;
   } catch (error) {

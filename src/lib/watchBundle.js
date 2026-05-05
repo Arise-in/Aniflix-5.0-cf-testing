@@ -253,7 +253,7 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
             canonicalName,
             cname,
             available: true,
-            embedUrl: await protectAniflixEmbedUrl(embedUrl),
+            embedUrl: embedUrl,
             serverName: canonicalName,
           };
         }

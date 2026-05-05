@@ -753,7 +753,7 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.Filemoon);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("Filemoon", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+              mapServerEntry("Filemoon", ep.embedUrl, false, {
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),
@@ -765,7 +765,7 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.Cloudio);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("Cloudio", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+              mapServerEntry("Cloudio", ep.embedUrl, false, {
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),
@@ -777,7 +777,7 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.RpmShare);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("RpmShare", await protectAniflixEmbedUrl(ep.embedUrl), false, {
+              mapServerEntry("RpmShare", ep.embedUrl, false, {
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),

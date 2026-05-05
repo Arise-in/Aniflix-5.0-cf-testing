@@ -10,7 +10,7 @@ import { useDataInfo } from '@/lib/store';
 import { useStore } from "zustand";
 import AnimeRouteLink from '@/components/AnimeRouteLink';
 
-function PlayerAnimeCard({ data, id }) {
+function PlayerAnimeCard({ data, id, animeId }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
   const [visibleItems, setVisibleItems] = useState(id === 'Recommendations' ? 15 : 4);
@@ -32,12 +32,12 @@ function PlayerAnimeCard({ data, id }) {
   const hindiSet = useHindiIdSet(rawEntries);
 
   useEffect(() => {
-      const animeId = dataInfo?.id;
+      const resolvedAnimeId = animeId || dataInfo?.id;
       const hasInitialData = (data && data.length > 0) || (dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
       
-      if (animeId && !hasInitialData) {
+      if (resolvedAnimeId && !hasInitialData) {
         setLoading(true);
-        fetch(`/api/anime/recommendations?id=${animeId}`)
+        fetch(`/api/anime/recommendations?id=${resolvedAnimeId}`)
           .then(res => res.json())
           .then(json => {
             if (json.data) setRecommendations(json.data);
@@ -45,7 +45,7 @@ function PlayerAnimeCard({ data, id }) {
           .catch(err => console.error('Failed to fetch recommendations:', err))
           .finally(() => setLoading(false));
       }
-  }, [data, id, dataInfo?.id, dataInfo?.recommendations?.nodes]);
+  }, [data, id, animeId, dataInfo?.id, dataInfo?.recommendations?.nodes]);
 
   const handleShowMore = () => setVisibleItems(activeData.length);
   const handleShowLess = () => setVisibleItems(4);

@@ -1,7 +1,6 @@
 "use client"
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { cacheHomePageData, getHomePageDataCache } from '@/lib/cacheManager';
 import { useSettings } from '@/lib/store';
 import { useStore } from 'zustand';
 import { fetchDirectHomeSections, isFallbackAniListCollection } from '@/lib/browserAnilist';
@@ -48,39 +47,14 @@ export default function HomePersistence({ initialData, children }) {
         );
     };
 
-    // 1. On Mount: Try to load from IndexedDB if initialData is stale or missing
+    // 1. On Mount: Update state from initialData
     useEffect(() => {
-        let cancelled = false;
-
-        async function loadFromCache() {
-            if (typeof window === 'undefined') return;
-
-            const cached = await getHomePageDataCache(cacheVariant);
-            if (cached && !cancelled) {
-                console.log('[HomePersistence] Loading from cache');
-                setData(cached);
-            }
-            // Hydration complete (cache attempt finished)
-        }
-
-        // If initialData is missing or clearly empty, use cache
-        if (!hasMeaningfulHomeData(initialData)) {
-            loadFromCache();
-        }
-        return () => {
-            cancelled = true;
-        };
-    }, [initialData, cacheVariant]);
-
-    // 2. Sync server data to cache on change
-    useEffect(() => {
-        if (hasMeaningfulHomeData(initialData)) {
-            console.log('[HomePersistence] Syncing server data to cache');
+        if (initialData) {
             setData(initialData);
-            cacheHomePageData(initialData, cacheVariant);
         }
-    }, [initialData, cacheVariant]);
+    }, [initialData]);
 
+    // 2. Client-side refresh if data is missing or fallback
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
         if (!shouldRefreshFromBrowserAniList(initialData)) return undefined;
@@ -96,7 +70,6 @@ export default function HomePersistence({ initialData, children }) {
                     ...(current || initialData || {}),
                     ...directData,
                 };
-                cacheHomePageData(merged, cacheVariant).catch(() => {});
                 return merged;
             });
         };
@@ -106,7 +79,7 @@ export default function HomePersistence({ initialData, children }) {
         return () => {
             cancelled = true;
         };
-    }, [initialData, cacheVariant, hideAdultContent]);
+    }, [initialData, hideAdultContent]);
 
     // Provide data to children
     return (

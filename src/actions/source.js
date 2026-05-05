@@ -485,7 +485,7 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
         });
         return {
           type: 'aniflix',
-          embedUrl: await protectAniflixEmbedUrl(embedUrl),
+          embedUrl: embedUrl,
           serverName: canonicalName,
         };
       }

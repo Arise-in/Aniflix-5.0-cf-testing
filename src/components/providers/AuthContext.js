@@ -15,7 +15,7 @@ import { auth, db, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
-import { finalizeSignupEconomy, getClientFingerprint } from '@/lib/economyService';
+import { finalizeSignupEconomy, getClientFingerprint, readGuestWallet } from '@/lib/economyService';
 import { useEconomyStore } from '@/lib/store';
 
 const AuthContext = createContext({
@@ -408,7 +408,7 @@ export function AuthProvider({ children }) {
             }
             setAccountStatus({ blocked: false, reason: null });
             useEconomyStore.getState().resetWatchSession();
-            useEconomyStore.getState().setWallet(null);
+            useEconomyStore.getState().setWallet(readGuestWallet());
           }
         } catch (error) {
           console.error("Auth state change error:", error);
@@ -571,7 +571,7 @@ export function AuthProvider({ children }) {
       setUserProfile(null);
       setAccountStatus({ blocked: false, reason: null });
       useEconomyStore.getState().resetWatchSession();
-      useEconomyStore.getState().setWallet(null);
+      useEconomyStore.getState().setWallet(readGuestWallet());
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };

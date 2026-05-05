@@ -302,11 +302,11 @@ async function AnimeWatchContent({ params, searchParams }) {
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>
           <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
-          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
+          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
         <div className="lg:hidden px-2 mt-2 space-y-4">
           <SeasonsSection data={data} currentId={rawId} />
-          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" />
+          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>
     </div>
