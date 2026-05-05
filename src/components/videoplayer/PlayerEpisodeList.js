@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import React, { useDeferredValue, useEffect, useState, useCallback, useRef, useMemo } from "react";
 import styles from '../../styles/PlayerEpisodeList.module.css'
 import { ProvidersMap } from "@/utils/EpisodeFunctions";
 import { useRouter } from 'next-nprogress-bar';
@@ -116,6 +116,8 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 35;
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const normalizedSearchQuery = deferredSearchQuery.trim().toLowerCase();
 
   // Zoro episode data
   const [episodeData, setEpisodeData] = useState(null);
@@ -345,18 +347,42 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   ]);
 
   // ── Pagination ─────────────────────────────────────────────────────────────
+  const filteredEpisodes = useMemo(() => {
+    const episodes = currentEpisodes || [];
+    if (!normalizedSearchQuery) {
+      return episodes;
+    }
+
+    return episodes.filter((episode) => {
+      const episodeNumber = episode?.number?.toString() || '';
+      const episodeTitle = episode?.title?.toLowerCase() || '';
+      return episodeNumber.includes(normalizedSearchQuery) || episodeTitle.includes(normalizedSearchQuery);
+    });
+  }, [currentEpisodes, normalizedSearchQuery]);
+
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(filteredEpisodes.length / itemsPerPage)),
+    [filteredEpisodes.length],
+  );
+
   const pagedEpisodes = useMemo(() => {
-    const startIndex = (parseInt(currentPage) - 1) * itemsPerPage;
+    const safePage = Math.min(Math.max(parseInt(currentPage, 10) || 1, 1), totalPages);
+    const startIndex = (safePage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    return currentEpisodes?.slice(startIndex, endIndex) || [];
-  }, [currentEpisodes, currentPage]);
+    return filteredEpisodes.slice(startIndex, endIndex);
+  }, [currentPage, filteredEpisodes, totalPages]);
 
   useEffect(() => {
+    if (normalizedSearchQuery) return;
     if (activeEpisodeNumber) {
       const calculatedPage = Math.ceil(activeEpisodeNumber / itemsPerPage);
       setCurrentPage(calculatedPage <= 0 ? 1 : calculatedPage);
     }
-  }, [activeEpisodeNumber]);
+  }, [activeEpisodeNumber, normalizedSearchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [normalizedSearchQuery]);
 
   useEffect(() => {
     const listtype = localStorage.getItem('eplisttype');
@@ -767,7 +793,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                     </Tooltip>
                   </div>
                   <div className={styles.epright}>
-                    {currentEpisodes?.length > itemsPerPage && (
+                    {filteredEpisodes.length > itemsPerPage && (
                       <Select
                         label=""
                         aria-label="Episode Range"
@@ -784,9 +810,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                         radius="sm"
                         onChange={(e) => setCurrentPage(parseInt(e.target.value))}
                       >
-                        {Array.from({ length: Math.ceil(currentEpisodes?.length / itemsPerPage) }, (_, i) => i + 1).map((page) => {
+                        {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
                           const startIdx = (page - 1) * itemsPerPage + 1;
-                          const endIdx = Math.min(page * itemsPerPage, currentEpisodes?.length);
+                          const endIdx = Math.min(page * itemsPerPage, filteredEpisodes.length);
                           return (
                             <SelectItem key={page} value={page}>
                               {`${startIdx}-${endIdx}`}
@@ -850,12 +876,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
                     : langMode === LANG_SUB
                       ? 'sub'
                       : 'dub';
-                  const displayEp = searchQuery.trim()
-                    ? (currentEpisodes || []).filter(ep =>
-                      ep.number?.toString().includes(searchQuery.trim()) ||
-                      ep.title?.toLowerCase().includes(searchQuery.trim().toLowerCase())
-                    )
-                    : pagedEpisodes;
+                  const displayEp = pagedEpisodes;
                   return (
                     <>
                       {eplisttype === 1 && (

@@ -10,6 +10,10 @@ import { sanitizeAnilistMedia } from "@/lib/contentFilter";
 
 const ANILIST_URL = "https://graphql.anilist.co";
 const BROWSER_ANILIST_TIMEOUT_MS = 8000;
+const BROWSER_ANILIST_CACHE_TTL_MS = 30 * 1000;
+const BROWSER_ANILIST_MAX_CACHE_ENTRIES = 80;
+const browserAniListInFlight = new Map();
+const browserAniListCache = new Map();
 
 const RECENTLY_ADDED_QUERY = `
   query($page: Int = 1, $perPage: Int = 50) {
@@ -59,6 +63,51 @@ const RECENTLY_ADDED_QUERY = `
 
 function isBrowser() {
   return typeof window !== "undefined";
+}
+
+function createBrowserAniListCacheKey(query, variables) {
+  try {
+    return `${query}::${JSON.stringify(variables || {})}`;
+  } catch {
+    return null;
+  }
+}
+
+function readBrowserAniListCache(cacheKey) {
+  if (!cacheKey) return null;
+
+  const cached = browserAniListCache.get(cacheKey);
+  if (!cached) return null;
+
+  if (cached.expiresAt <= Date.now()) {
+    browserAniListCache.delete(cacheKey);
+    return null;
+  }
+
+  return cached.value;
+}
+
+function writeBrowserAniListCache(cacheKey, value, cacheTtlMs) {
+  if (!cacheKey || value == null || cacheTtlMs <= 0) return;
+
+  browserAniListCache.set(cacheKey, {
+    value,
+    expiresAt: Date.now() + cacheTtlMs,
+  });
+
+  if (browserAniListCache.size <= BROWSER_ANILIST_MAX_CACHE_ENTRIES) return;
+
+  for (const [key, entry] of browserAniListCache.entries()) {
+    if (entry.expiresAt <= Date.now()) {
+      browserAniListCache.delete(key);
+    }
+  }
+
+  while (browserAniListCache.size > BROWSER_ANILIST_MAX_CACHE_ENTRIES) {
+    const oldestKey = browserAniListCache.keys().next().value;
+    if (!oldestKey) break;
+    browserAniListCache.delete(oldestKey);
+  }
 }
 
 function getTodayFuzzy(now = new Date()) {
@@ -188,38 +237,67 @@ export function isFallbackAniListCollection(items = []) {
   );
 }
 
-export async function requestBrowserAniList(query, variables = {}) {
+export async function requestBrowserAniList(query, variables = {}, options = {}) {
   if (!isBrowser()) return null;
+
+  const cacheTtlMs = Number.isFinite(Number(options?.cacheTtlMs))
+    ? Number(options.cacheTtlMs)
+    : BROWSER_ANILIST_CACHE_TTL_MS;
+  const cacheKey = createBrowserAniListCacheKey(query, variables);
+  const cached = readBrowserAniListCache(cacheKey);
+
+  if (cached) {
+    return cached;
+  }
+
+  if (cacheKey && browserAniListInFlight.has(cacheKey)) {
+    return browserAniListInFlight.get(cacheKey);
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), BROWSER_ANILIST_TIMEOUT_MS);
 
-  try {
-    const response = await fetch(ANILIST_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ query, variables }),
-      signal: controller.signal,
-    });
+  const requestPromise = (async () => {
+    try {
+      const response = await fetch(ANILIST_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+        signal: controller.signal,
+      });
 
-    if (!response.ok) {
+      if (!response.ok) {
+        return null;
+      }
+
+      const json = await response.json();
+      if (Array.isArray(json?.errors) && json.errors.length > 0) {
+        return null;
+      }
+
+      const nextData = json?.data || null;
+      if (nextData) {
+        writeBrowserAniListCache(cacheKey, nextData, cacheTtlMs);
+      }
+      return nextData;
+    } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
+      if (cacheKey) {
+        browserAniListInFlight.delete(cacheKey);
+      }
     }
+  })();
 
-    const json = await response.json();
-    if (Array.isArray(json?.errors) && json.errors.length > 0) {
-      return null;
-    }
-
-    return json?.data || null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+  if (cacheKey) {
+    browserAniListInFlight.set(cacheKey, requestPromise);
   }
+
+  return requestPromise;
 }
 
 export async function fetchDirectSearchPage({

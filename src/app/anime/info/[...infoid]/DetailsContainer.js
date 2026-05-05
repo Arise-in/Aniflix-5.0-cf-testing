@@ -1,16 +1,25 @@
 "use client"
 import React, { useState, useEffect, useMemo } from 'react'
-import Episodesection from '@/components/Episodesection'
+import dynamic from 'next/dynamic'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
-import AnimeDetailsBottom from '@/components/details/AnimeDetailsBottom'
-import Animecards from '@/components/CardComponent/Animecards'
-import AniflixRelatedCards from '@/components/AniflixRelatedCards'
 import BrandBufferLoader from '@/components/BrandBufferLoader'
 import { firestoreService } from '@/lib/firestoreService'
 import { cacheAnimeInfo, getAnimeInfoCache } from '@/lib/cacheManager'
 import { normalizeAnimePreview, readAnimeRoutePreview } from '@/lib/routePayloadCache'
 import { fetchDirectAnimeInfoById, searchDirectAniListByTitle } from '@/lib/browserAnilist'
 import { useAuth } from '@/components/providers/AuthContext'
+
+const AnimeDetailsBottom = dynamic(() => import('@/components/details/AnimeDetailsBottom'), {
+  loading: () => <div className="mx-auto mt-5 h-40 w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+});
+
+const Episodesection = dynamic(() => import('@/components/Episodesection'), {
+  loading: () => <div className="mx-auto mt-5 h-[420px] w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+});
+
+const DeferredAniflixRelatedCards = dynamic(() => import('@/components/AniflixRelatedCards'), {
+  loading: () => <div className="h-52 rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+});
 
 /**
  * Build a synthetic AniList-shaped data object from raw ADATA (aniflixData).
@@ -216,13 +225,21 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   }, [aniflixData, displayData, id]);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchlist = async () => {
       if (user && animeId) {
         const listData = await firestoreService.getAnimeStatus(user.uid, animeId);
-        setList(listData);
+        if (!cancelled) {
+          setList(listData);
+        }
       }
     }
     fetchlist();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, animeId]);
 
   if (!displayData && isResolvingData) {
@@ -255,8 +272,8 @@ function DetailsContainer({ data, aniflixData, id, session }) {
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (
         <div className="px-4 md:px-6 lg:px-8 mt-6 space-y-6 max-w-[1400px] mx-auto">
-          <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-          <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+          <DeferredAniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+          <DeferredAniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
         </div>
       )}
 

@@ -1,7 +1,7 @@
 "use client"
 "use strict";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import HindiBadge from '@/components/HindiBadge';
 import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
@@ -13,7 +13,8 @@ import AnimeRouteLink from '@/components/AnimeRouteLink';
 function PlayerAnimeCard({ data, id, animeId }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
-  const [visibleItems, setVisibleItems] = useState(id === 'Recommendations' ? 15 : 4);
+  const defaultVisibleItems = id === 'Recommendations' ? 8 : 4;
+  const [visibleItems, setVisibleItems] = useState(defaultVisibleItems);
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -29,26 +30,53 @@ function PlayerAnimeCard({ data, id, animeId }) {
     () => activeData.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean),
     [activeData],
   );
+  const visibleEntries = useMemo(
+    () => activeData.slice(0, visibleItems),
+    [activeData, visibleItems],
+  );
   const hindiSet = useHindiIdSet(rawEntries);
 
   useEffect(() => {
+      let cancelled = false;
+      const controller = new AbortController();
       const resolvedAnimeId = animeId || dataInfo?.id;
       const hasInitialData = (data && data.length > 0) || (dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
       
       if (resolvedAnimeId && !hasInitialData) {
         setLoading(true);
-        fetch(`/api/anime/recommendations?id=${resolvedAnimeId}`)
+        fetch(`/api/anime/recommendations?id=${resolvedAnimeId}`, { signal: controller.signal })
           .then(res => res.json())
           .then(json => {
-            if (json.data) setRecommendations(json.data);
+            if (!cancelled && json.data) setRecommendations(json.data);
           })
-          .catch(err => console.error('Failed to fetch recommendations:', err))
-          .finally(() => setLoading(false));
+          .catch(err => {
+            if (err?.name !== 'AbortError') {
+              console.error('Failed to fetch recommendations:', err);
+            }
+          })
+          .finally(() => {
+            if (!cancelled) {
+              setLoading(false);
+            }
+          });
+        return () => {
+          cancelled = true;
+          controller.abort();
+        };
       }
-  }, [data, id, animeId, dataInfo?.id, dataInfo?.recommendations?.nodes]);
+      setLoading(false);
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
+  }, [data, animeId, dataInfo?.id, dataInfo?.recommendations?.nodes]);
+
+  useEffect(() => {
+    setVisibleItems(defaultVisibleItems);
+  }, [defaultVisibleItems, animeId, id]);
 
   const handleShowMore = () => setVisibleItems(activeData.length);
-  const handleShowLess = () => setVisibleItems(4);
+  const handleShowLess = () => setVisibleItems(defaultVisibleItems);
 
   return (
     <>
@@ -68,7 +96,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
           </div>
         )}
         {activeData.length > 0 &&
-          activeData.slice(0, visibleItems).map((item) => {
+          visibleEntries.map((item) => {
             const node = item?.node || item?.mediaRecommendation;
             const nodeId = node?.id;
             const isMangaOrNovel =
@@ -174,7 +202,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
           })}
 
         {/* Show more / less buttons */}
-        {id !== 'Recommendations' && activeData.length > visibleItems && (
+        {activeData.length > visibleItems && (
           <button
             onClick={handleShowMore}
             className="mt-2 w-full text-center text-[0.9em] font-semibold rounded-lg py-3 bg-[#4D148C] hover:bg-[#5e1aad] transition-colors"
@@ -182,7 +210,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
             Show More
           </button>
         )}
-        {id !== 'Recommendations' && visibleItems > 5 && (
+        {visibleItems > defaultVisibleItems && (
           <button
             onClick={handleShowLess}
             className="mt-2 w-full text-center text-[0.9em] font-semibold rounded-lg py-3 bg-[#4D148C] hover:bg-[#5e1aad] transition-colors"
@@ -195,4 +223,4 @@ function PlayerAnimeCard({ data, id, animeId }) {
   );
 }
 
-export default PlayerAnimeCard;
+export default memo(PlayerAnimeCard);

@@ -1020,6 +1020,31 @@ const WatchMobileEpisodeRail = memo(function WatchMobileEpisodeRail({
   );
 });
 
+const WatchEconomyBannerBlock = memo(function WatchEconomyBannerBlock({
+  isGuest,
+  isControlled,
+  sourceLabel,
+  sourceType,
+}) {
+  const blocked = useEconomyStore((state) => Boolean(state.watchSession?.blocked && state.watchSession?.controlled));
+  const blockReason = useEconomyStore((state) => state.watchSession?.blockedReason || null);
+
+  return (
+    <div className="px-4">
+      <EconomyWatchBanner
+        compact
+        className="mt-1"
+        isGuest={isGuest}
+        isControlled={isControlled}
+        blocked={blocked}
+        blockReason={blockReason}
+        sourceLabel={sourceLabel}
+        sourceType={sourceType}
+      />
+    </div>
+  );
+});
+
 export default function WatchInfoSection({ data: initialData, epNum, session, animeId, provider, initialEpTitle, initialEpDesc }) {
   const [data, setData] = useState(initialData);
   const [liked, setLiked] = useState(false);
@@ -1048,18 +1073,16 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
   const [commentsCount, setCommentsCount] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const { user, userProfile } = useAuth();
-  const watchSession = useEconomyStore((state) => state.watchSession);
-  const wallet = useEconomyStore((state) => state.wallet);
   const setWallet = useEconomyStore((state) => state.setWallet);
   const setWatchSession = useEconomyStore((state) => state.setWatchSession);
   const resetWatchSession = useEconomyStore((state) => state.resetWatchSession);
 
   // Initialize guest wallet if not logged in
   useEffect(() => {
-    if (!user && !wallet && typeof window !== 'undefined') {
+    if (!user && typeof window !== 'undefined' && !useEconomyStore.getState().wallet) {
       setWallet(readGuestWallet());
     }
-  }, [user, wallet, setWallet]);
+  }, [user, setWallet]);
 
   const setDataInfo = useDataInfo((state) => state.setDataInfo);
   const userProfileRef = useRef(null);
@@ -1315,7 +1338,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       // For non-hindi aniflix servers (like Anikoto), default to sub if not already set to dub
       if (activeDubLang === 'hindi') setActiveDubLang('sub');
     }
-  }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
+  }, [activeDubLang, isRouteForCurrentAnime, selectedServer, watchRouteType]);
 
   useEffect(() => {
     if (selectedServer?.type !== 'aniflix' || !selectedServer?.name) return;
@@ -1582,12 +1605,17 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
     const getProfile = () => userProfileRef.current || null;
     const getCurrentPoints = () => {
       const profile = getProfile();
-      if (!user) return Number(wallet?.points ?? ECONOMY_RULES.guestHiddenBalance);
+      if (!user) {
+        const guestWallet = useEconomyStore.getState().wallet;
+        return Number(guestWallet?.points ?? ECONOMY_RULES.guestHiddenBalance);
+      }
       return Number(profile?.points ?? profile?.wallet?.points ?? profile?.stats?.points ?? 0);
     };
     const getUnlimitedUntil = () => {
       const profile = getProfile();
-      if (!user) return wallet?.unlimitedUntil || null;
+      if (!user) {
+        return useEconomyStore.getState().wallet?.unlimitedUntil || null;
+      }
       return profile?.unlimitedUntil || profile?.wallet?.unlimitedUntil || null;
     };
     const syncWatchSession = (patch) => {
@@ -2131,7 +2159,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
         likes: Math.max(0, Number(current?.likes || 0) - optimisticDelta),
       }));
     }
-  }, [user, liked, disliked, data?.id, openAuthModal]);
+  }, [user, liked, disliked, data?.id]);
 
 
   // ── Color Utilities ──────────────────────────────────────────────────────────
@@ -2390,18 +2418,12 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
         </div>
       </div>{/* end top action area */}
 
-      <div className="px-4">
-        <EconomyWatchBanner
-          compact
-          className="mt-1"
-          isGuest={!user}
-          isControlled={economySource.isControlled}
-          blocked={Boolean(watchSession.blocked && watchSession.controlled)}
-          blockReason={watchSession.blockedReason || null}
-          sourceLabel={economySource.sourceName}
-          sourceType={economySource.sourceType}
-        />
-      </div>
+      <WatchEconomyBannerBlock
+        isGuest={!user}
+        isControlled={economySource.isControlled}
+        sourceLabel={economySource.sourceName}
+        sourceType={economySource.sourceType}
+      />
 
       <WatchOverviewCard
         cardExpanded={cardExpanded}

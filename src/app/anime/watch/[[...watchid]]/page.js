@@ -211,7 +211,7 @@ async function AnimeWatchContent({ params, searchParams }) {
             savedep={null}
             prefetchSeed={bundle?.prefetch || null}
           />
-          <div className="lg:px-0 mt-0 relative z-[100]">
+          <div className="lg:px-0 mt-0 relative">
             <WatchInfoSection
               data={data}
               epNum={epNum}
@@ -223,20 +223,16 @@ async function AnimeWatchContent({ params, searchParams }) {
               initialEpDesc={null}
             />
           </div>
+          <div className="mt-8 px-4 lg:px-0 space-y-8 pb-12">
+            <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+            <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+          </div>
         </div>
 
         {/* ── Right: Episode list + Related/Similar ── */}
         <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
           <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-            <div className="px-1">
-              <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-              <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
-            </div>
-          </div>
-          <div className="lg:hidden px-2 mt-2 space-y-4">
-            <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-            <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
           </div>
         </div>
       </div>
@@ -279,7 +275,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
         {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
-        <div className="lg:px-0 mt-0 relative z-[100]">
+        <div className="lg:px-0 mt-0 relative">
           <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
             <WatchInfoSection
               data={data}
@@ -292,6 +288,9 @@ async function AnimeWatchContent({ params, searchParams }) {
               initialEpDesc={null}
             />
           </Suspense>
+          <div className="mt-8 px-4 lg:px-0 space-y-8 pb-12">
+             <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
+          </div>
         </div>
       </div>
 
@@ -302,11 +301,9 @@ async function AnimeWatchContent({ params, searchParams }) {
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </Suspense>
           <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
-          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
         <div className="lg:hidden px-2 mt-2 space-y-4">
           <SeasonsSection data={data} currentId={rawId} />
-          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>
     </div>

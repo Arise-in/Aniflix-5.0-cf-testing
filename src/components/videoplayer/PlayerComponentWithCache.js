@@ -11,7 +11,7 @@
 
 "use client"
 
-import React, { useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { startTransition, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   getEpisodeDataCache,
   cacheEpisodeData,
@@ -87,6 +87,7 @@ export function PlayerComponentWithCache({
 }) {
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
+  const bundleInitKeyRef = useRef(null);
   const [isPrefetching, setIsPrefetching] = React.useState(false);
   const routeAnimeId = useWatchRoute((s) => s.animeId);
   const routeEpNum = useWatchRoute((s) => s.epNum);
@@ -95,48 +96,79 @@ export function PlayerComponentWithCache({
   const setBundle = useEpisodeBundleStore((s) => s.setBundle);
   const syncServerScope = useServerConfig((s) => s.syncAnimeScope);
   const syncSubtypeScope = useSubtype((s) => s.syncAnimeScope);
+  const dataTitles = useMemo(
+    () => [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+    [data?.title?.english, data?.title?.romaji, data?.title?.native],
+  );
+  const primaryTitle = dataTitles[0] || null;
 
   /**
    * Initialize episode cache on mount
    */
   useEffect(() => {
+    if (!id) return undefined;
+
+    const initKey = `${id}:${primaryTitle || ''}:${Array.isArray(initialEpisodeData) ? initialEpisodeData.length : 0}`;
+    if (bundleInitKeyRef.current === initKey) {
+      return undefined;
+    }
+    bundleInitKeyRef.current = initKey;
+
+    let cancelled = false;
+
     (async () => {
       try {
         // Cache initial episode data
         if (initialEpisodeData && initialEpisodeData.length > 0) {
           await cacheEpisodeData(id, initialEpisodeData);
+          if (cancelled) return;
           episodeDataRef.current = initialEpisodeData;
         }
 
         const isAniflixOnly = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
         if (!isAniflixOnly && id) {
           const cachedBundle = await getEpisodeBundleCache(id);
+          if (cancelled) return;
           if (cachedBundle?.anime?.episodes?.length) {
             setBundle(id, cachedBundle);
             episodeDataRef.current = cachedBundle.anime.episodes;
             await cacheEpisodeData(id, cachedBundle.anime.episodes);
-          } else if (data) {
-            const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-            if (title) {
+            return;
+          }
+
+          if (primaryTitle) {
               const bundle = await fetchEpisodeBundle({
                 anilistId: id,
-                animeTitle: title,
-                titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+                animeTitle: primaryTitle,
+                titles: dataTitles,
               });
+              if (cancelled) return;
               if (bundle?.anime?.episodes?.length) {
                 setBundle(id, bundle);
                 episodeDataRef.current = bundle.anime.episodes;
                 await cacheEpisodeData(id, bundle.anime.episodes);
+                return;
               }
-            }
           }
         }
 
       } catch (err) {
+        if (!cancelled) {
+          bundleInitKeyRef.current = null;
+        }
         console.warn('[PlayerCache] Error initializing cache:', err);
+        return;
+      }
+
+      if (!cancelled) {
+        bundleInitKeyRef.current = null;
       }
     })();
-  }, [id, initialEpisodeData, data, setBundle]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, initialEpisodeData, primaryTitle, dataTitles, setBundle]);
 
   /**
    * Prefetch adjacent episodes when episode changes
@@ -230,10 +262,12 @@ export function PlayerComponentWithCache({
     const scopedDefaults = deriveScopedDefaults(id, propProvider, propSubdub);
     syncServerScope(id, scopedDefaults.serverConfig);
     syncSubtypeScope(id, scopedDefaults.subtype);
-    setCurrentEpNum(propEpNum);
-    setCurrentProvider(propProvider);
-    setCurrentSubdub(propSubdub);
-    setCurrentEpId(propEpId);
+    startTransition(() => {
+      setCurrentEpNum((current) => (current === propEpNum ? current : propEpNum));
+      setCurrentProvider((current) => (current === propProvider ? current : propProvider));
+      setCurrentSubdub((current) => (current === propSubdub ? current : propSubdub));
+      setCurrentEpId((current) => (current === propEpId ? current : propEpId));
+    });
   }, [id, propEpId, propEpNum, propProvider, propSubdub, syncServerScope, syncSubtypeScope]);
 
   useEffect(() => {
@@ -252,10 +286,14 @@ export function PlayerComponentWithCache({
       ? (isHindiServerName(parsed.provider) ? parsed.provider : null)
       : (parsed.provider || propProvider);
 
-    setCurrentEpNum(parsed.episodeNumber || propEpNum);
-    setCurrentProvider(parsedProvider);
-    setCurrentSubdub(parsedType);
-    setCurrentEpId(parsed.episodeId || null);
+    startTransition(() => {
+      const nextEpNum = parsed.episodeNumber || propEpNum;
+      const nextEpId = parsed.episodeId || null;
+      setCurrentEpNum((current) => (current === nextEpNum ? current : nextEpNum));
+      setCurrentProvider((current) => (current === parsedProvider ? current : parsedProvider));
+      setCurrentSubdub((current) => (current === parsedType ? current : parsedType));
+      setCurrentEpId((current) => (current === nextEpId ? current : nextEpId));
+    });
   }, [currentRoute, id, propEpNum, propProvider, propSubdub, clientRouter]);
 
   /**
