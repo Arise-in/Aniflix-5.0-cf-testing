@@ -6,6 +6,7 @@ import { useSettings, useTitle, useAccentColor, usePerf } from '@/lib/store';
 import { useStore } from 'zustand';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
+import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
 
 const SLIDE_INTERVAL = 45000;
 const HERO_LOGO_CACHE_PREFIX = 'hero-logo:v2:';
@@ -107,7 +108,7 @@ function writeHeroLogoCache(id, logo) {
 }
 
 function Herosection({ data, hindiIds = [] }) {
-    const hindiSet = new Set(hindiIds);
+    const hindiSet = useHindiIdSet(Array.isArray(data) ? data : [], hindiIds);
     const settings = useStore(useSettings, (state) => state.settings);
     const setAccentColor = useAccentColor((state) => state.setAccentColor);
     const [isMuted, setIsMuted] = useState(true);
@@ -163,15 +164,28 @@ function Herosection({ data, hindiIds = [] }) {
                 item && 
                 getHeroVisual(item) &&
                 item.status !== 'NOT_YET_RELEASED'
-            ).slice(0, 10);
+            );
 
-            if (filtered.length > 0) {
-                setFilteredData(filtered);
-            } else {
-                setFilteredData(data.slice(0, 10));
-            }
+            const source = filtered.length > 0 ? filtered : data;
+            const nextData = [...source]
+                .sort((left, right) => {
+                    const leftHindi = hindiSet.has(String(left?.id || ''));
+                    const rightHindi = hindiSet.has(String(right?.id || ''));
+                    if (leftHindi === rightHindi) return 0;
+                    return leftHindi ? -1 : 1;
+                })
+                .slice(0, 10);
+
+            setFilteredData(nextData);
+            setCurrentIndex((current) => {
+                if (nextData.length === 0) return 0;
+                return Math.min(current, nextData.length - 1);
+            });
+        } else {
+            setFilteredData([]);
+            setCurrentIndex(0);
         }
-    }, [data]);
+    }, [data, hindiSet]);
 
     const goToSlide = useCallback((index) => {
         if (filteredData.length === 0) return;

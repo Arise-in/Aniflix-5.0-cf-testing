@@ -206,6 +206,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const setActiveUIServerSafely = useCallback((nextServer) => {
     setActiveUIServer((current) => (current === nextServer ? current : nextServer));
   }, []);
+  const activeServerDefinition = useMemo(
+    () => UI_SERVERS.find((server) => server.name === activeUIServer) || null,
+    [activeUIServer],
+  );
+  const isEnglishAniflixActive = activeServerDefinition?.type === 'aniflix' && activeServerDefinition?.language === 'english';
 
   // Derive which servers are available based on language mode
   const availableServers = UI_SERVERS.filter((s) => {
@@ -306,7 +311,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const preferredHindi =
       pickHindiServer(routeHindi) ||
       getPreferredHindiServer();
-    const preferredEnglish = preferredEnglishServer;
+    const preferredEnglish =
+      routeServerCanonical &&
+      UI_SERVERS.some((server) => server.name === routeServerCanonical && enabledServerNames.has(server.name))
+        ? routeServerCanonical
+        : preferredEnglishServer;
 
     if (isAniflixOnlyInit) {
       setLangModeSafely(LANG_DUB_HI);
@@ -340,6 +349,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     getPreferredHindiServer,
     normalizedManualHindi,
     isAniflixOnlyInit,
+    enabledServerNames,
     preferredEnglishServer,
     setManualHindiServer,
     setLangModeSafely,
@@ -505,16 +515,19 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   }, [bundleEpisodeList, episodeData, langMode, defaultProvider, dubcount, setwatchepdata]);
 
   const resolveRouteType = useCallback((episode) => {
+    if (langMode === LANG_DUB_HI) return 'hindi';
+    if (isEnglishAniflixActive) {
+      return langMode === LANG_SUB ? 'sub' : 'dub';
+    }
     if (!providerChanged && episode?.preferredWatchType) {
       return episode.preferredWatchType;
     }
     const hasZoroId = Boolean(episode?.id || episode?.episodeId);
-    if (langMode === LANG_DUB_HI) return 'hindi';
     if (langMode === LANG_DUB_EN) {
       return !hasZoroId && episode?.isHindi ? 'hindi' : 'dub';
     }
     return !hasZoroId && episode?.isHindi ? 'hindi' : 'sub';
-  }, [langMode, providerChanged]);
+  }, [isEnglishAniflixActive, langMode, providerChanged]);
 
   const buildEpisodeUrl = useCallback((episodeNumber, episodeId) => {
     const episode = (currentEpisodes || []).find((entry) => entry.number === parseInt(episodeNumber, 10));
@@ -563,11 +576,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     if (!selectedServer?.name) return;
     const canonical = normalizeServerName(selectedServer.name) || selectedServer.name;
     const routeServer = normalizeServerName(watchRouteServer) || watchRouteServer;
-    if (selectedServer?.type === 'aniflix' && (watchRouteType !== 'hindi' || routeServer !== canonical)) {
-      if (watchRouteType !== 'hindi' && routeServer && !isHindiServerName(routeServer)) {
-        return;
+    if (selectedServer?.type === 'aniflix') {
+      const nextType = isHindiServerName(canonical)
+        ? 'hindi'
+        : (langMode === LANG_SUB ? 'sub' : 'dub');
+      if (watchRouteType !== nextType || routeServer !== canonical) {
+        syncWatchRoute(nextType, canonical, { navigate: false });
       }
-      syncWatchRoute('hindi', canonical, { navigate: false });
       return;
     }
 
@@ -577,7 +592,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       }
       return;
     }
-  }, [activeUIServer, isRouteForCurrentAnime, selectedServer, setActiveUIServer, syncWatchRoute, watchRouteServer, watchRouteType]);
+  }, [activeUIServer, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServer, syncWatchRoute, watchRouteServer, watchRouteType]);
 
   useEffect(() => {
     if (typeof router.prefetch !== 'function') return;

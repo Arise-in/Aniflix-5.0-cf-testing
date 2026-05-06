@@ -1253,7 +1253,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const snap = useServerConfig.getState();
             const curServer = snap?.selectedServer || null;
             const curHindi = curServer?.type === 'aniflix' ? normalizeServerName(curServer?.name) : null;
-            const shouldPreferHindi = isAniflixOnlyId || routeTypeParam === 'hindi' || curServer?.type === 'aniflix';
+            const shouldPreferHindi =
+                isAniflixOnlyId ||
+                routeTypeParam === 'hindi' ||
+                (curServer?.type === 'aniflix' && isHindiServerName(curServer?.name));
             const manualHint = normalizeServerName(manualHindiServer);
             const preferredHindiServer =
                 (manualHint && aniflixJson?.results?.[manualHint]?.available ? manualHint : null) ||
