@@ -3,6 +3,8 @@ import { getPublicUserProfile } from "@/lib/publicUserProfile";
 import { headers } from "next/headers";
 import { BRAND_TILE_ICON_SRC } from "@/lib/themeBrand";
 
+export const runtime = "edge";
+
 function getRequestBaseUrl() {
   try {
     const requestHeaders = headers();
