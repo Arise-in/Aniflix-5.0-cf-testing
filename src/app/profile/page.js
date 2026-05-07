@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, Suspense } from 'react';
+import { useEffect } from 'react';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useRouter } from 'next/navigation';
 
-function ProfileRedirectContent() {
+export default function ProfileRedirect() {
   const { user, userProfile, loading } = useAuth();
   const router = useRouter();
 
@@ -26,12 +26,4 @@ function ProfileRedirectContent() {
       <div className="animate-pulse text-white">Redirecting...</div>
     </div>
   );
-}
-
-export default function ProfileRedirect() {
-    return (
-        <Suspense fallback={null}>
-            <ProfileRedirectContent />
-        </Suspense>
-    )
 }

@@ -11,7 +11,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db, googleProvider } from '@/lib/firebase';
+import { auth, authReady, db, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
@@ -332,39 +332,33 @@ export function AuthProvider({ children }) {
   }, [createUserProfile, fetchUserProfile]);
 
   useEffect(() => {
-    const handleRedirectResult = async () => {
-      // Only call getRedirectResult if we actually triggered a redirect sign-in.
-      // This avoids an unnecessary Firebase network round-trip on every page load,
-      // which was delaying setLoading(false) and causing intermittent blank layouts.
-      const pendingRedirect = typeof window !== 'undefined' && sessionStorage.getItem('pendingGoogleRedirect');
-      if (!pendingRedirect) return;
+    let unsubscribe = null;
 
+    const hydrateRedirectResult = async () => {
       try {
+        await authReady;
         const result = await getRedirectResult(auth);
-        if (result && result.user) {
+        if (result?.user) {
           const referralCode = typeof window !== 'undefined' ? localStorage.getItem('pendingReferralCode') : null;
           await handleGooglePostSignIn(result.user, referralCode);
           if (typeof window !== 'undefined') {
             localStorage.removeItem('pendingReferralCode');
             localStorage.removeItem('referralCode');
+            sessionStorage.removeItem('pendingGoogleRedirect');
           }
-          toast.success('Signed in with Google!');
         }
       } catch (error) {
-        console.error("Redirect sign-in error:", error);
-        if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-          toast.error(error.message);
-        }
-      } finally {
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('pendingGoogleRedirect');
+        if (error?.code !== 'auth/no-auth-event') {
+          console.error('[Auth] Redirect sign-in error:', error);
         }
       }
     };
 
-    handleRedirectResult();
+    hydrateRedirectResult();
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    (async () => {
+      await authReady;
+      unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         try {
       if (firebaseUser) {
         setUser(firebaseUser);
@@ -416,8 +410,11 @@ export function AuthProvider({ children }) {
           setLoading(false);
         }
       });
+    })();
 
-      return () => unsubscribe();
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
   }, [fetchUserProfile, handleGooglePostSignIn]);
 
   useEffect(() => {
@@ -523,6 +520,7 @@ export function AuthProvider({ children }) {
 
   const signInWithGoogle = async (referralCode = null) => {
     try {
+      await authReady;
       // Store referral code for redirect flow
       if (referralCode && typeof window !== 'undefined') {
         localStorage.setItem('pendingReferralCode', referralCode);
@@ -548,10 +546,15 @@ export function AuthProvider({ children }) {
       return await handleGooglePostSignIn(result.user, referralCode);
     } catch (error) {
       console.error("Google Sign-In error:", error);
-      if (error.code === 'auth/popup-closed-by-user') {
+      if (
+        error.code === 'auth/popup-closed-by-user' ||
+        error.code === 'auth/popup-blocked' ||
+        error.code === 'auth/operation-not-supported-in-this-environment' ||
+        error.code === 'auth/web-storage-unsupported'
+      ) {
         // If popup was closed, we can try redirect as a fallback
         try {
-            toast.info('Popup closed. Trying redirect method...');
+            toast.info('Popup unavailable. Trying redirect method...');
             if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
             await signInWithRedirect(auth, googleProvider);
           return { success: true };

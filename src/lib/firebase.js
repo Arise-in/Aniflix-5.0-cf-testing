@@ -1,5 +1,13 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, RecaptchaVerifier } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  RecaptchaVerifier,
+  setPersistence,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getDatabase } from 'firebase/database';
 import { getStorage } from 'firebase/storage';
@@ -20,6 +28,28 @@ export const db = getFirestore(app);
 export const rtdb = getDatabase(app);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export const authReady = (async () => {
+  if (typeof window === 'undefined') return;
+
+  try {
+    await setPersistence(auth, indexedDBLocalPersistence);
+    return;
+  } catch (e1) {
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+      return;
+    } catch (e2) {
+      try {
+        await setPersistence(auth, browserSessionPersistence);
+      } catch (e3) {
+        console.warn('[Firebase] Failed to set auth persistence:', e3?.message || e3);
+      }
+    }
+  }
+})();
 
 export const initRecaptcha = (containerId) => {
   if (typeof window !== 'undefined') {
