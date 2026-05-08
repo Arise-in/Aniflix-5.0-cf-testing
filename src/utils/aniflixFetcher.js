@@ -97,30 +97,40 @@ function parseRecord(item) {
 // Fetch & cache
 // ---------------------------------------------------------------------------
 
+let _serverDataPromise = null;
+
 /**
  * Server-side fetch (Next.js Edge/Node runtime).
- * Fetches fresh data every time to ensure spotlight stays updated.
+ * Fetches and parses the full Aniflix anime database.
+ * Uses a singleton promise to avoid redundant fetches within the same request.
  */
 export async function getAniflixData() {
-  try {
-    const response = await fetch(ADATA_URL, {
-      next: { revalidate: 0 }, // DISABLE CACHING - Always fresh
-      headers: {
-        'User-Agent': 'AniflixEdgeClient/1.0',
-        'Accept': 'application/json'
-      }
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (_serverDataPromise) return _serverDataPromise;
 
-    const text = await response.text();
-    const raw = JSON.parse(text);
-    if (!Array.isArray(raw)) throw new Error("Data is not an array");
+  _serverDataPromise = (async () => {
+    try {
+      const response = await fetch(ADATA_URL, {
+        next: { revalidate: 300 }, // Cache for 5 minutes
+        headers: {
+          'User-Agent': 'AniflixEdgeClient/1.0',
+          'Accept': 'application/json'
+        }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-    return raw.map(parseRecord);
-  } catch (error) {
-    console.error('[AniflixFetcher] Failed to fetch data:', error.message);
-    return [];
-  }
+      const text = await response.text();
+      const raw = JSON.parse(text);
+      if (!Array.isArray(raw)) throw new Error("Data is not an array");
+
+      return raw.map(parseRecord);
+    } catch (error) {
+      console.error('[AniflixFetcher] Failed to fetch data:', error.message);
+      _serverDataPromise = null; // Allow retry on failure
+      return [];
+    }
+  })();
+
+  return _serverDataPromise;
 }
 
 /**

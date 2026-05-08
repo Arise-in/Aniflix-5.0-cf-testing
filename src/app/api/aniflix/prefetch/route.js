@@ -121,40 +121,31 @@ export async function GET(req) {
     cloudio: 'Cloudio',
   };
 
-  const probePromises = serverEntries
-    .filter(([cname, folderId]) => folderId && CNAME_ALIAS_MAP[cname.toLowerCase()])
-    .map(async ([cname, folderId]) => {
-      const canonicalName = CNAME_ALIAS_MAP[cname.toLowerCase()];
-      const start = Date.now();
-      try {
-        const entry = await getAniflixEpisodeEntry(cname, folderId, epNum);
-        const elapsed = Date.now() - start;
-        const isDirectServer = canonicalName === 'RpmShare';
-        const available = isDirectServer ? Boolean(entry?.file_code) : Boolean(entry?.embedUrl);
-        if (available) {
-          const embedUrl = entry?.embedUrl || null;
-          console.log(`[prefetch] ✓ ${canonicalName} (${cname}) ep${epNum} → ${entry?.file_code || embedUrl || 'available'} [${elapsed}ms]`);
-          return {
-            canonicalName,
-            cname,
-            available: true,
-            embedUrl: embedUrl || null,
-            serverName: canonicalName,
-            fileCode: entry?.file_code || null,
-            elapsed,
-          };
-        } else {
-          console.log(`[prefetch] ✗ ${canonicalName} (${cname}) ep${epNum} not found [${elapsed}ms]`);
-          return { canonicalName, cname, available: false, elapsed };
-        }
-      } catch (e) {
-        const elapsed = Date.now() - start;
-        console.error(`[prefetch] ✗ ${canonicalName} error: ${e.message} [${elapsed}ms]`);
-        return { canonicalName, cname, available: false, elapsed, error: e.message };
+  // Step 2: Probe all servers sequentially to avoid resource exhaustion
+  const probeResults = [];
+  const activeProbes = serverEntries.filter(([cname, folderId]) => folderId && CNAME_ALIAS_MAP[cname.toLowerCase()]);
+  
+  for (const [cname, folderId] of activeProbes) {
+    const canonicalName = CNAME_ALIAS_MAP[cname.toLowerCase()];
+    const start = Date.now();
+    try {
+      const entry = await getAniflixEpisodeEntry(cname, folderId, epNum);
+      const elapsed = Date.now() - start;
+      const isDirectServer = canonicalName === 'RpmShare';
+      const available = isDirectServer ? Boolean(entry?.file_code) : Boolean(entry?.embedUrl);
+      if (available) {
+        probeResults.push({
+          canonicalName, cname, available: true,
+          embedUrl: entry?.embedUrl || null,
+          serverName: canonicalName, fileCode: entry?.file_code || null, elapsed
+        });
+      } else {
+        probeResults.push({ canonicalName, cname, available: false, elapsed });
       }
-    });
-
-  const probeResults = await Promise.all(probePromises);
+    } catch (e) {
+      probeResults.push({ canonicalName, cname, available: false, elapsed: Date.now() - start, error: e.message });
+    }
+  }
 
   // Step 3: Build response
   const results = {};

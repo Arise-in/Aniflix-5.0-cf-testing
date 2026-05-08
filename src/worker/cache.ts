@@ -102,9 +102,8 @@ export async function kvGet<T>(env: CacheEnv, key: string): Promise<T | null> {
 }
 
 /**
- * Write JSON to KV.
- * @param ttlSeconds  How long KV should store this value (max 86400 on free plan).
- *                    KV ignores expirationTtl < 60.
+ * Write a value to KV.
+ * @param ttlSeconds How long KV should store this value (min 60s).
  */
 export async function kvPut(
   env: CacheEnv,
@@ -112,9 +111,9 @@ export async function kvPut(
   value: unknown,
   ttlSeconds = 300,
 ): Promise<void> {
-  // KV minimum TTL is 60s; floor to that.
   const safeTtl = Math.max(60, ttlSeconds);
-  await env.SEARCH_CACHE.put(key, JSON.stringify(value), { expirationTtl: safeTtl });
+  const body = typeof value === 'string' ? value : JSON.stringify(value);
+  await env.SEARCH_CACHE.put(key, body, { expirationTtl: safeTtl });
 }
 
 /** Delete a key from KV (manual invalidation). */
@@ -182,10 +181,14 @@ export async function cacheGet<T>(
   try {
     const redisVal = await redisGet(env, key);
     if (redisVal !== null) {
-      const parsed = JSON.parse(redisVal) as T;
-      // Backfill KV asynchronously (waitUntil not available here — fire-and-forget)
-      kvPut(env, key, parsed, 120).catch(() => {});
-      return parsed;
+      // Backfill KV with the raw string from Redis to avoid re-stringifying
+      kvPut(env, key, redisVal, 120).catch(() => {});
+      
+      try {
+        return JSON.parse(redisVal) as T;
+      } catch {
+        return redisVal as unknown as T;
+      }
     }
   } catch {
     // Redis failures degrade gracefully to origin fetch
@@ -205,17 +208,18 @@ export async function cacheSet(
   options: CacheGetOptions = {},
 ): Promise<void> {
   const { kvTtl = 120, redisTtl = 300 } = options;
+  const body = typeof value === 'string' ? value : JSON.stringify(value);
 
   // --- L2: Redis (authoritative) ---
   try {
-    await redisSet(env, key, JSON.stringify(value), redisTtl);
+    await redisSet(env, key, body, redisTtl);
   } catch {
     // Proceed even if Redis write fails
   }
 
   // --- L1: KV ---
   try {
-    await kvPut(env, key, value, kvTtl);
+    await kvPut(env, key, body, kvTtl);
   } catch {}
 }
 

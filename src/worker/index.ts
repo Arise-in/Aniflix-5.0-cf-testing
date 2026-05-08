@@ -578,12 +578,10 @@ export default {
     // 7. Parse and populate L2 Redis → L1 KV (via waitUntil for speed)
     // ------------------------------------------------------------------
     const responseText = await originRes.text();
-    let parsed: unknown = responseText;
-    try { parsed = JSON.parse(responseText); } catch { }
 
     // Use waitUntil so cache writes don't block the response
     ctx.waitUntil(
-      cacheSet(env, key, parsed, { kvTtl: ttl.kv, redisTtl: ttl.redis }),
+      cacheSet(env, key, responseText, { kvTtl: ttl.kv, redisTtl: ttl.redis }),
     );
 
     return new Response(responseText, {
@@ -622,9 +620,7 @@ export default {
             const res = await fetch(`${origin}${path}`);
             if (!res.ok) return;
             const text = await res.text();
-            let parsed: unknown = text;
-            try { parsed = JSON.parse(text); } catch { }
-            await cacheSet(env, key, parsed, { kvTtl: ttl.kv, redisTtl: ttl.redis });
+            await cacheSet(env, key, text, { kvTtl: ttl.kv, redisTtl: ttl.redis });
           } catch {
             // Silently skip warming failures
           }

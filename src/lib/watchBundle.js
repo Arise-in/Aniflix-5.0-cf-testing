@@ -242,28 +242,37 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
   }
 
   const serverEntries = Object.entries(match.servers || {});
-  const probePromises = serverEntries
-    .filter(([cname, folderId]) => folderId && ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()])
-    .map(async ([cname, folderId]) => {
-      const canonicalName = ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()];
-      try {
-        const embedUrl = await getAniflixEpisodeEmbed(cname, folderId, epNum);
-        if (embedUrl) {
-          return {
-            canonicalName,
-            cname,
-            available: true,
-            embedUrl: embedUrl,
-            serverName: canonicalName,
-          };
-        }
-        return { canonicalName, cname, available: false };
-      } catch (e) {
-        return { canonicalName, cname, available: false, error: e.message };
-      }
-    });
+  const probeResults = [];
+  const activeProbes = serverEntries.filter(([cname, folderId]) => folderId && ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()]);
+  
+  // Sort probes by priority
+  activeProbes.sort((a, b) => {
+    const nameA = ANIFLIX_CNAME_ALIAS_MAP[a[0].toLowerCase()];
+    const nameB = ANIFLIX_CNAME_ALIAS_MAP[b[0].toLowerCase()];
+    return ANIFLIX_PRIORITY.indexOf(nameA) - ANIFLIX_PRIORITY.indexOf(nameB);
+  });
 
-  const probeResults = await Promise.all(probePromises);
+  for (const [cname, folderId] of activeProbes) {
+    const canonicalName = ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()];
+    try {
+      const embedUrl = await getAniflixEpisodeEmbed(cname, folderId, epNum);
+      if (embedUrl) {
+        probeResults.push({
+          canonicalName,
+          cname,
+          available: true,
+          embedUrl: embedUrl,
+          serverName: canonicalName,
+        });
+        // Optimization: If we have the top priority server, we could stop.
+        // But for bundle completeness we continue for now.
+      } else {
+        probeResults.push({ canonicalName, cname, available: false });
+      }
+    } catch (e) {
+      probeResults.push({ canonicalName, cname, available: false, error: e.message });
+    }
+  }
   const results = {};
   for (const r of probeResults) {
     if (!results[r.canonicalName] || (r.available && !results[r.canonicalName].available)) {

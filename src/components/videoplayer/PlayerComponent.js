@@ -51,7 +51,22 @@ const _animePaheBuffer = {};
 const _prefetchPromises = {};
 const _animePahePrefetchPromises = {};
 
+const MAX_BUFFER_SIZE = 50;
+
+function clearStaleBuffers() {
+    const buffers = [_serverBuffer, _animePaheBuffer, _prefetchPromises, _animePahePrefetchPromises];
+    buffers.forEach(buf => {
+        const keys = Object.keys(buf);
+        if (keys.length > MAX_BUFFER_SIZE) {
+            // Delete oldest 20%
+            const toDelete = Math.floor(MAX_BUFFER_SIZE * 0.2);
+            keys.slice(0, toDelete).forEach(k => delete buf[k]);
+        }
+    });
+}
+
 function getPrefetchKey(animeId, epNum) {
+    clearStaleBuffers();
     return `${animeId}:${epNum}`;
 }
 
