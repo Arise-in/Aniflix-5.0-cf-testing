@@ -168,20 +168,11 @@ export default function PushNotificationsBridge() {
     }
 
     const syncPermissionState = async () => {
+      // Avoid syncing if we already have a recent sync or if push is explicitly disabled
       if (notificationPreferences.push === false) return;
 
       const result = await requestNotificationAccess({ prompt: false }).catch(() => null);
       if (!result?.supported || result.permission !== 'granted') return;
-
-      const nextPreferences = {
-        ...notificationPreferences,
-        push: true,
-        browserPermission: result.permission,
-      };
-
-      if (result.token) {
-        nextPreferences.fcmToken = result.token;
-      }
 
       const existingToken = notificationPreferences.fcmToken;
       const shouldSync =
@@ -190,17 +181,35 @@ export default function PushNotificationsBridge() {
 
       if (!shouldSync) return;
 
-      await firestoreService.updateUserProfile(user.uid, {
-        notificationPreferences: nextPreferences,
-      });
-      await refreshUserProfile?.();
+      const nextPreferences = {
+        ...notificationPreferences,
+        push: true,
+        browserPermission: result.permission,
+        fcmToken: result.token || existingToken || null,
+        lastTokenSync: Date.now(),
+      };
+
+      try {
+        const userRef = doc(db, 'users', user.uid);
+        await updateDoc(userRef, {
+          notificationPreferences: nextPreferences,
+          updatedAt: serverTimestamp(),
+        });
+        // We don't need to refreshUserProfile here as onSnapshot will pick it up
+      } catch (error) {
+        console.warn("[Notifications] Failed to sync FCM token:", error.message);
+      }
     };
 
-    syncPermissionState().catch(() => {});
+    // Delay sync slightly to avoid competing with auth initialization
+    const timer = setTimeout(() => {
+      syncPermissionState().catch(() => {});
+    }, 3000);
+    
+    return () => clearTimeout(timer);
   }, [
     user?.uid,
     notificationPreferences,
-    refreshUserProfile,
   ]);
 
   useEffect(() => {
@@ -227,6 +236,7 @@ export default function PushNotificationsBridge() {
 
           const presentation = buildNotificationPresentation(notification);
           const toastId = `notification:${notification.id}`;
+          
           const openLink = () => {
             if (canAutoMarkRead(notification)) {
               firestoreService.markNotificationAsRead(user.uid, notification.id).catch(() => {});
@@ -234,6 +244,7 @@ export default function PushNotificationsBridge() {
             toast.dismiss(toastId);
             router.push(presentation.link);
           };
+          
           const dismissToast = () => {
             if (canAutoMarkRead(notification)) {
               firestoreService.markNotificationAsRead(user.uid, notification.id).catch(() => {});
@@ -241,7 +252,10 @@ export default function PushNotificationsBridge() {
             toast.dismiss(toastId);
           };
 
-          if (userProfile?.notificationPreferences?.inApp !== false) {
+          const showInApp = userProfile?.notificationPreferences?.inApp !== false;
+          const showPush = userProfile?.notificationPreferences?.push !== false;
+
+          if (showInApp) {
             toast.custom(
               () => (
                 <NotificationToast
@@ -257,7 +271,8 @@ export default function PushNotificationsBridge() {
             );
           }
 
-          if (userProfile?.notificationPreferences?.push !== false) {
+          // Also show system notification if enabled and tab is not focused (or always if forced)
+          if (showPush && (document.visibilityState !== 'visible' || notification.type === 'message')) {
             showSystemNotification({
               title: presentation.title,
               body: presentation.body,

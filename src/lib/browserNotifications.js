@@ -103,10 +103,18 @@ export async function requestNotificationAccess(options = {}) {
           vapidKey: FIREBASE_VAPID_KEY,
           serviceWorkerRegistration: registration || undefined,
         });
+      } else {
+        console.warn('[Notifications] Messaging not supported or available');
       }
+    } else {
+      console.warn('[Notifications] Missing NEXT_PUBLIC_FIREBASE_VAPID_KEY');
     }
   } catch (error) {
-    console.warn('[Notifications] Unable to get FCM token:', error);
+    if (error?.code === 'messaging/permission-blocked') {
+      console.warn('[Notifications] Permission blocked by user');
+    } else {
+      console.warn('[Notifications] Unable to get FCM token:', error);
+    }
   }
 
   return {

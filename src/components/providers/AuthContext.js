@@ -147,37 +147,30 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('arise:auth:user');
-        return saved ? JSON.parse(saved) : null;
-      } catch { return null; }
-    }
-    return null;
-  });
-  const [userProfile, setUserProfile] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('arise:auth:profile');
-        return saved ? JSON.parse(saved) : null;
-      } catch { return null; }
-    }
-    return null;
-  });
+  const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [accountStatus, setAccountStatus] = useState({ blocked: false, reason: null });
   const [loading, setLoading] = useState(true);
+  const [initializing, setInitializing] = useState(true);
   const [redirectChecked, setRedirectChecked] = useState(false);
 
+  // Use a ref to track the current unsubscribe function for the profile snapshot
+  const profileUnsubscribeRef = useRef(null);
+
   const applyUserProfile = useCallback((profileData) => {
-    const normalized = normalizeUserProfile(profileData || {});
+    if (!profileData) return null;
+    
+    const normalized = normalizeUserProfile(profileData);
     setUserProfile(normalized);
+    
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('arise:auth:profile', JSON.stringify(normalized));
       } catch { }
     }
+    
     useEconomyStore.getState().setWallet(normalized.wallet || normalized.economy || null);
+    
     const role = normalizeRole(normalized.role);
     const privileged = hasAtLeastRole(role, 'admin');
     const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
@@ -196,9 +189,15 @@ export function AuthProvider({ children }) {
 
   const createUserProfile = useCallback(async (uid, data) => {
     const userRef = doc(db, 'users', uid);
-    const userSnap = await getDoc(userRef);
     
-    if (!userSnap.exists()) {
+    // Use a transaction to ensure we don't overwrite existing data
+    return await runTransaction(db, async (transaction) => {
+      const userSnap = await transaction.get(userRef);
+      
+      if (userSnap.exists()) {
+        return userSnap.data();
+      }
+
       const shortId = firestoreService.generateShortId();
       const initialPoints = Number(data.points ?? data.tokens ?? data.stats?.points ?? 0);
       const canonicalRole = normalizeRole(data.role);
@@ -206,18 +205,22 @@ export function AuthProvider({ children }) {
         data.permissions && Object.keys(data.permissions).length > 0
           ? data.permissions
           : getRolePermissions(canonicalRole);
-      // Default username to shortId if not provided, or clean the display name
-      const baseUsername = (data.username || data.displayName || 'user').toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+          
+      const baseUsername = (data.username || data.displayName || 'user')
+        .toLowerCase()
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_]/g, '');
       const username = baseUsername || `user_${shortId}`;
       const customId = `ARISE-${shortId.toUpperCase()}`;
       const referralId = data.referralId || shortId;
       const referralLink = data.referralLink || (typeof window !== 'undefined' ? `${window.location.origin}/auth/login?ref=${referralId}` : null);
 
-      await setDoc(userRef, {
-        username: username,
+      const newProfile = {
+        uid,
+        username,
         name: data.name || data.displayName || 'User',
-        shortId: shortId,
-        customId: customId,
+        shortId,
+        customId,
         referralId,
         referralLink,
         avatarURL: data.photoURL || null,
@@ -277,65 +280,110 @@ export function AuthProvider({ children }) {
         },
         referrals: [],
         referredBy: data.referredBy || null
-      });
-    }
-    
-    const updatedSnap = await getDoc(userRef);
-    return updatedSnap.data();
+      };
+
+      transaction.set(userRef, newProfile);
+      return newProfile;
+    });
   }, []);
 
-
   const fetchUserProfile = useCallback(async (uid) => {
-    const userRef = doc(db, 'users', uid);
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists()) {
-      const rawData = userSnap.data() || {};
-      const data = normalizeUserProfile(rawData, uid);
-      const repairPayload = buildProfileRepairPayload(rawData, data);
-      if (Object.keys(repairPayload).length > 0) {
-        await setDoc(userRef, {
-          ...repairPayload,
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
+    if (!uid) return null;
+    
+    try {
+      const userRef = doc(db, 'users', uid);
+      const userSnap = await getDoc(userRef);
+      
+      if (userSnap.exists()) {
+        const rawData = userSnap.data();
+        const normalized = normalizeUserProfile(rawData, uid);
+        
+        // Only "repair" missing critical non-sensitive fields
+        const repairs = {};
+        if (!rawData.joinedAt && !rawData.createdAt) {
+          repairs.joinedAt = serverTimestamp();
+        }
+        if (!rawData.shortId) {
+          repairs.shortId = firestoreService.generateShortId();
+        }
+        
+        if (Object.keys(repairs).length > 0) {
+          await updateDoc(userRef, { ...repairs, updatedAt: serverTimestamp() });
+        }
+        
+        applyUserProfile(normalized);
+        return normalized;
       }
-      if (!data.joinedAt) {
-        await setDoc(userRef, { joinedAt: serverTimestamp() }, { merge: true });
-        const updatedSnap = await getDoc(userRef);
-        const updatedData = normalizeUserProfile(updatedSnap.data(), uid);
-        applyUserProfile(updatedData);
-        return updatedData;
-      }
-      applyUserProfile(data);
-      return data;
+    } catch (error) {
+      console.error("[Auth] Error fetching user profile:", error);
     }
     return null;
   }, [applyUserProfile]);
 
+  const setupProfileListener = useCallback((uid) => {
+    if (profileUnsubscribeRef.current) {
+      profileUnsubscribeRef.current();
+      profileUnsubscribeRef.current = null;
+    }
+
+    if (!uid) return;
+
+    const userRef = doc(db, 'users', uid);
+    profileUnsubscribeRef.current = onSnapshot(userRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.data();
+        // Crucial: Use normalizeUserProfile to ensure we have a clean object
+        const normalized = normalizeUserProfile(data, uid);
+        setUserProfile(normalized);
+        
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('arise:auth:profile', JSON.stringify(normalized));
+          } catch { }
+        }
+
+        const role = normalizeRole(normalized.role);
+        const privileged = hasAtLeastRole(role, 'admin');
+        const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
+
+        setAccountStatus({
+          blocked,
+          reason: normalized.isBanned
+            ? 'This account is banned.'
+            : normalized.isSuspended
+              ? 'This account is suspended.'
+              : null,
+        });
+      }
+    }, (error) => {
+      console.error("[Auth] Profile sync error:", error);
+    });
+  }, []);
+
   const handleGooglePostSignIn = useCallback(async (firebaseUser, referralCode = null) => {
     try {
-      const userRef = doc(db, 'users', firebaseUser.uid);
-      const userSnap = await getDoc(userRef);
-      const isNewUser = !userSnap.exists();
-      
+      // 1. Ensure user document exists (safe check)
       const profileRecord = await createUserProfile(firebaseUser.uid, {
         username: firebaseUser.displayName,
         email: firebaseUser.email,
         photoURL: firebaseUser.photoURL,
         displayName: firebaseUser.displayName,
-        referredBy: isNewUser ? referralCode : userSnap.data()?.referredBy
+        referredBy: referralCode
       });
       
-      if (isNewUser) {
+      // 2. Check if it was a new registration to trigger economy
+      if (profileRecord.createdAt && 
+          (new Date().getTime() - (profileRecord.createdAt?.toMillis?.() || 0) < 60000)) {
         const fingerprint = getClientFingerprint();
         const economyResult = await finalizeSignupEconomy({
           uid: firebaseUser.uid,
           referralCode,
           profile: {
-            username: firebaseUser.displayName,
-            avatarURL: firebaseUser.photoURL,
-            email: firebaseUser.email,
-            referralId: profileRecord?.referralId || profileRecord?.shortId || profileRecord?.customId || null,
-            referralLink: profileRecord?.referralLink || null,
+            username: profileRecord.username,
+            avatarURL: profileRecord.avatarURL,
+            email: profileRecord.email,
+            referralId: profileRecord.referralId,
+            referralLink: profileRecord.referralLink,
           },
           source: 'google',
           fingerprint,
@@ -347,7 +395,6 @@ export function AuthProvider({ children }) {
           referralApplied: economyResult.referralApplied,
           referredBy: economyResult.referrerUid || null,
           rewardAmount: economyResult.rewardAmount,
-          blockedReferral: economyResult.blockedReferral,
         });
       } else {
         await firestoreService.trackUserActivity(firebaseUser.uid, 'login', {
@@ -355,88 +402,87 @@ export function AuthProvider({ children }) {
         });
       }
       
+      // 3. Setup listener and fetch final profile
+      setupProfileListener(firebaseUser.uid);
       await fetchUserProfile(firebaseUser.uid);
+      
       return { success: true, user: firebaseUser };
     } catch (error) {
       console.error("Error in handleGooglePostSignIn:", error);
       return { success: false, error: error.message };
     }
-  }, [createUserProfile, fetchUserProfile]);
+  }, [createUserProfile, fetchUserProfile, setupProfileListener]);
 
   useEffect(() => {
-    let unsubscribe = null;
     let cancelled = false;
 
-    const hydrateRedirectResult = async () => {
+    const initAuth = async () => {
       try {
         await authReady;
-        const result = await getRedirectResult(auth);
-        if (result?.user) {
-          const referralCode = typeof window !== 'undefined' ? localStorage.getItem('pendingReferralCode') : null;
-          await handleGooglePostSignIn(result.user, referralCode);
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('pendingReferralCode');
-            localStorage.removeItem('referralCode');
-            sessionStorage.removeItem('pendingGoogleRedirect');
-          }
-        }
-      } catch (error) {
-        if (error?.code !== 'auth/no-auth-event') {
-          console.error('[Auth] Redirect sign-in error:', error);
-          if (typeof window !== 'undefined') {
-            sessionStorage.removeItem('pendingGoogleRedirect');
-          }
-        }
-      } finally {
-        if (!cancelled) setRedirectChecked(true);
-      }
-    };
+        if (cancelled) return;
 
-    (async () => {
-      if (firebaseEnvStatus.missing.length > 0) {
-        console.error('[Auth] Firebase auth cannot start because config is incomplete:', firebaseEnvStatus.missing);
-      }
-      await hydrateRedirectResult();
-      await authReady;
-      if (cancelled) return;
-      unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        try {
-      if (firebaseUser) {
-        setUser(firebaseUser);
+        // Try to hydrate from localStorage first for instant UI response
         if (typeof window !== 'undefined') {
           try {
-            localStorage.setItem('arise:auth:user', JSON.stringify({
-              uid: firebaseUser.uid,
-              email: firebaseUser.email,
-              displayName: firebaseUser.displayName,
-              photoURL: firebaseUser.photoURL,
-              emailVerified: firebaseUser.emailVerified,
-            }));
+            const savedUser = localStorage.getItem('arise:auth:user');
+            const savedProfile = localStorage.getItem('arise:auth:profile');
+            if (savedUser) setUser(JSON.parse(savedUser));
+            if (savedProfile) {
+              const parsed = JSON.parse(savedProfile);
+              setUserProfile(normalizeUserProfile(parsed));
+            }
           } catch { }
         }
-        const profile = await fetchUserProfile(firebaseUser.uid);
-        if (profile?.isBanned || profile?.isSuspended) {
-          // Keep the signed-in user available for admins, but block the app for normal users.
-          setAccountStatus((current) => current);
+
+        // Handle Redirect Results
+        const result = await getRedirectResult(auth).catch(() => null);
+        if (result?.user && !cancelled) {
+          const referralCode = localStorage.getItem('pendingReferralCode');
+          await handleGooglePostSignIn(result.user, referralCode);
+          localStorage.removeItem('pendingReferralCode');
+          sessionStorage.removeItem('pendingGoogleRedirect');
         }
-            
-            // Auto-delete old notifications (15 days)
-            try {
-              await firestoreService.deleteOldNotifications(firebaseUser.uid, 15);
-            } catch (cleanupError) {
-              console.warn("Could not clean old notifications:", cleanupError.message);
+        
+        if (!cancelled) setRedirectChecked(true);
+
+        // Setup Auth State Listener
+        onAuthStateChanged(auth, async (firebaseUser) => {
+          if (cancelled) return;
+
+          if (firebaseUser) {
+            setUser(firebaseUser);
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('arise:auth:user', JSON.stringify({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                displayName: firebaseUser.displayName,
+                photoURL: firebaseUser.photoURL,
+                emailVerified: firebaseUser.emailVerified,
+              }));
             }
             
-            if (typeof window !== 'undefined') {
-              const hasToastShown = sessionStorage.getItem('toastShown');
-              if (!hasToastShown) {
-                toast.success(`Welcome Back, ${firebaseUser.displayName || 'User'}!`);
-                sessionStorage.setItem('toastShown', 'true');
-              }
+            // Start sync listener immediately
+            setupProfileListener(firebaseUser.uid);
+            
+            // Fetch fresh profile once
+            const profile = await fetchUserProfile(firebaseUser.uid);
+            
+            // Background cleanup
+            try {
+              await firestoreService.deleteOldNotifications(firebaseUser.uid, 15);
+            } catch { }
+
+            if (typeof window !== 'undefined' && !sessionStorage.getItem('toastShown')) {
+              toast.success(`Welcome Back, ${firebaseUser.displayName || 'User'}!`);
+              sessionStorage.setItem('toastShown', 'true');
             }
           } else {
             setUser(null);
             setUserProfile(null);
+            if (profileUnsubscribeRef.current) {
+              profileUnsubscribeRef.current();
+              profileUnsubscribeRef.current = null;
+            }
             if (typeof window !== 'undefined') {
               localStorage.removeItem('arise:auth:user');
               localStorage.removeItem('arise:auth:profile');
@@ -445,70 +491,40 @@ export function AuthProvider({ children }) {
             useEconomyStore.getState().resetWatchSession();
             useEconomyStore.getState().setWallet(readGuestWallet());
           }
-        } catch (error) {
-          console.error("Auth state change error:", error);
-        } finally {
-          if (!cancelled) setLoading(false);
-        }
-      });
-    })();
+          
+          setLoading(false);
+          setInitializing(false);
+        });
+      } catch (error) {
+        console.error("[Auth] Initialization error:", error);
+        setLoading(false);
+        setInitializing(false);
+      }
+    };
+
+    initAuth();
 
     return () => {
       cancelled = true;
-      if (typeof unsubscribe === 'function') unsubscribe();
+      if (profileUnsubscribeRef.current) profileUnsubscribeRef.current();
     };
-  }, [fetchUserProfile, handleGooglePostSignIn]);
+  }, [fetchUserProfile, handleGooglePostSignIn, setupProfileListener]);
 
-  useEffect(() => {
-    if (!user?.uid) return undefined;
-
-    const userRef = doc(db, 'users', user.uid);
-    const unsubscribe = onSnapshot(userRef, (snapshot) => {
-      if (!snapshot.exists()) return;
-      const normalized = normalizeUserProfile(snapshot.data(), user.uid);
-      setUserProfile(normalized);
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('arise:auth:profile', JSON.stringify(normalized));
-        } catch { }
-      }
-      const role = normalizeRole(normalized.role);
-      const privileged = hasAtLeastRole(role, 'admin');
-      const blocked = Boolean((normalized.isBanned || normalized.isSuspended) && !privileged);
-
-      setAccountStatus({
-        blocked,
-        reason: normalized.isBanned
-          ? 'This account is banned.'
-          : normalized.isSuspended
-            ? 'This account is suspended.'
-            : null,
-      });
-    });
-
-    return () => unsubscribe();
-  }, [user?.uid]);
-
-  // Token refresh interval to prevent session expiry (24h issue)
+  // Token refresh interval
   useEffect(() => {
     if (!user) return undefined;
-    
-    // Refresh token every 50 minutes
     const interval = setInterval(async () => {
       try {
         await user.getIdToken(true);
-        console.log("[Auth] Background token refresh successful");
-      } catch (e) {
-        console.warn("[Auth] Background token refresh failed:", e.message);
-      }
-    }, 50 * 60 * 1000);
-    
+      } catch { }
+    }, 45 * 60 * 1000); // 45 mins
     return () => clearInterval(interval);
   }, [user]);
 
   const signInWithEmail = async (email, password) => {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
+      setupProfileListener(result.user.uid);
       await fetchUserProfile(result.user.uid);
       return { success: true, user: result.user };
     } catch (error) {
@@ -521,24 +537,22 @@ export function AuthProvider({ children }) {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(result.user, { displayName: name || username });
       
-      const profileData = {
+      const profileRecord = await createUserProfile(result.user.uid, {
         username: username.toLowerCase().replace(/\s+/g, '_'),
         name: name || username,
         email,
         referredBy: referralCode
-      };
-      
-      const profileRecord = await createUserProfile(result.user.uid, profileData);
+      });
       
       const fingerprint = getClientFingerprint();
       const economyResult = await finalizeSignupEconomy({
         uid: result.user.uid,
         referralCode: referralCode && referralCode !== result.user.uid ? referralCode : null,
         profile: {
-          username,
-          email,
-          referralId: profileRecord?.referralId || profileRecord?.shortId || profileRecord?.customId || null,
-          referralLink: profileRecord?.referralLink || null,
+          username: profileRecord.username,
+          email: profileRecord.email,
+          referralId: profileRecord.referralId,
+          referralLink: profileRecord.referralLink,
         },
         source: 'email',
         fingerprint,
@@ -548,11 +562,10 @@ export function AuthProvider({ children }) {
       await firestoreService.trackUserActivity(result.user.uid, 'signup', {
         method: 'email',
         referralApplied: economyResult.referralApplied,
-        referredBy: economyResult.referrerUid || null,
         rewardAmount: economyResult.rewardAmount,
-        blockedReferral: economyResult.blockedReferral,
       });
       
+      setupProfileListener(result.user.uid);
       await fetchUserProfile(result.user.uid);
       return { success: true, user: result.user };
     } catch (error) {
@@ -563,19 +576,10 @@ export function AuthProvider({ children }) {
   const signInWithGoogle = async (referralCode = null) => {
     try {
       await authReady;
-      if (firebaseEnvStatus.missing.length > 0) {
-        return {
-          success: false,
-          error: `Firebase is missing: ${firebaseEnvStatus.missing.join(', ')}`,
-        };
-      }
-      // Store referral code for redirect flow
-      if (referralCode && typeof window !== 'undefined') {
-        localStorage.setItem('pendingReferralCode', referralCode);
-      }
+      if (referralCode) localStorage.setItem('pendingReferralCode', referralCode);
 
       if (isStandaloneApp()) {
-        if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
+        sessionStorage.setItem('pendingGoogleRedirect', '1');
         await signInWithRedirect(auth, googleProvider);
         return { success: true, redirected: true };
       }
@@ -583,17 +587,10 @@ export function AuthProvider({ children }) {
       const result = await signInWithPopup(auth, googleProvider);
       return await handleGooglePostSignIn(result.user, referralCode);
     } catch (error) {
-      console.error("Google Sign-In error:", error);
       if (shouldFallbackToRedirect(error) || isMobileOrSafari()) {
-        try {
-          toast.info('Opening Google sign-in...');
-          if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
-          await signInWithRedirect(auth, googleProvider);
-          return { success: true, redirected: true };
-        } catch (redirectError) {
-          console.error('[Auth] Google redirect fallback failed:', redirectError);
-          return { success: false, error: redirectError?.message || 'Google sign-in failed' };
-        }
+        sessionStorage.setItem('pendingGoogleRedirect', '1');
+        await signInWithRedirect(auth, googleProvider);
+        return { success: true, redirected: true };
       }
       return { success: false, error: error.message };
     }
@@ -602,12 +599,18 @@ export function AuthProvider({ children }) {
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('toastShown');
-        sessionStorage.removeItem('pendingGoogleRedirect');
+      if (profileUnsubscribeRef.current) {
+        profileUnsubscribeRef.current();
+        profileUnsubscribeRef.current = null;
       }
       setUser(null);
       setUserProfile(null);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('arise:auth:user');
+        localStorage.removeItem('arise:auth:profile');
+        sessionStorage.removeItem('toastShown');
+        sessionStorage.removeItem('pendingGoogleRedirect');
+      }
       setAccountStatus({ blocked: false, reason: null });
       useEconomyStore.getState().resetWatchSession();
       useEconomyStore.getState().setWallet(readGuestWallet());
@@ -619,12 +622,12 @@ export function AuthProvider({ children }) {
 
   const updateUserProfile = async (data) => {
     if (!user) return { success: false, error: 'Not authenticated' };
-    
     try {
       const currentRole = normalizeRole(userProfile?.role);
       const canEditAllUserData = hasAtLeastRole(currentRole, 'editor');
       const sanitized = { ...data };
 
+      // Prevent self-elevation
       delete sanitized.role;
       delete sanitized.permissions;
       delete sanitized.isVerified;
@@ -642,11 +645,10 @@ export function AuthProvider({ children }) {
       }
 
       const userRef = doc(db, 'users', user.uid);
-      await setDoc(userRef, {
+      await updateDoc(userRef, {
         ...sanitized,
         updatedAt: serverTimestamp(),
-      }, { merge: true });
-      await fetchUserProfile(user.uid);
+      });
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -663,22 +665,8 @@ export function AuthProvider({ children }) {
     userProfile,
     accountStatus,
     permissions: userProfile?.permissions || {},
-    loading,
+    loading: initializing || loading,
     redirectChecked,
-    signInWithEmail,
-    signUpWithEmail,
-    signInWithGoogle,
-    signOut,
-    updateUserProfile,
-    fetchUserProfile,
-    refreshUserProfile,
-  };
-
-  if (accountStatus.blocked && !hasAtLeastRole(userProfile?.role, 'admin')) {
-    return (
-      <AuthContext.Provider value={value}>
-        <div className="min-h-screen flex items-center justify-center bg-[#050505] px-4">
-          <div className="w-full max-w-md rounded-[28px] border border-white/10 bg-white/5 p-6 text-center shadow-2xl backdrop-blur-2xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-200">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-8 w-8">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4" />
