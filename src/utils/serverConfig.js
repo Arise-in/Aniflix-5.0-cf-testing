@@ -1,4 +1,4 @@
-import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON, SERVER_5_ICON, SERVER_6_ICON } from "./serverIcons";
+import { SERVER_1_ICON, SERVER_2_ICON, SERVER_3_ICON, SERVER_4_ICON, SERVER_5_ICON, SERVER_6_ICON, SERVER_7_ICON, SERVER_8_ICON, SERVER_9_ICON, SERVER_10_ICON } from "./serverIcons";
 
 function hexToRgb(hex) {
   const normalized = String(hex || "#ef4444").replace("#", "");
@@ -121,6 +121,33 @@ export function getServers() {
       accentText: theme,
       mode: "direct",
     });
+  }
+
+  if (isServerEnabled("SERVER_DESIDUB_ENABLED", true)) {
+    const desidubConfigs = [
+      { alias: "Greed", icon: SERVER_7_ICON, color: "#4CC9F0", priority: 3.1 },
+      { alias: "Kaisel", icon: SERVER_8_ICON, color: "#8B5CF6", priority: 3.2 },
+      { alias: "Kamish", icon: SERVER_9_ICON, color: "#EF4444", priority: 3.3 },
+      { alias: "Jima", icon: SERVER_10_ICON, color: "#14B8A6", priority: 3.4 },
+    ];
+
+    for (const config of desidubConfigs) {
+      const theme = config.color;
+      const rgb = hexToRgb(theme);
+      servers.push({
+        name: config.alias,
+        alias: config.alias,
+        type: "aniflix",
+        language: "hindi",
+        priority: config.priority,
+        icon: config.icon || null,
+        theme,
+        accentBg: `rgba(${rgb},0.18)`,
+        accentBorder: `rgba(${rgb},0.45)`,
+        accentText: theme,
+        mode: "iframe",
+      });
+    }
   }
 
   if (isServerEnabled("SERVER_BERU_ENABLED", true)) {

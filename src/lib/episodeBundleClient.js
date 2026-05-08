@@ -32,7 +32,7 @@ function truncateForLog(value, max = 400) {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
-export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], forceRefresh = false } = {}) {
+export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], malId = null, forceRefresh = false } = {}) {
   if (!anilistId || !animeTitle) return null;
   const cacheKey = String(anilistId);
   const staleBundle = await getEpisodeBundleCache(cacheKey);
@@ -49,11 +49,13 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], f
   const params = new URLSearchParams();
   params.set("anilistId", String(anilistId));
   params.set("animeTitle", animeTitle);
+  if (malId) params.set("malId", String(malId));
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
 
   console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
     anilistId,
     animeTitle,
+    malId,
     titleCount: titles.length,
     forceRefresh,
   });

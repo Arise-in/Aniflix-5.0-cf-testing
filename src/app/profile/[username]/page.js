@@ -46,7 +46,8 @@ export default function UserProfilePage() {
   const router = useRouter();
   const { username } = useParams();
   const searchParams = useSearchParams();
-  const { user: authUser, userProfile: currentUser, updateUserProfile } = useAuth();
+  const { user: authUser, userProfile: currentUser, loading: authLoading, updateUserProfile } = useAuth();
+  const currentUserUid = currentUser?.uid || null;
   const hideAdultContent = useSettings((state) => state.settings?.hideAdultContent ?? false);
   const fileInputRef = useRef(null);
   const viewerPermissions = getRolePermissions(currentUser?.role);
@@ -212,9 +213,12 @@ export default function UserProfilePage() {
   useEffect(() => {
     if (!username) return;
     setLoadingData(true);
+    let cancelled = false;
+    let cleanupProfileListeners = () => {};
 
     const fetchProfile = async () => {
       const profile = await firestoreService.getUserProfile(username);
+      if (cancelled) return;
       if (profile) {
         setTargetProfile(profile);
         setEditUsername(profile.username || '');
@@ -253,20 +257,20 @@ export default function UserProfilePage() {
         });
 
           let unsubscribeIsFollowing = () => {};
-          if (currentUser) {
-            unsubscribeIsFollowing = onSnapshot(doc(db, 'users', currentUser.uid, 'following', userId), (doc) => {
+          if (currentUserUid) {
+            unsubscribeIsFollowing = onSnapshot(doc(db, 'users', currentUserUid, 'following', userId), (doc) => {
               setIsFollowing(doc.exists());
             });
 
             // Also check for pending friend request
             const checkRequest = async () => {
-              const sent = await firestoreService.isFriendRequestSent(currentUser.uid, userId);
-              setIsRequestSent(sent);
+              const sent = await firestoreService.isFriendRequestSent(currentUserUid, userId);
+              if (!cancelled) setIsRequestSent(sent);
             };
             checkRequest();
 
             // If owner, listen for friend requests
-            if (currentUser.uid === userId) {
+            if (currentUserUid === userId) {
               const q = query(
                 collection(db, 'users', userId, 'notifications'),
                 where('type', '==', 'friend_request'),
@@ -275,14 +279,16 @@ export default function UserProfilePage() {
               const unsubscribeReqs = onSnapshot(q, (snap) => {
                 setFriendRequests(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
               });
-              return () => {
+              const previousCleanup = unsubscribeIsFollowing;
+              unsubscribeIsFollowing = () => {
+                previousCleanup();
                 unsubscribeReqs();
               };
             }
           }
 
 
-        return () => {
+        cleanupProfileListeners = () => {
           unsubscribeProfile();
           unsubscribeStatus();
           unsubscribeIsFollowing();
@@ -294,7 +300,11 @@ export default function UserProfilePage() {
     };
 
     fetchProfile();
-    }, [username, currentUser, router]);
+    return () => {
+      cancelled = true;
+      cleanupProfileListeners();
+    };
+    }, [username, currentUserUid, router]);
 
   useEffect(() => {
     const fetchMisc = async () => {
@@ -1014,7 +1024,7 @@ export default function UserProfilePage() {
   const visibleFavorites = useMemo(() => filterContentList(favorites, hideAdultContent), [favorites, hideAdultContent]);
   const visibleWatchHistory = useMemo(() => filterContentList(watchHistory, hideAdultContent), [watchHistory, hideAdultContent]);
 
-  if (loadingData && !targetProfile) {
+  if ((authLoading || loadingData) && !targetProfile) {
     return <BrandBufferLoader label="Loading profile" />;
   }
 

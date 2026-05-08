@@ -11,7 +11,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, authReady, db, googleProvider } from '@/lib/firebase';
+import { auth, authReady, db, firebaseEnvStatus, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
@@ -24,6 +24,7 @@ const AuthContext = createContext({
   accountStatus: { blocked: false, reason: null },
   permissions: {},
   loading: true,
+  redirectChecked: false,
   signInWithEmail: async () => ({ success: false, error: 'Not initialized' }),
   signUpWithEmail: async () => ({ success: false, error: 'Not initialized' }),
     signInWithGoogle: async () => ({ success: false, error: 'Not initialized' }),
@@ -32,6 +33,36 @@ const AuthContext = createContext({
     fetchUserProfile: async () => null,
     refreshUserProfile: async () => null,
   });
+
+function isStandaloneApp() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    window.navigator?.standalone ||
+    document.referrer.includes('android-app://')
+  );
+}
+
+function isMobileOrSafari() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const vendor = navigator.vendor || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && /Apple/i.test(vendor) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  return isIOS || isAndroid || isSafari;
+}
+
+function shouldFallbackToRedirect(error) {
+  return [
+    'auth/popup-closed-by-user',
+    'auth/popup-blocked',
+    'auth/cancelled-popup-request',
+    'auth/operation-not-supported-in-this-environment',
+    'auth/web-storage-unsupported',
+    'auth/unauthorized-domain',
+  ].includes(error?.code);
+}
 
 function buildProfileRepairPayload(rawProfile = {}, normalized = {}) {
   const payload = {};
@@ -136,6 +167,7 @@ export function AuthProvider({ children }) {
   });
   const [accountStatus, setAccountStatus] = useState({ blocked: false, reason: null });
   const [loading, setLoading] = useState(true);
+  const [redirectChecked, setRedirectChecked] = useState(false);
 
   const applyUserProfile = useCallback((profileData) => {
     const normalized = normalizeUserProfile(profileData || {});
@@ -333,6 +365,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let unsubscribe = null;
+    let cancelled = false;
 
     const hydrateRedirectResult = async () => {
       try {
@@ -350,14 +383,22 @@ export function AuthProvider({ children }) {
       } catch (error) {
         if (error?.code !== 'auth/no-auth-event') {
           console.error('[Auth] Redirect sign-in error:', error);
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem('pendingGoogleRedirect');
+          }
         }
+      } finally {
+        if (!cancelled) setRedirectChecked(true);
       }
     };
 
-    hydrateRedirectResult();
-
     (async () => {
+      if (firebaseEnvStatus.missing.length > 0) {
+        console.error('[Auth] Firebase auth cannot start because config is incomplete:', firebaseEnvStatus.missing);
+      }
+      await hydrateRedirectResult();
       await authReady;
+      if (cancelled) return;
       unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         try {
       if (firebaseUser) {
@@ -407,12 +448,13 @@ export function AuthProvider({ children }) {
         } catch (error) {
           console.error("Auth state change error:", error);
         } finally {
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         }
       });
     })();
 
     return () => {
+      cancelled = true;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [fetchUserProfile, handleGooglePostSignIn]);
@@ -521,45 +563,36 @@ export function AuthProvider({ children }) {
   const signInWithGoogle = async (referralCode = null) => {
     try {
       await authReady;
+      if (firebaseEnvStatus.missing.length > 0) {
+        return {
+          success: false,
+          error: `Firebase is missing: ${firebaseEnvStatus.missing.join(', ')}`,
+        };
+      }
       // Store referral code for redirect flow
       if (referralCode && typeof window !== 'undefined') {
         localStorage.setItem('pendingReferralCode', referralCode);
       }
 
-      // Detect if app is running in standalone mode (PWA)
-      const isStandalone = typeof window !== 'undefined' && 
-        (window.matchMedia('(display-mode: standalone)').matches || 
-         window.navigator.standalone || 
-         document.referrer.includes('android-app://'));
-
-      // Check if mobile
-      const isMobile = typeof window !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-      
-      // Use redirect flow for mobile OR standalone PWA to avoid popup issues
-      if (isMobile || isStandalone) {
+      if (isStandaloneApp()) {
         if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
         await signInWithRedirect(auth, googleProvider);
-        return { success: true }; // User will be redirected
+        return { success: true, redirected: true };
       }
 
       const result = await signInWithPopup(auth, googleProvider);
       return await handleGooglePostSignIn(result.user, referralCode);
     } catch (error) {
       console.error("Google Sign-In error:", error);
-      if (
-        error.code === 'auth/popup-closed-by-user' ||
-        error.code === 'auth/popup-blocked' ||
-        error.code === 'auth/operation-not-supported-in-this-environment' ||
-        error.code === 'auth/web-storage-unsupported'
-      ) {
-        // If popup was closed, we can try redirect as a fallback
+      if (shouldFallbackToRedirect(error) || isMobileOrSafari()) {
         try {
-            toast.info('Popup unavailable. Trying redirect method...');
-            if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
-            await signInWithRedirect(auth, googleProvider);
-          return { success: true };
+          toast.info('Opening Google sign-in...');
+          if (typeof window !== 'undefined') sessionStorage.setItem('pendingGoogleRedirect', '1');
+          await signInWithRedirect(auth, googleProvider);
+          return { success: true, redirected: true };
         } catch (redirectError) {
-          return { success: false, error: 'Sign-in cancelled' };
+          console.error('[Auth] Google redirect fallback failed:', redirectError);
+          return { success: false, error: redirectError?.message || 'Google sign-in failed' };
         }
       }
       return { success: false, error: error.message };
@@ -569,7 +602,10 @@ export function AuthProvider({ children }) {
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
-      sessionStorage.removeItem('toastShown');
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('toastShown');
+        sessionStorage.removeItem('pendingGoogleRedirect');
+      }
       setUser(null);
       setUserProfile(null);
       setAccountStatus({ blocked: false, reason: null });
@@ -628,6 +664,7 @@ export function AuthProvider({ children }) {
     accountStatus,
     permissions: userProfile?.permissions || {},
     loading,
+    redirectChecked,
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,

@@ -452,7 +452,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     return out;
   }, [allServers]);
   const visible = grouped[category] || [];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server", Greed: "Hindi · Icy Cyan", Kaisel: "Hindi · Shadow Purple", Kamish: "Hindi · Dragon Red", Jima: "Hindi · Venom Teal" };
 
   const tabs = useMemo(() => {
     const hasHindi = grouped.hindi.length > 0;
@@ -624,7 +624,7 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
     else { grouped.eng.push(s); grouped.sub.push(s); }
   }
   const visible = grouped[category] || [];
-  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server" };
+  const descs = { Filemoon: "Hindi · Fast CDN", RpmShare: "Hindi · Multi quality", Cloudio: "Hindi · HLS stream", Anikai: "Bellion · English dub / sub", AnimePahe: "English · High speed", Anikoto: "English · Multi quality", Tank: "Hindi · Fast Server", Tusk: "Hindi · Backup Server", Greed: "Hindi · Icy Cyan", Kaisel: "Hindi · Shadow Purple", Kamish: "Hindi · Dragon Red", Jima: "Hindi · Venom Teal" };
   
   const hasHindi = grouped.hindi.length > 0;
   const hasEng = grouped.eng.length > 0;

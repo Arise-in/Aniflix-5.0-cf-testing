@@ -744,7 +744,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const prefersHindiRoute = wantsHindiRoute || (effectiveServer?.type === 'aniflix' && isHindiServerName(serverName));
 
     const loadingMessage = playerMode === 'aniflix'
-        ? (isHindiServerName(serverName) ? 'Loading Hindi Dub...' : 'Loading English Player...')
+        ? (isHindiServerName(serverName) ? `Loading ${serverName}...` : 'Loading English Player...')
         : playerMode === 'animepahe'
             ? 'Loading Beru...'
             : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
@@ -1485,14 +1485,58 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 } catch (e) { console.error('[PlayerComponent] Prefetch await error:', e); }
 
-                const resolutionKey = `${id}-${epNum}-${serverName}-hindi-${resolvedEpId}`;
+                // Extract provider-specific hints from bundle metadata if available
+                const bundleHindiServers = bundleEpisode?.servers?.hindi || [];
+                const activeBundleServer = bundleHindiServers.find(s => 
+                    s.server_name?.toLowerCase() === serverName?.toLowerCase() ||
+                    normalizeServerName(s.server_name) === normalizeServerName(serverName)
+                );
+                const preferredDesiDubDid = activeBundleServer?.did || null;
+
+                const resolutionKey = `${id}-${epNum}-${serverName}-${preferredDesiDubDid || 'no-did'}`;
                 if (lastResolvedRef.current === resolutionKey) { setLoading(false); return; }
                 lastResolvedRef.current = resolutionKey;
 
+                console.log(`[Player] Resolving ${serverName} (did: ${preferredDesiDubDid}) for ep ${epNum}`);
+
                 try {
+                    // Optimized path for DesiDub shadow servers via dedicated API
+                    if (preferredDesiDubDid) {
+                        const desiRes = await fetch(`/api/desidub/source?did=${encodeURIComponent(preferredDesiDubDid)}&server=${encodeURIComponent(serverName)}`);
+                        const desiJson = await desiRes.json();
+                        
+                        if (desiJson?.success && desiJson.url) {
+                            setPlayerMode('aniflix');
+                            setAniflixEmbedUrl(desiJson.url);
+                            setAniflixServerName(serverName);
+                            setCurrentSubdub('hindi');
+                            setIsPlayerReady(true);
+                            useNowPlaying.setState({
+                                nowPlaying: {
+                                    epId: epId || null,
+                                    provider: srvAlias,
+                                    epNum: epNum || null,
+                                    subtype: 'hindi',
+                                    src: null,
+                                    isAniflix: true,
+                                    desidubServers: desiJson.allServers
+                                }
+                            });
+                            saveIframeHistory(srvAlias);
+                            setLoading(false);
+                            return;
+                        }
+                    }
+
+                    // Fallback to global resolver for other cases
                     const result = await resolveSource({
-                        zoroEpisodeId: resolvedEpId || null, aniflixMatch: aniflixMatchRef.current,
-                        episodeNumber: parseInt(epNum), language: 'hindi', server: serverName, quality: 'hd-2',
+                        zoroEpisodeId: resolvedEpId || null, 
+                        aniflixMatch: aniflixMatchRef.current,
+                        episodeNumber: parseInt(epNum), 
+                        language: 'hindi', 
+                        server: serverName, 
+                        quality: 'hd-2',
+                        preferredDesiDubDid: preferredDesiDubDid,
                     });
                     if (result?.type === 'cloudio-hls' && result.src) {
                         setPlayerMode('zoro'); setSrc(result.src); setSubtitles([]); setThumbnails([]);

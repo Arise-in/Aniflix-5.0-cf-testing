@@ -10,6 +10,7 @@ import Animecards from '@/components/CardComponent/Animecards'
 import { redis } from '@/lib/rediscache'
 import DetailsContainer from './DetailsContainer'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
+import { fetchDesiDubAnime } from '@/utils/desidubProvider'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from '@/lib/contentFilter'
@@ -168,9 +169,24 @@ async function AnimeDetails({ params }) {
   }
 
   const data = await getInfo(rawId, hideAdultContent);
+  let desidubData = null;
+  if (data) {
+    desidubData = await fetchDesiDubAnime({
+      titles: [data?.title?.english, data?.title?.romaji].filter(Boolean),
+      malId: data?.idMal || null,
+    });
+  }
+  const hindiMarker = desidubData
+    ? {
+        name: null,
+        jname: null,
+        total_episodes: desidubData.totalEpisodes || null,
+        _desidubData: desidubData,
+      }
+    : null;
   return (
     <div className="">
-      <DetailsContainer data={data || null} aniflixData={null} id={rawId} session={null} />
+      <DetailsContainer data={data || null} aniflixData={hindiMarker} id={rawId} session={null} />
     </div>
   )
 }

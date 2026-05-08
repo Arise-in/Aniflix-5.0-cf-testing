@@ -101,6 +101,7 @@ export function PlayerComponentWithCache({
     [data?.title?.english, data?.title?.romaji, data?.title?.native],
   );
   const primaryTitle = dataTitles[0] || null;
+  const malId = data?.idMal || null;
 
   /**
    * Initialize episode cache on mount
@@ -141,6 +142,7 @@ export function PlayerComponentWithCache({
                 anilistId: id,
                 animeTitle: primaryTitle,
                 titles: dataTitles,
+                malId,
               });
               if (cancelled) return;
               if (bundle?.anime?.episodes?.length) {
@@ -168,7 +170,7 @@ export function PlayerComponentWithCache({
     return () => {
       cancelled = true;
     };
-  }, [id, initialEpisodeData, primaryTitle, dataTitles, setBundle]);
+  }, [id, initialEpisodeData, primaryTitle, dataTitles, malId, setBundle]);
 
   /**
    * Prefetch adjacent episodes when episode changes

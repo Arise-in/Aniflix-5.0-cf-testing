@@ -16,6 +16,18 @@ const SERVER_SLUG_TO_NAME = {
   igris: "Filemoon",
   tusk: "RpmShare",
   tank: "Cloudio",
+  "dd-1": "DesiDub 1",
+  "dd-2": "DesiDub 2",
+  "dd-3": "DesiDub 3",
+  "dd-4": "DesiDub 4",
+  "desidub-1": "DesiDub 1",
+  "desidub-2": "DesiDub 2",
+  "desidub-3": "DesiDub 3",
+  "desidub-4": "DesiDub 4",
+  greed: "Greed",
+  kaisel: "Kaisel",
+  kamish: "Kamish",
+  jima: "Jima",
 
   // Backward compatibility: provider-name slugs
   filemoon: "Filemoon",
@@ -42,6 +54,18 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   tusk: "tusk",
   cloudio: "tank",
   tank: "tank",
+  "desidub-1": "dd-1",
+  "desidub-2": "dd-2",
+  "desidub-3": "dd-3",
+  "desidub-4": "dd-4",
+  "dd-1": "dd-1",
+  "dd-2": "dd-2",
+  "dd-3": "dd-3",
+  "dd-4": "dd-4",
+  greed: "greed",
+  kaisel: "kaisel",
+  kamish: "kamish",
+  jima: "jima",
   zoro: "bellion",
   hianime: "bellion",
   anikai: "bellion",
@@ -200,7 +224,7 @@ export function serverNameToSegment(server) {
   return slug;
 }
 
-const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk"]);
+const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk", "dd-1", "dd-2", "dd-3", "dd-4", "greed", "kaisel", "kamish", "jima"]);
 
 export function isHindiServerName(server) {
   return HINDI_SERVER_SEGMENTS.has(serverNameToSegment(server));

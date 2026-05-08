@@ -163,6 +163,7 @@ export function useEpisodeNavigation(animeId) {
         anilistId: animeId,
         animeTitle: title,
         titles: [info?.title?.english, info?.title?.romaji, info?.title?.native],
+        malId: info?.idMal || null,
       });
       if (!bundle?.anime?.episodes?.length) return null;
 

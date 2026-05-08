@@ -458,6 +458,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
           anilistId: id,
           animeTitle: title,
           titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+          malId: data?.idMal || null,
         });
         if (bundle) {
           setBundle(id, bundle);
@@ -753,6 +754,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         anilistId: id,
         animeTitle: title,
         titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
+        malId: data?.idMal || null,
         forceRefresh: true,
       });
       if (bundle) {

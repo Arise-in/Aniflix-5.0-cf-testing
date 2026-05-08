@@ -1,6 +1,7 @@
 "use server";
 
 import { fetchAnimeKaiStreams } from "@/utils/animeKaiFetcher";
+import { DESIDUB_SERVER_NAMES, fetchDesiDubServers } from "@/utils/desidubProvider";
 import { isZoroEnabled } from "@/utils/serverConfig";
 import { buildAniflixEmbedUrl, getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
 import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
@@ -89,6 +90,46 @@ function getCachedSource(episodeId, category, quality, excludeKeys = []) {
 function setCachedSource(episodeId, category, quality, data) {
   const key = `${episodeId}:${category}:${quality}`;
   _sourceCache.set(key, { data, ts: Date.now() });
+}
+
+function isDesiDubServerName(server) {
+  return DESIDUB_SERVER_NAMES.includes(String(server || ""));
+}
+
+async function getDesiDubSource(did, preferredServer = null) {
+  const serverIndex = DESIDUB_SERVER_NAMES.indexOf(String(preferredServer || ""));
+  const cacheKey = `desidub:${did}:${serverIndex >= 0 ? serverIndex : "any"}`;
+  const cached = getCachedSource(cacheKey, "hindi", "default");
+  if (cached) return cached;
+
+  const servers = await fetchDesiDubServers(did);
+  if (!Array.isArray(servers) || servers.length === 0) return null;
+
+  const selected = serverIndex >= 0
+    ? servers[serverIndex] || null
+    : servers[0] || null;
+
+  if (!selected?.url) {
+    console.error(`[DesiDub] No URL found for ${did} server index ${serverIndex}`);
+    return null;
+  }
+
+  // Double check that it's a URL and not an HTML snippet (safety fallback)
+  const embedUrl = selected.url.includes("<iframe") || selected.url.includes("<IFRAME")
+    ? selected.url.match(/src=['"]([^'"]+)['"]/i)?.[1] || selected.url
+    : selected.url;
+
+  const payload = {
+    type: "aniflix",
+    embedUrl: embedUrl,
+    serverName: preferredServer || selected.name || "DesiDub",
+    streamProvider: "desidub",
+    desidubServers: servers,
+  };
+  
+  console.log(`[DesiDub] Resolved ${preferredServer} for ${did}: ${embedUrl}`);
+  setCachedSource(cacheKey, "hindi", "default", payload);
+  return payload;
 }
 
 /**
@@ -804,6 +845,7 @@ export async function resolveSource({
   excludeBellionLinkIds = [],
   preferredAniflixFileCode = null,
   preferredAniflixServerLink = null,
+  preferredDesiDubDid = null,
 }) {
   const isHindi = language === "hindi";
   const normalizedServerName = normalizeServerName(server);
@@ -833,6 +875,7 @@ export async function resolveSource({
     excludeBellionLinkIds,
     preferredAniflixFileCode,
     preferredAniflixServerLink,
+    preferredDesiDubDid,
   });
 
   // ── A. AnimePahe (Beru) path ───────────────────────────────────────
@@ -844,6 +887,11 @@ export async function resolveSource({
 
   // ── B. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
   if (isHindi && !isZoroServer && !isAnimePaheServer) {
+    if (preferredDesiDubDid || isDesiDubServerName(server)) {
+      const desidubResult = await getDesiDubSource(preferredDesiDubDid, server);
+      if (desidubResult) return desidubResult;
+    }
+
     const result = await getAniflixSource(aniflixContext, episodeNumber, server);
     if (result) {
       logSourceDebug("resolveSource.hindiResolved", {

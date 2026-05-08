@@ -152,6 +152,9 @@ function LoginForm() {
     try {
       const result = await authContext.signInWithGoogle(referralCode);
         if (result.success) {
+          if (result.redirected) {
+            return;
+          }
           toast.success('Signed in with Google!');
           if (typeof window !== 'undefined') {
             localStorage.removeItem('referralCode');
