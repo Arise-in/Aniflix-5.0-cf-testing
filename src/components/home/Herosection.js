@@ -129,6 +129,7 @@ function Herosection({ data, hindiIds = [] }) {
     const slideTimerRef = useRef(null);
     const playerInitialized = useRef(false);
     const [isVideoReady, setIsVideoReady] = useState(false);
+    const readyTimeoutRef = useRef(null);
     const [heroLogo, setHeroLogo] = useState('');
 
     const populardata = filteredData[currentIndex] || null;
@@ -249,12 +250,15 @@ function Herosection({ data, hindiIds = [] }) {
                     rel: 0,
                     modestbranding: 1,
                     iv_load_policy: 3,
+                    cc_load_policy: 0,
                     mute: 1,
                     playsinline: 1,
                     enablejsapi: 1,
                     disablekb: 1,
                     fs: 0,
                     autohide: 1,
+                    loop: 1,
+                    playlist: populardata.trailer.id,
                     origin: typeof window !== 'undefined' ? window.location.origin : '',
                     widget_referrer: typeof window !== 'undefined' ? window.location.href : '',
                 },
@@ -270,7 +274,15 @@ function Herosection({ data, hindiIds = [] }) {
                     },
                     onStateChange: (event) => {
                         if (event.data === window.YT.PlayerState.PLAYING) {
-                            setIsVideoReady(true);
+                            if (readyTimeoutRef.current) {
+                                clearTimeout(readyTimeoutRef.current);
+                            }
+                            readyTimeoutRef.current = setTimeout(() => {
+                                setIsVideoReady(true);
+                            }, 800);
+                        }
+                        if (event.data === window.YT.PlayerState.BUFFERING) {
+                            setIsVideoReady(false);
                         }
                         // If video ends, loop it
                         if (event.data === window.YT.PlayerState.ENDED) {
@@ -290,6 +302,12 @@ function Herosection({ data, hindiIds = [] }) {
         } else {
             window.onYouTubeIframeAPIReady = initPlayer;
         }
+        return () => {
+            if (readyTimeoutRef.current) {
+                clearTimeout(readyTimeoutRef.current);
+                readyTimeoutRef.current = null;
+            }
+        };
     }, [populardata?.trailer?.id, settings.herotrailer, perf.allowHeroTrailer, isVisible, isMuted]);
 
     useEffect(() => {

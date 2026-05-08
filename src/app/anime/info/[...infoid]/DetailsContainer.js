@@ -21,6 +21,10 @@ const DeferredAniflixRelatedCards = dynamic(() => import('@/components/AniflixRe
   loading: () => <div className="h-52 rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
 });
 
+const Recommendations = dynamic(() => import('@/components/details/tabs/Recommendations'), {
+  loading: () => <div className="mx-auto mt-6 h-52 w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+});
+
 /**
  * Build a synthetic AniList-shaped data object from raw ADATA (aniflixData).
  * Allows all downstream components (AnimeDetailsTop, Overview, Characters, etc.)
@@ -268,6 +272,10 @@ function DetailsContainer({ data, aniflixData, id, session }) {
       </div>
       <AnimeDetailsBottom data={displayData} />
       <Episodesection data={displayData} id={animeId} setUrl={setUrl} progress={progress} />
+
+      <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8">
+        <Recommendations animeId={displayData?.id} initialData={displayData?.recommendations?.nodes || []} />
+      </div>
 
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (

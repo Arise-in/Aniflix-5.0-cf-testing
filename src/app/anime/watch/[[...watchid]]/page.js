@@ -193,49 +193,55 @@ async function AnimeWatchContent({ params, searchParams }) {
     }
     const data = buildSyntheticData(af);
     return (
-      <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
-        {/* ── Left: Player + info ── */}
-        <div
-          className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
-          data-player-layout-root
-        >
-          <PlayerComponentWithCache
-            id={rawId}
-            epId={epId}
-            provider={provider}
-            epNum={epNum}
-            data={data}
-            episodeData={bundle?.anizipEpisodes || null}
-            subdub={subdub}
-            session={null}
-            savedep={null}
-            prefetchSeed={bundle?.prefetch || null}
-          />
-          <div className="lg:px-0 mt-0 relative">
-            <WatchInfoSection
-              data={data}
-              epNum={epNum}
+      <>
+        <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+          {/* ── Left: Player + info ── */}
+          <div
+            className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
+            data-player-layout-root
+          >
+            <PlayerComponentWithCache
+              id={rawId}
               epId={epId}
-              session={null}
-              animeId={rawId}
               provider={provider}
-              initialEpTitle={null}
-              initialEpDesc={null}
+              epNum={epNum}
+              data={data}
+              episodeData={bundle?.anizipEpisodes || null}
+              subdub={subdub}
+              session={null}
+              savedep={null}
+              prefetchSeed={bundle?.prefetch || null}
             />
+            <div className="lg:px-0 mt-0 relative">
+              <WatchInfoSection
+                data={data}
+                epNum={epNum}
+                epId={epId}
+                session={null}
+                animeId={rawId}
+                provider={provider}
+                initialEpTitle={null}
+                initialEpDesc={null}
+              />
+            </div>
           </div>
-          <div className="mt-8 px-4 lg:px-0 space-y-8 pb-12">
+
+          {/* ── Right: Episode list ── */}
+          <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
+            <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
+              <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 pb-12">
+          <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 space-y-8">
+            <PlayerAnimeCard data={[]} id="Recommendations" animeId={rawId} />
             <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
             <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
           </div>
         </div>
-
-        {/* ── Right: Episode list + Related/Similar ── */}
-        <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
-          <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
-            <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-          </div>
-        </div>
-      </div>
+      </>
     );
   }
 
@@ -252,61 +258,66 @@ async function AnimeWatchContent({ params, searchParams }) {
   }
 
   return (
-    <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
-      {/* ── Left: Player + info ── */}
-      <div
-        className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
-        data-player-layout-root
-      >
-        <Suspense fallback={<div className="aspect-video rounded-lg border border-white/[0.05] bg-[#0a0a0d]" />}>
-          <PlayerComponentWithCache
-            id={rawId}
-            epId={epId}
-            provider={provider}
-            epNum={epNum}
-            data={data}
-            episodeData={bundle?.anizipEpisodes || null}
-            subdub={subdub}
-            session={null}
-            savedep={null}
-            prefetchSeed={bundle?.prefetch || null}
-          />
-        </Suspense>
-
-        {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
-
-        <div className="lg:px-0 mt-0 relative">
-          <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
-            <WatchInfoSection
-              data={data}
-              epNum={epNum}
+    <>
+      <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+        {/* ── Left: Player + info ── */}
+        <div
+          className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
+          data-player-layout-root
+        >
+          <Suspense fallback={<div className="aspect-video rounded-lg border border-white/[0.05] bg-[#0a0a0d]" />}>
+            <PlayerComponentWithCache
+              id={rawId}
               epId={epId}
-              session={null}
-              animeId={rawId}
               provider={provider}
-              initialEpTitle={null}
-              initialEpDesc={null}
+              epNum={epNum}
+              data={data}
+              episodeData={bundle?.anizipEpisodes || null}
+              subdub={subdub}
+              session={null}
+              savedep={null}
+              prefetchSeed={bundle?.prefetch || null}
             />
           </Suspense>
-          <div className="mt-8 px-4 lg:px-0 space-y-8 pb-12">
-             <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
+
+          {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
+
+          <div className="lg:px-0 mt-0 relative">
+            <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
+              <WatchInfoSection
+                data={data}
+                epNum={epNum}
+                epId={epId}
+                session={null}
+                animeId={rawId}
+                provider={provider}
+                initialEpTitle={null}
+                initialEpDesc={null}
+              />
+            </Suspense>
+          </div>
+        </div>
+
+        {/* ── Right: Episodes + Seasons ── */}
+        <div className="mt-0 gap-8 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
+          <div className="hidden h-full min-h-0 overflow-y-auto rounded-lg scrollbar-hide overscroll-contain lg:block lg:w-[320px] lg:flex-1 xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
+            <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
+              <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+            </Suspense>
+            <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
+          </div>
+          <div className="lg:hidden px-2 mt-2 space-y-4">
+            <SeasonsSection data={data} currentId={rawId} />
           </div>
         </div>
       </div>
 
-      {/* ── Right: Episodes + Seasons + Recommendations ── */}
-      <div className="mt-0 gap-8 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
-        <div className="hidden h-full min-h-0 overflow-y-auto rounded-lg scrollbar-hide overscroll-contain lg:block lg:w-[320px] lg:flex-1 xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
-          <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
-            <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-          </Suspense>
-          <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
-        </div>
-        <div className="lg:hidden px-2 mt-2 space-y-4">
-          <SeasonsSection data={data} currentId={rawId} />
+      <div className="mt-8 pb-12">
+        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8">
+          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>
-    </div>
+    </>
   );
 }
 

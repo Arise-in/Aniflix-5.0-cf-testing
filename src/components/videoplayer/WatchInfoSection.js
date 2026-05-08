@@ -404,7 +404,23 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const hasPoints = (watchSession?.pointsRemaining > 0) || (wallet?.points > 0);
   const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
   const lockPremium = !hasPoints && !hasUnlimited;
-  const isPremiumServer = (s) => s.type === "zoro" || s.type === "animepahe" || (s.type === "aniflix" && s.language === "english");
+  const isPremiumServer = (s) => {
+    const paidServers = new Set([
+      'AnimePahe',
+      'Anikai',
+      'Greed',
+      'Kaisel',
+      'Kamish',
+      'Jima',
+      'Cloudio',
+      'Anikoto',
+    ]);
+    const freeServers = new Set(['Filemoon']);
+    const normalized = normalizeServerName(s?.alias || s?.name);
+    if (!normalized) return false;
+    if (freeServers.has(normalized)) return false;
+    return paidServers.has(normalized);
+  };
 
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState(() => {
@@ -591,7 +607,23 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
   const hasPoints = (watchSession?.pointsRemaining > 0) || (wallet?.points > 0);
   const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
   const lockPremium = !hasPoints && !hasUnlimited;
-  const isPremiumServer = (s) => s.type === "zoro" || s.type === "animepahe" || (s.type === "aniflix" && s.language === "english");
+  const isPremiumServer = (s) => {
+    const paidServers = new Set([
+      'AnimePahe',
+      'Anikai',
+      'Greed',
+      'Kaisel',
+      'Kamish',
+      'Jima',
+      'Cloudio',
+      'Anikoto',
+    ]);
+    const freeServers = new Set(['Filemoon']);
+    const normalized = normalizeServerName(s?.alias || s?.name);
+    if (!normalized) return false;
+    if (freeServers.has(normalized)) return false;
+    return paidServers.has(normalized);
+  };
 
   const [category, setCategory] = useState(() => {
     const activeObj = servers.find(s => s.name === activeServer);
