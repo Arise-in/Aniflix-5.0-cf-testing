@@ -40,11 +40,13 @@ function PlayerAnimeCard({ data, id, animeId }) {
       let cancelled = false;
       const controller = new AbortController();
       const resolvedAnimeId = animeId || dataInfo?.id;
+      const resolvedAnimeNumericId = Number.parseInt(String(resolvedAnimeId || ''), 10);
+      const hasNumericAnimeId = Number.isFinite(resolvedAnimeNumericId) && resolvedAnimeNumericId > 0;
       const hasInitialData = (data && data.length > 0) || (dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
       
-      if (resolvedAnimeId && !hasInitialData) {
+      if (hasNumericAnimeId && !hasInitialData) {
         setLoading(true);
-        fetch(`/api/anime/recommendations?id=${resolvedAnimeId}`, { signal: controller.signal })
+        fetch(`/api/anime/recommendations?id=${resolvedAnimeNumericId}`, { signal: controller.signal })
           .then(res => res.json())
           .then(json => {
             if (!cancelled && json.data) setRecommendations(json.data);

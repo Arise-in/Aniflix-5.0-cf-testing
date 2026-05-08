@@ -7,13 +7,15 @@ import styles from '../../../styles/AnimeDetailsBottom.module.css';
 export default function Recommendations({ animeId, initialData = [] }) {
   const fetchRecommendations = async () => {
     if (!animeId) return [];
+    const parsed = Number.parseInt(String(animeId), 10);
+    if (!Number.isFinite(parsed)) return [];
     const resp = await fetch(`/api/anime/recommendations?id=${animeId}`);
     const json = await resp.json();
     return json.data || [];
   };
 
   const { data: recommendations, isValidating } = useSWR(
-    animeId ? `recommendations_${animeId}` : null,
+    Number.isFinite(Number.parseInt(String(animeId), 10)) ? `recommendations_${animeId}` : null,
     fetchRecommendations,
     {
       fallbackData: initialData,

@@ -192,6 +192,8 @@ async function AnimeWatchContent({ params, searchParams }) {
       notFound();
     }
     const data = buildSyntheticData(af);
+    const resolvedAnilistId = Number(af?.anilist_id);
+    const hasAnilistId = Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0;
     return (
       <>
         <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
@@ -236,7 +238,9 @@ async function AnimeWatchContent({ params, searchParams }) {
 
         <div className="mt-8 pb-12">
           <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 space-y-8">
-            <PlayerAnimeCard data={[]} id="Recommendations" animeId={rawId} />
+            {hasAnilistId ? (
+              <PlayerAnimeCard data={[]} id="Recommendations" animeId={String(resolvedAnilistId)} />
+            ) : null}
             <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
             <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
           </div>

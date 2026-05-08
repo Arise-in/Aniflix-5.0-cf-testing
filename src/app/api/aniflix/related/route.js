@@ -26,8 +26,25 @@ function miniRecord(item) {
     status: item.status || '',
     total_episodes: item.total_episodes || 0,
     anilist_id: item.anilist_id || null,
+    mal_id: item.mal_id || null,
+    kitsu_id: item.kitsu_id || null,
     imdb_rating: item.imdb_rating || null,
   };
+}
+
+function takeUniqueByAid(items, limit = 30) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items || []) {
+    const aid = item?.aid;
+    if (!aid) continue;
+    const key = String(aid);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 /** Find best match for a name in the dataset (exact first, then case-insensitive) */
@@ -40,6 +57,42 @@ function findByName(allData, name) {
   // Substring match fallback (short names)
   found = allData.find(x => x._nameLower.includes(lower) || lower.includes(x._nameLower));
   return found || null;
+}
+
+function resolveEntries(allData, entries) {
+  const results = [];
+  for (const entry of entries || []) {
+    if (!entry) continue;
+    if (typeof entry === 'number') {
+      const found = allData.find((x) => Number(x?.aid) === entry);
+      if (found) results.push(found);
+      continue;
+    }
+    if (typeof entry === 'string') {
+      const trimmed = entry.trim();
+      const asNumber = Number(trimmed);
+      if (Number.isFinite(asNumber) && String(asNumber) === trimmed) {
+        const found = allData.find((x) => Number(x?.aid) === asNumber);
+        if (found) results.push(found);
+        continue;
+      }
+      const found = findByName(allData, trimmed);
+      if (found) results.push(found);
+      continue;
+    }
+    if (typeof entry === 'object') {
+      const aid = Number(entry?.aid);
+      if (Number.isFinite(aid) && aid > 0) {
+        const found = allData.find((x) => Number(x?.aid) === aid);
+        if (found) results.push(found);
+        continue;
+      }
+      const name = entry?.name || entry?.title;
+      const found = name ? findByName(allData, String(name)) : null;
+      if (found) results.push(found);
+    }
+  }
+  return results;
 }
 
 export async function GET(req) {
@@ -68,17 +121,21 @@ export async function GET(req) {
     // sname = similar anime names array
     const similarNames = anime.sname || anime.sanime || [];
 
-    const related = filterContentList(relatedNames
-      .map(name => findByName(allData, name))
+    const resolvedRelated = resolveEntries(allData, relatedNames)
       .filter(Boolean)
-      .filter(x => x.aid !== aid), hideAdultContent) // exclude self
-      .map((item) => miniRecord(item));
+      .filter((x) => x.aid !== aid);
+    const resolvedSimilar = resolveEntries(allData, similarNames)
+      .filter(Boolean)
+      .filter((x) => x.aid !== aid);
 
-    const similar = filterContentList(similarNames
-      .map(name => findByName(allData, name))
-      .filter(Boolean)
-      .filter(x => x.aid !== aid), hideAdultContent)
-      .map((item) => miniRecord(item));
+    const related = takeUniqueByAid(
+      filterContentList(resolvedRelated, hideAdultContent).map((item) => miniRecord(item)),
+      30,
+    );
+    const similar = takeUniqueByAid(
+      filterContentList(resolvedSimilar, hideAdultContent).map((item) => miniRecord(item)),
+      30,
+    );
 
     return NextResponse.json(
       { related, similar },

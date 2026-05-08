@@ -61,6 +61,18 @@ function parseRecord(item) {
       ? String(rawAnilistId)
       : null;
 
+  const rawMalId = item.mal_id ?? item.myanimelist_id;
+  const malId =
+    rawMalId && rawMalId !== 'N/A' && !isNaN(rawMalId)
+      ? String(rawMalId)
+      : null;
+
+  const rawKitsuId = item.kitsu_id;
+  const kitsuId =
+    rawKitsuId && rawKitsuId !== 'N/A' && !isNaN(rawKitsuId)
+      ? String(rawKitsuId)
+      : null;
+
   return {
     aid: item.aid,
     name: item.name || '',
@@ -88,6 +100,8 @@ function parseRecord(item) {
     rname: Array.isArray(item.ranime) ? item.ranime : parseCommaList(item.ranime || ''),
     sname: parseCommaList(item.sanime || ''),
     anilist_id: anilistId,
+    mal_id: malId,
+    kitsu_id: kitsuId,
     _nameLower: (item.name || '').toLowerCase().trim(),
     _jnameLower: (item.jname || '').toLowerCase().trim(),
   };
