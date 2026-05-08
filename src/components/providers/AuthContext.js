@@ -1,5 +1,5 @@
 "use client";
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged, 
   signInWithEmailAndPassword,
@@ -10,7 +10,7 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, setDoc, serverTimestamp, updateDoc, runTransaction } from 'firebase/firestore';
 import { auth, authReady, db, firebaseEnvStatus, googleProvider } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
@@ -667,6 +667,20 @@ export function AuthProvider({ children }) {
     permissions: userProfile?.permissions || {},
     loading: initializing || loading,
     redirectChecked,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    signOut,
+    updateUserProfile,
+    fetchUserProfile,
+    refreshUserProfile,
+  };
+
+  if (accountStatus.blocked && !initializing && !loading) {
+    return (
+      <AuthContext.Provider value={value}>
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-zinc-900/50 p-8 text-center shadow-2xl backdrop-blur-xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-200">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="h-8 w-8">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4" />

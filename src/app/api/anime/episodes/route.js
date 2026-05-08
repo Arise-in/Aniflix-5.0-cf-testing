@@ -966,14 +966,20 @@ export async function GET(req) {
       });
     }
 
+    // Prioritize canonical MAL titles for slug generation to ensure DesiDub compatibility
     const titleCandidates = [
       trueMalTitle,
       desidubResult?.title,
-      anizipData?.titles?.en,
       anizipData?.titles?.rj,
+      anizipData?.titles?.en,
       animeTitle
     ].filter(Boolean);
-    const bestTitle = titleCandidates.sort((a, b) => b.length - a.length)[0] || animeTitle;
+
+    const bestTitle = trueMalTitle || 
+                     desidubResult?.title || 
+                     anizipData?.titles?.rj || 
+                     anizipData?.titles?.en || 
+                     animeTitle;
 
     const responsePayload = {
       anime: {

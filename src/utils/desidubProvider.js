@@ -17,20 +17,30 @@ export function malToDesidubSlug(input) {
 
   const slug = key
     .trim()
+    // Specific normalization for Re:Zero to match DesiDub requirements
+    .replace(/\bRe:Zero\b/gi, "rezero")
+    .replace(/\bRe\s+Zero\b/gi, "rezero")
     .replace(/[_]+/g, " ")
     .replace(/[-]+/g, " ")
     .replace(/[’']/g, "")
     .replace(/&/g, " and ")
     .replace(/\bCour\s*(\d+)\b/gi, "Part $1")
+    // Remove problematic punctuation but keep spaces for now
     .replace(/[^a-zA-Z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
-    .replace(/\bseason\s*(\d+)\b/g, "$1th season")
-    .replace(/\b1th season\b/g, "1st season")
-    .replace(/\b2th season\b/g, "2nd season")
-    .replace(/\b3th season\b/g, "3rd season")
-    .replace(/\b(\d+)(st|nd|rd|th)\s+season\b/g, "$1$2 season")
+    // Handle season naming: "Season 4" -> "4th season"
+    .replace(/\bseason\s*(\d+)\b/g, (match, num) => {
+      const n = parseInt(num, 10);
+      let suffix = "th";
+      if (n === 1) suffix = "st";
+      else if (n === 2) suffix = "nd";
+      else if (n === 3) suffix = "rd";
+      return `${n}${suffix} season`;
+    })
+    // Ensure we don't have double suffixes if the input already had them
+    .replace(/\b(\d+)(st|nd|rd|th)\s+th\s+season\b/g, "$1$2 season")
     .replace(/\s+/g, "-");
 
   slugCache.set(key, slug);
@@ -85,7 +95,7 @@ export async function fetchMALTitle(malId) {
     if (!resp.ok) return null;
     const { data } = await resp.json();
     if (!data) return null;
-    return data.title_english || data.title || (data.titles?.find(t => t.type === 'Default')?.title) || null;
+    return data.title || data.title_japanese || data.title_english || (data.titles?.find(t => t.type === 'Default')?.title) || null;
   } catch (err) {
     return null;
   }
