@@ -48,14 +48,14 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
 
   const token = String(process.env[provider.tokenEnv] || "").trim();
   if (!token) {
-    throw new Error(`${provider.label} is not configured in Cloudflare env vars`);
+    throw new Error(`${provider.label} is not configured in environment`);
   }
 
   const endpoint = new URL(provider.endpoint);
   endpoint.searchParams.set("api", token);
   endpoint.searchParams.set("url", destinationUrl);
   if (alias) endpoint.searchParams.set("alias", alias);
-  endpoint.searchParams.set("format", "text");
+  // Default is JSON, which is better for error checking
 
   const response = await fetch(endpoint.toString(), {
     method: "GET",
@@ -67,7 +67,13 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
   try {
     payload = JSON.parse(text);
   } catch {
+    // If it's not JSON, it might be raw text (though we didn't ask for format=text)
     payload = null;
+  }
+
+  // Handle error status in JSON
+  if (payload?.status === "error" || payload?.status === "fail") {
+    throw new Error(`${provider.label} error: ${payload.message || "Unknown error"}`);
   }
 
   const shortenedUrl = normalizeShortUrl(
@@ -78,7 +84,7 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
       text,
   );
 
-  if (!response.ok || !shortenedUrl) {
+  if (!response.ok || !shortenedUrl || shortenedUrl.includes("error")) {
     throw new Error(
       `Shortener request failed (${provider.label})${text ? `: ${text.slice(0, 160)}` : ""}`,
     );
@@ -86,7 +92,7 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
 
   return {
     shortenedUrl,
-    status: payload?.status || null,
+    status: payload?.status || "success",
   };
 }
 

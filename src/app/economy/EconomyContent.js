@@ -22,6 +22,7 @@ import {
   formatWatchCountdown,
   formatWatchMinutes,
   isUnlimitedActive,
+  recordAdClickReward,
 } from "@/lib/economyService";
 
 const FLOW_HOLD_MS = 2500;
@@ -138,6 +139,49 @@ export default function EconomyContent() {
   const liveStatus = watchSession.blocked && watchSession.controlled
     ? "Blocked"
     : liveCountdown || (unlimitedActive ? "Active" : "Idle");
+
+  const [adTimer, setAdTimer] = useState(0);
+  const [isAdLoading, setIsAdLoading] = useState(false);
+
+  const startAdClickFlow = useCallback(async () => {
+    const adUrl = "https://omg10.com/4/10824330";
+    
+    // Open the ad in a new tab
+    window.open(adUrl, "_blank");
+    
+    // Start the timer
+    setIsAdLoading(true);
+    setAdTimer(5);
+
+    const interval = setInterval(() => {
+      setAdTimer((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    // Wait 5 seconds before allowing point claim
+    setTimeout(async () => {
+      try {
+        const result = await recordAdClickReward({
+          uid: user?.uid,
+          guest: !user,
+        });
+
+        if (result.success) {
+          toast.success(`+${result.reward} points added! Stay for 3-5s confirmed.`);
+          refreshUserProfile?.();
+        }
+      } catch (error) {
+        toast.error("Failed to credit points.");
+      } finally {
+        setIsAdLoading(false);
+      }
+    }, 5000);
+  }, [user, refreshUserProfile]);
 
   const copyReferralLink = useCallback(async () => {
     if (!user) {
@@ -373,31 +417,41 @@ export default function EconomyContent() {
 
           <div className="rounded-[30px] bg-[#101114] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.24)]">
             <SectionHeader
-              eyebrow="Referrals"
-              title="Share access"
-              description="Copy your referral link or open the invite page. Both stay inside the app flow."
+              eyebrow="Quick Points"
+              title="Click Ads"
+              description="Click the button below to visit our sponsor link. Stay for 3-5 seconds and return here to receive 10 points instantly."
               action={
-                <FlowPill tone="amber">
+                <FlowPill tone="rose">
                   <Megaphone className="h-3.5 w-3.5" />
-                  Invite
+                  Direct Link
                 </FlowPill>
               }
             />
 
             <div className="mt-4 space-y-3">
               <div className="rounded-[22px] bg-[#0b0b0d] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">Referral ID</p>
-                <p className="mt-2 break-all text-sm font-bold text-white">
-                  {referralCode || "Sign in to generate your referral ID"}
+                <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">Reward</p>
+                <p className="mt-2 text-sm font-bold text-white">
+                  Get 10 points per click
                 </p>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4">
                   <button
                     type="button"
-                    onClick={copyReferralLink}
-                    className="inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[12px] font-semibold text-white/84 transition-colors hover:bg-white/[0.08]"
+                    onClick={startAdClickFlow}
+                    disabled={isAdLoading}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white/[0.04] px-4 py-3 text-[14px] font-bold text-white/84 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
                   >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy link
+                    {isAdLoading ? (
+                      <>
+                        <TimerReset className="h-4 w-4 animate-spin" />
+                        Wait {adTimer}s...
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="h-4 w-4" />
+                        Visit and Earn 10pts
+                      </>
+                    )}
                   </button>
                 </div>
               </div>

@@ -20,7 +20,7 @@ export const ECONOMY_RULES = {
   referrerBonus: 50,
   guestHiddenBalance: 50,
   pointsPerWatchMinute: 1,
-  popunderClickReward: 5,
+  popunderClickReward: 10,
   unlimitedHours: 24,
 };
 
@@ -1129,4 +1129,58 @@ export async function finalizeSignupEconomy({
   });
 
   return result;
+}
+
+export async function recordAdClickReward({ uid = null, guest = false }) {
+  const reward = ECONOMY_RULES.popunderClickReward || 10;
+
+  if (guest || !uid) {
+    const wallet = readGuestWallet();
+    const nextPoints = (Number(wallet.points) || 0) + reward;
+    const nextWallet = writeGuestWallet({
+      ...wallet,
+      points: nextPoints,
+    });
+    return { success: true, reward, points: nextWallet.points, guest: true };
+  }
+
+  const userRef = doc(db, 'users', uid);
+  let nextPoints = 0;
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(userRef);
+    if (!snap.exists()) throw new Error('User profile not found');
+
+    const data = snap.data() || {};
+    const currentPoints = normalizeProfilePoints(data);
+    nextPoints = currentPoints + reward;
+
+    tx.set(
+      userRef,
+      {
+        points: nextPoints,
+        tokens: nextPoints,
+        stats: {
+          ...(data.stats || {}),
+          points: nextPoints,
+          adClicks: (Number(data.stats?.adClicks) || 0) + 1,
+        },
+        wallet: {
+          ...(data.wallet || {}),
+          points: nextPoints,
+          lastAdClickAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        economy: {
+          ...(data.economy || {}),
+          lastAdClickAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
+  });
+
+  return { success: true, reward, points: nextPoints, guest: false };
 }
