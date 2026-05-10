@@ -39,6 +39,118 @@ query ($id: Int) {
 }
 `;
 
+const MULTI_ANILIST_QUERY = `
+query ($ids: [Int]) {
+  Page(page: 1, perPage: 25) {
+    media(id_in: $ids, type: ANIME) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      coverImage {
+        extraLarge
+        large
+      }
+      bannerImage
+      episodes
+      status
+      isAdult
+      genres
+      format
+      season
+      seasonYear
+      averageScore
+      popularity
+      nextAiringEpisode {
+        airingAt
+        timeUntilAiring
+        episode
+      }
+    }
+  }
+}
+`;
+
+const SIMILARITY_QUERY = `
+query ($genres: [String], $tags: [String], $studioIds: [Int]) {
+  Page(page: 1, perPage: 30) {
+    media(
+      type: ANIME,
+      sort: [POPULARITY_DESC, SCORE_DESC],
+      genre_in: $genres,
+      tag_in: $tags,
+      studio_in: $studioIds,
+      isAdult: false
+    ) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      coverImage {
+        extraLarge
+        large
+      }
+      bannerImage
+      episodes
+      status
+      isAdult
+      genres
+      format
+      season
+      seasonYear
+      averageScore
+      popularity
+      nextAiringEpisode {
+        airingAt
+        timeUntilAiring
+        episode
+      }
+    }
+  }
+}
+`;
+
+const TRENDING_FALLBACK_QUERY = `
+query {
+  Page(page: 1, perPage: 25) {
+    media(type: ANIME, sort: [TRENDING_DESC, POPULARITY_DESC], isAdult: false) {
+      id
+      idMal
+      title {
+        romaji
+        english
+        userPreferred
+      }
+      coverImage {
+        extraLarge
+        large
+      }
+      bannerImage
+      episodes
+      status
+      isAdult
+      genres
+      format
+      season
+      seasonYear
+      averageScore
+      popularity
+      nextAiringEpisode {
+        airingAt
+        timeUntilAiring
+        episode
+      }
+    }
+  }
+}
+`;
+
 const MEDIA_INFO_QUERY = `
 query ($id: Int) {
   Media(id: $id) {
@@ -46,10 +158,29 @@ query ($id: Int) {
     idMal
     isAdult
     genres
+    tags {
+      name
+      rank
+    }
     title {
       romaji
       english
       userPreferred
+    }
+    studios(isMain: true) {
+      nodes {
+        id
+        name
+      }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node {
+          id
+          type
+        }
+      }
     }
   }
 }
@@ -104,6 +235,25 @@ function takeUnique(items, limit = 18) {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+function takeUniqueExclude(items, excludeId, limit = 18) {
+  const excluded = excludeId === undefined || excludeId === null ? null : String(excludeId);
+  const filtered = (items || []).filter((item) => {
+    if (!excluded) return true;
+    const key = item?.id === undefined || item?.id === null ? '' : String(item.id);
+    return key && key !== excluded;
+  });
+  return takeUnique(filtered, limit);
+}
+
+function pickTopTags(tags = [], limit = 6) {
+  if (!Array.isArray(tags)) return [];
+  return [...tags]
+    .filter((t) => t?.name)
+    .sort((a, b) => (Number(b?.rank) || 0) - (Number(a?.rank) || 0))
+    .slice(0, limit)
+    .map((t) => String(t.name));
 }
 
 async function fetchJsonWithTimeoutRetry(url, { timeoutMs, attempts, init } = {}) {
@@ -208,7 +358,7 @@ export async function GET(request) {
     }
 
     if (recommendations.length > 0) {
-      return responseJson({ data: takeUnique(recommendations, 18) }, { status: 200 });
+      return responseJson({ data: takeUniqueExclude(recommendations, numericId, 18) }, { status: 200 });
     }
 
     const idMal = Number(anilistInfo?.idMal) || null;
@@ -238,7 +388,7 @@ export async function GET(request) {
               .map((media) => sanitizeAnilistMedia(media))
               .filter(Boolean);
             if (resolvedMedia.length > 0) {
-              return responseJson({ data: takeUnique(resolvedMedia, 18) }, { status: 200 });
+              return responseJson({ data: takeUniqueExclude(resolvedMedia, numericId, 18) }, { status: 200 });
             }
           } catch (error) {
             console.warn('[recommendations] AniList MAL-id resolution failed:', error);
@@ -257,7 +407,7 @@ export async function GET(request) {
               }
             }
             if (fallbackMatches.length > 0) {
-              return responseJson({ data: takeUnique(fallbackMatches, 18) }, { status: 200 });
+              return responseJson({ data: takeUniqueExclude(fallbackMatches, numericId, 18) }, { status: 200 });
             }
           } catch (error) {
             console.warn('[recommendations] Aniflix MAL fallback failed:', error);
@@ -265,6 +415,62 @@ export async function GET(request) {
         }
       } catch (error) {
         console.warn('[recommendations] MAL recommendations failed:', error);
+      }
+    }
+
+    if (hasNumericId && anilistInfo) {
+      try {
+        const relationIds = takeUnique(
+          (anilistInfo?.relations?.edges || [])
+            .map((edge) => edge?.node)
+            .filter((node) => node?.type === 'ANIME')
+            .map((node) => Number(node?.id) || null)
+            .filter(Boolean),
+          14,
+        );
+        if (relationIds.length > 0) {
+          const relationPayload = await fetchAnilistJson({
+            query: MULTI_ANILIST_QUERY,
+            variables: { ids: relationIds },
+            cacheKey: `anilist:recommendations:relations:${numericId}`,
+            ttlSeconds: 60 * 60 * 24,
+          });
+          const relationMedia = (relationPayload?.data?.Page?.media || [])
+            .map((media) => sanitizeAnilistMedia(media))
+            .filter(Boolean);
+          if (relationMedia.length > 0) {
+            return responseJson({ data: takeUniqueExclude(relationMedia, numericId, 18) }, { status: 200 });
+          }
+        }
+      } catch (error) {
+        console.warn('[recommendations] AniList relation fallback failed:', error);
+      }
+
+      try {
+        const genres = Array.isArray(anilistInfo?.genres) ? anilistInfo.genres.filter(Boolean) : [];
+        const tags = pickTopTags(anilistInfo?.tags, 6);
+        const studioIds = Array.isArray(anilistInfo?.studios?.nodes)
+          ? anilistInfo.studios.nodes.map((node) => Number(node?.id) || null).filter(Boolean)
+          : [];
+
+        const similarity = await fetchAnilistJson({
+          query: SIMILARITY_QUERY,
+          variables: {
+            genres: genres.length > 0 ? genres.slice(0, 3) : null,
+            tags: tags.length > 0 ? tags.slice(0, 5) : null,
+            studioIds: studioIds.length > 0 ? studioIds.slice(0, 3) : null,
+          },
+          cacheKey: `anilist:recommendations:similarity:${numericId}`,
+          ttlSeconds: 60 * 60 * 24,
+        });
+        const similarMedia = (similarity?.data?.Page?.media || [])
+          .map((media) => sanitizeAnilistMedia(media))
+          .filter(Boolean);
+        if (similarMedia.length > 0) {
+          return responseJson({ data: takeUniqueExclude(similarMedia, numericId, 18) }, { status: 200 });
+        }
+      } catch (error) {
+        console.warn('[recommendations] AniList similarity fallback failed:', error);
       }
     }
 
@@ -288,7 +494,7 @@ export async function GET(request) {
         const media = (search?.media || [])
           .filter((entry) => String(entry?.id) !== String(id));
         if (media.length > 0) {
-          return responseJson({ data: takeUnique(media, 18) }, { status: 200 });
+          return responseJson({ data: takeUniqueExclude(media, id, 18) }, { status: 200 });
         }
       }
     } catch (error) {
@@ -296,16 +502,20 @@ export async function GET(request) {
     }
 
     try {
-      const aniflixData = await getAniflixData();
-      const mapped = (aniflixData || [])
-        .map((item) => mapAniflixEntryToAniListMedia(item, { includeRawAniflixData: false }))
-        .filter(Boolean)
-        .filter((entry) => String(entry?.id) !== String(id));
-      if (mapped.length > 0) {
-        return responseJson({ data: takeUnique(mapped, 18) }, { status: 200 });
+      const fallback = await fetchAnilistJson({
+        query: TRENDING_FALLBACK_QUERY,
+        variables: {},
+        cacheKey: 'anilist:recommendations:trending:fallback',
+        ttlSeconds: 60 * 60 * 6,
+      });
+      const media = (fallback?.data?.Page?.media || [])
+        .map((entry) => sanitizeAnilistMedia(entry))
+        .filter(Boolean);
+      if (media.length > 0) {
+        return responseJson({ data: takeUniqueExclude(media, hasNumericId ? numericId : id, 18) }, { status: 200 });
       }
     } catch (error) {
-      console.warn('[recommendations] final Aniflix fallback failed:', error);
+      console.warn('[recommendations] trending fallback failed:', error);
     }
 
     return responseJson({ data: [] }, { status: 200 });

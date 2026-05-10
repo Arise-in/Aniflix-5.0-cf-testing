@@ -37,6 +37,22 @@ function resolvePreviewId(anime, explicitId = null) {
   return null;
 }
 
+function isUsableImageUrl(url) {
+  if (!url) return false;
+  const str = String(url);
+  if (!/^https?:\/\//i.test(str)) return false;
+  if (str.includes('kitsu-production-media')) return false;
+  return true;
+}
+
+function pickFirstUsableImage(...candidates) {
+  for (const entry of candidates) {
+    if (!entry) continue;
+    if (isUsableImageUrl(entry)) return entry;
+  }
+  return candidates.find(Boolean) || null;
+}
+
 function toCoverImage(anime) {
   const cover = anime?.coverImage;
   if (typeof cover === "string") {
@@ -48,11 +64,11 @@ function toCoverImage(anime) {
     };
   }
 
-  const poster = anime?.poster || anime?.image || anime?.bannerImage || anime?.banner || null;
+  const poster = pickFirstUsableImage(anime?.poster, anime?.image, anime?.bannerImage, anime?.banner);
   return {
-    extraLarge: cover?.extraLarge || cover?.large || cover?.medium || poster,
-    large: cover?.large || cover?.extraLarge || cover?.medium || poster,
-    medium: cover?.medium || cover?.large || cover?.extraLarge || poster,
+    extraLarge: pickFirstUsableImage(cover?.extraLarge, cover?.large, cover?.medium, poster),
+    large: pickFirstUsableImage(cover?.large, cover?.extraLarge, cover?.medium, poster),
+    medium: pickFirstUsableImage(cover?.medium, cover?.large, cover?.extraLarge, poster),
     color: cover?.color || anime?.color || null,
   };
 }
@@ -112,12 +128,12 @@ function buildPreviewRecord(anime, explicitId = null) {
 
   const titles = toTitleObject(anime);
   const coverImage = toCoverImage(anime);
-  const bannerImage =
-    anime?.bannerImage ||
-    anime?.banner ||
-    coverImage.extraLarge ||
-    coverImage.large ||
-    null;
+  const bannerImage = pickFirstUsableImage(
+    anime?.bannerImage,
+    anime?.banner,
+    coverImage.extraLarge,
+    coverImage.large,
+  );
 
   return {
     id,

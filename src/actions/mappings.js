@@ -23,9 +23,9 @@ async function getInfo(id) {
     try {
         let cachedData;
         if (redis) {
-            cachedData = await redis.get(`info:${id}`);
+            cachedData = await redis.get(`info_v2:${id}`);
             if (!JSON.parse(cachedData) || JSON.parse(cachedData)?.length === 0) {
-                await redis.del(`info:${id}`);
+                await redis.del(`info_v2:${id}`);
                 cachedData = null;
             }
         }
@@ -35,7 +35,7 @@ async function getInfo(id) {
             const data = await AnimeInfoAnilist(id);
             const cacheTime = data?.status === 'FINISHED' ? 60 * 60 * 24 * 45 : 60 * 60 * 3;
             if (redis && data !== null && data) {
-                await redis.set(`info:${id}`, JSON.stringify(data), "EX", cacheTime);
+                await redis.set(`info_v2:${id}`, JSON.stringify(data), "EX", cacheTime);
             }
             return data;
         }

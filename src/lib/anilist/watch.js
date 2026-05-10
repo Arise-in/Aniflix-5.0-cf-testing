@@ -19,7 +19,7 @@ function shouldHideAdultContent() {
 export const AnimeInfoAnilist = async (animeid, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
     try {
-        const cacheKey = `anilist:info:${animeid}`;
+        const cacheKey = `anilist:info_v2:${animeid}`;
         const data = await fetchAnilistJson({
             query: animeinfo,
             variables: {

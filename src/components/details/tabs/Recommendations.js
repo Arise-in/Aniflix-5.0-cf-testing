@@ -34,8 +34,11 @@ export default function Recommendations({ animeId, initialData = [] }) {
   }
 
   return (
-    <div className={styles.relations}>
-      <h3 className={styles.relationsheading}>Recommended for you</h3>
+    <div className="mt-8 mb-6 overflow-hidden">
+      <div className="flex items-center gap-2.5 mb-4 px-2 lg:px-1">
+        <span className="h-6 w-[4px] rounded-full bg-white/80" />
+        <h3 className="text-[20px] text-white font-semibold tracking-wide">Recommended for you</h3>
+      </div>
       <Animecards
         data={items}
         cardid="Recommendations"

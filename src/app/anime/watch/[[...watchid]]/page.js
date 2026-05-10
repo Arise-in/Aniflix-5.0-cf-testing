@@ -237,7 +237,7 @@ async function AnimeWatchContent({ params, searchParams }) {
         </div>
 
         <div className="mt-8 pb-12">
-          <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8 space-y-8">
+          <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
             {hasAnilistId ? (
               <PlayerAnimeCard data={[]} id="Recommendations" animeId={String(resolvedAnilistId)} />
             ) : null}
@@ -317,7 +317,7 @@ async function AnimeWatchContent({ params, searchParams }) {
       </div>
 
       <div className="mt-8 pb-12">
-        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8">
+        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1">
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>

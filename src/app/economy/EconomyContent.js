@@ -90,7 +90,7 @@ function StatCard({ label, value, hint, tone = "neutral" }) {
   return (
     <div className={`rounded-[22px] bg-[#0b0b0d] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)] ${toneClasses[tone]}`}>
       <p className="text-[10px] uppercase tracking-[0.22em] text-white/35">{label}</p>
-      <p className="mt-2 text-2xl font-black tracking-tight">{value}</p>
+      <p className={`mt-2 font-black tracking-tight ${value === "∞" ? "text-4xl leading-none" : "text-2xl"}`}>{value}</p>
       {hint && <p className="mt-2 text-[12px] leading-relaxed text-white/58">{hint}</p>}
     </div>
   );
@@ -121,7 +121,7 @@ export default function EconomyContent() {
   const currentPoints = Number(userProfile?.points ?? userProfile?.wallet?.points ?? 0);
   const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
   const unlimitedActive = isUnlimitedActive(unlimitedUntil);
-  const watchMinutes = unlimitedActive ? "Unlimited" : formatWatchMinutes(currentPoints);
+  const watchMinutes = unlimitedActive ? "∞" : formatWatchMinutes(currentPoints);
   const totalWatchMinutes = Math.floor(Number(userProfile?.stats?.totalWatchTimeSeconds || 0) / 60);
   const totalWatchLabel = formatWatchMinutes(totalWatchMinutes);
   const referralCode =
@@ -230,6 +230,7 @@ export default function EconomyContent() {
             provider: provider.id,
             path: bridgePath,
             alias,
+            uid: user.uid,
           }),
         });
 
@@ -323,7 +324,7 @@ export default function EconomyContent() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <StatCard
                   label="Points"
-                  value={unlimitedActive ? "Unlimited" : `${currentPoints} pts`}
+                  value={unlimitedActive ? "∞" : `${currentPoints} pts`}
                   hint={unlimitedActive ? "24h access is active." : "Your current wallet balance."}
                   tone="amber"
                 />
@@ -349,8 +350,8 @@ export default function EconomyContent() {
 
               <div className="rounded-[26px] bg-[#0b0b0d] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
                 <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">Balance</p>
-                <p className="mt-2 text-5xl font-black tracking-tight">
-                  {unlimitedActive ? "Unlimited" : `${currentPoints} pts`}
+                <p className={`mt-2 font-black tracking-tight ${unlimitedActive ? "text-7xl leading-tight" : "text-5xl"}`}>
+                  {unlimitedActive ? "∞" : `${currentPoints} pts`}
                 </p>
                 <p className="mt-3 text-[13px] leading-relaxed text-white/62">
                   {unlimitedActive

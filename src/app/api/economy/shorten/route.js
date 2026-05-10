@@ -2,6 +2,7 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
+import { createToken } from "@/lib/crypto";
 
 const PROVIDERS = {
   gplinks: {
@@ -37,7 +38,10 @@ function normalizeShortUrl(value) {
   const raw = String(value || "").trim();
   if (!raw) return null;
   const unwrapped = raw.replace(/^"+|"+$/g, "");
-  return unwrapped || null;
+  if (unwrapped.startsWith("http://") || unwrapped.startsWith("https://")) {
+    return unwrapped;
+  }
+  return null;
 }
 
 async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
@@ -51,93 +55,128 @@ async function fetchShortUrl(providerKey, destinationUrl, alias = null) {
     throw new Error(`${provider.label} is not configured in environment`);
   }
 
+  // We use format=text as a reliable fallback/alternative if JSON is finicky
   const endpoint = new URL(provider.endpoint);
   endpoint.searchParams.set("api", token);
   endpoint.searchParams.set("url", destinationUrl);
   if (alias) endpoint.searchParams.set("alias", alias);
-  // Default is JSON, which is better for error checking
+  endpoint.searchParams.set("format", "text");
 
-  const response = await fetch(endpoint.toString(), {
-    method: "GET",
-    cache: "no-store",
-  });
-
-  const text = await response.text();
-  let payload = null;
   try {
-    payload = JSON.parse(text);
-  } catch {
-    // If it's not JSON, it might be raw text (though we didn't ask for format=text)
-    payload = null;
+    const response = await fetch(endpoint.toString(), {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+      throw new Error(`${provider.label} HTTP error: ${response.status}`);
+    }
+
+    const shortenedUrl = normalizeShortUrl(text);
+
+    if (!shortenedUrl || shortenedUrl.toLowerCase().includes("error")) {
+      // Try JSON if text format failed or returned something weird
+      endpoint.searchParams.delete("format");
+      const jsonResp = await fetch(endpoint.toString(), { method: "GET", cache: "no-store" });
+      const jsonPayload = await jsonResp.json().catch(() => ({}));
+      
+      const jsonShortUrl = normalizeShortUrl(
+        jsonPayload?.shortenedUrl || jsonPayload?.shortUrl || jsonPayload?.result
+      );
+
+      if (jsonShortUrl && !jsonShortUrl.toLowerCase().includes("error")) {
+        return { shortenedUrl: jsonShortUrl, provider: providerKey };
+      }
+
+      throw new Error(
+        `${provider.label} failed: ${jsonPayload?.message || text.slice(0, 100)}`
+      );
+    }
+
+    return {
+      shortenedUrl,
+      provider: providerKey,
+    };
+  } catch (error) {
+    throw error;
   }
-
-  // Handle error status in JSON
-  if (payload?.status === "error" || payload?.status === "fail") {
-    throw new Error(`${provider.label} error: ${payload.message || "Unknown error"}`);
-  }
-
-  const shortenedUrl = normalizeShortUrl(
-    payload?.shortenedUrl ||
-      payload?.shortUrl ||
-      payload?.result ||
-      (typeof payload === "string" ? payload : null) ||
-      text,
-  );
-
-  if (!response.ok || !shortenedUrl || shortenedUrl.includes("error")) {
-    throw new Error(
-      `Shortener request failed (${provider.label})${text ? `: ${text.slice(0, 160)}` : ""}`,
-    );
-  }
-
-  return {
-    shortenedUrl,
-    status: payload?.status || "success",
-  };
 }
 
 export async function POST(request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const providerKey = normalizeProvider(body?.provider || "gplinks");
-    const provider = PROVIDERS[providerKey];
-
-    if (!provider) {
-      return NextResponse.json(
-        { ok: false, error: "Unsupported shortener provider." },
-        { status: 400 },
-      );
-    }
-
+    const primaryProvider = normalizeProvider(body?.provider || "gplinks");
+    
     const path = String(body?.path || "").trim();
     if (!path.startsWith("/economy/bridge")) {
       return NextResponse.json(
         { ok: false, error: "Only economy bridge URLs can be shortened." },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
+    // Generate a secure verification token for the bridge
+    const verificationToken = await createToken({
+      type: "economy_verification",
+      provider: primaryProvider,
+      timestamp: Date.now(),
+    }, 15 * 60 * 1000); // 15 minute expiry
+
     const baseUrl = normalizeBaseUrl(request);
-    const destinationUrl = new URL(path, baseUrl).toString();
+    
+    // Construct the destination URL with the signed token
+    const destinationObj = new URL(path, baseUrl);
+    destinationObj.searchParams.set("vToken", verificationToken);
+    const destinationUrl = destinationObj.toString();
+    
     const alias = typeof body?.alias === "string" ? body.alias.trim() : "";
 
-    const result = await fetchShortUrl(providerKey, destinationUrl, alias || null);
+    // Try primary provider, then fallback
+    let result = null;
+    let lastError = null;
+
+    const providersToTry = [primaryProvider];
+    if (primaryProvider === "gplinks") providersToTry.push("adrino");
+    else if (primaryProvider === "adrino") providersToTry.push("gplinks");
+
+    for (const pKey of providersToTry) {
+      try {
+        if (PROVIDERS[pKey]) {
+          result = await fetchShortUrl(pKey, destinationUrl, alias || null);
+          if (result) break;
+        }
+      } catch (err) {
+        console.error(`[shorten] ${pKey} failed:`, err.message);
+        lastError = err;
+      }
+    }
+
+    if (!result) {
+      return NextResponse.json(
+        { 
+          ok: false, 
+          error: lastError?.message || "All shortener providers failed.",
+          fallbackUrl: destinationUrl // Allow the client to use the direct bridge if shortening fails
+        },
+        { status: 502 }
+      );
+    }
 
     return NextResponse.json(
       {
         ok: true,
-        provider: providerKey,
-        providerLabel: provider.label,
+        provider: result.provider,
+        providerLabel: PROVIDERS[result.provider].label,
         destinationUrl,
         shortenedUrl: result.shortenedUrl,
-        status: result.status,
       },
       {
         status: 200,
         headers: {
           "Cache-Control": "no-store",
         },
-      },
+      }
     );
   } catch (error) {
     console.error("[api/economy/shorten]", error);
@@ -147,11 +186,11 @@ export async function POST(request) {
         error: error instanceof Error ? error.message : "Unable to shorten link.",
       },
       {
-        status: 502,
+        status: 500,
         headers: {
           "Cache-Control": "no-store",
         },
-      },
+      }
     );
   }
 }

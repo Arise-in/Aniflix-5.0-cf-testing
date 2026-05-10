@@ -95,7 +95,7 @@ function mergeAniflixIntoAnilist(anilist, af) {
   if (af?.synopsis) merged.description = af.synopsis;
 
   const poster = Array.isArray(af?.poster) ? af.poster[0] : null;
-  if (poster) {
+  if (poster && (!merged.coverImage?.extraLarge && !merged.coverImage?.large)) {
     merged.coverImage = {
       ...merged.coverImage,
       extraLarge: poster,
@@ -104,7 +104,9 @@ function mergeAniflixIntoAnilist(anilist, af) {
   }
 
   const banner = Array.isArray(af?.banner) ? af.banner[0] : null;
-  if (banner) merged.bannerImage = banner;
+  if (banner && !merged.bannerImage) {
+    merged.bannerImage = banner;
+  }
 
   if (af?.studio) {
     const studioName = String(af.studio).split(',').map((s) => s.trim()).filter(Boolean)[0];
@@ -213,15 +215,22 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   // When aniflixData is provided (aniflix-only route), build synthetic AniList-shape
   const displayData = useMemo(() => {
     const baseData = resolvedData || previewData;
+    const isStrictAniflix = !!(aniflixData && aniflixData?.aid);
+    if (isStrictAniflix) return buildSyntheticData(aniflixData);
     if (aniflixData && baseData) return mergeAniflixIntoAnilist(baseData, aniflixData);
     if (aniflixData) return buildSyntheticData(aniflixData);
     if (baseData) return baseData;
     return null;
   }, [resolvedData, previewData, aniflixData]);
 
-  const isAniflixOnly = !!aniflixData;
+  const isAniflixOnly = !!(aniflixData && aniflixData?.aid);
   const aid = isAniflixOnly ? aniflixData?.aid : null;
   const animeId = displayData?.id || id;
+  const numericRecommendationsId = useMemo(() => {
+    const parsed = Number.parseInt(String(displayData?.id || ''), 10);
+    if (!Number.isFinite(parsed) || parsed <= 0) return null;
+    return parsed;
+  }, [displayData?.id]);
 
   useEffect(() => {
     if (!displayData || aniflixData) return;
@@ -273,9 +282,11 @@ function DetailsContainer({ data, aniflixData, id, session }) {
       <AnimeDetailsBottom data={displayData} />
       <Episodesection data={displayData} id={animeId} setUrl={setUrl} progress={progress} />
 
-      <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-8">
-        <Recommendations animeId={displayData?.id} initialData={displayData?.recommendations?.nodes || []} />
-      </div>
+      {numericRecommendationsId ? (
+        <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1">
+          <Recommendations animeId={numericRecommendationsId} initialData={displayData?.recommendations?.nodes || []} />
+        </div>
+      ) : null}
 
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (

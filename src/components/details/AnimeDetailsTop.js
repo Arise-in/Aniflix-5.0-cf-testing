@@ -52,6 +52,26 @@ function AnimeDetailsTop({ data, url, session }) {
     const isAnime = data?.type !== 'MANGA';
     const anilistId = data?.id;
 
+    const bannerSrc = useMemo(() => {
+        const raw = data?.bannerImage;
+        if (typeof raw !== 'string') return null;
+        const src = raw.trim();
+        if (!src || src === 'N/A') return null;
+        if (!/^https?:\/\//i.test(src)) return null;
+        return src;
+    }, [data?.bannerImage]);
+
+    const posterSrc = useMemo(() => {
+        const raw = data?.coverImage?.extraLarge || data?.coverImage?.large;
+        if (typeof raw !== 'string') return null;
+        const src = raw.trim();
+        if (!src || src === 'N/A') return null;
+        if (!/^https?:\/\//i.test(src)) return null;
+        return src;
+    }, [data?.coverImage?.extraLarge, data?.coverImage?.large]);
+
+    const resolvedBannerSrc = bannerSrc || posterSrc;
+
     // Manga relation (from details variant)
     const mangaId = data?.relations?.edges?.find(edge =>
         edge.node.type === 'MANGA' &&
@@ -130,8 +150,8 @@ function AnimeDetailsTop({ data, url, session }) {
         <>
             <div className={styles.detailsbanner}>
                 <div className={styles.detailsbgimage}>
-                    {data?.bannerImage ? (
-                        <Image src={data.bannerImage} alt='Banner' fill priority className='object-cover' />
+                    {resolvedBannerSrc ? (
+                        <Image src={resolvedBannerSrc} alt='Banner' fill priority className='object-cover' />
                     ) : (
                         <div className='w-full h-full bg-[#101010]' />
                     )}
@@ -141,13 +161,7 @@ function AnimeDetailsTop({ data, url, session }) {
                 {/* ── Desktop Trailer Button ── */}
                 {data?.trailer?.id && (
                     <>
-                    <Button
-                        className={`${styles.detailstrailer} hidden sm:flex`}
-                        onPress={onTrailerOpen}
-                    >
-                        <Film size={16} strokeWidth={2.5} className="mr-1.5" />
-                        Watch Trailer
-                    </Button>
+
                         <Modal
                             backdrop='blur'
                             isOpen={isTrailerOpen}
@@ -199,17 +213,15 @@ function AnimeDetailsTop({ data, url, session }) {
                             }
                         }}
                     >
-                        {data?.coverImage?.extraLarge && (
-                            <Image src={data.coverImage.extraLarge} alt='Poster' fill priority className={styles.detailsimage} />
+                        {posterSrc ? (
+                            <Image src={posterSrc} alt='Poster' fill priority className={styles.detailsimage} />
+                        ) : (
+                            <div className='w-full h-full bg-[#101010]' />
                         )}
                         {isHindiDubbed && (
                             <HindiBadge className="left-3 right-auto top-3 px-3 py-1.5 text-[11px]" />
                         )}
-                        {data?.trailer?.id && (
-                            <div className={styles.posterTrailerBtn}>
-                                <Film size={26} color="white" strokeWidth={2.5} />
-                            </div>
-                        )}
+
                         {isAniflixProducer && (
                             <span className={styles.aniflixMark} aria-label="Aniflix Exclusive">
                                 <Image src="/branding/aniflix.svg" alt="Aniflix" width={120} height={28} className={styles.aniflixImg} />
@@ -243,7 +255,7 @@ function AnimeDetailsTop({ data, url, session }) {
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-[17px] h-[17px]">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
                                 </svg>
-                                <span>{data?.averageScore ? data.averageScore / 10 : 'N/A'}</span>
+                                <span>{(data?.averageScore || data?.meanScore) ? (data.averageScore || data.meanScore) / 10 : 'N/A'}</span>
                                 <span className={styles.scoreDivider}>|</span>
                                 <span className={data?.status === 'RELEASING' ? styles.activestatus : styles.notactive}>
                                     {data?.status}
@@ -282,7 +294,7 @@ function AnimeDetailsTop({ data, url, session }) {
 
                             <Button
                                 className={`${styles.detailsaddlist} flex-1 sm:flex-none justify-center bg-white text-green-600 font-bold gap-1.5`}
-                                onClick={Handlelist}
+                                onPress={Handlelist}
                             >
                                 {list && list?.status !== null ? (
                                     <><Pencil size={16} strokeWidth={2.5} />Edit List</>

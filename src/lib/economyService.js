@@ -112,14 +112,19 @@ export function isUnlimitedActive(until, now = Date.now()) {
 
 export function formatWatchCountdown(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  const minutes = Math.floor(total / 60);
-  const remainingSeconds = total % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+
+  if (h > 0) {
+    return `${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m`;
+  }
+  return `${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
 }
 
 export function formatWatchMinutes(minutes) {
-  if (minutes === null || minutes === undefined) return '0m';
-  if (!Number.isFinite(Number(minutes))) return '∞';
+  if (minutes === null || minutes === undefined) return "0m";
+  if (!Number.isFinite(Number(minutes))) return "∞";
   const safeMinutes = Math.max(0, Math.floor(Number(minutes)));
   if (safeMinutes >= 60) {
     const hours = Math.floor(safeMinutes / 60);

@@ -180,7 +180,7 @@ export const getAnizipEpisodes = cache(async (anilistId) => {
 export const getAnilistInfo = cache(async (anilistId) => {
   if (!anilistId) return null;
   try {
-    const cacheKey = `info:${anilistId}`;
+    const cacheKey = `info_v2:${anilistId}`;
     if (redis) {
       const cached = await redis.get(cacheKey);
       if (cached) {

@@ -119,28 +119,35 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
             ) : (
             cardid === 'Recommendations' ? (
               data?.map((item) => {
+                const mediaRec = item?.mediaRecommendation || item;
+                if (!mediaRec || !mediaRec.id) return null;
                 const anime = {
-                  id: item?.mediaRecommendation?.id || '',
-                  coverImage: item?.mediaRecommendation?.coverImage?.extraLarge || '',
-                  title: item?.mediaRecommendation?.title || '',
-                  status: item?.mediaRecommendation?.status || '',
-                  format: item?.mediaRecommendation?.format || '',
-                  episodes: item?.mediaRecommendation?.episodes || '',
-                  nextAiringEpisode: item?.mediaRecommendation?.nextAiringEpisode || '',
-                  bannerImage: item?.mediaRecommendation?.bannerImage || '',
-                  description: item?.mediaRecommendation?.description || '',
-                  genres: item?.mediaRecommendation?.genres || [],
-                  isAdult: Boolean(item?.mediaRecommendation?.isAdult),
-                  seasonYear: item?.mediaRecommendation?.seasonYear || '',
-                  averageScore: item?.mediaRecommendation?.averageScore || '',
-                  trailer: item?.mediaRecommendation?.trailer || null,
+                  id: mediaRec?.id || '',
+                  coverImage: mediaRec?.coverImage?.extraLarge || mediaRec?.coverImage?.large || '',
+                  title: mediaRec?.title || '',
+                  status: mediaRec?.status || '',
+                  format: mediaRec?.format || '',
+                  episodes: mediaRec?.episodes || '',
+                  nextAiringEpisode: mediaRec?.nextAiringEpisode || '',
+                  bannerImage: mediaRec?.bannerImage || '',
+                  description: mediaRec?.description || '',
+                  genres: mediaRec?.genres || [],
+                  isAdult: Boolean(mediaRec?.isAdult),
+                  seasonYear: mediaRec?.seasonYear || '',
+                  averageScore: mediaRec?.averageScore || '',
+                  trailer: mediaRec?.trailer || null,
                 };
+                
+                // Hide untitled/empty poster cards
+                const hasTitle = anime.title?.english || anime.title?.romaji || anime.title?.native || anime.title?.userPreferred;
+                if (!anime.id || !hasTitle || !anime.coverImage) return null;
+
                 return (
                   <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
                     <ItemContent anime={anime} cardid={cardid} />
                   </AnimeRouteLink>
                 );
-              })
+              }).filter(Boolean)
             ) : (
             cardid === 'Related Anime' ? (
               data?.map((item) => {

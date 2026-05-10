@@ -23,6 +23,7 @@ query ($id: Int) {
       source
       type
       seasonYear
+      synonyms
       season
       format
       averageScore

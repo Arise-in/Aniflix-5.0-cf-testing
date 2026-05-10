@@ -38,7 +38,7 @@ function ClockIcon(props) {
 
 function formatUnlimitedLabel(unlimitedUntil) {
   if (!isUnlimitedActive(unlimitedUntil)) return null;
-  return '24h unlimited';
+  return '∞';
 }
 
 function formatUnlimitedTooltip(until) {
@@ -110,7 +110,7 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
         <PointsIcon className={compact ? 'h-[22px] w-[22px] md:h-6 md:w-6' : 'h-6 w-6'} />
       </span>
       <span className={`flex ${compact ? 'flex-col items-center justify-center md:flex-row md:items-center md:gap-1.5 gap-0 leading-tight md:leading-none' : 'flex-col leading-none'}`}>
-        <span className={`font-bold text-white whitespace-nowrap ${compact ? 'text-[11px] md:text-[12px] leading-none' : 'text-[12px]'}`}>
+        <span className={`font-bold text-white whitespace-nowrap ${display.unlimitedLabel === '∞' ? 'text-xl' : (compact ? 'text-[11px] md:text-[12px] leading-none' : 'text-[12px]')}`}>
           {display.unlimitedLabel || `${formatNumberWithSuffix(display.points)}`}
         </span>
         <span className={`uppercase tracking-[0.18em] ${compact ? 'text-white/45 text-[7px] md:text-[10px] mt-0.5 md:mt-0 leading-none' : 'text-white/35 text-[10px]'}`}>
