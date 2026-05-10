@@ -10,6 +10,9 @@ import { cacheSearchResults, getSearchResultsCache } from '@/lib/cacheManager';
 import { filterContentList } from '@/lib/contentFilter';
 import { fetchDirectSearchPage } from '@/lib/browserAnilist';
 import { useStore } from 'zustand';
+import HindiBadge from '@/components/HindiBadge';
+import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider';
+import { buildHindiLookupFromDataset, findHindiMatch, lookupHasHindi } from '@/lib/hindiAvailability';
 
 function Search() {
     const router = useRouter();
@@ -21,6 +24,7 @@ function Search() {
     const [loading, setLoading] = useState(false);
     const debouncedSearch = UseDebounce(query, 500);
     const [nextPage, setNextPage] = useState(false);
+    const { lookup: hindiLookup } = useHindiLookup();
 
     let focusInput = useRef(null);
 
@@ -91,24 +95,13 @@ function Search() {
             }
         }
 
-        const normalizeTitle = (value) => String(value || '').toLowerCase().trim();
-        const aniflixByAnilistId = new Map();
-        const aniflixByTitle = new Map();
-        aniflixItems.forEach((item) => {
-            if (item.anilist_id) {
-                aniflixByAnilistId.set(String(item.anilist_id), item);
-            }
-            const nameKey = normalizeTitle(item.name);
-            const jnameKey = normalizeTitle(item.jname);
-            if (nameKey) aniflixByTitle.set(nameKey, item);
-            if (jnameKey) aniflixByTitle.set(jnameKey, item);
-        });
+        const aniflixSearchLookup = buildHindiLookupFromDataset(aniflixItems);
 
         const matchedAids = new Set();
         const mergedAnilist = anilistItems.map((item) => {
-            const idStr = String(item?.id || '');
-            const titleKey = normalizeTitle(item?.title?.english || item?.title?.romaji || item?.title?.native);
-            const match = aniflixByAnilistId.get(idStr) || (titleKey ? aniflixByTitle.get(titleKey) : null);
+            const match =
+                findHindiMatch(aniflixSearchLookup, item) ||
+                findHindiMatch(hindiLookup, item);
             if (match?.aid) {
                 matchedAids.add(String(match.aid));
                 return { ...item, _aniflixAid: match.aid };
@@ -133,7 +126,7 @@ function Search() {
         if (debouncedSearch) {
             searchdata();
         }
-    }, [debouncedSearch, hideAdultContent]);
+    }, [debouncedSearch, hideAdultContent, hindiLookup]);
 
     function closeModal() {
         useSearchbar.setState({ Isopen: false });
@@ -218,9 +211,12 @@ function Search() {
                                                 {data?.length > 0
                                                     ? data?.map((item) => {
                                                         const isAniflixOnly = item._aniflixOnly === true;
-                                                        const isAniflixMatch = Boolean(item._aniflixAid);
+                                                        const hindiMatch = findHindiMatch(hindiLookup, item);
+                                                        const matchedAid = item._aniflixAid || hindiMatch?.aid || null;
+                                                        const isHindi = isAniflixOnly || lookupHasHindi(hindiLookup, item);
+                                                        const isAniflixMatch = Boolean(matchedAid);
                                                         const href = isAniflixMatch
-                                                            ? `/anime/info/a${item._aniflixAid}`
+                                                            ? `/anime/info/a${matchedAid}`
                                                             : isAniflixOnly
                                                                 ? `/anime/info/a${item.aid}`
                                                                 : `/anime/info/${item.id}`;
@@ -253,28 +249,26 @@ function Search() {
                                                                     `flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
                                                                     }`
                                                                 }>
-                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
-                                                                <div className="shrink-0">
+                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="shrink-0">
+                                                                <div className="relative shrink-0 overflow-hidden rounded">
                                                                     {poster ? (
                                                                         <Image
                                                                             src={poster}
                                                                             alt={title || 'Anime cover'}
                                                                             width={52}
                                                                             height={70}
-                                                                            className="rounded"
+                                                                            className="rounded object-cover"
                                                                         />
                                                                     ) : (
                                                                         <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>
                                                                     )}
+                                                                    {isHindi && <HindiBadge variant="glass" className="top-1 right-1 text-[7px] px-1 py-[1px] tracking-[0.08em]" />}
                                                                 </div>
                                                                 </Link>
-                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }}>
-                                                                    <div className="flex flex-col overflow-hidden">
-                                                                        <p className="line-clamp-2 text-base flex items-center gap-2">
+                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="min-w-0 flex-1">
+                                                                    <div className="flex flex-col overflow-hidden min-w-0">
+                                                                        <p className="anime-title line-clamp-2 text-sm leading-snug">
                                                                             {title}
-                                                                            {(isAniflixOnly || isAniflixMatch) && (
-                                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">Hindi</span>
-                                                                            )}
                                                                         </p>
                                                                         <span className="my-1 text-xs text-gray-400">Episodes - {episodes || "?"}</span>
                                                                         <div className="flex items-center text-gray-400 text-xs">

@@ -29,6 +29,14 @@
   font-family: "Varela Round", var(--font-space-grotesk), "Inter", sans-serif;
 }
 
+.anime-title {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #FFFFFF;
+}
+
 :root {
   --primary-color: 239 68 68;
   /* Default Aniflix Red */

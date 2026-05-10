@@ -173,6 +173,7 @@
 }
 
 .cardimgcontainer {
+    position: relative;
     width: 160px;
     height: 230px;
     margin: 0 3px 0 0;

@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image'
 import styles from '../../styles/Animecard.module.css'
+import HindiBadge from '@/components/HindiBadge';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
 import { useAuth } from '@/components/providers/AuthContext';
@@ -165,6 +166,7 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
         : (coverImageValue?.extraLarge || coverImageValue?.large || coverImageValue?.medium);
     const bannerSrc = anime?.bannerImage || coverImageSrc || anime?.image || bannerFallback;
     const posterSrc = coverImageSrc || anime?.image || anime?.bannerImage || posterFallback;
+    const useGlassHindiBadge = cardid === 'Recommendations' || cardid === 'Related Anime';
 
     const getDaysLeft = (airingAt) => {
         const now = Math.floor(Date.now() / 1000);
@@ -419,7 +421,10 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
             whileTap={{ scale: 0.97 }}
         >
             <div className={`${styles.cardimgcontainer}`}>
-                {isHindi && (
+                {isHindi && useGlassHindiBadge && (
+                    <HindiBadge variant="glass" className="top-2 right-2 text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-[2px] sm:py-[3px]" />
+                )}
+                {isHindi && !useGlassHindiBadge && (
                     <div className={`${styles.hindiBadge} ${(!landscape && (cardid === 'Recent Episodes' || cardid === 'Related Anime')) ? '!top-[30px]' : ''}`}>
                         Hindi
                     </div>

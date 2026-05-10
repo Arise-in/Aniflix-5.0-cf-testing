@@ -141,10 +141,11 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                 // Hide untitled/empty poster cards
                 const hasTitle = anime.title?.english || anime.title?.romaji || anime.title?.native || anime.title?.userPreferred;
                 if (!anime.id || !hasTitle || !anime.coverImage) return null;
+                const isHindi = hindiSet.has(String(anime.id));
 
                 return (
                   <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
-                    <ItemContent anime={anime} cardid={cardid} />
+                    <ItemContent anime={anime} cardid={cardid} isHindi={isHindi} />
                   </AnimeRouteLink>
                 );
               }).filter(Boolean)
@@ -168,9 +169,10 @@ function Animecards({ data, cardid, show = true, hindiIds = [], compactPadding =
                   averageScore: item?.node?.averageScore || '',
                   trailer: item?.node?.trailer || null,
                 };
+                const isHindi = hindiSet.has(String(anime.id));
                 return (
                   <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id}>
-                    <ItemContent anime={anime} cardid={cardid} />
+                    <ItemContent anime={anime} cardid={cardid} isHindi={isHindi} />
                   </AnimeRouteLink>
                 );
               })

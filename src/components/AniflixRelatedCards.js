@@ -61,6 +61,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
           return (
             <Link key={item.aid} href={href}>
               <div className="relative rounded-xl overflow-hidden h-[80px] w-full group cursor-pointer">
+                <HindiBadge variant="glass" className="top-2 right-2 text-[8px] px-1.5 py-[2px]" />
                 {/* Background poster */}
                 {item.poster ? (
                   <Image
@@ -105,9 +106,6 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
                         ))}
                     </p>
                   </div>
-
-                  {/* Hindi badge */}
-                  <HindiBadge className="static ml-auto shrink-0 px-2 py-1 text-[9px]" />
                 </div>
               </div>
             </Link>

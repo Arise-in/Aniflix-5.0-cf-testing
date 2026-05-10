@@ -1,7 +1,8 @@
 "use client";
 import Image from 'next/image';
 import HindiBadge from '@/components/HindiBadge';
-import { useHindiIdSet } from '@/components/providers/HindiAvailabilityProvider';
+import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider';
+import { lookupHasHindi } from '@/lib/hindiAvailability';
 import { getAniflixDataClient } from '@/utils/aniflixFetcher';
 import React, { useEffect, useState } from 'react';
 import { Pagination } from "@nextui-org/react";
@@ -39,7 +40,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
     const [lastpage, setlastpage] = useState();
     const [loading, setLoading] = useState(true);
     const debouncedSearch = UseDebounce(searchvalue, 500)
-    const hindiSet = useHindiIdSet(searchdata || []);
+    const { lookup: hindiLookup } = useHindiLookup();
     const fallbackPoster = React.useMemo(
         () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'poster', subtitle: 'DISCOVER . TRACK . WATCH' }),
         [currentTheme]
@@ -152,18 +153,15 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                     searchdata?.map((item) => {
                         const imageSrc = resolvePosterSrc(item, fallbackPoster);
                         const useBlur = !imageSrc.startsWith('data:image/svg+xml');
-                        const lookupId = item?.anilist_id || item?.id;
                         const isHindi =
                             dubvalue === 'hindi' ||
-                            item?._aniflixOnly === true ||
-                            item?._isAniflixOnly === true ||
-                            hindiSet.has(String(lookupId));
+                            lookupHasHindi(hindiLookup, item);
 
                         return (
                         <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
                             <div key={item.id} className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
-                                    {isHindi && <HindiBadge className="top-2 right-2 text-[9px] px-2 py-1" />}
+                                    {isHindi && <HindiBadge variant="glass" className="top-2 right-2 text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-[2px] sm:py-[3px]" />}
                                     <Image
                                         src={imageSrc}
                                         alt={item.title.english ?? item.title.romaji}
@@ -184,7 +182,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                                         <span>Ep {item.episodes || item?.nextAiringEpisode?.episode-1 || '?'}</span>
                                     </div>
                                 </div>
-                                <span className={styles.cardtitle}> <span className={`aspect-square w-2 h-2 inline-block mr-1 rounded-full ${item.status === "NOT_YET_RELEASED" ? 'bg-red-500' : item.status === 'RELEASING' ? 'bg-green-500' : 'hidden'} xl:hidden`}></span>{item.title[animetitle] || item.title.romaji}</span>
+                                <span className={`${styles.cardtitle} anime-title`}> <span className={`aspect-square w-2 h-2 inline-block mr-1 rounded-full ${item.status === "NOT_YET_RELEASED" ? 'bg-red-500' : item.status === 'RELEASING' ? 'bg-green-500' : 'hidden'} xl:hidden`}></span>{item.title[animetitle] || item.title.romaji}</span>
                                 {/* <span className={styles.cardtitle}>
                                     {item.title.english ? item.title.english : item.title.romaji}
                                 </span> */}

@@ -133,7 +133,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
 
             const cardInner = (
               <div className="relative rounded-xl overflow-hidden h-[90px] w-full group cursor-pointer">
-                {isHindi && <HindiBadge className="top-2 right-2 text-[9px] px-2 py-1" />}
+                {isHindi && <HindiBadge variant="glass" className="top-2 right-2 text-[8px] px-1.5 py-[2px]" />}
                 {/* Banner background */}
                 {bannerImg ? (
                   <Image
