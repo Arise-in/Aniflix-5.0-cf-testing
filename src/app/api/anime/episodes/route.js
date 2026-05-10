@@ -468,14 +468,27 @@ export async function GET(req) {
   let malId = searchParams.get("malId") || searchParams.get("idMal") || searchParams.get("mal_id");
 
   // Handle Aniflix ID (a{aid})
-  if (anilistId && anilistId.startsWith('a') && !isNaN(anilistId.slice(1))) {
+  const isAniflixInternal = anilistId && anilistId.startsWith('a') && !isNaN(anilistId.slice(1));
+  let internalAniflixData = null;
+  let effectiveAnilistId = anilistId;
+  let effectiveMalId = malId;
+
+  if (isAniflixInternal) {
     const { getAniflixDataById } = await import("@/utils/aniflixFetcher");
     const aid = parseInt(anilistId.slice(1), 10);
-    const aniflixData = await getAniflixDataById(aid);
-    if (aniflixData) {
-      if (aniflixData.anilist_id) anilistId = aniflixData.anilist_id;
-      if (!animeTitle) animeTitle = aniflixData.name;
-      if (!malId && aniflixData.mal_id) malId = aniflixData.mal_id;
+    internalAniflixData = await getAniflixDataById(aid);
+    if (internalAniflixData) {
+      if (!animeTitle) animeTitle = internalAniflixData.name;
+      if (!effectiveMalId && internalAniflixData.mal_id) effectiveMalId = internalAniflixData.mal_id;
+      
+      // Resolve real AniList ID if the one in Aniflix is just internal
+      if (internalAniflixData.anilist_id && !String(internalAniflixData.anilist_id).startsWith('a')) {
+        effectiveAnilistId = String(internalAniflixData.anilist_id);
+      } else if (effectiveMalId) {
+        const { resolveAnilistIdFromMalId } = await import("@/lib/anilistResolver");
+        const resolvedId = await resolveAnilistIdFromMalId(effectiveMalId);
+        if (resolvedId) effectiveAnilistId = resolvedId;
+      }
     }
   }
 
@@ -531,11 +544,13 @@ export async function GET(req) {
     });
 
     const toggles = getServerToggles();
+    // (Previously disabled external providers here for Aniflix IDs, now removed to allow Eng/Jap content)
+
     const titleVariants = buildTitleVariants([animeTitle, ...extraTitles]);
 
     const globalDeadline = Date.now() + MAX_FETCH_TIME_MS;
     
-    const anizipPromise = fetchAniZipEpisodes(anilistId);
+    const anizipPromise = fetchAniZipEpisodes(effectiveAnilistId);
 
     const aniflixEpisodesByServer = {
       Filemoon: [],
@@ -545,7 +560,8 @@ export async function GET(req) {
 
     const aniflixMatchPromise = withTiming("Aniflix match", async () => {
       if (Date.now() > globalDeadline) return null;
-      const matchById = await findAniflixMatchByAnilistId(anilistId);
+      if (isAniflixInternal && internalAniflixData) return internalAniflixData;
+      const matchById = await findAniflixMatchByAnilistId(effectiveAnilistId);
       if (matchById) return matchById;
       if (titleVariants.length > 0 && Date.now() < globalDeadline) {
         return findAniflixMatchByTitles(titleVariants);
@@ -608,7 +624,7 @@ export async function GET(req) {
     const bellionPromise = toggles.bellion
       ? withTiming("AnimeKai info", async () => {
           if (Date.now() > globalDeadline) return null;
-          const result = await findAnimeKaiInfoByTitles(titleVariants, anilistId);
+          const result = await findAnimeKaiInfoByTitles(titleVariants, effectiveAnilistId);
           return result;
         })
       : Promise.resolve(null);
@@ -616,7 +632,7 @@ export async function GET(req) {
     const zoroPromise = toggles.zoro
       ? withTiming("Zoro episodes", async () => {
           if (Date.now() > globalDeadline) return [];
-          return fetchZoroEpisodes(anilistId, animeTitle, titleVariants);
+          return fetchZoroEpisodes(effectiveAnilistId, animeTitle, titleVariants);
         })
       : Promise.resolve([]);
 
@@ -625,14 +641,15 @@ export async function GET(req) {
         "AnimePahe episode list",
         async () => {
           if (Date.now() > globalDeadline) return null;
-          return fetchAnimePaheEpisodesByTitles(titleVariants, Number.isFinite(Number(anilistId)) ? Number(anilistId) : null);
+          const numericAnilistId = Number.isFinite(Number(effectiveAnilistId)) ? Number(effectiveAnilistId) : null;
+          return fetchAnimePaheEpisodesByTitles(titleVariants, numericAnilistId);
         },
       )
       : Promise.resolve(null);
 
     const anizipData = await anizipPromise;
-    const effectiveMalId = anizipData?.mappings?.mal_id || malId;
-    const trueMalTitlePromise = effectiveMalId ? fetchMALTitle(effectiveMalId) : Promise.resolve(null);
+    const finalMalId = anizipData?.mappings?.mal_id || effectiveMalId;
+    const trueMalTitlePromise = finalMalId ? fetchMALTitle(finalMalId) : Promise.resolve(null);
     const malTitle = anizipData?.titles?.en || anizipData?.titles?.rj || null;
 
     if (malTitle && !titleVariants.includes(malTitle)) {
@@ -648,8 +665,8 @@ export async function GET(req) {
       if (Date.now() > globalDeadline) return null;
       return fetchDesiDubAnime({
         titles: desidubTitles,
-        malId: effectiveMalId,
-        anilistId,
+        malId: finalMalId,
+        anilistId: effectiveAnilistId,
       });
     });
 

@@ -99,25 +99,37 @@ function buildTitleVariants(titles) {
 export function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: af.anilist_id || `a${af.aid}`,
+    id: `a${af.aid}` || af.anilist_id,
     title: {
       romaji: af.name || "",
       english: af.name || "",
       native: af.jname || "",
     },
-    description: af.synopsis || "",
+    description: (af.synopsis && af.synopsis !== "N/A") ? af.synopsis : "",
     coverImage: {
-      extraLarge: af.poster?.[0] || null,
-      large: af.poster?.[0] || null,
+      extraLarge: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== "N/A") : null) || null,
+      large: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== "N/A") : null) || null,
     },
-    bannerImage: af.banner?.[0] || null,
-    genres: Array.isArray(af.genre) ? af.genre : [],
+    bannerImage: (Array.isArray(af.banner) ? af.banner.find(b => b && b !== "N/A") : null) || null,
+    genres: Array.isArray(af.genre) ? af.genre.filter(g => g && g !== "N/A") : [],
     episodes: af.total_episodes || null,
     status: af.status ? af.status.toUpperCase() : null,
     format: af.type || null,
-    studios: { nodes: af.studio ? [{ name: af.studio }] : [] },
-    trailer: null,
-    averageScore: af.imdb_rating ? Math.round(parseFloat(af.imdb_rating) * 10) : null,
+    studios: {
+      nodes: (af.studio && af.studio !== "N/A") 
+        ? String(af.studio).split(",").map(s => ({ name: s.trim() })).filter(n => n.name && n.name !== "N/A")
+        : [],
+    },
+    producers: (af.producers && af.producers !== "N/A")
+        ? String(af.producers).split(",").map(s => s.trim()).filter(s => s && s !== "N/A")
+        : [],
+    trailer: (() => {
+      const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== "N/A") : null;
+      if (!t) return null;
+      const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
+      return m ? { id: m[1] } : null;
+    })(),
+    averageScore: af.imdb_rating && af.imdb_rating !== "N/A" ? Math.round(parseFloat(af.imdb_rating) * 10) : null,
     source: null,
     season: null,
     seasonYear: null,

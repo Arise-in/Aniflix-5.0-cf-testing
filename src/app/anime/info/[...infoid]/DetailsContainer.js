@@ -33,27 +33,32 @@ const Recommendations = dynamic(() => import('@/components/details/tabs/Recommen
 function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: af.anilist_id || `a${af.aid}`,
+    id: `a${af.aid}` || af.anilist_id,
     title: {
       romaji: af.name || '',
       english: af.name || '',
       native: af.jname || '',
     },
-    description: af.synopsis || '',
+    description: (af.synopsis && af.synopsis !== 'N/A') ? af.synopsis : '',
     coverImage: {
-      extraLarge: af.poster?.[0] || null,
-      large: af.poster?.[0] || null,
+      extraLarge: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : null) || null,
+      large: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : null) || null,
     },
-    bannerImage: af.banner?.[0] || null,
-    genres: Array.isArray(af.genre) ? af.genre : [],
+    bannerImage: (Array.isArray(af.banner) ? af.banner.find(b => b && b !== 'N/A') : null) || null,
+    genres: Array.isArray(af.genre) ? af.genre.filter(g => g && g !== 'N/A') : [],
     episodes: af.total_episodes || null,
     status: af.status ? af.status.toUpperCase() : null,
     format: af.type || null,
     studios: {
-      nodes: af.studio ? [{ name: af.studio }] : [],
+      nodes: (af.studio && af.studio !== 'N/A') 
+        ? String(af.studio).split(',').map(s => ({ name: s.trim() })).filter(n => n.name && n.name !== 'N/A')
+        : [],
     },
+    producers: (af.producers && af.producers !== 'N/A')
+        ? String(af.producers).split(',').map(s => s.trim()).filter(s => s && s !== 'N/A')
+        : [],
     trailer: (() => {
-      const t = af.trailer?.[0];
+      const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : null;
       if (!t) return null;
       const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
       return m ? { id: m[1] } : null;
@@ -83,6 +88,7 @@ function mergeAniflixIntoAnilist(anilist, af) {
   const merged = { ...anilist };
   merged._isAniflixOnly = true;
   merged._aniflixData = af;
+  merged.id = `a${af.aid}`;
 
   if (af?.name || af?.jname) {
     merged.title = {
@@ -92,10 +98,10 @@ function mergeAniflixIntoAnilist(anilist, af) {
     };
   }
 
-  if (af?.synopsis) merged.description = af.synopsis;
-
-  const poster = Array.isArray(af?.poster) ? af.poster[0] : null;
-  if (poster && (!merged.coverImage?.extraLarge && !merged.coverImage?.large)) {
+  if (af?.synopsis && af.synopsis !== 'N/A') merged.description = af.synopsis;
+  
+  const poster = Array.isArray(af?.poster) ? af.poster.find(p => p && p !== 'N/A') : null;
+  if (poster) {
     merged.coverImage = {
       ...merged.coverImage,
       extraLarge: poster,
@@ -103,20 +109,28 @@ function mergeAniflixIntoAnilist(anilist, af) {
     };
   }
 
-  const banner = Array.isArray(af?.banner) ? af.banner[0] : null;
-  if (banner && !merged.bannerImage) {
+  const banner = Array.isArray(af?.banner) ? af.banner.find(b => b && b !== 'N/A') : null;
+  if (banner) {
     merged.bannerImage = banner;
   }
 
-  if (af?.studio) {
-    const studioName = String(af.studio).split(',').map((s) => s.trim()).filter(Boolean)[0];
-    if (studioName) {
-      merged.studios = { ...(merged.studios || {}), nodes: [{ name: studioName }] };
+  if (af?.studio && af.studio !== 'N/A') {
+    const studioNodes = String(af.studio).split(',').map(s => ({ name: s.trim() })).filter(n => n.name && n.name !== 'N/A');
+    if (studioNodes.length > 0) {
+      merged.studios = { ...(merged.studios || {}), nodes: studioNodes };
     }
   }
 
-  if (af?.producers) {
-    merged.producers = af.producers;
+  if (af?.producers && af.producers !== 'N/A') {
+    merged.producers = Array.isArray(af.producers) ? af.producers : String(af.producers).split(',').map(s => s.trim()).filter(s => s && s !== 'N/A');
+  }
+
+  if (af?.trailer) {
+    const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : null;
+    if (t) {
+      const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
+      if (m) merged.trailer = { id: m[1] };
+    }
   }
 
   if (af?.characters) {

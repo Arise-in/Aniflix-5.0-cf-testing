@@ -158,6 +158,14 @@ query ($id: Int) {
   }
 `;
 
+export const mediaByMalId = `
+query ($idMal: Int) {
+  Media (idMal: $idMal, type: ANIME) {
+    id
+  }
+}
+`;
+
 export const playeranimeinfo = `
 query ($id: Int) {
   Media (id: $id) {

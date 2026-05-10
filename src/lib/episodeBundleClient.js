@@ -227,8 +227,17 @@ export function buildLegacyEpisodeProviders(bundle) {
   }
 
   const providers = [];
-  const hasZoro = zoroSub.length || zoroDub.length;
 
+  // 1. Add Hindi providers first (priority)
+  const hindiServerNames = Object.keys(hindiByServer);
+  for (const serverName of hindiServerNames) {
+    providers.push({
+      providerId: serverName,
+      episodes: hindiByServer[serverName],
+    });
+  }
+
+  // 2. Add AnimePahe (Beru)
   if (beruEpisodes.length > 0) {
     providers.push({
       providerId: "AnimePahe",
@@ -236,6 +245,8 @@ export function buildLegacyEpisodeProviders(bundle) {
     });
   }
 
+  // 3. Add Anikai (Zoro/AnimeKai)
+  const hasZoro = zoroSub.length || zoroDub.length;
   if (hasZoro) {
     providers.push({
       providerId: "Anikai",
@@ -244,15 +255,6 @@ export function buildLegacyEpisodeProviders(bundle) {
         dub: zoroDub,
       },
     });
-  } else {
-    const hindiServerNames = Object.keys(hindiByServer);
-    if (hindiServerNames.length > 0) {
-      const serverName = hindiServerNames[0];
-      providers.push({
-        providerId: serverName,
-        episodes: hindiByServer[serverName],
-      });
-    }
   }
 
   return { providers, episodes };

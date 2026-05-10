@@ -3,6 +3,8 @@ import "server-only";
 import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { getZoroServers } from "@/utils/serverRuntimeConfig";
 import { isZoroEnabled } from "@/utils/serverConfig";
+import { fetchAnilistJson } from "./anilistFetch";
+import { mediaByMalId } from "./queries/watch";
 
 const RESOLVE_TIMEOUT_MS = 7000;
 const RESOLVE_REVALIDATE_SECONDS = 60 * 60;
@@ -83,4 +85,25 @@ export async function resolveAnilistIdFromSlug(slug) {
   }
 
   return resolveAnilistIdFromTitle(normalizedTitle || slug);
+}
+
+export async function resolveAnilistIdFromMalId(malId) {
+  if (!malId) return null;
+  const idMal = parseInt(malId, 10);
+  if (isNaN(idMal)) return null;
+
+  try {
+    const data = await fetchAnilistJson({
+      query: mediaByMalId,
+      variables: { idMal },
+      cacheKey: `anilist:resolve:mal:${idMal}`,
+      ttlSeconds: 60 * 60 * 24 * 7, // 1 week
+    });
+
+    const resolved = data?.data?.Media?.id;
+    return resolved ? String(resolved) : null;
+  } catch (error) {
+    console.error(`[AnilistResolver] Error resolving MAL ID ${malId}:`, error);
+    return null;
+  }
 }
