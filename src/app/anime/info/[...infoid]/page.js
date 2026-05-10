@@ -151,9 +151,15 @@ async function AnimeDetails({ params }) {
     if (!aniflixData || (hideAdultContent && isAdultContent(aniflixData))) {
       notFound();
     }
+    
+    let data = null;
+    if (aniflixData.anilist_id) {
+      data = await getInfo(aniflixData.anilist_id, hideAdultContent);
+    }
+
     return (
       <div className="">
-        <DetailsContainer data={null} aniflixData={aniflixData} id={rawId} session={null} />
+        <DetailsContainer data={data} aniflixData={aniflixData} id={rawId} session={null} />
       </div>
     );
   }

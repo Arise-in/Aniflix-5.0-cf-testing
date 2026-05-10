@@ -33,7 +33,7 @@ const Recommendations = dynamic(() => import('@/components/details/tabs/Recommen
 function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: `a${af.aid}`,
+    id: af.anilist_id || `a${af.aid}`,
     title: {
       romaji: af.name || '',
       english: af.name || '',
@@ -215,11 +215,17 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   // When aniflixData is provided (aniflix-only route), build synthetic AniList-shape
   const displayData = useMemo(() => {
     const baseData = resolvedData || previewData;
-    const isStrictAniflix = !!(aniflixData && aniflixData?.aid);
-    if (isStrictAniflix) return buildSyntheticData(aniflixData);
-    if (aniflixData && baseData) return mergeAniflixIntoAnilist(baseData, aniflixData);
-    if (aniflixData) return buildSyntheticData(aniflixData);
-    if (baseData) return baseData;
+    const isAniflixMapped = !!(aniflixData && aniflixData?.aid);
+    
+    if (isAniflixMapped && baseData) {
+      return mergeAniflixIntoAnilist(baseData, aniflixData);
+    }
+    if (isAniflixMapped) {
+      return buildSyntheticData(aniflixData);
+    }
+    if (baseData) {
+      return baseData;
+    }
     return null;
   }, [resolvedData, previewData, aniflixData]);
 
@@ -280,7 +286,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
         <AnimeDetailsTop data={displayData} list={list} session={session} setList={setList} url={url} />
       </div>
       <AnimeDetailsBottom data={displayData} />
-      <Episodesection data={displayData} id={animeId} setUrl={setUrl} progress={progress} />
+      <Episodesection data={displayData} id={id} setUrl={setUrl} progress={progress} />
 
       {numericRecommendationsId ? (
         <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1">
@@ -290,7 +296,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
 
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (
-        <div className="px-4 md:px-6 lg:px-8 mt-6 space-y-6 max-w-[1400px] mx-auto">
+        <div className="px-4 md:px-6 lg:px-1 mt-6 space-y-6 max-w-[1400px] mx-auto">
           <DeferredAniflixRelatedCards aid={aid} section="related" title="Related Anime" />
           <DeferredAniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
         </div>

@@ -99,7 +99,7 @@ function buildTitleVariants(titles) {
 export function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: `a${af.aid}`,
+    id: af.anilist_id || `a${af.aid}`,
     title: {
       romaji: af.name || "",
       english: af.name || "",
@@ -416,17 +416,33 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const af = await getAniflixInfo(aid);
+    
+    // If we have an anilist_id, fetch full metadata
+    const anilistId = af?.anilist_id;
+    let anilist = null;
+    let anizipEpisodes = [];
+    
+    if (anilistId) {
+      [anilist, anizipEpisodes] = await Promise.all([
+        getAnilistInfo(anilistId),
+        getAnizipEpisodes(anilistId),
+      ]);
+    }
+
     const synthetic = buildSyntheticData(af);
+    const displayData = anilist ? { ...anilist, ...synthetic, title: { ...anilist.title, ...synthetic.title }, description: synthetic.description || anilist.description } : synthetic;
+
     const titles = [
-      synthetic?.title?.english,
-      synthetic?.title?.romaji,
-      synthetic?.title?.native,
+      displayData?.title?.english,
+      displayData?.title?.romaji,
+      displayData?.title?.native,
     ].filter(Boolean);
+
     const [aniflixPrefetch, animePahePrefetch] = includePrefetch
       ? await Promise.all([
           prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 }),
           includeAnimePahe
-            ? prefetchAnimePahe({ titles, epNum: Number(episodeNumber) || 1 })
+            ? prefetchAnimePahe({ titles, anilistId, epNum: Number(episodeNumber) || 1 })
             : Promise.resolve(null),
         ])
       : [null, null];
@@ -434,12 +450,12 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
     return {
       ok: true,
       animeId: rawId,
-      resolvedAnilistId: null,
+      resolvedAnilistId: anilistId || null,
       isAniflixOnly: true,
-      anilist: synthetic,
+      anilist: displayData,
       aniflix: af,
-      anizipEpisodes: [],
-      episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
+      anizipEpisodes: anizipEpisodes || [],
+      episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber) || { title: `Episode ${episodeNumber}`, description: null },
       prefetch: includePrefetch
         ? {
             key: `${rawId}:${episodeNumber || 1}`,

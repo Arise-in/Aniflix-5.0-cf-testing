@@ -461,10 +461,24 @@ export async function GET(req) {
   }
 
   const { searchParams } = new URL(req.url);
-  const anilistId = searchParams.get("anilistId") || searchParams.get("anilist_id");
-  const animeTitle = searchParams.get("animeTitle") || searchParams.get("title") || searchParams.get("name");
+  const rawAnilistId = searchParams.get("anilistId") || searchParams.get("anilist_id");
+  let anilistId = rawAnilistId;
+  let animeTitle = searchParams.get("animeTitle") || searchParams.get("title") || searchParams.get("name");
   const extraTitles = searchParams.getAll("titles[]");
-  const malId = searchParams.get("malId") || searchParams.get("idMal") || searchParams.get("mal_id");
+  let malId = searchParams.get("malId") || searchParams.get("idMal") || searchParams.get("mal_id");
+
+  // Handle Aniflix ID (a{aid})
+  if (anilistId && anilistId.startsWith('a') && !isNaN(anilistId.slice(1))) {
+    const { getAniflixDataById } = await import("@/utils/aniflixFetcher");
+    const aid = parseInt(anilistId.slice(1), 10);
+    const aniflixData = await getAniflixDataById(aid);
+    if (aniflixData) {
+      if (aniflixData.anilist_id) anilistId = aniflixData.anilist_id;
+      if (!animeTitle) animeTitle = aniflixData.name;
+      if (!malId && aniflixData.mal_id) malId = aniflixData.mal_id;
+    }
+  }
+
   const traceId = createTraceId(anilistId, animeTitle);
 
   if (!anilistId || !animeTitle) {

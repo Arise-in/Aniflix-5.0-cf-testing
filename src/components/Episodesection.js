@@ -208,9 +208,10 @@ function Episodesection({ data, id, progress, setUrl }) {
 
     const fetchepisodes = async () => {
       setloading(true);
-      // Aniflix-only anime: build synthetic episode list from total_episodes
       const isAniflixOnly = String(id).startsWith('a');
-      if (isAniflixOnly) {
+      const anilistId = data?._aniflixData?.anilist_id || null;
+
+      if (isAniflixOnly && !anilistId) {
         const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
         const count = parseInt(totalEps, 10) || 0;
         if (count > 0) {
@@ -224,7 +225,7 @@ function Episodesection({ data, id, progress, setUrl }) {
           }));
           const syntheticProvider = [{ providerId: 'aniflix', episodes: syntheticEps }];
           setEpisodeData(syntheticProvider);
-          setStoredEpisodes(id, syntheticProvider); // Store synthetic episodes
+          setStoredEpisodes(id, syntheticProvider);
           setdefaultProvider('aniflix');
           setCurrentEpisodes(syntheticEps);
         }
@@ -234,20 +235,13 @@ function Episodesection({ data, id, progress, setUrl }) {
 
       try {
         const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-
-        const extraParams = {
-          type: data?.type,
-          status: data?.status,
-          season: data?.season,
-          genres: data?.genres?.join(','),
-          start_date: data?.startDate?.year ? `${data.startDate.year}-${String(data.startDate.month || 1).padStart(2, '0')}-${String(data.startDate.day || 1).padStart(2, '0')}` : null
-        };
+        const bundleId = anilistId || id;
 
         const bundle = await fetchEpisodeBundle({
-          anilistId: id,
+          anilistId: bundleId,
           animeTitle: title,
           titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
-          malId: data?.idMal || null,
+          malId: data?.idMal || data?._aniflixData?.mal_id || null,
         });
 
         if (bundle) {
@@ -255,11 +249,27 @@ function Episodesection({ data, id, progress, setUrl }) {
         }
 
         const { providers } = buildLegacyEpisodeProviders(bundle);
-        setEpisodeData(providers);
-        setStoredEpisodes(id, providers); // Store fetched episodes
+        
+        // If it's aniflix only, ensure we have an "aniflix" provider entry if possible
+        let finalProviders = providers;
+        if (isAniflixOnly && !providers.some(p => p.providerId === 'aniflix')) {
+          const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
+          const count = parseInt(totalEps, 10) || 0;
+          const syntheticEps = Array.from({ length: count }, (_, i) => ({
+            number: i + 1,
+            title: `Episode ${i + 1}`,
+            id: null,
+            img: data?._aniflixData?.poster?.[0] || null,
+            description: '',
+          }));
+          finalProviders = [...providers, { providerId: 'aniflix', episodes: syntheticEps }];
+        }
 
-        if (providers && providers.length > 0) {
-          const { suboptions, dubLength } = ProvidersMap(providers, defaultProvider, setdefaultProvider);
+        setEpisodeData(finalProviders);
+        setStoredEpisodes(id, finalProviders);
+
+        if (finalProviders && finalProviders.length > 0) {
+          const { suboptions, dubLength } = ProvidersMap(finalProviders, defaultProvider, setdefaultProvider);
           setSuboptions(suboptions);
           setDubcount(dubLength);
           if (!suboptions?.includes(subtype)) {
@@ -268,8 +278,8 @@ function Episodesection({ data, id, progress, setUrl }) {
         }
         setloading(false);
       } catch (error) {
-        console.log(error)
-        setloading(false)
+        console.log(error);
+        setloading(false);
       }
     }
     if (String(id).startsWith('a') || (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED')) {
@@ -400,7 +410,7 @@ function Episodesection({ data, id, progress, setUrl }) {
     if (currentEpisodes) {
       const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0]
       if (episode) {
-        const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
+        const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi || isAniflixOnly ? 'hindi' : subtype);
         const watchurl = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,
