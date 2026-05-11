@@ -72,7 +72,7 @@ export default function SeasonsSection({ data, currentId }) {
       {/* Section heading */}
       <div className="px-[10px] mb-3 mx-0 mt-0 leading-tight lg:px-[2px] lg:mx-2 flex items-center gap-2">
         <span className="h-6 md:h-8 rounded-md w-[.35rem] md:w-[.3rem] bg-white" />
-        <h2 className="lg:text-[22px] text-[21px]">Seasons</h2>
+        <h2 className="lg:text-[22px] text-[21px]">Watch More From This Anime</h2>
       </div>
 
       {/* Cards grid */}

@@ -13,22 +13,8 @@ const searchCache = new Map();
  * Normalizes find-my-anime API results into Arise internal model
  */
 function getBestTitle(item, query = "") {
-    if (!item.synonyms || item.synonyms.length === 0) return item.title;
-    
-    const q = query.toLowerCase().trim();
-    if (!q) return item.synonyms[0] || item.title;
-
-    // If query matches a synonym perfectly or better than the title, use it
-    const titleLower = item.title.toLowerCase();
-    for (const syn of item.synonyms) {
-        if (syn.toLowerCase().includes(q) && !titleLower.includes(q)) {
-            return syn;
-        }
-    }
-    
-    // Default to first synonym if title doesn't look like English and synonym does
-    // (Common for Romaji titles vs English synonyms)
-    return item.synonyms[0] || item.title;
+    // User requested to use the direct title from the API
+    return item.title;
 }
 
 export function normalizeSearchResults(results, hindiLookup, query = "") {
@@ -67,6 +53,10 @@ export function normalizeSearchResults(results, hindiLookup, query = "") {
             ['Hentai', 'Adult', '18+'].includes(tag)
         ) || false;
 
+        // Use arithmeticMean as standard score
+        const rawScore = item.score?.arithmeticMean || 0;
+        const formattedScore = rawScore ? Number(rawScore).toFixed(1) : "0";
+
         return {
             title: getBestTitle(item, query),
             jname: item.synonyms?.[0] || item.title,
@@ -74,7 +64,7 @@ export function normalizeSearchResults(results, hindiLookup, query = "") {
             type: item.type || 'TV',
             status: item.status || 'FINISHED',
             episodes: item.episodes || 0,
-            score: 0,
+            score: formattedScore,
             year: year,
             season: season,
             genres: [],
@@ -97,11 +87,20 @@ export function normalizeAniflixResults(results) {
     if (!Array.isArray(results)) return [];
     return results.map(item => {
         const anilistId = (item.anilist_id && item.anilist_id !== "N/A") ? String(item.anilist_id) : null;
-        // Avoid img.ani.zip proxy, use native poster from Aniflix if available
         const poster = item.poster || "";
 
+        // Detect if name is non-Latin (like Arabic in the user's screenshot)
+        const isNonLatin = /[^A-Za-z0-9\s\-_:!?.&',]/.test(item.name || "");
+        
+        // Prefer jname if name is non-Latin and jname is Latin (usually Romaji is better than Arabic/Hindi if English is missing)
+        // Ideally we want English, but Aniflix API often only has 'name' (can be any language) and 'jname' (Romaji/Native)
+        let bestName = item.name;
+        if (isNonLatin && item.jname && !/[^A-Za-z0-9\s\-_:!?.&',]/.test(item.jname)) {
+            bestName = item.jname;
+        }
+
         return {
-            title: item.name,
+            title: bestName,
             jname: item.jname,
             poster: poster,
             type: item.type || 'TV',

@@ -59,7 +59,8 @@ function buildSyntheticData(af) {
         ? String(af.producers).split(',').map(s => s.trim()).filter(s => s && s !== 'N/A')
         : [],
     trailer: (() => {
-      const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : null;
+      const raw = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : af.trailer;
+      const t = (raw && raw !== 'N/A') ? String(raw).split(',')[0].trim() : null;
       if (!t) return null;
       const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
       return m ? { id: m[1] } : null;
@@ -126,8 +127,9 @@ function mergeAniflixIntoAnilist(anilist, af) {
   }
 
   if (af?.trailer && !merged?.trailer) {
-    const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : null;
-    if (t) {
+    const raw = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : af.trailer;
+    if (raw && raw !== 'N/A') {
+      const t = String(raw).split(',')[0].trim();
       const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
       if (m) merged.trailer = { id: m[1] };
     }

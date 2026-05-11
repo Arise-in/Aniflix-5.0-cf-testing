@@ -10,6 +10,7 @@ function Overview({data}) {
     const [accent, setAccent] = useState(null);
     const [malSynonyms, setMalSynonyms] = useState([]);
     const [malAiredString, setMalAiredString] = useState(null);
+    const [malProducers, setMalProducers] = useState([]);
 
     // Fetch MAL data for synonyms and aired date
     useEffect(() => {
@@ -24,6 +25,9 @@ function Overview({data}) {
                     }
                     if (json?.data?.aired?.string) {
                         setMalAiredString(json.data.aired.string);
+                    }
+                    if (Array.isArray(json?.data?.producers)) {
+                        setMalProducers(json.data.producers.map(p => p.name).filter(Boolean));
                     }
                 }
             })
@@ -91,17 +95,23 @@ function Overview({data}) {
     }, [data?.studios?.edges, data?.studios?.nodes]);
 
     const producers = useMemo(() => {
-        // If data.producers exists (e.g. from aniflixData or synthetic build)
-        if (Array.isArray(data?.producers) && data.producers.length > 0) {
-            return data.producers;
-        }
-        // Fallback to studios edges where isMain is false
-        const edges = data?.studios?.edges;
-        if (Array.isArray(edges)) {
-            return edges.filter(e => !e.isMain).map(e => e.node?.name).filter(Boolean);
-        }
-        return [];
-    }, [data?.producers, data?.studios?.edges]);
+        const alProducers = (() => {
+            // If data.producers exists (e.g. from aniflixData or synthetic build)
+            if (Array.isArray(data?.producers) && data.producers.length > 0) {
+                return data.producers;
+            }
+            // Fallback to studios edges where isMain is false
+            const edges = data?.studios?.edges;
+            if (Array.isArray(edges)) {
+                return edges.filter(e => !e.isMain).map(e => e.node?.name).filter(Boolean);
+            }
+            return [];
+        })();
+
+        // Merge AniList and MAL producers, deduplicate
+        const merged = [...new Set([...alProducers, ...malProducers])];
+        return merged;
+    }, [data?.producers, data?.studios?.edges, malProducers]);
 
     const genres = useMemo(() => {
         if (!Array.isArray(data?.genres)) return [];

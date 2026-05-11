@@ -130,6 +130,9 @@ export async function GET(req) {
       if (sort === 'release_date') {
         return releaseTimestamp(b) - releaseTimestamp(a);
       }
+      if (sort === 'aid') {
+        return Number(b?.aid || 0) - Number(a?.aid || 0);
+      }
 
       const scoreA = toNumber(a?.imdb_rating) ?? -1;
       const scoreB = toNumber(b?.imdb_rating) ?? -1;

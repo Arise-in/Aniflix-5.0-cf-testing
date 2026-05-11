@@ -217,7 +217,7 @@ function TopUpcomingSection({ data = [] }) {
             return (
               <AnimeRouteLink href={`/anime/info/${anime.id}`} anime={anime} key={anime.id} className={styles.card} style={cardStyle}>
                 <div className={styles.posterWrap}>
-                  {isHindi && <HindiBadge className="right-3 left-auto top-3 px-3 py-1 text-[10px]" />}
+                  {isHindi && <HindiBadge className="right-3 left-auto top-3 bottom-auto px-3 py-1 text-[10px]" />}
                   <Image
                     src={anime?.coverImage?.extraLarge || anime?.coverImage?.large || '/default-banner.svg'}
                     alt={getTitle(anime)}

@@ -94,9 +94,7 @@ function isAniflixProducer(item) {
 }
 
 function getInfoId(item) {
-  if (isAniflixProducer(item)) return `a${item?.aid}`;
-  const anilistId = item?.anilist_id ? String(item.anilist_id).trim() : '';
-  if (anilistId) return anilistId;
+  // Always redirect to a{aid} for Aniflix Exclusives as requested
   return `a${item?.aid}`;
 }
 
@@ -271,7 +269,7 @@ export default function AniflixExclusivesCarousel() {
   const fetchBatch = useCallback(
     async (offset, append, perPage) => {
       const response = await fetch(
-        `/api/exclusives?limit=${perPage}&offset=${offset}&filter=producers:Aniflix&sort=imdb_rating`,
+        `/api/exclusives?limit=${perPage}&offset=${offset}&filter=producers:Aniflix&sort=aid`,
         { cache: 'force-cache' }
       );
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -611,6 +609,10 @@ export default function AniflixExclusivesCarousel() {
               const scale = perf.allowCarouselMotion
                 ? clamp(1 - distance * 0.06 * intensity, 0.84, 1.04 * intensity)
                 : 1;
+
+              // iOS Safari Rendering Fix: Use -webkit- prefixes and ensure z-index
+              const transformString = `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`;
+              
               const opacity = inWindow ? 1 : perf.allowCarouselMotion ? 0 : 1;
               const isHindiDub = !isSkeleton && isAniflixProducer(item);
               const studioName = !isSkeleton ? firstStudioName(item.studio) : '';
@@ -631,11 +633,14 @@ export default function AniflixExclusivesCarousel() {
                   className={`${styles.card} ${isActive ? styles.cardActive : ''} ${isSkeleton ? styles.cardSkeleton + ' skel' : ''
                     }`}
                   style={{
-                    transform: `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                    transform: transformString,
+                    WebkitTransform: transformString,
                     opacity,
                     pointerEvents: !isSkeleton && inWindow ? 'auto' : 'none',
                     filter: !isSkeleton && distance > 0.2 && perf.allowCarouselMotion ? 'saturate(0.85) brightness(0.9)' : 'none',
                     transition: perf.allowCarouselMotion ? undefined : 'none',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
                   }}
                   role={isSkeleton ? 'presentation' : 'group'}
                   aria-label={isSkeleton ? undefined : `Exclusive: ${item.name}`}

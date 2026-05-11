@@ -229,23 +229,39 @@ async function AnimeWatchContent({ params, searchParams }) {
             </div>
           </div>
 
-          {/* ── Right: Episode list ── */}
-          <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
-            <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
+          {/* ── Right: Sidebar Discovery ── */}
+          <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
+            <div 
+              className="sticky top-[70px] h-[calc(100vh-80px)] overflow-y-auto scrollbar-hide overscroll-contain px-2 pb-10"
+              data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch
+            >
               <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-              {hasAnilistId && <SeasonsSection data={data} currentId={resolvedAnilistId} />}
             </div>
-          </div>
+
+            <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
+              {hasAnilistId ? (
+                <>
+                  <SeasonsSection data={data} currentId={resolvedAnilistId} />
+                  <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
+                </>
+              ) : (
+                <>
+                  <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+                  <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+                </>
+              )}
+            </div>
+          </aside>
         </div>
 
-        <div className="mt-8 pb-12">
+        {/* Bottom Discovery (Mobile Only) */}
+        <div className="mt-8 pb-12 lg:hidden">
           <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
             {hasAnilistId ? (
               <>
                 <div className="lg:hidden">
                   <SeasonsSection data={data} currentId={resolvedAnilistId} />
                 </div>
-                <PlayerAnimeCard data={relationData} id="Watch More From This Anime" animeId={String(resolvedAnilistId)} />
                 <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
               </>
             ) : (
@@ -313,23 +329,25 @@ async function AnimeWatchContent({ params, searchParams }) {
           </div>
         </div>
 
-        {/* ── Right: Episodes + Seasons ── */}
-        <div className="mt-0 gap-8 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
-          <div className="hidden h-full min-h-0 overflow-y-auto rounded-lg scrollbar-hide overscroll-contain lg:block lg:w-[320px] lg:flex-1 xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
-            <Suspense fallback={<div className="h-96 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d]" />}>
-              <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
-            </Suspense>
-            <div className="mt-6"><SeasonsSection data={data} currentId={rawId} /></div>
+        {/* ── Right: Sidebar Discovery ── */}
+        <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
+          <div 
+            className="sticky top-[70px] h-[calc(100vh-80px)] overflow-y-auto scrollbar-hide overscroll-contain px-2 pb-10"
+            data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch
+          >
+            <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </div>
-          <div className="lg:hidden px-2 mt-2 space-y-4">
+
+          <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
             <SeasonsSection data={data} currentId={rawId} />
+            <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
           </div>
-        </div>
+        </aside>
       </div>
 
-      <div className="mt-8 pb-12">
+      {/* Bottom Discovery (Mobile Only) */}
+      <div className="mt-8 pb-12 lg:hidden">
         <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
-          <PlayerAnimeCard data={data?.relations?.edges || []} id="Watch More From This Anime" animeId={rawId} />
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>
