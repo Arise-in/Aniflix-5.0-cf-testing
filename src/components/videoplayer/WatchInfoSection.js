@@ -603,9 +603,11 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
   const { user } = useAuth();
   const { watchSession, wallet } = useEconomyStore();
   const router = useRouter();
+  
   const hasPoints = (watchSession?.pointsRemaining > 0) || (wallet?.points > 0);
   const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
   const lockPremium = !hasPoints && !hasUnlimited;
+  
   const isPremiumServer = (s) => {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
@@ -629,6 +631,7 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
     if (activeLanguage === "sub") return "sub";
     return "eng";
   });
+
   useEffect(() => {
     const activeObj = servers.find(s => s.name === activeServer);
     if (activeObj?.language === "hindi") {
@@ -641,13 +644,15 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
       setCategory("eng");
     }
   }, [activeLanguage, activeServer, servers]);
+
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
     setTimeout(() => document.addEventListener("touchstart", h), 50);
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
-    const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "animepahe"), ...servers.filter(s => s.type === "zoro")];
+
+  const allServers = [...servers.filter(s => s.type === "aniflix"), ...servers.filter(s => s.type === "animepahe"), ...servers.filter(s => s.type === "zoro")];
   const grouped = { hindi: [], eng: [], sub: [] };
   for (const s of allServers) {
     if (s.language === "hindi") grouped.hindi.push(s);
@@ -671,17 +676,20 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
     if (hasEng) tabs.push({ key: "eng", label: hasHindi ? "ENG" : "DUB" });
     if (hasSub) tabs.push({ key: "sub", label: "SUB" });
   }
-  return (
-    <div className="fixed inset-0 z-[10040] flex items-end justify-center px-4 pb-[84px] sm:hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
+
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-end justify-center px-4 pb-[84px] sm:hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-        <div
-          ref={ref}
-          className="relative w-full max-w-[min(92vw,26rem)] max-h-[60vh] overflow-hidden rounded-[24px] border border-white/10 backdrop-blur-xl"
-          style={{
-            background: "rgba(10,10,14,0.75)",
-            boxShadow: "0 10px 40px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.05)",
-          }}
-        >
+      <div
+        ref={ref}
+        className="relative w-full max-w-[min(92vw,26rem)] max-h-[60vh] overflow-hidden rounded-[24px] border border-white/10 backdrop-blur-xl"
+        style={{
+          background: "rgba(10,10,14,0.75)",
+          boxShadow: "0 10px 40px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.05)",
+        }}
+      >
         <div className="flex justify-center pt-2 pb-0.5"><div className="w-10 h-1 rounded-full bg-white/10" /></div>
         <div className="max-h-[min(62vh,34rem)] overflow-y-auto px-4 pb-4">
           <div className="flex items-center gap-1 rounded-[14px] bg-white/[0.04] p-1 border border-white/[0.05] mx-2 backdrop-blur-md">
@@ -695,71 +703,72 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
               </button>
             ))}
           </div>
-        </div>
-        <p className="w-full pb-1 text-[10px] font-bold uppercase tracking-[0.25em] text-white/20 text-center">Servers</p>
-        <div className="pb-4">
-          {visible.length === 0 && (
-            <div className="px-5 py-2 text-[12px] text-white/40">No servers available</div>
-          )}
-          {visible.map((s) => {
-            const active = activeServer === s.name;
-            const isLocked = lockPremium && isPremiumServer(s);
-            return (
-              <button
-                key={s.name}
-                onClick={() => { 
-                  if (isLocked) {
-                    if (!user) toast.error("Free watch time exhausted. Please sign in to continue watching.");
-                    else toast.error("You are out of points. Complete tasks to watch more.");
-                    router.push('/economy');
-                    return;
-                  }
-                  onSelect(s); 
-                  onClose(); 
-                }}
-                className={`w-full flex items-center gap-3.5 rounded-[20px] px-4 py-3 text-left transition-all backdrop-blur-sm ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-                style={active && !isLocked ? {
-                  background: `linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)), ${s.accentBg}`,
-                  boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 8px 24px rgba(0,0,0,0.3)`,
-                } : {}}
-              >
-                <div
-                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
-                  style={{
-                    background: active ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.05)",
-                    border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
-                    boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
+          <p className="w-full pb-1 mt-3 text-[10px] font-bold uppercase tracking-[0.25em] text-white/20 text-center">Servers</p>
+          <div className="pb-4">
+            {visible.length === 0 && (
+              <div className="px-5 py-2 text-[12px] text-white/40">No servers available</div>
+            )}
+            {visible.map((s) => {
+              const active = activeServer === s.name;
+              const isLocked = lockPremium && isPremiumServer(s);
+              return (
+                <button
+                  key={s.name}
+                  onClick={() => {
+                    if (isLocked) {
+                      if (!user) toast.error("Free watch time exhausted. Please sign in to continue watching.");
+                      else toast.error("You are out of points. Complete tasks to watch more.");
+                      router.push('/economy');
+                      return;
+                    }
+                    onSelect(s);
+                    onClose();
                   }}
+                  className={`w-full flex items-center gap-3.5 rounded-[20px] px-4 py-3 text-left transition-all backdrop-blur-sm ${isLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                  style={active && !isLocked ? {
+                    background: `linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)), ${s.accentBg}`,
+                    boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 8px 24px rgba(0,0,0,0.3)`,
+                  } : {}}
                 >
-                  {s.icon ? <ServerIcon icon={s.icon} size={30} /> : <MonitorIcon />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.9)" }}>
-                    {s.alias || s.name}
-                  </p>
-                  <p className="mt-0.5 text-[12px] leading-snug" style={{ color: "rgba(255,255,255,0.42)" }}>
-                    {category === "hindi" ? "Hindi Dub" : category === "eng" ? "English Dub" : "Japanese Sub"}
-                    {" \u00B7 "}
-                    {descs[s.name] || "Multi quality"}
-                  </p>
-                </div>
-                {active && !isLocked && (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4 flex-shrink-0" style={{ color: s.accentText }}>
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
-                {isLocked && (
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 flex-shrink-0 text-white/40">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                )}
-              </button>
-            );
-          })}
+                  <div
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
+                    style={{
+                      background: active ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.05)",
+                      border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
+                      boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
+                    }}
+                  >
+                    {s.icon ? <ServerIcon icon={s.icon} size={30} /> : <MonitorIcon />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[15px] font-bold leading-tight" style={{ color: active ? s.accentText : "rgba(255,255,255,0.9)" }}>
+                      {s.alias || s.name}
+                    </p>
+                    <p className="mt-0.5 text-[12px] leading-snug" style={{ color: "rgba(255,255,255,0.42)" }}>
+                      {category === "hindi" ? "Hindi Dub" : category === "eng" ? "English Dub" : "Japanese Sub"}
+                      {" \u00B7 "}
+                      {descs[s.name] || "Multi quality"}
+                    </p>
+                  </div>
+                  {active && !isLocked && (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-4 h-4 flex-shrink-0" style={{ color: s.accentText }}>
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  )}
+                  {isLocked && (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 flex-shrink-0 text-white/40">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -818,8 +827,10 @@ function DubMobileToast({ activeLanguage, onSelect, onClose, hindiAvailable }) {
   ];
   const langs = hindiAvailable ? allLangs : allLangs.filter(l => l.value !== "hindi");
 
-  return (
-    <div className="fixed inset-0 z-[10040] flex items-end justify-center px-4 pb-[84px] sm:hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[10000] flex items-end justify-center px-4 pb-[84px] sm:hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={ref}
@@ -849,7 +860,8 @@ function DubMobileToast({ activeLanguage, onSelect, onClose, hindiAvailable }) {
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
