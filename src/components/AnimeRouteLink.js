@@ -10,6 +10,20 @@ function isInternalRoute(href) {
   return typeof href === "string" && href.startsWith("/");
 }
 
+function getCanonicalHref(anime, href) {
+  if (!anime) return href;
+
+  // RULE 1: AniList ID ALWAYS WINS
+  const anilistId = anime.anilistId || anime.anilist_id || (typeof anime.id === 'number' || (!isNaN(anime.id) && !String(anime.id).startsWith('a')) ? anime.id : null);
+  if (anilistId) return `/anime/info/${anilistId}`;
+
+  // RULE 3: Use /a/{aid} ONLY If AniList Missing
+  const aid = anime.aniflixAid || anime.aid || (String(anime.id).startsWith('a') ? anime.id.slice(1) : null);
+  if (aid) return `/a/${aid}`;
+
+  return href;
+}
+
 export default function AnimeRouteLink({
   href,
   anime = null,
@@ -23,19 +37,21 @@ export default function AnimeRouteLink({
   ...props
 }) {
   const router = useRouter();
+  const canonicalHref = getCanonicalHref(anime, href);
+  const finalId = animeId || (anime?.anilistId || anime?.anilist_id || anime?.id);
 
   const warmRoute = useCallback(() => {
     if (anime) {
-      seedAnimeRoutePreview(anime, animeId);
+      seedAnimeRoutePreview(anime, finalId);
     }
-    if (prefetch && isInternalRoute(href)) {
-      router.prefetch(href);
+    if (prefetch && isInternalRoute(canonicalHref)) {
+      router.prefetch(canonicalHref);
     }
-  }, [anime, animeId, href, prefetch, router]);
+  }, [anime, finalId, canonicalHref, prefetch, router]);
 
   return (
     <Link
-      href={href}
+      href={canonicalHref}
       prefetch={prefetch}
       onMouseEnter={(event) => {
         warmRoute();

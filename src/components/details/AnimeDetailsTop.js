@@ -219,7 +219,7 @@ function AnimeDetailsTop({ data, url, session }) {
                             <div className='w-full h-full bg-[#101010]' />
                         )}
                         {isHindiDubbed && (
-                            <HindiBadge className="left-3 right-auto top-3 px-3 py-1.5 text-[11px]" />
+                            <HindiBadge className="right-3 bottom-3 left-auto px-2.5 py-1 text-[10px]" />
                         )}
 
                         {isAniflixProducer && (

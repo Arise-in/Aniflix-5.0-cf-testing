@@ -99,7 +99,7 @@ function buildTitleVariants(titles) {
 export function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: `a${af.aid}` || af.anilist_id,
+    id: af?.anilist_id || (af?.aid ? `a${af.aid}` : null),
     title: {
       romaji: af.name || "",
       english: af.name || "",
@@ -144,8 +144,47 @@ export function buildSyntheticData(af) {
     relations: { edges: [] },
     recommendations: { nodes: [] },
     _isAniflixOnly: true,
+    _aniflixAid: af?.aid || null,
     _aniflixData: af,
   };
+}
+
+function mergeAniflixAvailabilityIntoAnilist(anilist, af) {
+  const synthetic = buildSyntheticData(af);
+  if (!anilist) return synthetic;
+
+  const merged = {
+    ...anilist,
+    _isAniflixOnly: true,
+    _aniflixAid: af?.aid || null,
+    _aniflixData: af,
+  };
+
+  merged.title = {
+    ...(synthetic?.title || {}),
+    ...(anilist?.title || {}),
+  };
+
+  merged.description = anilist?.description || synthetic?.description || "";
+  merged.coverImage = {
+    ...(synthetic?.coverImage || {}),
+    ...(anilist?.coverImage || {}),
+  };
+  merged.bannerImage = anilist?.bannerImage || synthetic?.bannerImage || null;
+  merged.genres = Array.isArray(anilist?.genres) && anilist.genres.length > 0
+    ? anilist.genres
+    : synthetic?.genres || [];
+  merged.episodes = anilist?.episodes || synthetic?.episodes || null;
+  merged.status = anilist?.status || synthetic?.status || null;
+  merged.format = anilist?.format || synthetic?.format || null;
+  merged.studios = anilist?.studios || synthetic?.studios || { nodes: [] };
+  merged.producers = anilist?.producers || synthetic?.producers || [];
+  merged.trailer = anilist?.trailer || synthetic?.trailer || null;
+  merged.averageScore = anilist?.averageScore || synthetic?.averageScore || null;
+  merged.relations = anilist?.relations || { edges: [] };
+  merged.recommendations = anilist?.recommendations || { nodes: [] };
+
+  return merged;
 }
 
 export async function getAniflixInfo(aid) {
@@ -441,8 +480,7 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
       ]);
     }
 
-    const synthetic = buildSyntheticData(af);
-    const displayData = anilist ? { ...anilist, ...synthetic, title: { ...anilist.title, ...synthetic.title }, description: synthetic.description || anilist.description } : synthetic;
+    const displayData = mergeAniflixAvailabilityIntoAnilist(anilist, af);
 
     const titles = [
       displayData?.title?.english,

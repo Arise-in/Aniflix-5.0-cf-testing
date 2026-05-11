@@ -26,6 +26,7 @@ const ALLOWED_HOSTS = [
   "i.animepahe.pw",
   "freeimage.host",
   "i.ibb.co",
+  "cdn.anime-planet.com",
 ];
 
 export async function GET(request) {

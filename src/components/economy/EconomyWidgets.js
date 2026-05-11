@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useEconomyStore } from '@/lib/store';
 import {
   ECONOMY_RULES,
+  formatUnlimitedCountdown,
   formatWatchCountdown,
   formatWatchMinutes,
   isUnlimitedActive,
@@ -36,9 +37,23 @@ function ClockIcon(props) {
   );
 }
 
-function formatUnlimitedLabel(unlimitedUntil) {
+export function useUnlimitedCountdown(unlimitedUntil) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    if (!isUnlimitedActive(unlimitedUntil)) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [unlimitedUntil]);
+
+  return formatUnlimitedCountdown(unlimitedUntil, now);
+}
+
+function formatUnlimitedLabel(unlimitedUntil, countdownLabel = null) {
   if (!isUnlimitedActive(unlimitedUntil)) return null;
-  return '∞';
+  return countdownLabel || formatUnlimitedCountdown(unlimitedUntil) || null;
 }
 
 function formatUnlimitedTooltip(until) {
@@ -65,11 +80,12 @@ function formatNumberWithSuffix(num) {
 export function EconomyStatusPill({ compact = false, className = '' }) {
   const { user, userProfile } = useAuth();
   const watchSession = useEconomyStore((state) => state.watchSession);
+  const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
+  const unlimitedCountdown = useUnlimitedCountdown(unlimitedUntil);
 
   const display = useMemo(() => {
     const points = Number(userProfile?.points ?? userProfile?.wallet?.points ?? 0);
-    const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
-    const unlimitedLabel = formatUnlimitedLabel(unlimitedUntil);
+    const unlimitedLabel = formatUnlimitedLabel(unlimitedUntil, unlimitedCountdown);
     const remainingLabel =
       unlimitedLabel ||
       (watchSession.active && watchSession.controlled && watchSession.secondsToNextPoint !== null
@@ -82,7 +98,7 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
       unlimitedLabel,
       remainingLabel,
     };
-  }, [userProfile, watchSession.active, watchSession.controlled, watchSession.secondsToNextPoint]);
+  }, [userProfile, unlimitedUntil, unlimitedCountdown, watchSession.active, watchSession.controlled, watchSession.secondsToNextPoint]);
 
   const shellClass = compact
     ? 'inline-flex items-center gap-1.5 md:gap-2 rounded-full bg-white/[0.06] px-2 md:px-2.5 py-1 md:py-1.5 font-semibold text-white/88 shadow-[0_10px_24px_rgba(0,0,0,0.12)] backdrop-blur-lg transition-all hover:bg-white/[0.09] whitespace-nowrap'
@@ -110,7 +126,7 @@ export function EconomyStatusPill({ compact = false, className = '' }) {
         <PointsIcon className={compact ? 'h-[22px] w-[22px] md:h-6 md:w-6' : 'h-6 w-6'} />
       </span>
       <span className={`flex ${compact ? 'flex-col items-center justify-center md:flex-row md:items-center md:gap-1.5 gap-0 leading-tight md:leading-none' : 'flex-col leading-none'}`}>
-        <span className={`font-bold text-white whitespace-nowrap ${display.unlimitedLabel === '∞' ? 'text-xl' : (compact ? 'text-[11px] md:text-[12px] leading-none' : 'text-[12px]')}`}>
+        <span className={`font-bold text-white whitespace-nowrap ${compact ? 'text-[11px] md:text-[12px] leading-none' : 'text-[12px]'}`}>
           {display.unlimitedLabel || `${formatNumberWithSuffix(display.points)}`}
         </span>
         <span className={`uppercase tracking-[0.18em] ${compact ? 'text-white/45 text-[7px] md:text-[10px] mt-0.5 md:mt-0 leading-none' : 'text-white/35 text-[10px]'}`}>
@@ -142,7 +158,8 @@ export function EconomyWatchBanner({
 
   const points = Number(userProfile?.points ?? userProfile?.wallet?.points ?? 0);
   const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
-  const unlimitedLabel = formatUnlimitedLabel(unlimitedUntil);
+  const unlimitedCountdown = useUnlimitedCountdown(unlimitedUntil);
+  const unlimitedLabel = formatUnlimitedLabel(unlimitedUntil, unlimitedCountdown);
   const countdownLabel =
     watchSession.active && watchSession.controlled && watchSession.secondsToNextPoint !== null
       ? formatWatchCountdown(watchSession.secondsToNextPoint)

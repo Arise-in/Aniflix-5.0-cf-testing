@@ -24,6 +24,55 @@ function parseGenreFilters(raw) {
   }
 }
 
+function normalizeEnumValue(value) {
+  const raw = String(value || "").trim();
+  return raw ? raw.toUpperCase() : null;
+}
+
+function buildAniListSearchParams({
+  searchvalue,
+  selectedYear,
+  seasonvalue,
+  formatvalue,
+  genrevalue,
+  sortbyvalue,
+}) {
+  const variables = {};
+
+  if (searchvalue) variables.search = searchvalue;
+  if (selectedYear) variables.seasonYear = selectedYear;
+
+  const season = normalizeEnumValue(seasonvalue);
+  if (season) variables.season = season;
+
+  const format = normalizeEnumValue(formatvalue);
+  if (format) variables.format = [format];
+
+  const sort = normalizeEnumValue(sortbyvalue);
+  if (sort) variables.sort = [sort];
+
+  if (Array.isArray(genrevalue) && genrevalue.length > 0) {
+    const genres = [];
+    const tags = [];
+
+    for (const entry of genrevalue) {
+      const value = String(entry?.value || entry?.name || "").trim();
+      if (!value) continue;
+
+      if (entry?.type === "tags") {
+        tags.push(value);
+      } else {
+        genres.push(value);
+      }
+    }
+
+    if (genres.length > 0) variables.genres = genres;
+    if (tags.length > 0) variables.tags = tags;
+  }
+
+  return variables;
+}
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const searchvalue = String(searchParams.get("q") || "").trim();
@@ -37,12 +86,14 @@ export async function GET(request) {
 
   try {
     const data = await AdvancedSearch(
-      searchvalue,
-      selectedYear,
-      seasonvalue,
-      formatvalue,
-      genrevalue,
-      sortbyvalue,
+      buildAniListSearchParams({
+        searchvalue,
+        selectedYear,
+        seasonvalue,
+        formatvalue,
+        genrevalue,
+        sortbyvalue,
+      }),
       currentPage,
     );
 

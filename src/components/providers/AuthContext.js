@@ -15,7 +15,7 @@ import { auth, authReady, db, firebaseEnvStatus, googleProvider } from '@/lib/fi
 import { toast } from 'sonner';
 import { firestoreService } from '@/lib/firestoreService';
 import { normalizeUserProfile, getRolePermissions, normalizeRole, hasAtLeastRole } from '@/lib/rbac';
-import { finalizeSignupEconomy, getClientFingerprint, readGuestWallet } from '@/lib/economyService';
+import { finalizeSignupEconomy, getClientFingerprint, isUnlimitedActive, readGuestWallet } from '@/lib/economyService';
 import { useEconomyStore } from '@/lib/store';
 
 const AuthContext = createContext({
@@ -141,6 +141,43 @@ function buildProfileRepairPayload(rawProfile = {}, normalized = {}) {
   return payload;
 }
 
+function shouldRestoreExpiredUnlimited(profile = {}) {
+  const until = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? profile.unlimitedUntil ?? null;
+  const previousTokens = Number(profile.wallet?.previousTokens ?? profile.economy?.previousTokens);
+  if (!Number.isFinite(previousTokens)) return false;
+  if (!until || isUnlimitedActive(until)) return false;
+  const currentPoints = Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.economy?.points ?? 0);
+  return currentPoints !== previousTokens || profile.wallet?.blockReason || profile.economy?.blockReason;
+}
+
+function buildExpiredUnlimitedRestorePayload(normalized = {}) {
+  const restoredPoints = Number(normalized.wallet?.previousTokens ?? normalized.economy?.previousTokens ?? normalized.points ?? 0);
+  const restoredAt = serverTimestamp();
+  return {
+    points: restoredPoints,
+    tokens: restoredPoints,
+    stats: {
+      ...(normalized.stats || {}),
+      points: restoredPoints,
+    },
+    wallet: {
+      ...(normalized.wallet || {}),
+      points: restoredPoints,
+      unlimitedUntil: null,
+      blockReason: null,
+      restoredUnlimitedAt: restoredAt,
+    },
+    economy: {
+      ...(normalized.economy || {}),
+      points: restoredPoints,
+      unlimitedUntil: null,
+      blockReason: null,
+      restoredUnlimitedAt: restoredAt,
+    },
+    updatedAt: restoredAt,
+  };
+}
+
 
 export function useAuth() {
   return useContext(AuthContext);
@@ -170,6 +207,10 @@ export function AuthProvider({ children }) {
     }
     
     useEconomyStore.getState().setWallet(normalized.wallet || normalized.economy || null);
+
+    if (normalized.uid && shouldRestoreExpiredUnlimited(profileData)) {
+      setDoc(doc(db, 'users', normalized.uid), buildExpiredUnlimitedRestorePayload(normalized), { merge: true }).catch(() => {});
+    }
     
     const role = normalizeRole(normalized.role);
     const privileged = hasAtLeastRole(role, 'admin');

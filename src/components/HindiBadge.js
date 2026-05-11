@@ -3,9 +3,8 @@ import React from "react";
 export default function HindiBadge({ className = "", label = "Hindi", variant = "solid" }) {
   const baseClass =
     variant === "glass"
-      ? "absolute top-2 right-2 z-[20] rounded-full border border-rose-200/25 bg-rose-500/[0.18] px-2 py-[3px] text-[9px] font-black uppercase tracking-[0.14em] text-white shadow-[0_10px_26px_rgba(225,29,72,0.22)] backdrop-blur-md"
-      : "absolute top-2 right-2 z-[20] rounded-full border border-white/15 bg-rose-600 px-2 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-white shadow-[0_12px_28px_rgba(225,29,72,0.4)]";
-
+      ? "absolute bottom-2 right-2 z-[20] rounded border border-rose-400/30 bg-rose-950/60 backdrop-blur-md px-2 py-1 text-[11px] font-bold uppercase tracking-widest text-rose-50 /90 shadow-xl"
+      : "absolute bottom-2 right-2 z-[20] rounded bg-rose-700 px-2.5 py-1.5 text-[12px] font-bold uppercase tracking-widest text-white shadow-md";
   return (
     <span
       className={`${baseClass} ${className}`.trim()}

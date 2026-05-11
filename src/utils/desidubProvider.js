@@ -9,6 +9,59 @@ const animeCache = new Map();
 const serverCache = new Map();
 const slugCache = new Map();
 
+const MATCH_THRESHOLD = 0.82;
+
+/**
+ * Normalizes a title for comparison purposes.
+ */
+export function normalizeCanonicalTitle(title) {
+  if (!title) return "";
+  return String(title)
+    .toLowerCase()
+    // Remove punctuation and symbols
+    .replace(/[^\w\s]/g, " ")
+    // Normalize season names: "Season 4" -> "4th season"
+    .replace(/\bseason\s*(\d+)\b/g, (match, num) => {
+      const n = parseInt(num, 10);
+      let suffix = "th";
+      if (n === 1) suffix = "st";
+      else if (n === 2) suffix = "nd";
+      else if (n === 3) suffix = "rd";
+      return `${n}${suffix} season`;
+    })
+    // Remove duplicate spaces
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Calculates Dice's Coefficient similarity between two strings.
+ */
+function getSimilarity(s1, s2) {
+  const n1 = normalizeCanonicalTitle(s1);
+  const n2 = normalizeCanonicalTitle(s2);
+  
+  if (n1 === n2) return 1.0;
+  if (n1.length < 2 || n2.length < 2) return 0.0;
+
+  const bigrams1 = new Set();
+  for (let i = 0; i < n1.length - 1; i++) {
+    bigrams1.add(n1.substring(i, i + 2));
+  }
+
+  const bigrams2 = new Set();
+  for (let i = 0; i < n2.length - 1; i++) {
+    bigrams2.add(n2.substring(i, i + 2));
+  }
+
+  let intersection = 0;
+  for (const bigram of bigrams2) {
+    if (bigrams1.has(bigram)) intersection++;
+  }
+
+  return (2 * intersection) / (bigrams1.size + bigrams2.size);
+}
+
 export const DESIDUB_SERVER_NAMES = ["Greed", "Kaisel", "Kamish", "Jima"];
 
 export function malToDesidubSlug(input) {
@@ -158,29 +211,62 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
   const cached = cacheGet(animeCache, cacheKey);
   if (cached !== null) return cached;
 
-  // 1. Try AniList ID (Using new endpoint structure if available, otherwise fallback)
+  const validateResult = (normalized, requestedTitles) => {
+    if (!normalized || !normalized.title) return null;
+    
+    let bestSimilarity = 0;
+    let bestMatchedTitle = "";
+
+    for (const reqTitle of requestedTitles) {
+      const sim = getSimilarity(reqTitle, normalized.title);
+      if (sim > bestSimilarity) {
+        bestSimilarity = sim;
+        bestMatchedTitle = reqTitle;
+      }
+    }
+
+    const accepted = bestSimilarity >= MATCH_THRESHOLD;
+
+    console.log("[DesiDub Debug]", {
+      requestedTitles: requestedTitles.slice(0, 3),
+      candidateTitle: normalized.title,
+      similarity: bestSimilarity.toFixed(4),
+      bestMatchedTitle,
+      accepted,
+      source: normalized.source?.type || "unknown"
+    });
+
+    return accepted ? normalized : null;
+  };
+
+  // 1. Try AniList ID
   if (Number.isFinite(normalizedAnilistId) && normalizedAnilistId > 0) {
-    // Try both possible structures
     const payload = await fetchJson(`/anilist/info/${normalizedAnilistId}`) || await fetchJson(`/aniflix/anilist/${normalizedAnilistId}/all`);
     const normalized = normalizeAnimePayload(payload, { type: "anilistId", anilistId: normalizedAnilistId });
-    if (normalized) return cacheSet(animeCache, cacheKey, normalized, DESIDUB_CACHE_TTL_MS);
+    // Even for ID matches, we should validate title to be safe from API-side mapping errors
+    const validated = validateResult(normalized, orderedTitles);
+    if (validated) return cacheSet(animeCache, cacheKey, validated, DESIDUB_CACHE_TTL_MS);
   }
 
   // 2. Try MAL ID
   if (Number.isFinite(normalizedMalId) && normalizedMalId > 0) {
     const payload = await fetchJson(`/aniflix/mal/${normalizedMalId}/all`) || await fetchJson(`/mal/info/${normalizedMalId}`);
     const normalized = normalizeAnimePayload(payload, { type: "malId", malId: normalizedMalId });
-    if (normalized) return cacheSet(animeCache, cacheKey, normalized, DESIDUB_CACHE_TTL_MS);
+    const validated = validateResult(normalized, orderedTitles);
+    if (validated) return cacheSet(animeCache, cacheKey, validated, DESIDUB_CACHE_TTL_MS);
   }
 
   // 3. Try Titles (Slug search)
   for (const title of orderedTitles) {
     const slug = malToDesidubSlug(title);
     if (!slug) continue;
-    // Try the specific aniflix path the user confirmed
+    
+    // Search using slug
     const payload = await fetchJson(`/aniflix/mal/name/${encodeURIComponent(slug)}/all`) || await fetchJson(`/info/${encodeURIComponent(slug)}`);
     const normalized = normalizeAnimePayload(payload, { type: "name", title, slug });
-    if (normalized) return cacheSet(animeCache, cacheKey, normalized, DESIDUB_CACHE_TTL_MS);
+    
+    const validated = validateResult(normalized, orderedTitles);
+    if (validated) return cacheSet(animeCache, cacheKey, validated, DESIDUB_CACHE_TTL_MS);
   }
 
   return cacheSet(animeCache, cacheKey, null, DESIDUB_CACHE_TTL_MS);

@@ -79,10 +79,29 @@ function Overview({data}) {
     }, [data?.description]);
 
     const studios = useMemo(() => {
+        const edges = data?.studios?.edges;
+        if (Array.isArray(edges)) {
+            return edges.filter(e => e.isMain).map(e => e.node?.name).filter(Boolean);
+        }
         const nodes = data?.studios?.nodes;
-        if (!Array.isArray(nodes)) return [];
-        return nodes.map((s) => s?.name).filter(Boolean);
-    }, [data?.studios?.nodes]);
+        if (Array.isArray(nodes)) {
+            return nodes.map((s) => s?.name).filter(Boolean);
+        }
+        return [];
+    }, [data?.studios?.edges, data?.studios?.nodes]);
+
+    const producers = useMemo(() => {
+        // If data.producers exists (e.g. from aniflixData or synthetic build)
+        if (Array.isArray(data?.producers) && data.producers.length > 0) {
+            return data.producers;
+        }
+        // Fallback to studios edges where isMain is false
+        const edges = data?.studios?.edges;
+        if (Array.isArray(edges)) {
+            return edges.filter(e => !e.isMain).map(e => e.node?.name).filter(Boolean);
+        }
+        return [];
+    }, [data?.producers, data?.studios?.edges]);
 
     const genres = useMemo(() => {
         if (!Array.isArray(data?.genres)) return [];
@@ -466,10 +485,25 @@ function Overview({data}) {
                                 <div className={`${styles.sectionHeading} flex items-center gap-1.5`}>
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-80"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
                                     Studios
-                                </div>
+                                </div >
                                 <div className={styles.chipWrap}>
                                     {studios.map((studio) => (
                                         <span className={styles.neutralChip} key={studio}>{studio}</span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* PRODUCERS */}
+                        {producers.length > 0 && (
+                            <div className={styles.sidebarSection}>
+                                <div className={`${styles.sectionHeading} flex items-center gap-1.5`}>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-80"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                    Producers
+                                </div>
+                                <div className={styles.chipWrap}>
+                                    {producers.map((producer) => (
+                                        <span className={styles.neutralChip} key={producer}>{producer}</span>
                                     ))}
                                 </div>
                             </div>

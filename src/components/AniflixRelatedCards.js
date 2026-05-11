@@ -8,7 +8,7 @@ import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 
 /**
  * Renders a titled list of aniflix anime cards (related or similar).
- * Each card links to /anime/info/a{aid} (always use Aniflix aid routing).
+ * Cards prefer AniList routing when ADATA provides an anilist_id.
  *
  * Props:
  *  aid        – current anime's aid (to fetch from /api/aniflix/related)
@@ -56,12 +56,12 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
 
       <div className="flex flex-col gap-2">
         {items.map((item) => {
-          const href = `/anime/info/a${item.aid}`;
+          const href = item?.anilist_id ? `/anime/info/${item.anilist_id}` : `/anime/info/a${item.aid}`;
 
           return (
             <Link key={item.aid} href={href}>
               <div className="relative rounded-xl overflow-hidden h-[80px] w-full group cursor-pointer">
-                <HindiBadge variant="glass" className="top-2 right-2 text-[8px] px-1.5 py-[2px]" />
+                <HindiBadge variant="glass" className="bottom-2 right-2" />
                 {/* Background poster */}
                 {item.poster ? (
                   <Image

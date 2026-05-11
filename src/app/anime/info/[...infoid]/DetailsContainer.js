@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import AnimeDetailsTop from '@/components/details/AnimeDetailsTop'
 import BrandBufferLoader from '@/components/BrandBufferLoader'
+import { OverviewSkeleton, EpisodeSectionSkeleton, RecommendationSkeleton } from '@/components/details/DetailsSkeleton'
 import { firestoreService } from '@/lib/firestoreService'
 import { cacheAnimeInfo, getAnimeInfoCache } from '@/lib/cacheManager'
 import { normalizeAnimePreview, readAnimeRoutePreview } from '@/lib/routePayloadCache'
@@ -10,19 +11,19 @@ import { fetchDirectAnimeInfoById, searchDirectAniListByTitle } from '@/lib/brow
 import { useAuth } from '@/components/providers/AuthContext'
 
 const AnimeDetailsBottom = dynamic(() => import('@/components/details/AnimeDetailsBottom'), {
-  loading: () => <div className="mx-auto mt-5 h-40 w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+  loading: () => <OverviewSkeleton />,
 });
 
 const Episodesection = dynamic(() => import('@/components/Episodesection'), {
-  loading: () => <div className="mx-auto mt-5 h-[420px] w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+  loading: () => <EpisodeSectionSkeleton />,
 });
 
 const DeferredAniflixRelatedCards = dynamic(() => import('@/components/AniflixRelatedCards'), {
-  loading: () => <div className="h-52 rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+  loading: () => <RecommendationSkeleton />,
 });
 
 const Recommendations = dynamic(() => import('@/components/details/tabs/Recommendations'), {
-  loading: () => <div className="mx-auto mt-6 h-52 w-full max-w-[1400px] rounded-[28px] border border-white/8 bg-white/[0.03] animate-pulse" />,
+  loading: () => <RecommendationSkeleton />,
 });
 
 /**
@@ -33,7 +34,7 @@ const Recommendations = dynamic(() => import('@/components/details/tabs/Recommen
 function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: `a${af.aid}` || af.anilist_id,
+    id: af?.anilist_id || (af?.aid ? `a${af.aid}` : null),
     title: {
       romaji: af.name || '',
       english: af.name || '',
@@ -79,6 +80,7 @@ function buildSyntheticData(af) {
     recommendations: { nodes: [] },
     // mark as aniflix-only so child components can branch if needed
     _isAniflixOnly: true,
+    _aniflixAid: af?.aid || null,
     _aniflixData: af,
   };
 }
@@ -87,21 +89,19 @@ function mergeAniflixIntoAnilist(anilist, af) {
   if (!anilist) return buildSyntheticData(af);
   const merged = { ...anilist };
   merged._isAniflixOnly = true;
+  merged._aniflixAid = af?.aid || null;
   merged._aniflixData = af;
-  merged.id = `a${af.aid}`;
 
-  if (af?.name || af?.jname) {
-    merged.title = {
-      ...merged.title,
-      ...(af?.name ? { romaji: af.name, english: af.name } : {}),
-      ...(af?.jname ? { native: af.jname } : {}),
-    };
-  }
+  const synthetic = buildSyntheticData(af);
+  merged.title = {
+    ...(synthetic?.title || {}),
+    ...(anilist?.title || {}),
+  };
 
-  if (af?.synopsis && af.synopsis !== 'N/A') merged.description = af.synopsis;
+  if (!merged.description && synthetic?.description) merged.description = synthetic.description;
   
   const poster = Array.isArray(af?.poster) ? af.poster.find(p => p && p !== 'N/A') : null;
-  if (poster) {
+  if (poster && !merged?.coverImage?.extraLarge && !merged?.coverImage?.large) {
     merged.coverImage = {
       ...merged.coverImage,
       extraLarge: poster,
@@ -110,22 +110,22 @@ function mergeAniflixIntoAnilist(anilist, af) {
   }
 
   const banner = Array.isArray(af?.banner) ? af.banner.find(b => b && b !== 'N/A') : null;
-  if (banner) {
+  if (banner && !merged.bannerImage) {
     merged.bannerImage = banner;
   }
 
-  if (af?.studio && af.studio !== 'N/A') {
+  if (af?.studio && af.studio !== 'N/A' && !merged?.studios?.nodes?.length) {
     const studioNodes = String(af.studio).split(',').map(s => ({ name: s.trim() })).filter(n => n.name && n.name !== 'N/A');
     if (studioNodes.length > 0) {
       merged.studios = { ...(merged.studios || {}), nodes: studioNodes };
     }
   }
 
-  if (af?.producers && af.producers !== 'N/A') {
+  if (af?.producers && af.producers !== 'N/A' && !merged?.producers?.length) {
     merged.producers = Array.isArray(af.producers) ? af.producers : String(af.producers).split(',').map(s => s.trim()).filter(s => s && s !== 'N/A');
   }
 
-  if (af?.trailer) {
+  if (af?.trailer && !merged?.trailer) {
     const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== 'N/A') : null;
     if (t) {
       const m = t.match(/(?:embed\/|v=|youtu\.be\/)([^?&/]+)/);
@@ -133,7 +133,7 @@ function mergeAniflixIntoAnilist(anilist, af) {
     }
   }
 
-  if (af?.characters) {
+  if (af?.characters && !merged?.characters?.edges?.length) {
     merged.characters = af.characters;
   }
 

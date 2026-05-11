@@ -174,7 +174,18 @@ export function canViewProfile(viewerRole, viewerUid, targetProfile = {}) {
 export function normalizeUserProfile(profile = {}, uid = null) {
   const role = normalizeRole(profile.role);
   const permissions = getRolePermissions(role, profile.permissions || {});
-  const points = Number(
+  const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
+  const unlimitedDate =
+    typeof unlimitedUntil?.toDate === 'function'
+      ? unlimitedUntil.toDate()
+      : typeof unlimitedUntil?.seconds === 'number'
+        ? new Date(unlimitedUntil.seconds * 1000)
+        : unlimitedUntil
+          ? new Date(unlimitedUntil)
+          : null;
+  const unlimitedExpired = Boolean(unlimitedDate && !Number.isNaN(unlimitedDate.getTime()) && unlimitedDate.getTime() <= Date.now());
+  const previousTokens = Number(profile.wallet?.previousTokens ?? profile.economy?.previousTokens);
+  const rawPoints = Number(
     profile.points ??
       profile.tokens ??
       profile.wallet?.points ??
@@ -182,7 +193,7 @@ export function normalizeUserProfile(profile = {}, uid = null) {
       profile.stats?.points ??
       0,
   );
-  const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
+  const points = unlimitedExpired && Number.isFinite(previousTokens) ? previousTokens : rawPoints;
   const dailyTasks = profile.economy?.dailyTasks ?? profile.wallet?.dailyTasks ?? { dateKey: null, tasks: {} };
   const stats = {
     ...(profile.stats || {}),

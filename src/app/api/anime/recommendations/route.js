@@ -237,6 +237,32 @@ function takeUnique(items, limit = 18) {
   return out;
 }
 
+function getMediaTitle(media) {
+  return (
+    media?.title?.userPreferred ||
+    media?.title?.english ||
+    media?.title?.romaji ||
+    media?.title?.native ||
+    ""
+  ).trim();
+}
+
+function hasRenderableMedia(media) {
+  if (!media?.id) return false;
+  const title = getMediaTitle(media);
+  if (!title) return false;
+
+  const normalizedTitle = title.toLowerCase();
+  if (normalizedTitle === "unknown" || normalizedTitle === "untitled") return false;
+
+  return Boolean(media?.coverImage?.extraLarge || media?.coverImage?.large);
+}
+
+function sanitizeRecommendation(media) {
+  const sanitized = sanitizeAnilistMedia(media);
+  return hasRenderableMedia(sanitized) ? sanitized : null;
+}
+
 function takeUniqueExclude(items, excludeId, limit = 18) {
   const excluded = excludeId === undefined || excludeId === null ? null : String(excludeId);
   const filtered = (items || []).filter((item) => {
@@ -338,7 +364,7 @@ export async function GET(request) {
         recommendations = nodes
           .map((node) => node?.mediaRecommendation)
           .filter(Boolean)
-          .map((media) => sanitizeAnilistMedia(media))
+          .map((media) => sanitizeRecommendation(media))
           .filter(Boolean);
       } catch (error) {
         console.warn('[recommendations] AniList recommendations failed:', error);
@@ -359,6 +385,35 @@ export async function GET(request) {
 
     if (recommendations.length > 0) {
       return responseJson({ data: takeUniqueExclude(recommendations, numericId, 18) }, { status: 200 });
+    }
+
+    if (hasNumericId && anilistInfo) {
+      try {
+        const relationIds = takeUnique(
+          (anilistInfo?.relations?.edges || [])
+            .map((edge) => edge?.node)
+            .filter((node) => node?.type === 'ANIME')
+            .map((node) => Number(node?.id) || null)
+            .filter(Boolean),
+          14,
+        );
+        if (relationIds.length > 0) {
+          const relationPayload = await fetchAnilistJson({
+            query: MULTI_ANILIST_QUERY,
+            variables: { ids: relationIds },
+            cacheKey: `anilist:recommendations:relations:${numericId}`,
+            ttlSeconds: 60 * 60 * 24,
+          });
+          const relationMedia = (relationPayload?.data?.Page?.media || [])
+            .map((media) => sanitizeRecommendation(media))
+            .filter(Boolean);
+          if (relationMedia.length > 0) {
+            return responseJson({ data: takeUniqueExclude(relationMedia, numericId, 18) }, { status: 200 });
+          }
+        }
+      } catch (error) {
+        console.warn('[recommendations] AniList relation fallback failed:', error);
+      }
     }
 
     const idMal = Number(anilistInfo?.idMal) || null;
@@ -385,7 +440,7 @@ export async function GET(request) {
               ttlSeconds: 60 * 60 * 24,
             });
             const resolvedMedia = (resolved?.data?.Page?.media || [])
-              .map((media) => sanitizeAnilistMedia(media))
+              .map((media) => sanitizeRecommendation(media))
               .filter(Boolean);
             if (resolvedMedia.length > 0) {
               return responseJson({ data: takeUniqueExclude(resolvedMedia, numericId, 18) }, { status: 200 });
@@ -403,7 +458,8 @@ export async function GET(request) {
               const malKey = String(item?.mal_id || item?.myanimelist_id || '');
               if (desired.has(malKey)) {
                 const mapped = mapAniflixEntryToAniListMedia(item, { includeRawAniflixData: false });
-                if (mapped) fallbackMatches.push(mapped);
+                const sanitized = sanitizeRecommendation(mapped);
+                if (sanitized) fallbackMatches.push(sanitized);
               }
             }
             if (fallbackMatches.length > 0) {
@@ -419,33 +475,6 @@ export async function GET(request) {
     }
 
     if (hasNumericId && anilistInfo) {
-      try {
-        const relationIds = takeUnique(
-          (anilistInfo?.relations?.edges || [])
-            .map((edge) => edge?.node)
-            .filter((node) => node?.type === 'ANIME')
-            .map((node) => Number(node?.id) || null)
-            .filter(Boolean),
-          14,
-        );
-        if (relationIds.length > 0) {
-          const relationPayload = await fetchAnilistJson({
-            query: MULTI_ANILIST_QUERY,
-            variables: { ids: relationIds },
-            cacheKey: `anilist:recommendations:relations:${numericId}`,
-            ttlSeconds: 60 * 60 * 24,
-          });
-          const relationMedia = (relationPayload?.data?.Page?.media || [])
-            .map((media) => sanitizeAnilistMedia(media))
-            .filter(Boolean);
-          if (relationMedia.length > 0) {
-            return responseJson({ data: takeUniqueExclude(relationMedia, numericId, 18) }, { status: 200 });
-          }
-        }
-      } catch (error) {
-        console.warn('[recommendations] AniList relation fallback failed:', error);
-      }
-
       try {
         const genres = Array.isArray(anilistInfo?.genres) ? anilistInfo.genres.filter(Boolean) : [];
         const tags = pickTopTags(anilistInfo?.tags, 6);
@@ -464,7 +493,7 @@ export async function GET(request) {
           ttlSeconds: 60 * 60 * 24,
         });
         const similarMedia = (similarity?.data?.Page?.media || [])
-          .map((media) => sanitizeAnilistMedia(media))
+          .map((media) => sanitizeRecommendation(media))
           .filter(Boolean);
         if (similarMedia.length > 0) {
           return responseJson({ data: takeUniqueExclude(similarMedia, numericId, 18) }, { status: 200 });
@@ -492,7 +521,9 @@ export async function GET(request) {
           hideAdultContent: false,
         });
         const media = (search?.media || [])
-          .filter((entry) => String(entry?.id) !== String(id));
+          .filter((entry) => String(entry?.id) !== String(id))
+          .map((entry) => sanitizeRecommendation(entry))
+          .filter(Boolean);
         if (media.length > 0) {
           return responseJson({ data: takeUniqueExclude(media, id, 18) }, { status: 200 });
         }
@@ -509,7 +540,7 @@ export async function GET(request) {
         ttlSeconds: 60 * 60 * 6,
       });
       const media = (fallback?.data?.Page?.media || [])
-        .map((entry) => sanitizeAnilistMedia(entry))
+        .map((entry) => sanitizeRecommendation(entry))
         .filter(Boolean);
       if (media.length > 0) {
         return responseJson({ data: takeUniqueExclude(media, hasNumericId ? numericId : id, 18) }, { status: 200 });

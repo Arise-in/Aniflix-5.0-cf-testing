@@ -14,119 +14,100 @@ import HindiBadge from '@/components/HindiBadge';
 import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider';
 import { buildHindiLookupFromDataset, findHindiMatch, lookupHasHindi } from '@/lib/hindiAvailability';
 
+import { searchAnime, normalizeSearchResults, normalizeAniflixResults } from '@/lib/searchService';
+
 function Search() {
     const router = useRouter();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const Isopen = useStore(useSearchbar, (state) => state.Isopen);
     const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
     const [query, setQuery] = useState("");
-    const [data, setData] = useState(null);
+    const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
-    const debouncedSearch = UseDebounce(query, 500);
-    const [nextPage, setNextPage] = useState(false);
+    const debouncedSearch = UseDebounce(query, 400);
     const { lookup: hindiLookup } = useHindiLookup();
 
     let focusInput = useRef(null);
+    const searchRequestRef = useRef(0);
 
-    async function searchdata() {
-        const queryValue = String(debouncedSearch || '').trim();
+    async function performSearch(queryValue, requestId) {
         if (!queryValue) {
-            setData(null);
-            setNextPage(false);
+            if (searchRequestRef.current === requestId) {
+                setData([]);
+                setLoading(false);
+            }
             return;
         }
 
-        setLoading(true);
-        const cacheKey = `${queryValue}::${hideAdultContent ? 'safe' : 'all'}`;
-        const cached = await getSearchResultsCache(cacheKey);
-        if (cached?.items) {
-            setData(cached.items.length > 0 ? cached.items : null);
-            setNextPage(Boolean(cached.nextPage));
+        try {
+            // Fetch from the combined search service (FMA + Aniflix)
+            const { fma, aniflix } = await searchAnime(queryValue);
+            
+            if (searchRequestRef.current !== requestId) return;
+
+            // Normalize results
+            const normalizedFma = normalizeSearchResults(fma, hindiLookup, queryValue);
+            const normalizedAniflix = normalizeAniflixResults(aniflix);
+            
+            // Deduplicate and Merge
+            const seenAnilistIds = new Set();
+            const seenAids = new Set();
+            const merged = [];
+
+            // 1. Process FMA (AniList prioritized)
+            normalizedFma.forEach(item => {
+                if (item.anilistId) seenAnilistIds.add(String(item.anilistId));
+                if (item.aniflixAid) seenAids.add(String(item.aniflixAid));
+                merged.push(item);
+            });
+
+            // 2. Process Aniflix (Capture exclusives like Legend of Hanuman)
+            normalizedAniflix.forEach(item => {
+                const isDuplicate = (item.anilistId && seenAnilistIds.has(String(item.anilistId))) || 
+                                   (item.aniflixAid && seenAids.has(String(item.aniflixAid)));
+                if (!isDuplicate) {
+                    merged.push(item);
+                }
+            });
+            
+            // Filter adult content if needed
+            const filtered = filterContentList(merged, hideAdultContent);
+
+            setData(filtered);
+            setLoading(false);
+        } catch (error) {
+            console.error('Search failed:', error);
+            if (searchRequestRef.current === requestId) {
+                setData([]);
+                setLoading(false);
+            }
+        }
+    }
+
+    useEffect(() => {
+        const queryValue = String(debouncedSearch || '').trim();
+        const requestId = ++searchRequestRef.current;
+        
+        // Clear state before new search to avoid stale cards
+        setData([]);
+        
+        if (!queryValue) {
             setLoading(false);
             return;
         }
 
-        const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
-        const animeSearchApiUrl = workerUrl
-            ? `${workerUrl}/api/anime/search?q=${encodeURIComponent(debouncedSearch)}`
-            : `/api/anime/search?q=${encodeURIComponent(debouncedSearch)}`;
-        const aniflixApiUrl = workerUrl ? `${workerUrl}/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}` : `/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`;
-        const [anilistRes, aniflixRes] = await Promise.all([
-            fetch(animeSearchApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(aniflixApiUrl).then(r => r.ok ? r.json() : null).catch(() => null),
-        ]);
+        setLoading(true);
+        performSearch(queryValue, requestId);
 
-        let anilistItems = anilistRes?.media || [];
-        let nextPageValue = anilistRes?.pageInfo?.hasNextPage || false;
-        const usedFallback = anilistRes?.fallbackUsed === true;
-        const aniflixItems = (aniflixRes?.results || []).map(item => ({
-            ...item,
-            _aniflixOnly: true,
-        }));
-
-        if (!anilistRes) {
-            const directPage = await fetchDirectSearchPage({
-                searchvalue: queryValue,
-                currentPage: 1,
-                hideAdultContent,
-            });
-            if (directPage?.media?.length) {
-                anilistItems = directPage.media;
-                nextPageValue = directPage.pageInfo?.hasNextPage || false;
+        return () => {
+            // This ensures that even if the component is unmounted or debouncedSearch changes,
+            // we don't apply results from an old request.
+            if (searchRequestRef.current === requestId) {
+                searchRequestRef.current++;
             }
-        }
-
-        if (usedFallback) {
-            const directPage = await fetchDirectSearchPage({
-                searchvalue: queryValue,
-                currentPage: 1,
-                hideAdultContent,
-            });
-
-            if (directPage?.media?.length) {
-                anilistItems = directPage.media;
-                nextPageValue = directPage.pageInfo?.hasNextPage || false;
-            } else {
-                cacheSearchResults(cacheKey, { items: anilistItems, nextPage: nextPageValue }).catch(() => {});
-                setData(anilistItems.length > 0 ? anilistItems : null);
-                setNextPage(nextPageValue);
-                setLoading(false);
-                return;
-            }
-        }
-
-        const aniflixSearchLookup = buildHindiLookupFromDataset(aniflixItems);
-
-        const matchedAids = new Set();
-        const mergedAnilist = anilistItems.map((item) => {
-            const match =
-                findHindiMatch(aniflixSearchLookup, item) ||
-                findHindiMatch(hindiLookup, item);
-            if (match?.aid) {
-                matchedAids.add(String(match.aid));
-                return { ...item, _aniflixAid: match.aid };
-            }
-            return item;
-        });
-
-        const aniflixOnlyItems = aniflixItems.filter((item) => !matchedAids.has(String(item.aid)));
-
-        // Merge: AniList first, then remaining aniflix-only items
-        const combined = filterContentList([...mergedAnilist, ...aniflixOnlyItems], hideAdultContent);
-        const hadSuccess = Boolean(anilistRes || aniflixRes);
-        if (hadSuccess) {
-            cacheSearchResults(cacheKey, { items: combined, nextPage: nextPageValue }).catch(() => {});
-        }
-        setData(combined.length > 0 ? combined : null);
-        setNextPage(nextPageValue);
-        setLoading(false);
-    }
-
-    useEffect(() => {
-        if (debouncedSearch) {
-            searchdata();
-        }
+        };
     }, [debouncedSearch, hideAdultContent, hindiLookup]);
+
 
     function closeModal() {
         useSearchbar.setState({ Isopen: false });
@@ -200,100 +181,84 @@ function Search() {
                                         />
                                     </div>
                                     <Combobox.Options
-                                        static
-                                        data-lenis-prevent
-                                        data-lenis-prevent-wheel
-                                        data-lenis-prevent-touch
-                                        className="mt-2 flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain rounded-xl bg-[#1a1a1f] scrollbar-thin scrollbar-thumb-primary scrollbar-thumb-rounded"
-                                    >
-                                        {!loading ? (
-                                            <Fragment>
-                                                {data?.length > 0
-                                                    ? data?.map((item) => {
-                                                        const isAniflixOnly = item._aniflixOnly === true;
-                                                        const hindiMatch = findHindiMatch(hindiLookup, item);
-                                                        const matchedAid = item._aniflixAid || hindiMatch?.aid || null;
-                                                        const isHindi = isAniflixOnly || lookupHasHindi(hindiLookup, item);
-                                                        const isAniflixMatch = Boolean(matchedAid);
-                                                        const href = isAniflixMatch
-                                                            ? `/anime/info/a${matchedAid}`
-                                                            : isAniflixOnly
-                                                                ? `/anime/info/a${item.aid}`
-                                                                : `/anime/info/${item.id}`;
-                                                        const poster = isAniflixOnly
-                                                            ? (item.poster || null)
-                                                            : (item.image || item.coverImage?.large);
-                                                        const title = isAniflixOnly
-                                                            ? item.name
-                                                            : (item.title?.[animetitle] || item.title?.romaji);
-                                                        const episodes = isAniflixOnly
-                                                            ? item.total_episodes
-                                                            : (item?.episodes || item?.nextAiringEpisode?.episode - 1 || "?");
-                                                        const score = isAniflixOnly
-                                                            ? (item.imdb_rating ? (item.imdb_rating / 1).toFixed(1) : "0")
-                                                            : (item.averageScore / 10 || "0");
-                                                        const format = isAniflixOnly ? item.type : (item.format || item.type || "Na");
-                                                        const year = isAniflixOnly ? null : item?.startDate?.year;
-                                                        const status = isAniflixOnly ? item.status : item.status;
-                                                        const itemKey = isAniflixMatch
-                                                            ? `aniflix-match-${item._aniflixAid}`
-                                                            : isAniflixOnly
-                                                                ? `aniflix-${item.aid}`
-                                                                : item.id;
+                                         static
+                                         data-lenis-prevent
+                                         data-lenis-prevent-wheel
+                                         data-lenis-prevent-touch
+                                         className="mt-2 flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain rounded-xl bg-[#1a1a1f] scrollbar-thin scrollbar-thumb-primary scrollbar-thumb-rounded"
+                                     >
+                                         {!loading ? (
+                                             <Fragment>
+                                                 {data?.length > 0
+                                                     ? data?.map((item, index) => {
+                                                         const id = item.anilistId || (item.aniflixAid ? `a${item.aniflixAid}` : `idx-${index}`);
+                                                         const href = item.anilistId 
+                                                             ? `/anime/info/${item.anilistId}` 
+                                                             : `/a/${item.aniflixAid}`;
+                                                         
+                                                         const title = item.title;
+                                                         const poster = item.poster;
+                                                         const episodes = item.episodes;
+                                                         const score = item.score;
+                                                         const format = item.type;
+                                                         const year = item.year;
+                                                         const status = item.status;
+                                                         const isHindi = item.hindi;
 
-                                                        return (
-                                                            <Combobox.Option
-                                                                key={itemKey}
-                                                                value={itemKey}
-                                                                className={({ active }) =>
-                                                                    `flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
-                                                                    }`
-                                                                }>
-                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="shrink-0">
-                                                                <div className="relative shrink-0 overflow-hidden rounded">
-                                                                    {poster ? (
-                                                                        <Image
-                                                                            src={poster}
-                                                                            alt={title || 'Anime cover'}
-                                                                            width={52}
-                                                                            height={70}
-                                                                            className="rounded object-cover"
-                                                                        />
-                                                                    ) : (
-                                                                        <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>
-                                                                    )}
-                                                                    {isHindi && <HindiBadge variant="glass" className="top-1 right-1 text-[7px] px-1 py-[1px] tracking-[0.08em]" />}
-                                                                </div>
-                                                                </Link>
-                                                                <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="min-w-0 flex-1">
-                                                                    <div className="flex flex-col overflow-hidden min-w-0">
-                                                                        <p className="anime-title line-clamp-2 text-sm leading-snug">
-                                                                            {title}
-                                                                        </p>
-                                                                        <span className="my-1 text-xs text-gray-400">Episodes - {episodes || "?"}</span>
-                                                                        <div className="flex items-center text-gray-400 text-xs">
-                                                                            <span className="flex gap-1">
-                                                                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 mt-[1px]" viewBox="0 0 1664 1600"><path fill="currentColor" d="M1664 615q0 22-26 48l-363 354l86 500q1 7 1 20q0 21-10.5 35.5T1321 1587q-19 0-40-12l-449-236l-449 236q-22 12-40 12q-21 0-31.5-14.5T301 1537q0-6 2-20l86-500L25 663Q0 636 0 615q0-37 56-46l502-73L783 41q19-41 49-41t49 41l225 455l502 73q56 9 56 46" /></svg>
-                                                                                {score}
-                                                                            </span>
-                                                                            <span className='mx-1 mb-[5px]'>.</span>
-                                                                            <span>{format || "Na"}</span>
-                                                                            {year && <><span className='mx-1 mb-[5px]'>.</span><span>{year}</span></>}
-                                                                            <span className='mx-1 mb-[5px]'>.</span>
-                                                                            <span>{status}</span>
-                                                                        </div>
-                                                                    </div>
-                                                                </Link>
-                                                            </Combobox.Option>
-                                                        );
-                                                    })
-                                                    :
-                                                    (query !== '' &&
-                                                        <p className="flex items-center justify-center py-4 gap-1">
-                                                            No results found.
-                                                        </p>
-                                                    )}
-                                                {data && nextPage && (
+                                                         return (
+                                                             <Combobox.Option
+                                                                 key={id}
+                                                                 value={id}
+                                                                 className={({ active }) =>
+                                                                     `relative flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
+                                                                     }`
+                                                                 }>
+                                                                 {isHindi && <HindiBadge variant="glass" className="bottom-2 right-4 tracking-[0.1em]" />}
+                                                                 <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="shrink-0">
+                                                                 <div className="relative shrink-0 overflow-hidden rounded">
+                                                                     {poster ? (
+                                                                         <Image
+                                                                             src={poster}
+                                                                             alt={title || 'Anime cover'}
+                                                                             width={52}
+                                                                             height={70}
+                                                                             className="rounded object-cover"
+                                                                             unoptimized // API posters might be external
+                                                                         />
+                                                                     ) : (
+                                                                         <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>
+                                                                     )}
+                                                                 </div>
+                                                                 </Link>
+                                                                 <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="min-w-0 flex-1">
+                                                                     <div className="flex flex-col overflow-hidden min-w-0">
+                                                                         <p className="anime-title line-clamp-2 text-sm leading-snug pr-8">
+                                                                             {title}
+                                                                         </p>
+                                                                         <span className="my-1 text-xs text-gray-400">Episodes - {episodes || "?"}</span>
+                                                                         <div className="flex items-center text-gray-400 text-xs">
+                                                                             <span className="flex gap-1">
+                                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 mt-[1px]" viewBox="0 0 1664 1600"><path fill="currentColor" d="M1664 615q0 22-26 48l-363 354l86 500q1 7 1 20q0 21-10.5 35.5T1321 1587q-19 0-40-12l-449-236l-449 236q-22 12-40 12q-21 0-31.5-14.5T301 1537q0-6 2-20l86-500L25 663Q0 636 0 615q0-37 56-46l502-73L783 41q19-41 49-41t49 41l225 455l502 73q56 9 56 46" /></svg>
+                                                                                 {score || "0"}
+                                                                             </span>
+                                                                             <span className='mx-1 mb-[5px]'>.</span>
+                                                                             <span>{format || "Na"}</span>
+                                                                             {year && <><span className='mx-1 mb-[5px]'>.</span><span>{year}</span></>}
+                                                                             <span className='mx-1 mb-[5px]'>.</span>
+                                                                             <span>{status}</span>
+                                                                         </div>
+                                                                     </div>
+                                                                 </Link>
+                                                             </Combobox.Option>
+                                                         );
+                                                     })
+                                                     :
+                                                     (query !== '' &&
+                                                         <p className="flex items-center justify-center py-4 gap-1">
+                                                             No results found.
+                                                         </p>
+                                                     )}
+                                                {data?.length > 0 && (
                                                     <Link href={`/anime/catalog?search=${encodeURIComponent(query)}`}>
                                                         <button
                                                             type="button"
@@ -302,7 +267,7 @@ function Search() {
                                                                 setQuery("");
                                                             }}
                                                             className="z-[5] flex w-full cursor-pointer items-center justify-center gap-2 border-none bg-primary py-4 text-base text-white shadow-[0_12px_30px_-16px_rgba(var(--primary-color),0.7)] transition duration-300 ease-in-out hover:brightness-110">
-                                                            View Results
+                                                            View More Results
                                                         </button>
                                                     </Link>
                                                 )}

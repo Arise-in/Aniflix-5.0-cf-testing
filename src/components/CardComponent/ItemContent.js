@@ -421,13 +421,8 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
             whileTap={{ scale: 0.97 }}
         >
             <div className={`${styles.cardimgcontainer}`}>
-                {isHindi && useGlassHindiBadge && (
-                    <HindiBadge variant="glass" className="top-2 right-2 text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-[2px] sm:py-[3px]" />
-                )}
-                {isHindi && !useGlassHindiBadge && (
-                    <div className={`${styles.hindiBadge} ${(!landscape && (cardid === 'Recent Episodes' || cardid === 'Related Anime')) ? '!top-[30px]' : ''}`}>
-                        Hindi
-                    </div>
+                {isHindi && (
+                    <HindiBadge variant="glass" className="bottom-2 right-2 tracking-wide" />
                 )}
                 {daysLeft && (
                     <div className={styles.daysLeftBadge}>

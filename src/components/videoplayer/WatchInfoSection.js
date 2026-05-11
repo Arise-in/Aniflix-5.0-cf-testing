@@ -17,7 +17,7 @@ import { EconomyWatchBanner } from "@/components/economy/EconomyWidgets";
 import { ECONOMY_RULES, classifyWatchSource, consumeWatchMinute, endWatchSession, getClientFingerprint, isUnlimitedActive, startWatchSession, readGuestWallet } from "@/lib/economyService";
 import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
-import { normalizeServerName, isHindiServerName } from "@/utils/watchUrl";
+import { isHindiServerName, isIgrisServerName, normalizeServerName } from "@/utils/watchUrl";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
@@ -405,6 +405,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
   const lockPremium = !hasPoints && !hasUnlimited;
   const isPremiumServer = (s) => {
+    if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
       'AnimePahe',
       'Anikai',
@@ -415,10 +416,8 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       'Cloudio',
       'Anikoto',
     ]);
-    const freeServers = new Set(['Filemoon']);
     const normalized = normalizeServerName(s?.alias || s?.name);
     if (!normalized) return false;
-    if (freeServers.has(normalized)) return false;
     return paidServers.has(normalized);
   };
 
@@ -608,6 +607,7 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
   const hasUnlimited = isUnlimitedActive(watchSession?.unlimitedUntil) || isUnlimitedActive(wallet?.unlimitedUntil);
   const lockPremium = !hasPoints && !hasUnlimited;
   const isPremiumServer = (s) => {
+    if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
       'AnimePahe',
       'Anikai',
@@ -618,10 +618,8 @@ function MobileServerToast({ servers, activeServer, activeLanguage, onSelect, on
       'Cloudio',
       'Anikoto',
     ]);
-    const freeServers = new Set(['Filemoon']);
     const normalized = normalizeServerName(s?.alias || s?.name);
     if (!normalized) return false;
-    if (freeServers.has(normalized)) return false;
     return paidServers.has(normalized);
   };
 
@@ -1296,7 +1294,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       if (s.type === 'zoro' || s.type === 'animepahe') return true;
       if (s.type === 'aniflix') {
         if (!prefetchDone) return true;
-        return serverAvailability[s.name] === true;
+        return isIgrisServerName(s.name) || isIgrisServerName(s.alias) || serverAvailability[s.name] === true;
       }
       return false;
     }
@@ -1305,7 +1303,7 @@ export default function WatchInfoSection({ data: initialData, epNum, session, an
       return serverAvailability.Anikai === true || serverAvailability.animekai === true || serverAvailability.Zoro === true;
     }
     if (s.type === 'animepahe') return serverAvailability.AnimePahe === true;
-    if (s.type === 'aniflix') return serverAvailability[s.name] === true;
+    if (s.type === 'aniflix') return isIgrisServerName(s.name) || isIgrisServerName(s.alias) || serverAvailability[s.name] === true;
     return false;
   }), [servers, bundleEpisode, prefetchDone, serverAvailability]);
 

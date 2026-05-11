@@ -50,11 +50,14 @@ query ($id: Int) {
           thumbnail
         }
 
-        studios(isMain: true) {
-          nodes {
-            id
-            name
-            siteUrl
+        studios {
+          edges {
+            isMain
+            node {
+              id
+              name
+              siteUrl
+            }
           }
         }
           relations {
@@ -82,6 +85,13 @@ query ($id: Int) {
                 genres
                 season
                 seasonYear
+                averageScore
+                popularity
+                startDate {
+                  year
+                  month
+                  day
+                }
               }
             }
         }

@@ -191,9 +191,10 @@ async function AnimeWatchContent({ params, searchParams }) {
     if (!af || (hideAdultContent && isAdultContent(af))) {
       notFound();
     }
-    const data = buildSyntheticData(af);
-    const resolvedAnilistId = Number(af?.anilist_id);
+    const data = sanitizeAnilistMedia(bundle?.anilist, hideAdultContent) || buildSyntheticData(af);
+    const resolvedAnilistId = Number(bundle?.resolvedAnilistId || af?.anilist_id || data?.id);
     const hasAnilistId = Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0;
+    const relationData = data?.relations?.edges || [];
     return (
       <>
         <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
@@ -232,6 +233,7 @@ async function AnimeWatchContent({ params, searchParams }) {
           <div className="mt-0 gap-4 md:max-lg:w-full lg:sticky lg:top-[70px] lg:flex lg:h-[calc(100vh-80px)] lg:min-h-0 lg:flex-col lg:shrink-0 lg:mt-0">
             <div className="hidden h-full min-h-0 overflow-y-auto scrollbar-hide gap-4 overscroll-contain lg:flex lg:w-[320px] lg:min-h-0 lg:flex-1 lg:flex-col xl:w-[420px]" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
               <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+              {hasAnilistId && <SeasonsSection data={data} currentId={resolvedAnilistId} />}
             </div>
           </div>
         </div>
@@ -239,10 +241,19 @@ async function AnimeWatchContent({ params, searchParams }) {
         <div className="mt-8 pb-12">
           <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
             {hasAnilistId ? (
-              <PlayerAnimeCard data={[]} id="Recommendations" animeId={String(resolvedAnilistId)} />
-            ) : null}
-            <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-            <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+              <>
+                <div className="lg:hidden">
+                  <SeasonsSection data={data} currentId={resolvedAnilistId} />
+                </div>
+                <PlayerAnimeCard data={relationData} id="Watch More From This Anime" animeId={String(resolvedAnilistId)} />
+                <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
+              </>
+            ) : (
+              <>
+                <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+                <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+              </>
+            )}
           </div>
         </div>
       </>
@@ -317,7 +328,8 @@ async function AnimeWatchContent({ params, searchParams }) {
       </div>
 
       <div className="mt-8 pb-12">
-        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1">
+        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
+          <PlayerAnimeCard data={data?.relations?.edges || []} id="Watch More From This Anime" animeId={rawId} />
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>

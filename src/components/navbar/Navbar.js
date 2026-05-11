@@ -28,7 +28,6 @@ function Navbarcomponent() {
     const searchParams = useSearchParams();
     const isHomePage = pathname === '/';
     const animetitle = useStore(useTitle, (state) => state.animetitle);
-    const Isopen = useStore(useSearchbar, (state) => state.Isopen);
     const { isOpen, onOpen, onOpenChange } = useDisclosure();
     const { openAuthModal } = useAuthModal();
     const iconClasses = "w-5 h-5 text-xl text-default-500 pointer-events-none flex-shrink-0";
@@ -166,7 +165,8 @@ function Navbarcomponent() {
 
     useEffect(() => {
         const handleKeyDown = (e) => {
-            if (e.code === 'KeyS' && e.ctrlKey) {
+            const isSearchShortcut = (e.ctrlKey || e.metaKey) && (e.code === 'KeyS' || e.key?.toLowerCase() === 's');
+            if (isSearchShortcut) {
                 e.preventDefault();
                 useSearchbar.setState({ Isopen: !useSearchbar.getState().Isopen });
             }
@@ -175,7 +175,7 @@ function Navbarcomponent() {
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [Isopen]);
+    }, []);
 
     const handleSignOut = async () => {
         await signOut();

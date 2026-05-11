@@ -14,12 +14,16 @@ import { useThemeStore } from '@/utils/themeStore';
 import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
 import { fetchDirectSearchPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
+import { searchAnime, normalizeSearchResults, normalizeAniflixResults } from '@/lib/searchService';
 
 function resolvePosterSrc(item, fallbackPoster) {
+    if (typeof item?.poster === 'string' && item.poster.trim()) return item.poster.trim();
+    
     const candidates = [
         item?.coverImage?.extraLarge,
         item?.coverImage?.large,
         item?.image,
+        item?.picture
     ];
 
     for (const candidate of candidates) {
@@ -31,15 +35,21 @@ function resolvePosterSrc(item, fallbackPoster) {
     return fallbackPoster;
 }
 
+function filterContentList(list, hideAdult) {
+    if (!hideAdult) return list;
+    return list.filter(item => item.isAdult !== true);
+}
+
 function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
     const currentTheme = useThemeStore((state) => state.theme);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchdata, setsearchdata] = useState(null);
-    const [lastpage, setlastpage] = useState();
+    const [lastpage, setlastpage] = useState(1);
     const [loading, setLoading] = useState(true);
     const debouncedSearch = UseDebounce(searchvalue, 500)
+    const requestSeqRef = React.useRef(0);
     const { lookup: hindiLookup } = useHindiLookup();
     const fallbackPoster = React.useMemo(
         () => createBrandedMediaPlaceholder({ theme: currentTheme, variant: 'poster', subtitle: 'DISCOVER . TRACK . WATCH' }),
@@ -47,37 +57,87 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
     );
 
     useEffect(() => {
+        setCurrentPage(1);
+    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue]);
+
+    useEffect(() => {
+        const requestId = ++requestSeqRef.current;
+        const isCurrentRequest = () => requestSeqRef.current === requestId;
+
         const fetchsearch = async () => {
             setLoading(true);
+            setsearchdata(null);
             try {
-                if (dubvalue === 'hindi') {
+                // If pure Hindi browsing (no search query)
+                if (dubvalue === 'hindi' && !debouncedSearch) {
                     const allData = await getAniflixDataClient();
                     const filteredData = allData.filter(item => 
-                        (item._nameLower.includes(debouncedSearch.toLowerCase()) || 
-                         item._jnameLower.includes(debouncedSearch.toLowerCase())) &&
-                        (selectedYear ? item.status?.includes(selectedYear) : true) // Simplistic filter
+                        (selectedYear ? item.status?.includes(selectedYear) : true)
                     );
                     
                     const mappedData = filteredData.map(item => ({
-                        id: item.anilist_id || `a${item.aid}`,
-                        title: {
-                            romaji: item.name,
-                            english: item.name,
-                        },
-                        image: item.poster[0],
-                        coverImage: { extraLarge: item.poster[0] },
-                        format: item.type,
+                        anilistId: item.anilist_id || null,
+                        aniflixAid: item.aid,
+                        title: item.name,
+                        poster: item.poster?.[0] || null,
+                        type: item.type,
                         status: item.status,
-                        episodes: item.total_episodes
+                        episodes: item.total_episodes,
+                        hindi: true
                     }));
 
-                    setsearchdata(mappedData);
-                    setlastpage(1);
-                    setLoading(false);
+                    if (isCurrentRequest()) {
+                        setsearchdata(mappedData);
+                        setlastpage(1);
+                        setLoading(false);
+                    }
+                    return;
+                }
+
+                // If we have a search query, use the combined search service
+                if (debouncedSearch) {
+                    const { fma, aniflix } = await searchAnime(debouncedSearch);
+                    if (!isCurrentRequest()) return;
+
+                    const normalizedFma = normalizeSearchResults(fma, hindiLookup, debouncedSearch);
+                    const normalizedAniflix = normalizeAniflixResults(aniflix);
+
+                    // Deduplicate and Merge
+                    const seenAnilistIds = new Set();
+                    const seenAids = new Set();
+                    const merged = [];
+
+                    normalizedFma.forEach(item => {
+                        if (item.anilistId) seenAnilistIds.add(String(item.anilistId));
+                        if (item.aniflixAid) seenAids.add(String(item.aniflixAid));
+                        merged.push(item);
+                    });
+
+                    normalizedAniflix.forEach(item => {
+                        const isDuplicate = (item.anilistId && seenAnilistIds.has(String(item.anilistId))) || 
+                                           (item.aniflixAid && seenAids.has(String(item.aniflixAid)));
+                        if (!isDuplicate) merged.push(item);
+                    });
+
+                    const filtered = filterContentList(merged, hideAdultContent);
+
+                    // Apply local catalog filters if any
+                    const fullyFiltered = filtered.filter(item => {
+                        if (selectedYear && item.year !== Number(selectedYear)) return false;
+                        if (seasonvalue && item.season !== String(seasonvalue).toUpperCase()) return false;
+                        if (formatvalue && item.type !== String(formatvalue).toUpperCase()) return false;
+                        return true;
+                    });
+
+                    if (isCurrentRequest()) {
+                        setsearchdata(fullyFiltered);
+                        setlastpage(1); 
+                        setLoading(false);
+                    }
                 } else {
+                    // Standard catalog browsing (no search query)
                     const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
                     const params = new URLSearchParams();
-                    if (debouncedSearch) params.set('q', debouncedSearch);
                     if (selectedYear) params.set('year', String(selectedYear));
                     if (seasonvalue) params.set('season', String(seasonvalue));
                     if (formatvalue) params.set('format', String(formatvalue));
@@ -91,51 +151,52 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                         ? `${workerUrl}/api/anime/search?${params.toString()}`
                         : `/api/anime/search?${params.toString()}`;
                     const response = await fetch(apiUrl).then((res) => (res.ok ? res.json() : null));
+                    
+                    if (!isCurrentRequest()) return;
+
                     let media = response?.media || [];
                     let pageInfo = response?.pageInfo || { lastPage: 1 };
 
-                    if (!response || response.fallbackUsed === true || isFallbackAniListCollection(media)) {
-                        const directPage = await fetchDirectSearchPage({
-                            searchvalue: debouncedSearch,
-                            selectedYear,
-                            seasonvalue,
-                            formatvalue,
-                            genrevalue,
-                            sortbyvalue,
-                            currentPage,
-                            hideAdultContent,
-                        });
+                    const mapped = media.map(item => ({
+                        anilistId: String(item.id),
+                        title: item.title?.[animetitle] || item.title?.romaji,
+                        poster: item.coverImage?.extraLarge || item.coverImage?.large || item.image,
+                        type: item.format || item.type,
+                        status: item.status,
+                        episodes: item.episodes || item.nextAiringEpisode?.episode - 1 || '?',
+                        year: item.startDate?.year,
+                        hindi: lookupHasHindi(hindiLookup, item)
+                    }));
 
-                        if (directPage?.media?.length) {
-                            media = directPage.media;
-                            pageInfo = directPage.pageInfo || pageInfo;
-                        } else if (!response) {
-                            throw new Error('Failed to fetch anime search results');
-                        }
+                    if (isCurrentRequest()) {
+                        setsearchdata(mapped);
+                        setlastpage(pageInfo?.lastPage || 1);
+                        setLoading(false);
                     }
-
-                    setsearchdata(media);
-                    setlastpage(pageInfo?.lastPage || 1);
-                    setLoading(false);
                 }
             } catch (error) {
                 console.error('Error fetching search results:', error);
-                setLoading(false);
+                if (isCurrentRequest()) {
+                    setsearchdata([]);
+                    setlastpage(1);
+                    setLoading(false);
+                }
             }
         };
         fetchsearch();
-    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue, hideAdultContent]);
+        return () => {
+            if (requestSeqRef.current === requestId) {
+                requestSeqRef.current++;
+            }
+        };
+    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue, hideAdultContent, hindiLookup]);
 
     return (
         <div className={styles.searchcard}>
             {!loading && searchdata && searchdata.length === 0 && (
                 <div className="text-center w-[100%] h-[100%] text-semibold text-2xl">
-                    <p>
-                        Oops!
-                    </p>
-                    No results for <span className='text-3xl text-[#864abb]'>
-                        "{searchvalue}"
-                    </span>
+                    <p>Oops!</p>
+                    No results for <span className='text-3xl text-[#864abb]'>"{searchvalue}"</span>
                 </div>
             )}
             <div className={styles.cardtop}>
@@ -150,49 +211,47 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                     ))
                 )}
                 {!loading && (
-                    searchdata?.map((item) => {
+                    searchdata?.map((item, index) => {
+                        const routeId = item.anilistId || (item.aniflixAid ? `a${item.aniflixAid}` : null);
+                        if (!routeId) return null;
+
+                        const href = item.anilistId ? `/anime/info/${item.anilistId}` : `/a/${item.aniflixAid}`;
                         const imageSrc = resolvePosterSrc(item, fallbackPoster);
-                        const useBlur = !imageSrc.startsWith('data:image/svg+xml');
-                        const isHindi =
-                            dubvalue === 'hindi' ||
-                            lookupHasHindi(hindiLookup, item);
+                        const isHindi = item.hindi;
+                        const titleText = item.title;
+                        const itemKey = `${routeId}-${index}`;
 
                         return (
-                        <AnimeRouteLink href={`/anime/info/${item.id}`} anime={item} key={item.id}>
-                            <div key={item.id} className={styles.carditem}>
+                        <AnimeRouteLink href={href} anime={item} key={itemKey}>
+                            <div className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
-                                    {isHindi && <HindiBadge variant="glass" className="top-2 right-2 text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-[2px] sm:py-[3px]" />}
+                                    {isHindi && <HindiBadge variant="glass" className="bottom-4 right-2 tracking-wide" />}
                                     <Image
                                         src={imageSrc}
-                                        alt={item.title.english ?? item.title.romaji}
+                                        alt={titleText}
                                         width={155}
                                         height={230}
-                                        placeholder={useBlur ? "blur" : "empty"}
-                                        blurDataURL={useBlur ? imageSrc : undefined}
+                                        unoptimized // API posters might be external
                                         className={styles.cardimage}
                                     />
                                 </div>
                                 <div className="hidden xl:flex h-[85%] w-[100%] rounded absolute hover:bg-gradient-to-t from-black/90 to-transparent z-7 opacity-0 hover:opacity-100 transition-all duration-300 ease  justify-center">
                                     <div className="bottom-4 absolute text-xs font-light flex flex-wrap items-center justify-center gap-[.3rem] z-10">
-                                        <span className="uppercase">{item.format || "?"}</span> <span className='text-[10px]'>&#8226;</span>
+                                        <span className="uppercase">{item.type || "?"}</span> <span className='text-[10px]'>&#8226;</span>
                                         <span className={item.status === 'RELEASING' ? 'text-green-400 font-normal' : item.status === 'NOT_YET_RELEASED' ? 'text-red-600 font-normal' : 'text-white font-normal'}>
                                             {item.status}
                                         </span>
                                         <span className='text-[10px]'>&#8226;</span>
-                                        <span>Ep {item.episodes || item?.nextAiringEpisode?.episode-1 || '?'}</span>
+                                        <span>Ep {item.episodes || '?'}</span>
                                     </div>
                                 </div>
-                                <span className={`${styles.cardtitle} anime-title`}> <span className={`aspect-square w-2 h-2 inline-block mr-1 rounded-full ${item.status === "NOT_YET_RELEASED" ? 'bg-red-500' : item.status === 'RELEASING' ? 'bg-green-500' : 'hidden'} xl:hidden`}></span>{item.title[animetitle] || item.title.romaji}</span>
-                                {/* <span className={styles.cardtitle}>
-                                    {item.title.english ? item.title.english : item.title.romaji}
-                                </span> */}
+                                <span className={`${styles.cardtitle} anime-title`}> <span className={`aspect-square w-2 h-2 inline-block mr-1 rounded-full ${item.status === "NOT_YET_RELEASED" ? 'bg-red-500' : item.status === 'RELEASING' ? 'bg-green-500' : 'hidden'} xl:hidden`}></span>{titleText}</span>
                             </div>
                         </AnimeRouteLink>
                     )})
                 )}
-
             </div>
-            {lastpage > 2 && (
+            {lastpage > 1 && (
                 <div className={styles.cardbottom}>
                     <Pagination
                         total={lastpage}

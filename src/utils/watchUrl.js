@@ -230,6 +230,10 @@ export function isHindiServerName(server) {
   return HINDI_SERVER_SEGMENTS.has(serverNameToSegment(server));
 }
 
+export function isIgrisServerName(server) {
+  return serverNameToSegment(server) === "igris";
+}
+
 function getHindiServerSegment(server) {
   const segment = serverNameToSegment(server);
   return HINDI_SERVER_SEGMENTS.has(segment) ? segment : null;

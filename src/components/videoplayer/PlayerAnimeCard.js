@@ -10,6 +10,36 @@ import { useDataInfo } from '@/lib/store';
 import { useStore } from "zustand";
 import AnimeRouteLink from '@/components/AnimeRouteLink';
 
+function getEntryMedia(item) {
+  return item?.node || item?.mediaRecommendation || item?.media || item || null;
+}
+
+function getMediaTitle(media, preferredTitle) {
+  return (
+    media?.title?.[preferredTitle] ||
+    media?.title?.userPreferred ||
+    media?.title?.english ||
+    media?.title?.romaji ||
+    media?.title?.native ||
+    ''
+  ).trim();
+}
+
+function getMediaCover(media) {
+  return media?.coverImage?.large || media?.coverImage?.extraLarge || '';
+}
+
+function isRenderableMedia(media, preferredTitle) {
+  if (!media?.id) return false;
+  const title = getMediaTitle(media, preferredTitle);
+  if (!title) return false;
+
+  const normalizedTitle = title.toLowerCase();
+  if (normalizedTitle === 'unknown' || normalizedTitle === 'untitled') return false;
+
+  return Boolean(getMediaCover(media));
+}
+
 function PlayerAnimeCard({ data, id, animeId }) {
   const animetitle = useStore(useTitle, (state) => state.animetitle);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
@@ -22,17 +52,31 @@ function PlayerAnimeCard({ data, id, animeId }) {
     if (Array.isArray(data) && data.length > 0) return data;
     if (id === 'Recommendations') {
       if (recommendations.length > 0) return recommendations;
-      if (Array.isArray(dataInfo?.recommendations?.nodes)) return dataInfo.recommendations.nodes;
+      const dataInfoMatches = !animeId || String(dataInfo?.id || '') === String(animeId);
+      if (dataInfoMatches && Array.isArray(dataInfo?.recommendations?.nodes)) return dataInfo.recommendations.nodes;
     }
     return [];
-  }, [data, dataInfo?.recommendations?.nodes, id, recommendations]);
+  }, [animeId, data, dataInfo?.id, dataInfo?.recommendations?.nodes, id, recommendations]);
+  const entries = useMemo(
+    () => activeData
+      .map((item) => ({
+        media: getEntryMedia(item),
+        relationType: item?.relationType || null,
+      }))
+      .filter((entry) => {
+        if (!isRenderableMedia(entry.media, animetitle)) return false;
+        if (id !== 'Recommendations' && entry.media?.type && entry.media.type !== 'ANIME') return false;
+        return true;
+      }),
+    [activeData, animetitle, id],
+  );
   const rawEntries = useMemo(
-    () => activeData.map((item) => item?.node || item?.mediaRecommendation || item).filter(Boolean),
-    [activeData],
+    () => entries.map((entry) => entry.media).filter(Boolean),
+    [entries],
   );
   const visibleEntries = useMemo(
-    () => activeData.slice(0, visibleItems),
-    [activeData, visibleItems],
+    () => entries.slice(0, visibleItems),
+    [entries, visibleItems],
   );
   const hindiSet = useHindiIdSet(rawEntries);
 
@@ -42,7 +86,11 @@ function PlayerAnimeCard({ data, id, animeId }) {
       const resolvedAnimeId = animeId || dataInfo?.id;
       const resolvedAnimeNumericId = Number.parseInt(String(resolvedAnimeId || ''), 10);
       const hasNumericAnimeId = Number.isFinite(resolvedAnimeNumericId) && resolvedAnimeNumericId > 0;
-      const hasInitialData = (data && data.length > 0) || (dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
+      const dataInfoMatches = !resolvedAnimeId || String(dataInfo?.id || '') === String(resolvedAnimeId);
+      const hasInitialData =
+        (data && data.length > 0) ||
+        (dataInfoMatches && dataInfo?.recommendations?.nodes && dataInfo?.recommendations?.nodes.length > 0);
+      setRecommendations([]);
       
       if (hasNumericAnimeId && !hasInitialData) {
         setLoading(true);
@@ -77,8 +125,10 @@ function PlayerAnimeCard({ data, id, animeId }) {
     setVisibleItems(defaultVisibleItems);
   }, [defaultVisibleItems, animeId, id]);
 
-  const handleShowMore = () => setVisibleItems(activeData.length);
+  const handleShowMore = () => setVisibleItems(entries.length);
   const handleShowLess = () => setVisibleItems(defaultVisibleItems);
+
+  if (!loading && entries.length === 0) return null;
 
   return (
     <>
@@ -97,9 +147,8 @@ function PlayerAnimeCard({ data, id, animeId }) {
             ))}
           </div>
         )}
-        {activeData.length > 0 &&
-          visibleEntries.map((item) => {
-            const node = item?.node || item?.mediaRecommendation;
+        {entries.length > 0 &&
+          visibleEntries.map(({ media: node, relationType }) => {
             const nodeId = node?.id;
             const isMangaOrNovel =
               node?.format?.toLowerCase() === 'manga' ||
@@ -114,13 +163,8 @@ function PlayerAnimeCard({ data, id, animeId }) {
               node?.coverImage?.large;
 
             const title =
-              node?.title?.[animetitle] ||
-              node?.title?.english ||
-              node?.title?.romaji ||
-              node?.title?.native ||
-              'Unknown';
+              getMediaTitle(node, animetitle);
 
-            const relationType = item?.relationType;
             const format = node?.format;
             const season = node?.season
               ? node.season.charAt(0) + node.season.slice(1).toLowerCase()
@@ -133,7 +177,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
 
             const cardInner = (
               <div className="relative rounded-xl overflow-hidden h-[90px] w-full group cursor-pointer">
-                {isHindi && <HindiBadge variant="glass" className="top-2 right-2 text-[8px] px-1.5 py-[2px]" />}
+                {isHindi && <HindiBadge variant="glass" className="bottom-2 right-2" />}
                 {/* Banner background */}
                 {bannerImg ? (
                   <Image
@@ -204,7 +248,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
           })}
 
         {/* Show more / less buttons */}
-        {activeData.length > visibleItems && (
+        {entries.length > visibleItems && (
           <button
             onClick={handleShowMore}
             className="mt-2 w-full text-center text-[0.9em] font-semibold rounded-lg py-3 bg-[#4D148C] hover:bg-[#5e1aad] transition-colors"

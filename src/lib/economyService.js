@@ -12,7 +12,7 @@ import {
   runTransaction,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { normalizeServerName } from '@/utils/watchUrl';
+import { isIgrisServerName, normalizeServerName } from '@/utils/watchUrl';
 
 export const ECONOMY_RULES = {
   signupReward: 200,
@@ -122,6 +122,21 @@ export function formatWatchCountdown(seconds) {
   return `${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
 }
 
+export function formatUnlimitedCountdown(until, now = Date.now()) {
+  const date = coerceDate(until);
+  if (!date) return null;
+  const total = Math.max(0, Math.ceil((date.getTime() - now) / 1000));
+  if (total <= 0) return null;
+
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
 export function formatWatchMinutes(minutes) {
   if (minutes === null || minutes === undefined) return "0m";
   if (!Number.isFinite(Number(minutes))) return "∞";
@@ -174,6 +189,8 @@ export function readGuestWallet() {
   const fallback = {
     points: ECONOMY_RULES.guestHiddenBalance,
     unlimitedUntil: null,
+    previousTokens: null,
+    previousPremiumState: null,
     sessionId: null,
     watchSecondsSpent: 0,
     active: false,
@@ -189,14 +206,24 @@ export function readGuestWallet() {
     return fallback;
   }
 
-  return {
+  const unlimitedUntil = coerceDate(raw.unlimitedUntil);
+  const previousTokens = Number(raw.previousTokens);
+  const shouldRestore = Boolean(unlimitedUntil && unlimitedUntil.getTime() <= Date.now() && Number.isFinite(previousTokens));
+  const normalized = {
     ...fallback,
     ...raw,
-    points: Number.isFinite(Number(raw.points)) ? Number(raw.points) : fallback.points,
+    points: shouldRestore
+      ? previousTokens
+      : Number.isFinite(Number(raw.points)) ? Number(raw.points) : fallback.points,
+    unlimitedUntil: shouldRestore ? null : raw.unlimitedUntil || null,
+    previousTokens: Number.isFinite(previousTokens) ? previousTokens : fallback.previousTokens,
+    previousPremiumState: raw.previousPremiumState || fallback.previousPremiumState,
     watchSecondsSpent: Number.isFinite(Number(raw.watchSecondsSpent))
       ? Number(raw.watchSecondsSpent)
       : fallback.watchSecondsSpent,
   };
+  if (shouldRestore) storageSet(GUEST_WALLET_KEY, safeJsonStringify(normalized));
+  return normalized;
 }
 
 export function writeGuestWallet(nextWallet) {
@@ -204,6 +231,8 @@ export function writeGuestWallet(nextWallet) {
   const normalized = {
     points: Number.isFinite(Number(nextWallet?.points)) ? Number(nextWallet.points) : ECONOMY_RULES.guestHiddenBalance,
     unlimitedUntil: nextWallet?.unlimitedUntil || null,
+    previousTokens: Number.isFinite(Number(nextWallet?.previousTokens)) ? Number(nextWallet.previousTokens) : null,
+    previousPremiumState: nextWallet?.previousPremiumState || null,
     sessionId: nextWallet?.sessionId || null,
     watchSecondsSpent: Number.isFinite(Number(nextWallet?.watchSecondsSpent)) ? Number(nextWallet.watchSecondsSpent) : 0,
     active: Boolean(nextWallet?.active),
@@ -231,7 +260,13 @@ function clearGuestSession() {
 }
 
 function normalizeProfilePoints(profile = {}) {
-  return Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.stats?.points ?? 0);
+  const rawPoints = Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.stats?.points ?? 0);
+  const previousTokens = Number(profile.wallet?.previousTokens ?? profile.economy?.previousTokens);
+  const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
+  if (Number.isFinite(previousTokens) && unlimitedUntil && !isUnlimitedActive(unlimitedUntil)) {
+    return previousTokens;
+  }
+  return rawPoints;
 }
 
 function pickReferralRecord(data = {}) {
@@ -333,10 +368,22 @@ export function classifyWatchSource({
     (['Filemoon', 'Cloudio', 'RpmShare', 'Anikoto'].includes(normalizedProvider) ? 'aniflix' : null) ||
     null;
 
+  const isIgris = isIgrisServerName(
+    selectedServer?.alias ||
+      selectedServer?.name ||
+      provider ||
+      nowPlaying?.provider ||
+      watchRouteServer ||
+      normalizedProvider,
+  );
+
   const isControlled =
-    (normalizedProvider && paidServers.has(normalizedProvider) && !(normalizedProvider && freeServers.has(normalizedProvider))) ||
-    sourceType === 'animepahe' ||
-    sourceType === 'zoro';
+    !isIgris &&
+    (
+      (normalizedProvider && paidServers.has(normalizedProvider) && !freeServers.has(normalizedProvider)) ||
+      sourceType === 'animepahe' ||
+      sourceType === 'zoro'
+    );
 
   return {
     sourceName: normalizedProvider || null,
@@ -358,7 +405,7 @@ export async function startWatchSession({
   guest = false,
 }) {
   const classification = classifyWatchSource(source);
-  if (!classification.isControlled && !guest) {
+  if (!classification.isControlled) {
     return {
       sessionId: null,
       controlled: false,
@@ -485,7 +532,7 @@ export async function consumeWatchMinute({
   const classification = classifyWatchSource(source);
   const controlled = classification.isControlled;
 
-  if (!controlled && !guest) {
+  if (!controlled) {
     return {
       tracked: false,
       deducted: 0,
@@ -783,8 +830,13 @@ export async function activateUnlimitedAccess({
 
   if (guest || !uid) {
     const wallet = readGuestWallet();
+    const previousTokens = Number.isFinite(Number(wallet.previousTokens))
+      ? Number(wallet.previousTokens)
+      : Number(wallet.points || 0);
     const nextWallet = writeGuestWallet({
       ...wallet,
+      previousTokens,
+      previousPremiumState: wallet.previousPremiumState || { unlimitedUntil: wallet.unlimitedUntil || null },
       unlimitedUntil: until.toISOString(),
       active: false,
       blockReason: null,
@@ -799,11 +851,25 @@ export async function activateUnlimitedAccess({
   }
 
   const userRef = doc(db, 'users', uid);
-  await setDoc(
-    userRef,
-    {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(userRef);
+    const data = snap.exists() ? snap.data() || {} : {};
+    const previousTokens = normalizeProfilePoints(data);
+    const previousPremiumState = {
+      unlimitedUntil: data.wallet?.unlimitedUntil ?? data.economy?.unlimitedUntil ?? data.unlimitedUntil ?? null,
+    };
+
+    tx.set(
+      userRef,
+      {
+        points: previousTokens,
+        tokens: previousTokens,
       wallet: {
+        ...(data.wallet || {}),
+        points: previousTokens,
         unlimitedUntil: until,
+        previousTokens,
+        previousPremiumState,
         lastUnlimitedAccessAt: serverTimestamp(),
         lastUnlimitedAccessSource: source,
         activeWatchSessionId: sessionId || null,
@@ -811,7 +877,11 @@ export async function activateUnlimitedAccess({
         updatedAt: serverTimestamp(),
       },
       economy: {
+        ...(data.economy || {}),
+        points: previousTokens,
         unlimitedUntil: until,
+        previousTokens,
+        previousPremiumState,
         lastUnlimitedAccessAt: serverTimestamp(),
         lastUnlimitedAccessSource: source,
         activeWatchSessionId: sessionId || null,
@@ -819,10 +889,15 @@ export async function activateUnlimitedAccess({
         lastSignupFingerprint: fingerprint || null,
         updatedAt: serverTimestamp(),
       },
+      stats: {
+        ...(data.stats || {}),
+        points: previousTokens,
+      },
       updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
+      },
+      { merge: true },
+    );
+  });
 
   if (sessionId) {
     await setDoc(

@@ -7,7 +7,7 @@ function Singlecard({item}) {
   const isHindi = useIsHindiAnime(item);
   return (
     <div className={`relative w-[190px] h-[250px]`}>
-      {isHindi && <HindiBadge variant="glass" className="top-2 right-2 text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-[2px] sm:py-[3px]" />}
+      {isHindi && <HindiBadge variant="glass" className="bottom-2 right-2" />}
       <Image src={item.coverImage.extraLarge} alt={item.title?.romaji || item.title?.english || ''} width={250} height={400} className={`w-[190px] h-[250px]`}/>
     </div>
   )

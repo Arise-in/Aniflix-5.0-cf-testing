@@ -15,13 +15,104 @@ function shouldHideAdultContent() {
     }
 }
 
-export const AdvancedSearchAnilist = async (searchParams, page = 1) => {
+function normalizeEnumValue(value) {
+    const raw = String(value || "").trim();
+    return raw ? raw.toUpperCase() : null;
+}
+
+function splitGenreFilters(genrevalue = []) {
+    const genres = [];
+    const tags = [];
+
+    if (!Array.isArray(genrevalue)) {
+        return { genres, tags };
+    }
+
+    for (const entry of genrevalue) {
+        const value = String(entry?.value || entry?.name || "").trim();
+        if (!value) continue;
+        if (entry?.type === "tags") tags.push(value);
+        else genres.push(value);
+    }
+
+    return { genres, tags };
+}
+
+function normalizeAdvancedSearchArgs(args) {
+    const [
+        firstArg = {},
+        secondArg = 1,
+        seasonvalue = null,
+        formatvalue = null,
+        genrevalue = [],
+        sortbyvalue = null,
+        currentPage = 1,
+    ] = args;
+
+    if (firstArg && typeof firstArg === "object" && !Array.isArray(firstArg)) {
+        return {
+            variables: firstArg,
+            page: Math.max(1, Number(secondArg) || 1),
+            fallbackArgs: {
+                searchvalue: firstArg.search || "",
+                selectedYear: firstArg.seasonYear || null,
+                seasonvalue: firstArg.season || null,
+                formatvalue: Array.isArray(firstArg.format) ? firstArg.format[0] : firstArg.format || null,
+                genrevalue: [
+                    ...(firstArg.genres || []).map((value) => ({ type: "genres", value })),
+                    ...(firstArg.tags || []).map((value) => ({ type: "tags", value })),
+                ],
+                sortbyvalue: Array.isArray(firstArg.sort) ? firstArg.sort[0] : firstArg.sort || null,
+                currentPage: Math.max(1, Number(secondArg) || 1),
+            },
+        };
+    }
+
+    const searchvalue = String(firstArg || "").trim();
+    const selectedYear = Number.isFinite(Number(secondArg)) ? Number(secondArg) : null;
+    const variables = {};
+
+    if (searchvalue) variables.search = searchvalue;
+    if (selectedYear) variables.seasonYear = selectedYear;
+
+    const season = normalizeEnumValue(seasonvalue);
+    if (season) variables.season = season;
+
+    const format = normalizeEnumValue(formatvalue);
+    if (format) variables.format = [format];
+
+    const sort = normalizeEnumValue(sortbyvalue);
+    if (sort) variables.sort = [sort];
+
+    const filters = splitGenreFilters(genrevalue);
+    if (filters.genres.length > 0) variables.genres = filters.genres;
+    if (filters.tags.length > 0) variables.tags = filters.tags;
+
+    const page = Math.max(1, Number(currentPage) || 1);
+
+    return {
+        variables,
+        page,
+        fallbackArgs: {
+            searchvalue,
+            selectedYear,
+            seasonvalue,
+            formatvalue,
+            genrevalue,
+            sortbyvalue,
+            currentPage: page,
+        },
+    };
+}
+
+export const AdvancedSearchAnilist = async (...args) => {
     const hideAdultContent = shouldHideAdultContent();
+    const { variables: normalizedSearchParams, page, fallbackArgs } = normalizeAdvancedSearchArgs(args);
     try {
         const variables = {
             page,
             type: "ANIME",
-            ...searchParams,
+            ...normalizedSearchParams,
         };
         const cacheKey = `anilist:search:${JSON.stringify(variables)}`;
         const data = await fetchAnilistJson({
@@ -41,6 +132,9 @@ export const AdvancedSearchAnilist = async (searchParams, page = 1) => {
         };
     } catch (error) {
         console.error('Error in AdvancedSearchAnilist:', error);
-        return getFallbackSearchPage();
+        return getFallbackSearchPage({
+            ...fallbackArgs,
+            hideAdultContent,
+        });
     }
 };

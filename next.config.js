@@ -77,6 +77,7 @@ const nextConfig = {
       { protocol: "https", hostname: "s4.anilist.co" },
       { protocol: "https", hostname: "artworks.thetvdb.com" },
       { protocol: "https", hostname: "media.kitsu.io" },
+      { protocol: "https", hostname: "cdn.anime-planet.com"},
       { protocol: "https", hostname: "media.kitsu.app" },
       { protocol: "https", hostname: "image.tmdb.org" },
       { protocol: "https", hostname: "cdn.noitatnemucod.net" },

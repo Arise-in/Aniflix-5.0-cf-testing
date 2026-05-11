@@ -34,7 +34,7 @@ function UpcomingCard({ anime }) {
                 className={styles.upcomingCard}
                 style={{ '--glow-color': dynamicColor }}
             >
-                {isHindi && <HindiBadge className="left-3 right-auto top-3 px-3 py-1 text-[10px]" />}
+                {isHindi && <HindiBadge className="right-3 left-auto top-3 px-3 py-1 text-[10px]" />}
                 <div className={styles.upcomingGlow} style={{ backgroundColor: dynamicColor }} />
                 
                 <Image

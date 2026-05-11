@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
-import { EconomyStatusPill } from "@/components/economy/EconomyWidgets";
+import { EconomyStatusPill, useUnlimitedCountdown } from "@/components/economy/EconomyWidgets";
 import { useEconomyStore } from "@/lib/store";
 import {
   formatWatchCountdown,
@@ -121,7 +121,9 @@ export default function EconomyContent() {
   const currentPoints = Number(userProfile?.points ?? userProfile?.wallet?.points ?? 0);
   const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
   const unlimitedActive = isUnlimitedActive(unlimitedUntil);
-  const watchMinutes = unlimitedActive ? "∞" : formatWatchMinutes(currentPoints);
+  const unlimitedCountdown = useUnlimitedCountdown(unlimitedUntil);
+  const unlimitedDisplay = unlimitedCountdown || (unlimitedActive ? "Active" : null);
+  const watchMinutes = unlimitedDisplay || formatWatchMinutes(currentPoints);
   const totalWatchMinutes = Math.floor(Number(userProfile?.stats?.totalWatchTimeSeconds || 0) / 60);
   const totalWatchLabel = formatWatchMinutes(totalWatchMinutes);
   const referralCode =
@@ -138,7 +140,7 @@ export default function EconomyContent() {
       : null;
   const liveStatus = watchSession.blocked && watchSession.controlled
     ? "Blocked"
-    : liveCountdown || (unlimitedActive ? "Active" : "Idle");
+    : liveCountdown || unlimitedDisplay || "Idle";
 
   const [adTimer, setAdTimer] = useState(0);
   const [isAdLoading, setIsAdLoading] = useState(false);
@@ -284,7 +286,7 @@ export default function EconomyContent() {
                 </FlowPill>
                 <FlowPill tone={unlimitedActive ? "cyan" : "rose"}>
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {unlimitedActive ? "Unlimited active" : "Low balance"}
+                  {unlimitedDisplay || "Low balance"}
                 </FlowPill>
                 <FlowPill tone="neutral">
                   <TimerReset className="h-3.5 w-3.5" />
@@ -324,8 +326,8 @@ export default function EconomyContent() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <StatCard
                   label="Points"
-                  value={unlimitedActive ? "∞" : `${currentPoints} pts`}
-                  hint={unlimitedActive ? "24h access is active." : "Your current wallet balance."}
+                  value={unlimitedDisplay || `${currentPoints} pts`}
+                  hint={unlimitedActive ? "Unlimited countdown." : "Your current wallet balance."}
                   tone="amber"
                 />
                 <StatCard
@@ -351,11 +353,11 @@ export default function EconomyContent() {
               <div className="rounded-[26px] bg-[#0b0b0d] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
                 <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">Balance</p>
                 <p className={`mt-2 font-black tracking-tight ${unlimitedActive ? "text-7xl leading-tight" : "text-5xl"}`}>
-                  {unlimitedActive ? "∞" : `${currentPoints} pts`}
+                  {unlimitedDisplay || `${currentPoints} pts`}
                 </p>
                 <p className="mt-3 text-[13px] leading-relaxed text-white/62">
                   {unlimitedActive
-                    ? "Your bridge is active for the next 24 hours."
+                    ? "Your bridge countdown is live."
                     : "Keep the page clean, keep the flow simple, and use the buttons below."}
                 </p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -408,7 +410,7 @@ export default function EconomyContent() {
                     </p>
                   </div>
                   <span className="ml-4 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-white/70">
-                    24h
+                    {unlimitedDisplay || "24h"}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </button>

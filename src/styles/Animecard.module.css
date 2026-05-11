@@ -635,24 +635,32 @@
 }
 
 .pulse {
-    animation: pulse 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    animation-delay: 1.5s;
+    position: relative;
+    overflow: hidden;
+    background-color: #18181b !important;
 }
 
-.pulseodd {
-    animation: pulse 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    animation-delay: 0.5s;
+.pulse::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0,
+        rgba(255, 255, 255, 0.03) 20%,
+        rgba(255, 255, 255, 0.06) 60%,
+        rgba(255, 255, 255, 0)
+    );
+    animation: cardShimmer 2s infinite;
 }
 
-@keyframes pulse {
-
-    0%,
+@keyframes cardShimmer {
     100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.5;
+        transform: translateX(100%);
     }
 }
 
@@ -762,8 +770,8 @@
 
 @media(max-width: 768px) {
     .hindiBadge {
-        top: auto !important;
-        bottom: 8px !important;
+        top: 8px !important;
+        bottom: auto !important;
         right: 8px !important;
         font-size: 8px;
         padding: 2px 6px;

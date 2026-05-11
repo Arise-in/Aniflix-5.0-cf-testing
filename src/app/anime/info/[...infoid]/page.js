@@ -102,18 +102,24 @@ export async function generateMetadata({ params }) {
     if (hideAdultContent && isAdultContent(aniflixData)) {
       return { title: 'Anime Info' };
     }
+    const anilistData = aniflixData?.anilist_id
+      ? await getInfo(aniflixData.anilist_id, hideAdultContent)
+      : null;
+    const title = anilistData?.title?.english || anilistData?.title?.romaji || aniflixData?.name || 'Anime Info';
+    const description = anilistData?.description || aniflixData?.synopsis || '';
+    const image = anilistData?.coverImage?.extraLarge || anilistData?.coverImage?.large || aniflixData?.poster?.[0];
     return {
-      title: aniflixData?.name || 'Anime Info',
-      description: aniflixData?.synopsis?.slice(0, 180) || '',
+      title,
+      description: description?.slice(0, 180) || '',
       openGraph: {
-        title: aniflixData?.name,
-        images: [aniflixData?.poster?.[0]],
-        description: aniflixData?.synopsis,
+        title,
+        images: [image],
+        description,
       },
       twitter: {
         card: "summary",
-        title: aniflixData?.name,
-        description: aniflixData?.synopsis?.slice(0, 180),
+        title,
+        description: description?.slice(0, 180),
       },
     };
   }

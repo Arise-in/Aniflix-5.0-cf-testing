@@ -230,9 +230,13 @@ export function buildHindiMap(aniflixData = []) {
 }
 
 export function getHindiRouteId(lookup, item = {}) {
+  const canonicalId = extractAnimeCandidateId(item);
+  if (canonicalId && !String(canonicalId).startsWith("a")) return canonicalId;
+
   const match = findHindiMatch(lookup, item);
+  if (match && typeof match === "object" && match.anilist_id) return String(match.anilist_id);
   if (match && typeof match === "object" && match.aid) return `a${match.aid}`;
-  return extractAnimeCandidateId(item);
+  return canonicalId;
 }
 
 export function getHindiAid(lookup, item = {}) {

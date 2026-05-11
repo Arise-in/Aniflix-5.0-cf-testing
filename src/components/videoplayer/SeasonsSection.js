@@ -6,19 +6,64 @@ import { useStore } from "zustand";
 import { useTitle } from "@/lib/store";
 import { buildWatchUrl } from "@/utils/watchUrl";
 
-// Relation types we treat as "seasons"
-const SEASON_TYPES = ["PREQUEL", "SEQUEL", "ALTERNATIVE", "SIDE_STORY", "SPIN_OFF", "PARENT", "SUMMARY"];
+const SEASON_TYPES = new Set([
+  "PREQUEL",
+  "SEQUEL",
+  "ALTERNATIVE",
+  "SIDE_STORY",
+  "SPIN_OFF",
+  "PARENT",
+  "SUMMARY",
+  "COMPILATION",
+  "CONTAINS",
+  "OTHER",
+]);
+const SEASON_FORMATS = new Set(["TV", "TV_SHORT", "MOVIE", "OVA", "ONA", "SPECIAL"]);
+
+function getRelationTitle(node, preferredTitle) {
+  return (
+    node?.title?.[preferredTitle] ||
+    node?.title?.userPreferred ||
+    node?.title?.english ||
+    node?.title?.romaji ||
+    node?.title?.native ||
+    ""
+  ).trim();
+}
+
+function hasUsableSeason(edge, preferredTitle) {
+  const node = edge?.node;
+  if (node?.type !== "ANIME" || !node?.id) return false;
+
+  const relationType = String(edge?.relationType || "").toUpperCase();
+  const format = String(node?.format || "").toUpperCase();
+  const title = getRelationTitle(node, preferredTitle);
+  const visual = node?.bannerImage || node?.coverImage?.extraLarge || node?.coverImage?.large;
+
+  if (!title || title.toLowerCase() === "unknown" || title.toLowerCase() === "untitled") return false;
+  if (!visual) return false;
+
+  return SEASON_TYPES.has(relationType) || SEASON_FORMATS.has(format);
+}
+
+function relationSortValue(edge) {
+  const node = edge?.node || {};
+  return (
+    Number(node?.startDate?.year) ||
+    Number(node?.seasonYear) ||
+    Number(node?.id) ||
+    0
+  );
+}
 
 export default function SeasonsSection({ data, currentId }) {
   const animetitle = useStore(useTitle, (s) => s.animetitle);
 
   const relations = data?.relations?.edges || [];
 
-  const seasons = relations.filter(
-    (e) =>
-      e?.node?.type === "ANIME" &&
-      SEASON_TYPES.includes(e?.relationType)
-  );
+  const seasons = relations
+    .filter((edge) => hasUsableSeason(edge, animetitle))
+    .sort((a, b) => relationSortValue(a) - relationSortValue(b));
 
   if (seasons.length === 0) return null;
 
@@ -38,15 +83,10 @@ export default function SeasonsSection({ data, currentId }) {
             const isCurrent = String(id) === String(currentId);
             const banner = node?.bannerImage || node?.coverImage?.extraLarge || node?.coverImage?.large;
             const episodes = node?.episodes;
-            const seasonTitle =
-            node?.title?.[animetitle] ||
-            node?.title?.english ||
-            node?.title?.romaji ||
-            node?.title?.native ||
-            "Unknown";
+            const seasonTitle = getRelationTitle(node, animetitle);
 
           return (
-            <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1, type: 'dub' })} className="block group">
+            <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1 })} className="block group">
               <div
           className={`relative rounded-xl overflow-hidden aspect-[16/9] ${
                     isCurrent ? "ring-2 ring-white/60" : ""
