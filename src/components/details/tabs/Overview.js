@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import styles from '../../../styles/AnimeDetailsBottom.module.css'
 import { Tooltip, Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from "@nextui-org/react";
 import Link from 'next/link';
+import DOMPurify from 'dompurify';
 
 function Overview({data}) {
     const { isOpen: isTrailerOpen, onOpen: onTrailerOpen, onOpenChange: onTrailerOpenChange } = useDisclosure();
@@ -448,14 +449,14 @@ function Overview({data}) {
                         </div>
 
                         <div className={styles.synopsisDesktop}>
-                            <div className={styles.synopsisText} dangerouslySetInnerHTML={{ __html: descriptionHtml }} />
+                            <div className={styles.synopsisText} dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? DOMPurify.sanitize(descriptionHtml) : descriptionHtml }} />
                         </div>
 
                         <div className={styles.synopsisMobile}>
                             <div
                                 className={styles.synopsisText}
                                 dangerouslySetInnerHTML={{
-                                    __html: showFullDescription ? descriptionHtml : `${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? '...' : ''}`,
+                                    __html: typeof window !== 'undefined' ? (showFullDescription ? DOMPurify.sanitize(descriptionHtml) : DOMPurify.sanitize(`${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? '...' : ''}`)) : (showFullDescription ? descriptionHtml : `${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? '...' : ''}`),
                                 }}
                             />
                             {descriptionHtml?.length > 320 && (
