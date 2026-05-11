@@ -520,16 +520,23 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
   useEffect(() => {
     const fetchUserProfiles = async () => {
       const uids = [...new Set(comments.map(c => c.uid))];
-      const profiles = {};
-      for (const uid of uids) {
-        if (!userProfilesRef.current[uid]) {
-          const profile = await firestoreService.getUserProfile(uid);
-          if (profile) profiles[uid] = profile;
-        }
-      }
+      const missingUids = uids.filter(uid => !userProfilesRef.current[uid]);
 
-      if (Object.keys(profiles).length > 0) {
-        setUserProfiles(prev => ({ ...prev, ...profiles }));
+      if (missingUids.length === 0) return;
+
+      const profileResults = await Promise.all(
+        missingUids.map(uid => firestoreService.getUserProfile(uid))
+      );
+
+      const newProfiles = {};
+      profileResults.forEach((profile, index) => {
+        if (profile) {
+          newProfiles[missingUids[index]] = profile;
+        }
+      });
+
+      if (Object.keys(newProfiles).length > 0) {
+        setUserProfiles(prev => ({ ...prev, ...newProfiles }));
       }
     };
 
