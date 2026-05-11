@@ -117,23 +117,33 @@ const CommentItem = ({
       return;
     }
 
+    let rafId = null;
+
     const updateMenuPosition = () => {
-      const triggerRect = menuButtonRef.current?.getBoundingClientRect();
-      if (!triggerRect) return;
+      if (rafId) return; // Prevent excessive calculations
 
-      const menuWidth = 148;
-      const menuHeight = isOwner ? 112 : 60;
-      const gutter = 12;
-      const openBelow = triggerRect.bottom + 8 + menuHeight <= window.innerHeight - gutter;
-      const top = openBelow
-        ? triggerRect.bottom + 8
-        : Math.max(gutter, triggerRect.top - menuHeight - 8);
-      const left = Math.min(
-        window.innerWidth - menuWidth - gutter,
-        Math.max(gutter, triggerRect.right - menuWidth)
-      );
+      rafId = requestAnimationFrame(() => {
+        const triggerRect = menuButtonRef.current?.getBoundingClientRect();
+        if (!triggerRect) {
+          rafId = null;
+          return;
+        }
 
-      setMenuPosition({ top, left, width: menuWidth });
+        const menuWidth = 148;
+        const menuHeight = isOwner ? 112 : 60;
+        const gutter = 12;
+        const openBelow = triggerRect.bottom + 8 + menuHeight <= window.innerHeight - gutter;
+        const top = openBelow
+          ? triggerRect.bottom + 8
+          : Math.max(gutter, triggerRect.top - menuHeight - 8);
+        const left = Math.min(
+          window.innerWidth - menuWidth - gutter,
+          Math.max(gutter, triggerRect.right - menuWidth)
+        );
+
+        setMenuPosition({ top, left, width: menuWidth });
+        rafId = null;
+      });
     };
 
     updateMenuPosition();
@@ -141,6 +151,7 @@ const CommentItem = ({
     window.addEventListener('scroll', updateMenuPosition, true);
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updateMenuPosition);
       window.removeEventListener('scroll', updateMenuPosition, true);
     };
