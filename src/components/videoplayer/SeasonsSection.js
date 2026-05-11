@@ -80,17 +80,17 @@ export default function SeasonsSection({ data, currentId }) {
         {seasons.map((edge) => {
           const node = edge.node;
           const id = node?.id;
-            const isCurrent = String(id) === String(currentId);
-            const banner = node?.bannerImage || node?.coverImage?.extraLarge || node?.coverImage?.large;
-            const episodes = node?.episodes;
-            const seasonTitle = getRelationTitle(node, animetitle);
+          const isCurrent = String(id) === String(currentId);
+          const banner = node?.bannerImage || node?.coverImage?.extraLarge || node?.coverImage?.large;
+          const episodes = node?.episodes;
+          const seasonTitle = getRelationTitle(node, animetitle);
 
           return (
             <Link key={id} href={buildWatchUrl({ animeId: id, episodeNumber: 1 })} className="block group">
               <div
-          className={`relative rounded-xl overflow-hidden aspect-[16/9] ${
-                    isCurrent ? "ring-2 ring-white/60" : ""
-                  }`}
+                className={`relative rounded-xl overflow-hidden aspect-[16/9] ${
+                  isCurrent ? "ring-2 ring-white/60" : ""
+                }`}
               >
                 {/* Banner background */}
                 {banner ? (
@@ -100,13 +100,20 @@ export default function SeasonsSection({ data, currentId }) {
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="(max-width: 640px) 50vw, 200px"
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <div className="absolute inset-0 bg-white/5" />
                 )}
 
-                  {/* Gradient overlay — dark at bottom/left for title, fades up */}
-                  <div className="absolute inset-0 transition-opacity duration-300" style={{background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.50) 45%, rgba(0,0,0,0.15) 100%)'}} />
+                {/* Gradient overlay — dark at bottom/left for title, fades up */}
+                <div
+                  className="absolute inset-0 transition-opacity duration-300"
+                  style={{
+                    background:
+                      "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.50) 45%, rgba(0,0,0,0.15) 100%)",
+                  }}
+                />
 
                 {/* Currently watching badge */}
                 {isCurrent && (
@@ -116,14 +123,14 @@ export default function SeasonsSection({ data, currentId }) {
                 )}
 
                 {/* Title + episodes */}
-                  <div className="absolute bottom-0 left-0 right-0 px-3 pb-3 pt-4">
-                    <p className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow-md">
-                      {seasonTitle}
-                    </p>
-                    {episodes && (
-                      <p className="text-[11px] text-white/60 mt-0.5 leading-none">{episodes} eps</p>
-                    )}
-                  </div>
+                <div className="absolute bottom-0 left-0 right-0 px-3 pb-3 pt-4">
+                  <p className="text-[13px] font-bold text-white leading-snug line-clamp-2 drop-shadow-md">
+                    {seasonTitle}
+                  </p>
+                  {episodes && (
+                    <p className="text-[11px] text-white/60 mt-0.5 leading-none">{episodes} eps</p>
+                  )}
+                </div>
               </div>
             </Link>
           );

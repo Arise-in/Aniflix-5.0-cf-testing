@@ -224,6 +224,7 @@ function Search() {
                                                                              height={70}
                                                                              className="rounded object-cover"
                                                                              unoptimized // API posters might be external
+                                                                             referrerPolicy="no-referrer"
                                                                          />
                                                                      ) : (
                                                                          <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>

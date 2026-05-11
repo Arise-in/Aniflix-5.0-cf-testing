@@ -70,6 +70,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="(max-width: 1024px) 95vw, 420px"
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <div className="absolute inset-0 bg-white/5" />
@@ -86,7 +87,7 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
                   {/* Thumbnail */}
                   {item.poster && (
                     <div className="relative shrink-0 w-[40px] h-[56px] rounded-md overflow-hidden shadow-md ring-1 ring-white/10">
-                      <Image src={item.poster} alt={item.name} fill className="object-cover" sizes="40px" />
+                      <Image src={item.poster} alt={item.name} fill className="object-cover" sizes="40px" referrerPolicy="no-referrer" />
                     </div>
                   )}
 

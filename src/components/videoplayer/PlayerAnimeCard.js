@@ -186,6 +186,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"
                     sizes="(max-width: 1024px) 95vw, 380px"
+                    referrerPolicy="no-referrer"
                   />
                 ) : (
                   <div className="absolute inset-0 bg-white/5" />
@@ -205,6 +206,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
                         fill
                         className="object-cover"
                         sizes="46px"
+                        referrerPolicy="no-referrer"
                       />
                     </div>
                   )}

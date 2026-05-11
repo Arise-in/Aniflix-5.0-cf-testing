@@ -232,6 +232,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                                         width={155}
                                         height={230}
                                         unoptimized // API posters might be external
+                                        referrerPolicy="no-referrer"
                                         className={styles.cardimage}
                                     />
                                 </div>
