@@ -6,7 +6,10 @@ import {
 } from "@/lib/pahe";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 
-const MAX_ANIMEPAHE_PAGES = Number.parseInt(process.env.ANIMEPAHE_MAX_PAGES || "30", 10);
+const MAX_ANIMEPAHE_PAGES = Number.parseInt(
+  process.env.ANIMEPAHE_MAX_PAGES || "30",
+  10,
+);
 const NON_EPISODIC_FORMATS = new Set(["MOVIE", "SPECIAL", "MUSIC"]);
 const animePaheOffsetCache = new Map();
 const animePaheMediaHintCache = new Map();
@@ -24,7 +27,10 @@ function levenshtein(a, b) {
   const right = String(b || "");
   const rows = left.length;
   const cols = right.length;
-  const dp = Array.from({ length: rows + 1 }, (_, row) => [row, ...Array(cols).fill(0)]);
+  const dp = Array.from({ length: rows + 1 }, (_, row) => [
+    row,
+    ...Array(cols).fill(0),
+  ]);
 
   for (let col = 0; col <= cols; col += 1) {
     dp[0][col] = col;
@@ -35,7 +41,8 @@ function levenshtein(a, b) {
       dp[row][col] =
         left[row - 1] === right[col - 1]
           ? dp[row - 1][col - 1]
-          : 1 + Math.min(dp[row - 1][col], dp[row][col - 1], dp[row - 1][col - 1]);
+          : 1 +
+            Math.min(dp[row - 1][col], dp[row][col - 1], dp[row - 1][col - 1]);
     }
   }
 
@@ -132,7 +139,9 @@ async function getAnimePaheMediaHints(anilistId, titles = []) {
     }
   }
 
-  const candidateTitles = media ? collectMediaTitles(media) : (titles || []).filter(Boolean);
+  const candidateTitles = media
+    ? collectMediaTitles(media)
+    : (titles || []).filter(Boolean);
   const seasonNumber =
     candidateTitles
       .map((title) => extractOrdinalNumber(title))
@@ -152,7 +161,12 @@ async function getAnimePaheMediaHints(anilistId, titles = []) {
   return hints;
 }
 
-function buildResolvedAnimePaheIds(match = null, scrapedIds = null, mediaHints = null, anilistId = null) {
+function buildResolvedAnimePaheIds(
+  match = null,
+  scrapedIds = null,
+  mediaHints = null,
+  anilistId = null,
+) {
   const animePaheId =
     parseEpisodeNumber(scrapedIds?.animepahe_id) ||
     parseEpisodeNumber(match?.animeId) ||
@@ -168,9 +182,7 @@ function buildResolvedAnimePaheIds(match = null, scrapedIds = null, mediaHints =
     null;
   const resolvedAnnId = parseEpisodeNumber(scrapedIds?.ann_id) || null;
   const resolvedAnimePlanet =
-    scrapedIds?.anime_planet ||
-    scrapedIds?.anime_planet_id ||
-    null;
+    scrapedIds?.anime_planet || scrapedIds?.anime_planet_id || null;
 
   return {
     animepahe_id: animePaheId,
@@ -178,15 +190,22 @@ function buildResolvedAnimePaheIds(match = null, scrapedIds = null, mediaHints =
     anilist_id: resolvedAnilistId,
     anime_planet_id: resolvedAnimePlanet,
     ann_id: resolvedAnnId,
-    anilist: scrapedIds?.anilist || (resolvedAnilistId ? String(resolvedAnilistId) : null),
+    anilist:
+      scrapedIds?.anilist ||
+      (resolvedAnilistId ? String(resolvedAnilistId) : null),
     anime_planet: resolvedAnimePlanet,
     ann: scrapedIds?.ann || (resolvedAnnId ? String(resolvedAnnId) : null),
     kitsu: scrapedIds?.kitsu || null,
-    myanimelist: scrapedIds?.myanimelist || (resolvedMalId ? String(resolvedMalId) : null),
+    myanimelist:
+      scrapedIds?.myanimelist || (resolvedMalId ? String(resolvedMalId) : null),
   };
 }
 
-function shouldApplyAnimePaheOffset(episodes = [], offset = 0, mediaHints = null) {
+function shouldApplyAnimePaheOffset(
+  episodes = [],
+  offset = 0,
+  mediaHints = null,
+) {
   if (!Array.isArray(episodes) || episodes.length === 0 || offset <= 0) {
     return false;
   }
@@ -222,7 +241,10 @@ function scoreAnimePaheCandidate(item, queries, hints = null) {
     if (candidateSeasonNumber === hints.seasonNumber) {
       score += 360;
     } else {
-      score -= Math.min(320, Math.abs(candidateSeasonNumber - hints.seasonNumber) * 220);
+      score -= Math.min(
+        320,
+        Math.abs(candidateSeasonNumber - hints.seasonNumber) * 220,
+      );
     }
   }
 
@@ -270,7 +292,9 @@ export function inferAnimePaheIsDub(entry) {
 
   if (!text) return entry?.isDub === true;
 
-  return /eng(?:lish)?[\W_]*dub|dub[\W_]*eng(?:lish)?|(?:^|[\W_])eng(?:lish)?(?:[\W_]|$)/i.test(text);
+  return /eng(?:lish)?[\W_]*dub|dub[\W_]*eng(?:lish)?|(?:^|[\W_])eng(?:lish)?(?:[\W_]|$)/i.test(
+    text,
+  );
 }
 
 function normalizeAnimePahePayload(data) {
@@ -317,11 +341,13 @@ async function getAnimePaheSeasonMap(startAnilistId) {
   while (queue.length > 0) {
     const currentId = queue.shift();
     if (seasons.has(currentId)) continue;
-    
+
     let media;
     try {
       media = await AnimeInfoAnilist(currentId);
-    } catch { continue; }
+    } catch {
+      continue;
+    }
     if (!media) continue;
 
     const format = String(media.format || "").toUpperCase();
@@ -329,32 +355,37 @@ async function getAnimePaheSeasonMap(startAnilistId) {
       seasons.set(currentId, {
         id: currentId,
         episodes: parseEpisodeNumber(media.episodes) || 0,
-        startDate: (media.startDate?.year || 9999) * 10000 + (media.startDate?.month || 1) * 100 + (media.startDate?.day || 1),
+        startDate:
+          (media.startDate?.year || 9999) * 10000 +
+          (media.startDate?.month || 1) * 100 +
+          (media.startDate?.day || 1),
       });
     } else {
       seasons.set(currentId, { id: currentId, format: format, skip: true });
     }
 
-    const edges = Array.isArray(media.relations?.edges) ? media.relations.edges : [];
+    const edges = Array.isArray(media.relations?.edges)
+      ? media.relations.edges
+      : [];
     for (const edge of edges) {
       const type = String(edge?.relationType || "").toUpperCase();
       if (type === "PREQUEL" || type === "SEQUEL") {
-         const relatedId = edge.node?.id;
-         if (relatedId && !seasons.has(relatedId)) queue.push(relatedId);
+        const relatedId = edge.node?.id;
+        if (relatedId && !seasons.has(relatedId)) queue.push(relatedId);
       }
     }
   }
 
   const sorted = Array.from(seasons.values())
-    .filter(s => !s.skip)
+    .filter((s) => !s.skip)
     .sort((a, b) => a.startDate - b.startDate);
 
   let offset = 0;
-  return sorted.map(season => {
+  return sorted.map((season) => {
     const current = {
       id: season.id,
       offset: offset,
-      episodes: season.episodes
+      episodes: season.episodes,
     };
     offset += season.episodes > 0 ? season.episodes : 12; // Fallback to 12 if ongoing
     return current;
@@ -370,9 +401,9 @@ async function getAnimePaheEpisodeOffset(anilistId) {
   }
 
   const seasonMap = await getAnimePaheSeasonMap(numericId);
-  const match = seasonMap.find(s => s.id === numericId);
+  const match = seasonMap.find((s) => s.id === numericId);
   const offset = match ? match.offset : 0;
-  
+
   for (const s of seasonMap) {
     animePaheOffsetCache.set(s.id, s.offset);
   }
@@ -380,12 +411,18 @@ async function getAnimePaheEpisodeOffset(anilistId) {
   return offset;
 }
 
-export async function resolveAnimePaheEpisodeNumber(episodeNumber, anilistId = null, matchTitle = null) {
+export async function resolveAnimePaheEpisodeNumber(
+  episodeNumber,
+  anilistId = null,
+  matchTitle = null,
+) {
   const requestedEpisode = parseEpisodeNumber(episodeNumber);
   if (!requestedEpisode) return null;
 
   const hasSeasonInTitle = extractOrdinalNumber(matchTitle) !== null;
-  const offset = hasSeasonInTitle ? 0 : await getAnimePaheEpisodeOffset(anilistId);
+  const offset = hasSeasonInTitle
+    ? 0
+    : await getAnimePaheEpisodeOffset(anilistId);
 
   return offset > 0 ? requestedEpisode + offset : requestedEpisode;
 }
@@ -393,7 +430,9 @@ export async function resolveAnimePaheEpisodeNumber(episodeNumber, anilistId = n
 function mapReleaseEpisode(item) {
   if (!item) return null;
 
-  const number = parseEpisodeNumber(item.episode ?? item.ep ?? item.number ?? item.episodeNumber);
+  const number = parseEpisodeNumber(
+    item.episode ?? item.ep ?? item.number ?? item.episodeNumber,
+  );
   if (!number) return null;
 
   return {
@@ -418,7 +457,10 @@ export async function findAnimePaheMatch(titles, anilistId = null) {
   const seen = new Map();
 
   for (const query of queries) {
-    const sanitized = String(query).replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
+    const sanitized = String(query)
+      .replace(/[^\w\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!sanitized) continue;
 
     const data = await searchPahe(sanitized);
@@ -445,7 +487,9 @@ export async function findAnimePaheMatch(titles, anilistId = null) {
   }
 
   if (!best || bestScore < 200) {
-    console.warn(`[AnimePahe] No confident match found (bestScore=${bestScore}) for: ${queries.join(", ")}`);
+    console.warn(
+      `[AnimePahe] No confident match found (bestScore=${bestScore}) for: ${queries.join(", ")}`,
+    );
     return null;
   }
 
@@ -477,7 +521,9 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
     if (!data?.data?.length) continue;
 
     const match = data.data.find(
-      (episode) => episode.episode === targetEpisode || Number.parseInt(episode.episode, 10) === targetEpisode,
+      (episode) =>
+        episode.episode === targetEpisode ||
+        Number.parseInt(episode.episode, 10) === targetEpisode,
     );
     if (match) {
       return { episodeSession: match.session };
@@ -496,7 +542,9 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
     if (!data?.data?.length) break;
 
     const match = data.data.find(
-      (episode) => episode.episode === targetEpisode || Number.parseInt(episode.episode, 10) === targetEpisode,
+      (episode) =>
+        episode.episode === targetEpisode ||
+        Number.parseInt(episode.episode, 10) === targetEpisode,
     );
     if (match) {
       return { episodeSession: match.session };
@@ -522,20 +570,30 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
   const dubSources = allSources.filter((source) => source.isDub === true);
   const subSources = allSources.filter((source) => source.isDub !== true);
   const preferred = [...(subSources.length ? subSources : dubSources)].sort(
-    (a, b) => (Number.parseInt(b.resolution, 10) || 0) - (Number.parseInt(a.resolution, 10) || 0),
+    (a, b) =>
+      (Number.parseInt(b.resolution, 10) || 0) -
+      (Number.parseInt(a.resolution, 10) || 0),
   );
   const best = preferred[0] || allSources[0] || null;
 
   const downloadEntry =
-    data.downloads?.find((download) => download.isPlayable !== false && download.download && Number.parseInt(download.resolution, 10) >= 720) ||
-    data.downloads?.find((download) => download.isPlayable !== false && download.download) ||
+    data.downloads?.find(
+      (download) =>
+        download.isPlayable !== false &&
+        download.download &&
+        Number.parseInt(download.resolution, 10) >= 720,
+    ) ||
+    data.downloads?.find(
+      (download) => download.isPlayable !== false && download.download,
+    ) ||
     allSources.find((source) => source.isPlayable !== false && source.download);
 
   if (!best && !downloadEntry) return null;
 
   const anilistId = data.ids?.anilist_id || data.ids?.anilist || null;
   const bestUrl = best?.streamUrl || best?.url || best?.download || null;
-  const downloadUrl = downloadEntry?.download || best?.download || bestUrl || null;
+  const downloadUrl =
+    downloadEntry?.download || best?.download || bestUrl || null;
 
   return {
     src: bestUrl,
@@ -559,27 +617,35 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
   if (!animeSession) return [];
 
   const episodes = [];
-  let page = 1;
-  let lastPage = 1;
 
-  while (page <= lastPage && page <= MAX_ANIMEPAHE_PAGES) {
-    const data = await fetchReleasePage(animeSession, page);
-    if (!data) break;
+  const firstPageData = await fetchReleasePage(animeSession, 1);
+  if (!firstPageData) return [];
 
+  const processPageData = (data) => {
+    if (!data) return;
     const list = Array.isArray(data.data) ? data.data : [];
-    if (!list.length) break;
-
     for (const item of list) {
       const mapped = mapReleaseEpisode(item);
       if (mapped) episodes.push(mapped);
     }
+  };
 
-    const detectedLast = parseEpisodeNumber(data?.paginationInfo?.lastPage) || null;
-    if (detectedLast) {
-      lastPage = detectedLast;
+  processPageData(firstPageData);
+
+  const detectedLast =
+    parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
+  const targetLastPage = Math.min(detectedLast, MAX_ANIMEPAHE_PAGES);
+
+  if (targetLastPage > 1) {
+    const promises = [];
+    for (let page = 2; page <= targetLastPage; page++) {
+      promises.push(fetchReleasePage(animeSession, page));
     }
 
-    page += 1;
+    const remainingPagesData = await Promise.all(promises);
+    for (const data of remainingPagesData) {
+      processPageData(data);
+    }
   }
 
   if (!episodes.length) return [];
@@ -600,20 +666,33 @@ export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
 
   const mediaHints = await getAnimePaheMediaHints(anilistId, titles);
   const scrapedIds = await getPaheExternalIds(match.session).catch(() => null);
-  const ids = buildResolvedAnimePaheIds(match, scrapedIds, mediaHints, anilistId);
+  const ids = buildResolvedAnimePaheIds(
+    match,
+    scrapedIds,
+    mediaHints,
+    anilistId,
+  );
   const episodes = await fetchAnimePaheEpisodeList(match.session);
   if (!episodes.length) return null;
 
   const hasSeasonInTitle = extractOrdinalNumber(match.title) !== null;
-  const offset = hasSeasonInTitle ? 0 : await getAnimePaheEpisodeOffset(anilistId);
+  const offset = hasSeasonInTitle
+    ? 0
+    : await getAnimePaheEpisodeOffset(anilistId);
 
   const sortedEpisodes = [...episodes].sort((a, b) => a.number - b.number);
-  const shouldApplyOffset = shouldApplyAnimePaheOffset(sortedEpisodes, offset, mediaHints);
+  const shouldApplyOffset = shouldApplyAnimePaheOffset(
+    sortedEpisodes,
+    offset,
+    mediaHints,
+  );
   const offsetEpisodes = shouldApplyOffset
     ? sortedEpisodes.filter((episode) => episode.number > offset)
     : sortedEpisodes;
-  const effectiveOffset = shouldApplyOffset && offsetEpisodes.length > 0 ? offset : 0;
-  const seasonEpisodes = offsetEpisodes.length > 0 ? offsetEpisodes : sortedEpisodes;
+  const effectiveOffset =
+    shouldApplyOffset && offsetEpisodes.length > 0 ? offset : 0;
+  const seasonEpisodes =
+    offsetEpisodes.length > 0 ? offsetEpisodes : sortedEpisodes;
   const firstSeasonNumber = seasonEpisodes[0]?.number || 1;
   const shouldRenumber =
     seasonEpisodes.length > 0 && (effectiveOffset > 0 || firstSeasonNumber > 1);
@@ -634,20 +713,37 @@ export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
       ids,
     },
     ids,
-    seasonOffset: effectiveOffset > 0 ? effectiveOffset : Math.max(firstSeasonNumber - 1, 0),
+    seasonOffset:
+      effectiveOffset > 0
+        ? effectiveOffset
+        : Math.max(firstSeasonNumber - 1, 0),
     episodes: normalizedEpisodes,
   };
 }
 
-export async function resolveAnimePaheSource(titles, episodeNumber, anilistId = null) {
+export async function resolveAnimePaheSource(
+  titles,
+  episodeNumber,
+  anilistId = null,
+) {
   const match = await findAnimePaheMatch(titles, anilistId);
   if (!match) return null;
 
-  const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(episodeNumber, anilistId, match.title);
-  const episodeResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
+  const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(
+    episodeNumber,
+    anilistId,
+    match.title,
+  );
+  const episodeResult = await getAnimePaheEpisodeSession(
+    match.session,
+    animePaheEpisodeNumber,
+  );
   if (!episodeResult?.episodeSession) return null;
 
-  const sources = await getAnimePaheSources(match.session, episodeResult.episodeSession);
+  const sources = await getAnimePaheSources(
+    match.session,
+    episodeResult.episodeSession,
+  );
   if (!sources) return null;
 
   return {
