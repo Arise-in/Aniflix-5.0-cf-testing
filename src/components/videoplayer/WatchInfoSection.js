@@ -19,7 +19,7 @@ import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
 import { isHindiServerName, isIgrisServerName, normalizeServerName } from "@/utils/watchUrl";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
-import DOMPurify from 'dompurify';
+import DOMPurify from 'isomorphic-dompurify';
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
