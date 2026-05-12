@@ -19,6 +19,7 @@ import { getServers } from "@/utils/serverConfig";
 import { getBundleEpisode, buildServerAvailability } from "@/lib/episodeBundleClient";
 import { isHindiServerName, isIgrisServerName, normalizeServerName } from "@/utils/watchUrl";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
+import DOMPurify from 'dompurify';
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
@@ -391,7 +392,7 @@ function ServerIcon({ icon, size = 28 }) {
     <span
       className="flex-shrink-0 rounded-full overflow-hidden"
       style={{ width: size, height: size, minWidth: size }}
-      dangerouslySetInnerHTML={{ __html: icon.replace(/width="[^"]*"/, `width="${size}"`).replace(/height="[^"]*"/, `height="${size}"`) }}
+      dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? DOMPurify.sanitize(icon.replace(/width="[^"]*"/, `width="${size}"`).replace(/height="[^"]*"/, `height="${size}"`), { ADD_TAGS: ['iframe', 'embed', 'object'], ADD_ATTR: ['allowfullscreen', 'frameborder', 'sandbox', 'scrolling'] }) : icon.replace(/width="[^"]*"/, `width="${size}"`).replace(/height="[^"]*"/, `height="${size}"`) }}
     />
   );
 }

@@ -101,6 +101,7 @@ export async function GET(request) {
     const upstream = await fetch(targetUrl, {
       cache: 'no-store',
       headers: {
+        'Accept': '*/*',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Referer': refererHeader,
         'Origin': originHeader,
@@ -109,7 +110,8 @@ export async function GET(request) {
     });
 
     if (!upstream.ok) {
-      return new NextResponse(`Upstream error: ${upstream.status}`, { status: upstream.status });
+      console.error(`[hlsproxy] Upstream error: HTTP ${upstream.status} for targetUrl=${targetUrl}`);
+      return new NextResponse('Failed to load media stream', { status: upstream.status });
     }
 
     const contentType = upstream.headers.get('content-type') || '';

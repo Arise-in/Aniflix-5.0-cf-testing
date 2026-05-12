@@ -141,7 +141,7 @@ const MobileContinueWatchingToast = () => {
                     onClick={() => handleNavigate(currentAnime)}
                     className="fixed bottom-20 left-3 right-3 z-[9999] md:hidden cursor-pointer"
                 >
-                    <div className="relative overflow-hidden bg-black/70 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex items-stretch">
+                    <div className="relative overflow-hidden bg-black/70 backdrop-blur-2xl  rounded-[2rem] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex items-stretch">
 
                         {/* Banner — fixed width, aspect ratio preserved. 
                             On tap the HeroOverlay expands from this rect → player area. */}
@@ -260,7 +260,7 @@ const MobileContinueWatchingToast = () => {
                         onClick={(e) => { e.stopPropagation(); setIsVisible(false) }}
                         className="absolute -top-2 -right-2 z-10"
                     >
-                        <div className="bg-white/10 backdrop-blur-md rounded-full p-1.5 border border-white/10">
+                        <div className="bg-white/10 backdrop-blur-md rounded-full p-1.5 ">
                             <X className="w-3 h-3 text-white/60" />
                         </div>
                     </button>

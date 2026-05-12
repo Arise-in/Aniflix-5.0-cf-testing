@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react'
+import React, { useRef, useEffect, memo } from 'react'
 import Link from 'next/link'
 import styles from '../../styles/Epimglist.module.css'
 import { buildWatchUrl } from '@/utils/watchUrl'
@@ -58,4 +58,4 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
     )
 }
 
-export default EpNumList
+export default memo(EpNumList)

@@ -70,7 +70,6 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
 
   const handleMarkAsRead = async (notificationId) => {
     try {
-      await firestoreService.markNotificationAsRead(user.uid, notificationId);
       await firestoreService.deleteNotification(user.uid, notificationId);
       setNotifications(prev => prev.filter(n => n.id !== notificationId));
     } catch (error) {
@@ -81,12 +80,12 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
   const handleMarkAllAsRead = async () => {
     try {
       const unreadNotifications = notifications.filter(n => !n.read);
-      await Promise.all(
-        unreadNotifications.map(n => firestoreService.markNotificationAsRead(user.uid, n.id))
-      );
-      await Promise.all(
-        unreadNotifications.map(n => firestoreService.deleteNotification(user.uid, n.id))
-      );
+      const unreadIds = unreadNotifications.map(n => n.id);
+
+      if (unreadIds.length > 0) {
+        await firestoreService.batchDeleteNotifications(user.uid, unreadIds);
+      }
+
       setNotifications(prev => prev.filter(n => n.read));
       toast.success("All notifications marked as read");
     } catch (error) {

@@ -20,6 +20,7 @@
     "aniflixkai": "file:packages/aniflixkai",
     "date-fns": "^4.1.0",
     "disqus-react": "^1.1.5",
+    "dompurify": "^3.4.2",
     "firebase": "^11.2.0",
     "framer-motion": "^10.18.0",
     "hls.js": "^1.5.15",
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",
+    "@types/dompurify": "^3.2.0",
     "@types/node": "^20.11.16",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
