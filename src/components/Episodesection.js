@@ -195,7 +195,6 @@ function Episodesection({ data, id, progress, setUrl }) {
   useEffect(() => {
     // 1. Synchronously check store
     if (storedAnimeId === String(id) && storedEpisodes) {
-      console.log('[Episodesection] Using stored episodes for', id);
       setEpisodeData(storedEpisodes);
       const { suboptions, dubLength } = ProvidersMap(storedEpisodes);
       setSuboptions(suboptions);
