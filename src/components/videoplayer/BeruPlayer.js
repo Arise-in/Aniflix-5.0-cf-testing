@@ -1231,8 +1231,9 @@ function S2Player({
       {!isPlaying && (
         <button
           type="button"
+          aria-label="Play video"
           onClick={togglePlayback}
-          className="absolute left-1/2 top-1/2 z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-transform hover:scale-105"
+          className="absolute left-1/2 top-1/2 z-30 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
         >
           <Play className="ml-1 h-7 w-7" />
         </button>
@@ -1252,6 +1253,7 @@ function S2Player({
             />
             <input
               type="range"
+              aria-label="Seek video"
               min="0"
               max={duration || 0}
               step="0.1"
@@ -1263,22 +1265,24 @@ function S2Player({
                 videoRef.current.currentTime = next;
                 setCurrentTime(next);
               }}
-              className="absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+              className="absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none bg-transparent focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-0 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-white md:flex-nowrap">
             <button
               type="button"
+              aria-label={isPlaying ? "Pause video" : "Play video"}
               onClick={togglePlayback}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
             >
               {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
             </button>
             <button
               type="button"
+              aria-label={isMuted || volume === 0 ? "Unmute video" : "Mute video"}
               onClick={toggleMute}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="h-4 w-4" />
@@ -1290,6 +1294,7 @@ function S2Player({
             </button>
             <input
               type="range"
+              aria-label="Volume"
               min="0"
               max="1"
               step="0.05"
@@ -1303,7 +1308,7 @@ function S2Player({
                 setVolume(next);
                 setIsMuted(next === 0);
               }}
-              className="hidden h-1.5 min-w-[90px] flex-1 cursor-pointer appearance-none rounded-full bg-white/15 md:block [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+              className="hidden h-1.5 min-w-[90px] flex-1 cursor-pointer appearance-none rounded-full bg-white/15 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none md:block [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
             />
             <div className="rounded-full bg-white/8 px-3 py-2 text-[12px] font-semibold text-white/80">
               {formatTime(currentTime)} / {formatTime(duration)}
@@ -1312,23 +1317,26 @@ function S2Player({
               {getDirectUrl(trackDownloads[0]) && (
                 <button
                   type="button"
+                  aria-label="Download video"
                   onClick={() => openDownload(getDirectUrl(trackDownloads[0]))}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
                 >
                   <Download className="h-4 w-4" />
                 </button>
               )}
               <button
                 type="button"
+                aria-label="Video settings"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
               >
                 <Settings2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
+                aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                 onClick={toggleFullscreen}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/8 transition-colors hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/50 focus:outline-none"
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-4 w-4" />
