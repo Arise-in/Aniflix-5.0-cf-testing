@@ -89,7 +89,6 @@ function Notifications({ session }) {
 
     const handleMarkAsRead = async (notificationId) => {
         try {
-            await firestoreService.markNotificationAsRead(user.uid, notificationId);
             await firestoreService.deleteNotification(user.uid, notificationId);
             setFirebaseNotifications(prev => prev.filter(n => n.id !== notificationId));
             toast.success("Notification marked as read");
@@ -101,10 +100,12 @@ function Notifications({ session }) {
     const handleMarkAllAsRead = async () => {
         try {
             const unreadNotifications = firebaseNotifications.filter(n => !n.read);
-            await firestoreService.deleteNotifications(
-                user.uid,
-                unreadNotifications.map(n => n.id)
-            );
+            const unreadIds = unreadNotifications.map(n => n.id);
+
+            if (unreadIds.length > 0) {
+                await firestoreService.batchDeleteNotifications(user.uid, unreadIds);
+            }
+
             setFirebaseNotifications(prev => prev.filter(n => n.read));
             toast.success("All notifications marked as read");
         } catch (error) {

@@ -1,5 +1,5 @@
 ﻿"use client"
-import React, { useRef, useEffect, useState } from 'react'
+import React, { useRef, useEffect, useState, memo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildWatchUrl } from '@/utils/watchUrl'
@@ -132,4 +132,4 @@ function EpGridThumb({ src, alt }) {
   )
 }
 
-export default EpGridView
+export default memo(EpGridView)

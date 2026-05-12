@@ -8,8 +8,18 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+    const mergedInit = {
+        ...init,
+        headers: {
+            'Accept': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (compatible; AniflixBot/1.0)',
+            ...(init.headers || {})
+        },
+        signal: controller.signal
+    };
+
     try {
-        return await fetch(url, { ...init, signal: controller.signal });
+        return await fetch(url, mergedInit);
     } finally {
         clearTimeout(timer);
     }
@@ -19,8 +29,18 @@ async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 6500) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+    const mergedInit = {
+        ...init,
+        headers: {
+            'Accept': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (compatible; AniflixBot/1.0)',
+            ...(init.headers || {})
+        },
+        signal: controller.signal
+    };
+
     try {
-        const resp = await fetch(url, { ...init, signal: controller.signal });
+        const resp = await fetch(url, mergedInit);
         if (!resp.ok) return null;
         return await resp.json();
     } catch {
