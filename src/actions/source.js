@@ -510,7 +510,6 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
             embedUrl: preferredServerLink || embedUrl,
             canonicalName,
             cname: cn,
-            folderId,
           });
           if (rpmResult) {
             return rpmResult;
