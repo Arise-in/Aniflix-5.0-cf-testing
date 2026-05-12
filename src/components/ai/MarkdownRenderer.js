@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import DOMPurify from 'dompurify';
+import DOMPurify from "isomorphic-dompurify";
 
 function escapeHtml(value) {
   return String(value || "")
@@ -17,7 +17,10 @@ function renderInline(value) {
   text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
   text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   text = text.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  text = text.replace(
+    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
+  );
   return text;
 }
 
@@ -30,12 +33,16 @@ function flushParagraph(lines, html) {
 function flushList(items, html, ordered = false) {
   if (!items.length) return;
   const tag = ordered ? "ol" : "ul";
-  html.push(`<${tag}>${items.map((item) => `<li>${renderInline(item)}</li>`).join("")}</${tag}>`);
+  html.push(
+    `<${tag}>${items.map((item) => `<li>${renderInline(item)}</li>`).join("")}</${tag}>`,
+  );
   items.length = 0;
 }
 
 function markdownToHtml(markdown) {
-  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const lines = String(markdown || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n");
   const html = [];
   const paragraph = [];
   const bullets = [];
@@ -91,7 +98,9 @@ function markdownToHtml(markdown) {
       flushParagraph(paragraph, html);
       flushList(bullets, html, false);
       flushList(ordered, html, true);
-      html.push(`<blockquote>${renderInline(trimmed.replace(/^>\s+/, ""))}</blockquote>`);
+      html.push(
+        `<blockquote>${renderInline(trimmed.replace(/^>\s+/, ""))}</blockquote>`,
+      );
       continue;
     }
 
@@ -121,12 +130,12 @@ function markdownToHtml(markdown) {
 }
 
 export default function MarkdownRenderer({ content, className = "" }) {
-  const html = useMemo(() => typeof window !== 'undefined' ? DOMPurify.sanitize(markdownToHtml(content)) : markdownToHtml(content), [content]);
+  const html = useMemo(
+    () => DOMPurify.sanitize(markdownToHtml(content)),
+    [content],
+  );
 
   return (
-    <div
-      className={className}
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
   );
 }

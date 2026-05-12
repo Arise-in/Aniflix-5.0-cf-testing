@@ -1,15 +1,17 @@
-'use client';
-import React, { useEffect, useState } from 'react';
-import { BRAND_ICON_SRC } from '@/lib/themeBrand';
-import DOMPurify from 'dompurify';
+"use client";
+import React, { useEffect, useState } from "react";
+import { BRAND_ICON_SRC } from "@/lib/themeBrand";
+import DOMPurify from "isomorphic-dompurify";
 
 // ✅ Start fetching immediately when the module is first imported
 // This runs before any component mounts, so by the time React renders,
 // the SVG is already in-flight or fully cached
-let _svgCache = '';
+let _svgCache = "";
 const _svgPromise = fetch(BRAND_ICON_SRC)
   .then((r) => r.text())
-  .then((text) => { _svgCache = text; })
+  .then((text) => {
+    _svgCache = text;
+  })
   .catch(() => {});
 
 function useInlineSvg() {
@@ -27,36 +29,41 @@ function useInlineSvg() {
   return svg;
 }
 
-export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) {
-  const isOverlay = mode === 'overlay';
+export default function BrandBufferLoader({
+  label = "Loading",
+  mode = "page",
+}) {
+  const isOverlay = mode === "overlay";
   const svgMarkup = useInlineSvg();
 
   return (
     <div
       className={`${
         isOverlay
-          ? 'pointer-events-none fixed inset-0 z-[99998] flex items-center justify-center px-6'
-          : 'flex w-full items-center justify-center bg-black px-6'
+          ? "pointer-events-none fixed inset-0 z-[99998] flex items-center justify-center px-6"
+          : "flex w-full items-center justify-center bg-black px-6"
       }`}
       style={{
-        minHeight: isOverlay ? undefined : 'calc(100vh - 70px)',
+        minHeight: isOverlay ? undefined : "calc(100vh - 70px)",
         backgroundImage: isOverlay
-          ? 'none'
-          : 'linear-gradient(180deg, rgba(10,10,12,0.98), rgba(0,0,0,1))',
+          ? "none"
+          : "linear-gradient(180deg, rgba(10,10,12,0.98), rgba(0,0,0,1))",
       }}
     >
       <div
         className={`flex w-full flex-col items-center gap-7 ${
           isOverlay
-            ? 'max-w-[184px] rounded-[28px] bg-black/55 px-7 py-6 backdrop-blur-2xl shadow-[0_22px_60px_rgba(0,0,0,0.42)]'
-            : 'max-w-[240px]'
+            ? "max-w-[184px] rounded-[28px] bg-black/55 px-7 py-6 backdrop-blur-2xl shadow-[0_22px_60px_rgba(0,0,0,0.42)]"
+            : "max-w-[240px]"
         }`}
       >
         <div className="brand-buffer-logo-wrap">
           {svgMarkup ? (
             <div
               className="brand-buffer-logo"
-              dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? DOMPurify.sanitize(svgMarkup) : svgMarkup }}
+              dangerouslySetInnerHTML={{
+                __html: DOMPurify.sanitize(svgMarkup),
+              }}
             />
           ) : (
             <div className="brand-buffer-logo brand-buffer-logo--placeholder" />
