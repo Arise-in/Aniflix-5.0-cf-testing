@@ -278,7 +278,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         }
         setloading(false);
       } catch (error) {
-        console.log(error);
+        console.error("[Episodesection] Error fetching episodes:", error);
         setloading(false);
       }
     }
@@ -393,7 +393,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       setloading(false);
       toast.success("Episodes refreshed successfully!");
     } catch (error) {
-      console.error("Error refreshing episodes:", error);
+      console.error("[Episodesection] Error refreshing episodes:", error);
       toast.error("Oops! Something went wrong. If episodes don't appear, please refresh the page.");
       setloading(false);
     }
