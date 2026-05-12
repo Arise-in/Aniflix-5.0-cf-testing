@@ -1409,6 +1409,31 @@ export const firestoreService = {
     return true;
   },
 
+  async batchDeleteNotifications(uid, notificationIds) {
+    if (!uid || !notificationIds || notificationIds.length === 0) return true;
+
+    // Firestore batch writes support up to 500 operations.
+    const BATCH_LIMIT = 500;
+    const chunks = [];
+
+    for (let i = 0; i < notificationIds.length; i += BATCH_LIMIT) {
+      chunks.push(notificationIds.slice(i, i + BATCH_LIMIT));
+    }
+
+    const promises = chunks.map(async (chunk) => {
+      const batch = writeBatch(db);
+      chunk.forEach((notificationId) => {
+        const notificationRef = doc(db, 'users', uid, 'notifications', notificationId);
+        // We can just delete the document without marking it as read
+        batch.delete(notificationRef);
+      });
+      return batch.commit();
+    });
+
+    await Promise.all(promises);
+    return true;
+  },
+
   async getAnimeListCount(animeId) {
     try {
       const animeRef = doc(db, 'anime', String(animeId));
