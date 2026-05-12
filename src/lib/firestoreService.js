@@ -16,7 +16,8 @@ import {
   increment,
   arrayUnion,
   arrayRemove,
-  writeBatch
+  writeBatch,
+  documentId
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from './firebase';
@@ -189,6 +190,40 @@ function createAnimeStatsFeed(animeId) {
 }
 
 export const firestoreService = {
+  async getUserProfilesByUids(uids, options = {}) {
+    if (!uids || !Array.isArray(uids) || uids.length === 0) return [];
+
+    // De-duplicate uids
+    const uniqueUids = [...new Set(uids)].filter(Boolean);
+    if (uniqueUids.length === 0) return [];
+
+    const usersRef = collection(db, 'users');
+    const profiles = [];
+
+    // Firestore 'in' query supports maximum of 30 items
+    const CHUNK_SIZE = 30;
+    const chunks = [];
+    for (let i = 0; i < uniqueUids.length; i += CHUNK_SIZE) {
+      chunks.push(uniqueUids.slice(i, i + CHUNK_SIZE));
+    }
+
+    const chunkPromises = chunks.map(async (chunk) => {
+      const q = query(usersRef, where(documentId(), 'in', chunk));
+      const snap = await getDocs(q);
+      return snap.docs.map(docSnap => {
+        const profile = normalizeUserProfile(docSnap.data(), docSnap.id);
+        return shouldExposeProfile(profile, options) ? profile : null;
+      }).filter(Boolean);
+    });
+
+    const results = await Promise.all(chunkPromises);
+    results.forEach(res => profiles.push(...res));
+
+    // Return in the original order
+    const profileMap = new Map(profiles.map(p => [p.uid, p]));
+    return uids.map(uid => profileMap.get(uid) || null).filter(Boolean);
+  },
+
   async getUserProfile(id, options = {}) {
     if (!id) return null;
     
@@ -1263,10 +1298,7 @@ export const firestoreService = {
     const snapshot = await getDocs(q);
     
     const followerIds = snapshot.docs.map(doc => doc.id);
-    const followers = await Promise.all(
-      followerIds.map(id => this.getUserProfile(id))
-    );
-    return followers.filter(f => f !== null);
+    return await this.getUserProfilesByUids(followerIds);
   },
 
   async getFollowing(uid) {
@@ -1275,10 +1307,7 @@ export const firestoreService = {
     const snapshot = await getDocs(q);
     
     const followingIds = snapshot.docs.map(doc => doc.id);
-    const following = await Promise.all(
-      followingIds.map(id => this.getUserProfile(id))
-    );
-    return following.filter(f => f !== null);
+    return await this.getUserProfilesByUids(followingIds);
   },
 
   async sendNotification(targetUid, notificationData) {
