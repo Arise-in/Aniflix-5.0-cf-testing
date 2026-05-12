@@ -130,7 +130,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 md:grid-rows-3 gap-4 h-auto md:h-[900px]">
         {items.length === 0 && Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="rounded-3xl border border-white/5 bg-white/[0.03] animate-pulse h-[220px] md:h-full" />
+          <div key={index} className="rounded-3xl  bg-white/[0.03] animate-pulse h-[220px] md:h-full" />
         ))}
 
         {items.map((item, index) => (
@@ -152,7 +152,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent opacity-80 transition-opacity group-hover:opacity-100" />
 
               {mergedHindiSet.has(String(item.id)) && (
-                <div className="absolute top-4 left-4 z-10 px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-tighter shadow-lg border border-white/20 flex items-center gap-1.5">
+                <div className="absolute top-4 left-4 z-10 px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-tighter shadow-lg  flex items-center gap-1.5">
                   <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse shadow-[0_0_5px_white]" />
                   Hindi
                 </div>
@@ -161,7 +161,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
               <div className="absolute inset-0 p-6 flex flex-col justify-end">
                 <div className="space-y-3 translate-y-4 group-hover:translate-y-0 transition-transform duration-500">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-[#96daf0]/20 border border-[#96daf0]/30 text-[#96daf0] text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
+                    <span className="px-2 py-0.5 rounded-md bg-[#96daf0]/20  text-[#96daf0] text-[10px] font-bold uppercase tracking-wider backdrop-blur-md">
                       {item.type === 'banner' ? 'Trending' : item.type === 'poster' ? 'Popular' : 'Pick'}
                     </span>
                     <div className="flex items-center gap-1 text-[#96daf0] text-xs font-bold">
@@ -185,7 +185,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
                       <Play size={14} fill="currentColor" />
                       Watch Now
                     </div>
-                    <div className="p-2 rounded-full bg-white/10 border border-white/20 text-white backdrop-blur-md hover:bg-white/20 transition-colors">
+                    <div className="p-2 rounded-full bg-white/10  text-white backdrop-blur-md hover:bg-white/20 transition-colors">
                       <Info size={16} />
                     </div>
                   </div>

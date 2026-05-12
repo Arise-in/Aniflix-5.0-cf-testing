@@ -168,21 +168,21 @@ function ContinueWatching() {
                     >
                         <Popover placement="bottom-end" offset={10} radius={"sm"}>
                             <PopoverTrigger>
-                                <button className="absolute bg-white py-1 rounded-md flex flex-col gap-1 z-20 top-3 right-3 transition-all duration-200 ease-out md:opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible visible opacity-100 md:invisible shadow-xl shadow-black outline-none border-none">
+                                <button className="absolute bg-white py-1 rounded-md flex flex-col gap-1 z-20 top-3 right-3 transition-all duration-200 ease-out md:opacity-0 group-hover/item:opacity-100 scale-90 group-hover/item:scale-100 group-hover/item:visible visible opacity-100 md:invisible shadow-xl shadow-black outline-none ">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="black" className="w-[18px] h-[18px]">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
                                     </svg>
                                 </button>
                             </PopoverTrigger>
-                            <PopoverContent className="px-2 py-2 w-[180px] bg-[#121212] border border-white/10">
+                            <PopoverContent className="px-2 py-2 w-[180px] bg-[#121212] ">
                                 {(titleProps) => (
                                     <div className="flex flex-col w-full">
                                         <span className='w-full hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
-                                            <button className='py-2.5 px-3 w-full text-left outline-none border-none text-red-500' onClick={() => RemovefromHistory(anime.aniId || anime.id, anime.aniTitle)}>Remove Tracking</button>
+                                            <button className='py-2.5 px-3 w-full text-left outline-none  text-red-500' onClick={() => RemovefromHistory(anime.aniId || anime.id, anime.aniTitle)}>Remove Tracking</button>
                                         </span>
                                         {anime?.nextepId &&
                                             <span className='hover:bg-white/5 rounded-md text-[13px] font-medium transition-colors'>
-                                                <button className='px-3 py-2.5 w-full text-left border-none outline-none text-white'
+                                                <button className='px-3 py-2.5 w-full text-left  outline-none text-white'
                                                     onClick={() => {
                                                         const nextType = normalizeWatchType(anime?.subtype);
                                                         navigate(buildWatchUrl({
@@ -208,7 +208,7 @@ function ContinueWatching() {
                             whileTap={{ scale: 0.98 }}
                             transition={{ type: "spring", damping: 20, stiffness: 300 }}
                             onClick={() => handlePlay(anime)}
-                            className="relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video group overflow-hidden rounded-2xl border border-white/5 hover:border-primary/40 transition-all duration-400 shadow-2xl"
+                            className="relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video group overflow-hidden rounded-2xl  hover:border-primary/40 transition-all duration-400 shadow-2xl"
                         >
                             <div className="overflow-hidden w-full h-full">
                                 <Image src={anime?.image || ''} alt={anime?.aniTitle} width={400} height={225} className="w-full h-full object-cover group-hover/item:scale-[1.1] duration-700 ease-out transition-transform" />
@@ -216,7 +216,7 @@ function ContinueWatching() {
                             <div className="top-0 w-full h-full bg-gradient-to-t from-black/95 via-black/40 to-transparent transition-opacity duration-300 absolute z-5" />
 
                             <div className="absolute inset-0 flex items-center justify-center z-10 opacity-0 group-hover:opacity-100 transition-all duration-500 scale-90 group-hover:scale-100">
-                                <div className="bg-primary shadow-[0_0_30px_rgba(var(--primary-color),0.4)] rounded-full p-4 border border-white/20 transform hover:scale-110 transition-transform">
+                                <div className="bg-primary shadow-[0_0_30px_rgba(var(--primary-color),0.4)] rounded-full p-4  transform hover:scale-110 transition-transform">
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="white" viewBox="0 0 24 24" className="w-8 h-8">
                                         <path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347c-.75.412-1.667-.13-1.667-.986V5.653Z" />
                                     </svg>

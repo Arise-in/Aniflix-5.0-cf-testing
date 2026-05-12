@@ -51,7 +51,7 @@ function SectionRow({
   onMoveDown,
 }) {
   const baseRowClass =
-    "group flex items-center gap-3 rounded-[18px] border border-white/[0.04] bg-white/[0.02] px-3 py-3 transition-all duration-200 hover:bg-white/[0.05]";
+    "group flex items-center gap-3 rounded-[18px] shadow-lg bg-white/[0.02] px-3 py-3 transition-all duration-200 hover:bg-white/[0.05]";
   const activeRowClass = isVisible
     ? "opacity-100"
     : "opacity-40 saturate-50";
@@ -77,7 +77,7 @@ function SectionRow({
           type="button"
           onClick={onMoveUp}
           disabled={!isCustom || index === 0}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/8 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-35"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full  bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-35"
           aria-label={`Move ${section.label} up`}
         >
           <ChevronUp size={15} />
@@ -86,7 +86,7 @@ function SectionRow({
           type="button"
           onClick={onMoveDown}
           disabled={!isCustom || index === HOME_SECTION_ORDER.length - 1}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/8 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-35"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full  bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-35"
           aria-label={`Move ${section.label} down`}
         >
           <ChevronDown size={15} />
@@ -95,10 +95,10 @@ function SectionRow({
           type="button"
           onClick={onToggle}
           disabled={!isCustom}
-          className={`inline-flex h-9 min-w-[72px] items-center justify-center gap-1 rounded-full border px-3 text-[11px] font-semibold transition ${
+          className={`inline-flex h-9 min-w-[72px] items-center justify-center gap-1 rounded-full shadow-lg px-3 text-[11px] font-semibold transition ${
             isVisible
-              ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-              : "border-primary/30 bg-primary/15 text-primary/80 hover:bg-primary/20"
+              ? "shadow-lg bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
+              : " bg-primary/15 text-primary/80 hover:bg-primary/20"
           } disabled:cursor-not-allowed disabled:opacity-35`}
         >
           {isVisible ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -230,7 +230,7 @@ export default function HomeLayoutEditor() {
         <button
           type="button"
           onClick={close}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/8 bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] hover:text-white"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full  bg-white/[0.04] text-white/70 transition hover:bg-white/[0.08] hover:text-white"
           aria-label="Close layout editor"
         >
           <X size={18} />
