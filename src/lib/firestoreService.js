@@ -1409,6 +1409,25 @@ export const firestoreService = {
     return true;
   },
 
+  async deleteNotifications(uid, notificationIds) {
+    if (!uid || !notificationIds || !notificationIds.length) return true;
+
+    const chunkSize = 500;
+    for (let i = 0; i < notificationIds.length; i += chunkSize) {
+      const chunk = notificationIds.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+
+      for (const notificationId of chunk) {
+        const notificationRef = doc(db, 'users', uid, 'notifications', notificationId);
+        batch.delete(notificationRef);
+      }
+
+      await batch.commit();
+    }
+
+    return true;
+  },
+
   async getAnimeListCount(animeId) {
     try {
       const animeRef = doc(db, 'anime', String(animeId));

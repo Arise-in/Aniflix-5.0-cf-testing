@@ -81,11 +81,9 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
   const handleMarkAllAsRead = async () => {
     try {
       const unreadNotifications = notifications.filter(n => !n.read);
-      await Promise.all(
-        unreadNotifications.map(n => firestoreService.markNotificationAsRead(user.uid, n.id))
-      );
-      await Promise.all(
-        unreadNotifications.map(n => firestoreService.deleteNotification(user.uid, n.id))
+      await firestoreService.deleteNotifications(
+        user.uid,
+        unreadNotifications.map(n => n.id)
       );
       setNotifications(prev => prev.filter(n => n.read));
       toast.success("All notifications marked as read");
