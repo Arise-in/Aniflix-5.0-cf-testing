@@ -35,7 +35,7 @@ function collectAllowedHosts(host) {
   return allowedHosts;
 }
 
-function extractHost(value) {
+export function extractHost(value) {
   if (!value) return null;
   try {
     return normalizeHost(new URL(value).host);

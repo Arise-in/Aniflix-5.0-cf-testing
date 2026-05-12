@@ -4,6 +4,14 @@ import { dirname, join } from 'path';
 const basePath = pathToFileURL(join(process.cwd(), '/src')).href;
 
 export async function resolve(specifier, context, defaultResolve) {
+  if (specifier === 'next/server') {
+    return {
+      url: pathToFileURL(join(process.cwd(), 'node_modules/next/server.js')).href,
+      format: 'commonjs',
+      shortCircuit: true
+    };
+  }
+
   if (specifier.startsWith('@/')) {
     const relativePath = specifier.replace(/^@\//, '');
     const newUrl = new URL(relativePath, basePath + '/').href;
