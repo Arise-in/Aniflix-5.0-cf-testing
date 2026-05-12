@@ -552,7 +552,7 @@ export default function AniflixExclusivesCarousel() {
 
   return (
     <section
-      className={styles.section}
+      className={`${styles.section} py-12`}
       aria-label="Aniflix Exclusives section"
       ref={sectionRef}
       tabIndex={0}
@@ -611,6 +611,9 @@ export default function AniflixExclusivesCarousel() {
                 : 1;
 
               // iOS Safari Rendering Fix: Use -webkit- prefixes and ensure z-index
+              const zIndex = isActive ? 10 : Math.max(0, 5 - Math.floor(distance));
+
+              // iOS Safari Rendering Fix: Use -webkit- prefixes and ensure z-index
               const transformString = `translate3d(${translateX}px, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`;
               
               const opacity = inWindow ? 1 : perf.allowCarouselMotion ? 0 : 1;
@@ -630,11 +633,11 @@ export default function AniflixExclusivesCarousel() {
               return (
                 <article
                   key={`${item.aid}-${index}`}
-                  className={`${styles.card} ${isActive ? styles.cardActive : ''} ${isSkeleton ? styles.cardSkeleton + ' skel' : ''
-                    }`}
+                  className={`${styles.card} ${isActive ? styles.cardActive : ''} ${isSkeleton ? styles.cardSkeleton + ' skel' : ''} transform-gpu will-change-transform`}
                   style={{
                     transform: transformString,
                     WebkitTransform: transformString,
+                    zIndex,
                     opacity,
                     pointerEvents: !isSkeleton && inWindow ? 'auto' : 'none',
                     filter: !isSkeleton && distance > 0.2 && perf.allowCarouselMotion ? 'saturate(0.85) brightness(0.9)' : 'none',

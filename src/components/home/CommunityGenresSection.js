@@ -52,7 +52,7 @@ function CommunityGenresSection({ genreData = [] }) {
     <section className="mt-10 px-4 xl:px-0">
       <div className="grid gap-6 lg:grid-cols-[0.7fr_0.3fr]">
         <div
-          className="relative overflow-hidden rounded-[26px] border border-white/10 p-5 md:p-6"
+          className="relative overflow-hidden rounded-[26px]  p-5 md:p-6"
           style={{
             background: 'radial-gradient(140% 120% at 0% 0%, rgba(120,90,190,0.12) 0%, rgba(10,10,14,0.94) 55%)',
           }}
@@ -83,7 +83,7 @@ function CommunityGenresSection({ genreData = [] }) {
         </div>
 
         <div
-          className="relative overflow-hidden rounded-[26px] border border-white/10 p-5 md:p-6"
+          className="relative overflow-hidden rounded-[26px]  p-5 md:p-6"
           style={{
             background: 'radial-gradient(140% 120% at 100% 0%, rgba(110,231,255,0.12) 0%, rgba(12,12,18,0.96) 56%)',
           }}
@@ -109,7 +109,7 @@ function CommunityGenresSection({ genreData = [] }) {
                 <Link
                   key={`${genre}-${index}`}
                   href={href}
-                  className="group relative h-[94px] overflow-hidden rounded-2xl border border-white/10 bg-[#0f0f14] transition-transform duration-500 hover:-translate-y-2 hover:z-20"
+                  className="group relative h-[94px] overflow-hidden rounded-2xl  bg-[#0f0f14] transition-transform duration-500 hover:-translate-y-2 hover:z-20"
                   style={{ boxShadow: '0 10px 26px rgba(0,0,0,0.32)' }}
                 >
                   <Image

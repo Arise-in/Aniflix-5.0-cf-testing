@@ -16,7 +16,7 @@ function LoadingShell() {
   return (
     <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="h-[260px] rounded-[24px] border border-white/5 bg-white/[0.03] animate-pulse" />
+        <div key={index} className="h-[260px] rounded-[24px]  bg-white/[0.03] animate-pulse" />
       ))}
     </div>
   );
@@ -24,7 +24,7 @@ function LoadingShell() {
 
 function EmptyState({ message }) {
   return (
-    <div className="mt-4 rounded-[24px] border border-white/5 bg-white/[0.03] px-5 py-10 text-center text-sm text-white/60">
+    <div className="mt-4 rounded-[24px]  bg-white/[0.03] px-5 py-10 text-center text-sm text-white/60">
       {message}
     </div>
   );
