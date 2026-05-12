@@ -195,7 +195,6 @@ function Episodesection({ data, id, progress, setUrl }) {
   useEffect(() => {
     // 1. Synchronously check store
     if (storedAnimeId === String(id) && storedEpisodes) {
-      console.log('[Episodesection] Using stored episodes for', id);
       setEpisodeData(storedEpisodes);
       const { suboptions, dubLength } = ProvidersMap(storedEpisodes);
       setSuboptions(suboptions);
@@ -278,7 +277,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         }
         setloading(false);
       } catch (error) {
-        console.log(error);
+        console.error("Error fetching episodes:", error);
         setloading(false);
       }
     }
