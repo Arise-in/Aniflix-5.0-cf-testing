@@ -293,7 +293,6 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
     embedUrl,
     canonicalName = "RpmShare",
     cname = "RpmShare",
-    folderId = null,
   } = {}) => {
     const extractRpmFileCode = (value) => {
       const raw = String(value || "").trim();
