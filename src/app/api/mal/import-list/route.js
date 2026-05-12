@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { fetchAnilistJson } from "@/lib/anilistFetch";
-import { filterContentList, HIDE_ADULT_CONTENT_COOKIE } from "@/lib/contentFilter";
+import {
+  filterContentList,
+  HIDE_ADULT_CONTENT_COOKIE,
+} from "@/lib/contentFilter";
 
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
@@ -61,11 +64,17 @@ query ($ids: [Int]) {
 `;
 
 function parseRequestedStatuses(input) {
-  return [...new Set(
-    (Array.isArray(input) ? input : [])
-      .map((status) => String(status || "").trim().toLowerCase())
-      .filter((status) => IMPORTABLE_STATUSES.has(status)),
-  )];
+  return [
+    ...new Set(
+      (Array.isArray(input) ? input : [])
+        .map((status) =>
+          String(status || "")
+            .trim()
+            .toLowerCase(),
+        )
+        .filter((status) => IMPORTABLE_STATUSES.has(status)),
+    ),
+  ];
 }
 
 function parseMalDate(value) {
@@ -80,15 +89,20 @@ function parseMalDate(value) {
   const day = Number(dayRaw);
   const yearNum = Number(yearRaw);
 
-  if (!Number.isFinite(month) || !Number.isFinite(day) || !Number.isFinite(yearNum)) {
+  if (
+    !Number.isFinite(month) ||
+    !Number.isFinite(day) ||
+    !Number.isFinite(yearNum)
+  ) {
     return null;
   }
 
-  const fullYear = yearRaw.length === 4
-    ? yearNum
-    : yearNum >= 70
-      ? 1900 + yearNum
-      : 2000 + yearNum;
+  const fullYear =
+    yearRaw.length === 4
+      ? yearNum
+      : yearNum >= 70
+        ? 1900 + yearNum
+        : 2000 + yearNum;
 
   return `${String(fullYear).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
@@ -97,13 +111,15 @@ function sanitizeNotes(value) {
   const raw = String(value || "").trim();
   if (!raw) return null;
 
-  return raw
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;|&apos;/g, "'")
-    .replace(/&amp;/g, "&")
-    .trim() || null;
+  return (
+    raw
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&quot;/g, '"')
+      .replace(/&#039;|&apos;/g, "'")
+      .replace(/&amp;/g, "&")
+      .trim() || null
+  );
 }
 
 function parseMalIdentity(value) {
@@ -135,7 +151,10 @@ function parseMalIdentity(value) {
       }
     }
 
-    if ((segments[0] === "profile" || segments[0] === "animelist") && segments[1]) {
+    if (
+      (segments[0] === "profile" || segments[0] === "animelist") &&
+      segments[1]
+    ) {
       return { username: segments[1], userId: null };
     }
   } catch {
@@ -237,7 +256,10 @@ async function fetchMalLibrary(username) {
   if (firstBatch.length >= MAL_PAGE_SIZE) {
     let offset = MAL_PAGE_SIZE;
     while (true) {
-      const offsets = Array.from({ length: CONCURRENCY }, (_, i) => offset + i * MAL_PAGE_SIZE);
+      const offsets = Array.from(
+        { length: CONCURRENCY },
+        (_, i) => offset + i * MAL_PAGE_SIZE,
+      );
       const batches = await Promise.all(offsets.map(fetchBatch));
 
       let foundEnd = false;
@@ -272,29 +294,40 @@ async function fetchAniListMediaByMalIds(malIds) {
   const mediaByMalId = new Map();
   const chunks = groupIntoChunks(malIds, ANILIST_CHUNK_SIZE);
 
-  for (let index = 0; index < chunks.length; index += ANILIST_CONCURRENCY) {
-    const window = chunks.slice(index, index + ANILIST_CONCURRENCY);
-    const results = await Promise.all(
-      window.map(async (chunk) => {
-        const sortedChunk = [...chunk].sort((left, right) => left - right);
-        const json = await fetchAnilistJson({
-          query: MAL_TO_ANILIST_QUERY,
-          variables: { ids: sortedChunk },
-          cacheKey: `anilist:mal-import:${sortedChunk.join(",")}`,
-          ttlSeconds: 60 * 60 * 12,
-          revalidateSeconds: 60 * 60,
-        });
-        return Array.isArray(json?.data?.Page?.media) ? json.data.Page.media : [];
-      }),
-    );
+  const results = [];
+  const executing = new Set();
 
-    results.flat().forEach((media) => {
-      const idMal = Number(media?.idMal);
-      if (Number.isFinite(idMal) && idMal > 0) {
-        mediaByMalId.set(idMal, media);
-      }
+  for (const chunk of chunks) {
+    const p = Promise.resolve().then(async () => {
+      const sortedChunk = [...chunk].sort((left, right) => left - right);
+      const json = await fetchAnilistJson({
+        query: MAL_TO_ANILIST_QUERY,
+        variables: { ids: sortedChunk },
+        cacheKey: `anilist:mal-import:${sortedChunk.join(",")}`,
+        ttlSeconds: 60 * 60 * 12,
+        revalidateSeconds: 60 * 60,
+      });
+      return Array.isArray(json?.data?.Page?.media) ? json.data.Page.media : [];
     });
+
+    results.push(p);
+    executing.add(p);
+
+    p.finally(() => executing.delete(p));
+
+    if (executing.size >= ANILIST_CONCURRENCY) {
+      await Promise.race(executing);
+    }
   }
+
+  const allResults = await Promise.all(results);
+
+  allResults.flat().forEach((media) => {
+    const idMal = Number(media?.idMal);
+    if (Number.isFinite(idMal) && idMal > 0) {
+      mediaByMalId.set(idMal, media);
+    }
+  });
 
   return mediaByMalId;
 }
@@ -332,11 +365,13 @@ function normalizeMalEntries(entries, mediaByMalId) {
         startDate: parseMalDate(entry?.start_date_string),
         finishDate: parseMalDate(entry?.finish_date_string),
         title,
-        coverImage: media?.coverImage?.extraLarge || media?.coverImage?.large || null,
+        coverImage:
+          media?.coverImage?.extraLarge || media?.coverImage?.large || null,
         bannerImage: media?.bannerImage || null,
         genres: Array.isArray(media?.genres) ? media.genres : [],
         format: media?.format || null,
-        episodes: Number(media?.episodes) || Number(entry?.anime_num_episodes) || null,
+        episodes:
+          Number(media?.episodes) || Number(entry?.anime_num_episodes) || null,
         isAdult: Boolean(media?.isAdult),
         media,
       };
@@ -351,17 +386,26 @@ export async function POST(req) {
     const statuses = parseRequestedStatuses(body?.statuses);
 
     if (!identity.username && !identity.userId) {
-      return NextResponse.json({ error: "Missing MyAnimeList username or profile id" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing MyAnimeList username or profile id" },
+        { status: 400 },
+      );
     }
 
     if (statuses.length === 0) {
-      return NextResponse.json({ error: "No import statuses selected" }, { status: 400 });
+      return NextResponse.json(
+        { error: "No import statuses selected" },
+        { status: 400 },
+      );
     }
 
-    const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
+    const hideAdultContent =
+      req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
     const user = await resolveMalUsername(identity);
     const malLibrary = await fetchMalLibrary(user.username);
-    const selectedEntries = malLibrary.filter((entry) => statuses.includes(toAppStatus(entry)));
+    const selectedEntries = malLibrary.filter((entry) =>
+      statuses.includes(toAppStatus(entry)),
+    );
 
     if (selectedEntries.length === 0) {
       return NextResponse.json({
@@ -381,16 +425,23 @@ export async function POST(req) {
       });
     }
 
-    const malIds = [...new Set(
-      selectedEntries
-        .map((entry) => Number(entry?.anime_id))
-        .filter((id) => Number.isFinite(id) && id > 0),
-    )];
+    const malIds = [
+      ...new Set(
+        selectedEntries
+          .map((entry) => Number(entry?.anime_id))
+          .filter((id) => Number.isFinite(id) && id > 0),
+      ),
+    ];
 
     const mediaByMalId = await fetchAniListMediaByMalIds(malIds);
-    const normalizedEntries = normalizeMalEntries(selectedEntries, mediaByMalId);
-    const filteredEntries = filterContentList(normalizedEntries, hideAdultContent)
-      .map(({ media, ...entry }) => entry);
+    const normalizedEntries = normalizeMalEntries(
+      selectedEntries,
+      mediaByMalId,
+    );
+    const filteredEntries = filterContentList(
+      normalizedEntries,
+      hideAdultContent,
+    ).map(({ media, ...entry }) => entry);
 
     return NextResponse.json({
       success: true,
@@ -402,8 +453,14 @@ export async function POST(req) {
       },
       entries: filteredEntries,
       total: filteredEntries.length,
-      hiddenCount: Math.max(0, normalizedEntries.length - filteredEntries.length),
-      unmatchedCount: Math.max(0, selectedEntries.length - normalizedEntries.length),
+      hiddenCount: Math.max(
+        0,
+        normalizedEntries.length - filteredEntries.length,
+      ),
+      unmatchedCount: Math.max(
+        0,
+        selectedEntries.length - normalizedEntries.length,
+      ),
       resolvedCount: normalizedEntries.length,
       sourceTotal: selectedEntries.length,
     });
