@@ -30,6 +30,10 @@ export async function GET(request) {
         
         const resp = await fetch(url, { 
             cache: 'no-store',
+            headers: {
+                'Accept': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (compatible; AniflixBot/1.0)',
+            },
             signal: AbortSignal.timeout(30000)
         });
         
