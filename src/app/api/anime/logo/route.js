@@ -171,24 +171,41 @@ async function findTmdbMatches(titles, format, year) {
   const matches = [];
   const seen = new Set();
 
+  const searchTasks = [];
   for (const mediaType of mediaTypes) {
     for (const title of titles) {
-      let results = await searchTmdb(mediaType, title, year);
-      if (!results.length && Number.isFinite(year)) {
-        results = await searchTmdb(mediaType, title);
-      }
+      searchTasks.push({ mediaType, title });
+    }
+  }
 
-      for (const result of results.slice(0, 10)) {
-        const score = scoreTmdbResult(result, title, mediaType, year);
-        const key = `${mediaType}:${result.id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        matches.push({
-          id: result.id,
-          mediaType,
-          score,
-        });
-      }
+  const batchResults = [];
+  const BATCH_SIZE = 3;
+
+  for (let i = 0; i < searchTasks.length; i += BATCH_SIZE) {
+    const batch = searchTasks.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(async ({ mediaType, title }) => {
+        let results = await searchTmdb(mediaType, title, year);
+        if (!results.length && Number.isFinite(year)) {
+          results = await searchTmdb(mediaType, title);
+        }
+        return { mediaType, title, results };
+      })
+    );
+    batchResults.push(...results);
+  }
+
+  for (const { mediaType, title, results } of batchResults) {
+    for (const result of results.slice(0, 10)) {
+      const score = scoreTmdbResult(result, title, mediaType, year);
+      const key = `${mediaType}:${result.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      matches.push({
+        id: result.id,
+        mediaType,
+        score,
+      });
     }
   }
 
