@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { normalizeRole, getRolePermissions } from './rbac.js';
+import { normalizeRole, getRolePermissions, canManageRole } from './rbac.js';
 
 test('normalizeRole', async (t) => {
   await t.test('should return user for null or undefined', () => {
@@ -117,5 +117,43 @@ test('getRolePermissions', async (t) => {
   await t.test('should handle aliases in getRolePermissions', () => {
     const permissions = getRolePermissions('super-admin');
     assert.strictEqual(permissions.canManageSystem, true);
+  });
+});
+
+test('canManageRole', async (t) => {
+  await t.test('super_admin can manage any role', () => {
+    assert.strictEqual(canManageRole('super_admin', 'user', 'admin'), true);
+    assert.strictEqual(canManageRole('super_admin', 'super_admin', 'user'), true);
+    assert.strictEqual(canManageRole('super_admin', 'admin', 'super_admin'), true);
+  });
+
+  await t.test('admin can manage non-super_admin roles', () => {
+    assert.strictEqual(canManageRole('admin', 'user', 'editor'), true);
+    assert.strictEqual(canManageRole('admin', 'moderator', 'admin'), true);
+    assert.strictEqual(canManageRole('admin', 'creator', 'user'), true);
+  });
+
+  await t.test('admin cannot manage super_admin target', () => {
+    assert.strictEqual(canManageRole('admin', 'super_admin', 'user'), false);
+    assert.strictEqual(canManageRole('admin', 'super_admin', 'admin'), false);
+  });
+
+  await t.test('admin cannot propose super_admin role', () => {
+    assert.strictEqual(canManageRole('admin', 'user', 'super_admin'), false);
+    assert.strictEqual(canManageRole('admin', 'admin', 'super_admin'), false);
+  });
+
+  await t.test('non-admins cannot manage roles', () => {
+    const nonAdmins = ['user', 'creator', 'editor', 'moderator'];
+    for (const actor of nonAdmins) {
+      assert.strictEqual(canManageRole(actor, 'user', 'creator'), false);
+      assert.strictEqual(canManageRole(actor, actor, 'user'), false);
+    }
+  });
+
+  await t.test('handles role normalization', () => {
+    assert.strictEqual(canManageRole('  Super Admin  ', 'user', 'admin'), true);
+    assert.strictEqual(canManageRole('admin', 'Super Admin', 'user'), false);
+    assert.strictEqual(canManageRole('admin', 'user', 'Super Admin'), false);
   });
 });
