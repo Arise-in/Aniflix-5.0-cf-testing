@@ -89,23 +89,36 @@ function getLanguageRank(language) {
 
 function pickBestLogo(logos) {
   if (!Array.isArray(logos) || logos.length === 0) return null;
-  return [...logos]
-    .filter((logo) => logo?.file_path)
-    .sort((a, b) => {
-      const languageDiff = getLanguageRank(b.iso_639_1) - getLanguageRank(a.iso_639_1);
-      if (languageDiff !== 0) return languageDiff;
-      const voteDiff = (b.vote_average || 0) - (a.vote_average || 0);
-      if (voteDiff !== 0) return voteDiff;
-      const sizeA = (a.width || 0) * (a.height || 0);
-      const sizeB = (b.width || 0) * (b.height || 0);
-      return sizeB - sizeA;
-    })[0] || null;
+  return (
+    [...logos]
+      .filter((logo) => logo?.file_path)
+      .sort((a, b) => {
+        const languageDiff =
+          getLanguageRank(b.iso_639_1) - getLanguageRank(a.iso_639_1);
+        if (languageDiff !== 0) return languageDiff;
+        const voteDiff = (b.vote_average || 0) - (a.vote_average || 0);
+        if (voteDiff !== 0) return voteDiff;
+        const sizeA = (a.width || 0) * (a.height || 0);
+        const sizeB = (b.width || 0) * (b.height || 0);
+        return sizeB - sizeA;
+      })[0] || null
+  );
 }
 
 function getResultTitles(result, mediaType) {
   return mediaType === "movie"
-    ? [result?.title, result?.original_title, result?.name, result?.original_name].filter(Boolean)
-    : [result?.name, result?.original_name, result?.title, result?.original_title].filter(Boolean);
+    ? [
+        result?.title,
+        result?.original_title,
+        result?.name,
+        result?.original_name,
+      ].filter(Boolean)
+    : [
+        result?.name,
+        result?.original_name,
+        result?.title,
+        result?.original_title,
+      ].filter(Boolean);
 }
 
 function scoreTmdbResult(result, candidateTitle, mediaType, year) {
@@ -120,23 +133,34 @@ function scoreTmdbResult(result, candidateTitle, mediaType, year) {
       score += 240;
       break;
     }
-    if (title.includes(normalizedCandidate) || normalizedCandidate.includes(title)) {
+    if (
+      title.includes(normalizedCandidate) ||
+      normalizedCandidate.includes(title)
+    ) {
       score += 150;
     }
 
     const candidateWords = normalizedCandidate.split(" ").filter(Boolean);
     const titleWords = new Set(title.split(" ").filter(Boolean));
-    const overlap = candidateWords.filter((word) => titleWords.has(word)).length;
+    const overlap = candidateWords.filter((word) =>
+      titleWords.has(word),
+    ).length;
     score += overlap * 18;
   }
 
   if (result?.original_language === "ja") score += 20;
-  if (Array.isArray(result?.origin_country) && result.origin_country.includes("JP")) score += 12;
-  if (Array.isArray(result?.genre_ids) && result.genre_ids.includes(16)) score += 8;
+  if (
+    Array.isArray(result?.origin_country) &&
+    result.origin_country.includes("JP")
+  )
+    score += 12;
+  if (Array.isArray(result?.genre_ids) && result.genre_ids.includes(16))
+    score += 8;
   score += Math.min(14, Number(result?.vote_average || 0));
   score += Math.min(12, Math.log10(Number(result?.popularity || 1) + 1) * 4);
 
-  const resultYearRaw = mediaType === "movie" ? result?.release_date : result?.first_air_date;
+  const resultYearRaw =
+    mediaType === "movie" ? result?.release_date : result?.first_air_date;
   const resultYear = Number(String(resultYearRaw || "").slice(0, 4));
   if (Number.isFinite(year) && Number.isFinite(resultYear)) {
     score -= Math.min(20, Math.abs(year - resultYear) * 5);
@@ -171,24 +195,41 @@ async function findTmdbMatches(titles, format, year) {
   const matches = [];
   const seen = new Set();
 
+  const searchTasks = [];
   for (const mediaType of mediaTypes) {
     for (const title of titles) {
-      let results = await searchTmdb(mediaType, title, year);
-      if (!results.length && Number.isFinite(year)) {
-        results = await searchTmdb(mediaType, title);
-      }
+      searchTasks.push({ mediaType, title });
+    }
+  }
 
-      for (const result of results.slice(0, 10)) {
-        const score = scoreTmdbResult(result, title, mediaType, year);
-        const key = `${mediaType}:${result.id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        matches.push({
-          id: result.id,
-          mediaType,
-          score,
-        });
-      }
+  const batchResults = [];
+  const BATCH_SIZE = 3;
+
+  for (let i = 0; i < searchTasks.length; i += BATCH_SIZE) {
+    const batch = searchTasks.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      batch.map(async ({ mediaType, title }) => {
+        let results = await searchTmdb(mediaType, title, year);
+        if (!results.length && Number.isFinite(year)) {
+          results = await searchTmdb(mediaType, title);
+        }
+        return { mediaType, title, results };
+      })
+    );
+    batchResults.push(...results);
+  }
+
+  for (const { mediaType, title, results } of batchResults) {
+    for (const result of results.slice(0, 10)) {
+      const score = scoreTmdbResult(result, title, mediaType, year);
+      const key = `${mediaType}:${result.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      matches.push({
+        id: result.id,
+        mediaType,
+        score,
+      });
     }
   }
 
@@ -196,7 +237,9 @@ async function findTmdbMatches(titles, format, year) {
 }
 
 async function fetchLogosForMatch(match) {
-  const imagesUrl = new URL(`https://api.themoviedb.org/3/${match.mediaType}/${match.id}/images`);
+  const imagesUrl = new URL(
+    `https://api.themoviedb.org/3/${match.mediaType}/${match.id}/images`,
+  );
   imagesUrl.searchParams.set("api_key", TMDB_KEY);
   imagesUrl.searchParams.set("include_image_language", "ja,en,null");
 
@@ -210,13 +253,18 @@ async function fetchLogosForMatch(match) {
 
   const data = await response.json();
   const selected = pickBestLogo(data?.logos);
-  return selected?.file_path ? `https://image.tmdb.org/t/p/original${selected.file_path}` : null;
+  return selected?.file_path
+    ? `https://image.tmdb.org/t/p/original${selected.file_path}`
+    : null;
 }
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const title = String(searchParams.get("title") || "").trim();
-  const altTitles = searchParams.getAll("alt").map((entry) => String(entry || "").trim()).filter(Boolean);
+  const altTitles = searchParams
+    .getAll("alt")
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
   const format = String(searchParams.get("format") || "").trim();
   const year = Number.parseInt(String(searchParams.get("year") || ""), 10);
 
@@ -230,7 +278,9 @@ export async function GET(request) {
     return NextResponse.json({ logo: null }, { status: 200 });
   }
 
-  const cacheKey = normalizeCacheKey(`${format}|${Number.isFinite(year) ? year : ""}|${titles.join("|")}`);
+  const cacheKey = normalizeCacheKey(
+    `${format}|${Number.isFinite(year) ? year : ""}|${titles.join("|")}`,
+  );
   const cached = getCachedLogo(cacheKey);
   if (cached) {
     return NextResponse.json(cached, {
@@ -247,14 +297,22 @@ export async function GET(request) {
       setCachedLogo(cacheKey, payload);
       return NextResponse.json(payload, {
         headers: {
-          "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=86400",
+          "Cache-Control":
+            "public, s-maxage=43200, stale-while-revalidate=86400",
         },
       });
     }
 
     let logo = null;
-    for (const match of matches) {
-      logo = await fetchLogosForMatch(match);
+    const logoPromises = matches.map((match) =>
+      fetchLogosForMatch(match).catch((err) => {
+        console.error("[/api/anime/logo] Error fetching logo for match", err);
+        return null;
+      }),
+    );
+
+    for (const promise of logoPromises) {
+      logo = await promise;
       if (logo) break;
     }
 
