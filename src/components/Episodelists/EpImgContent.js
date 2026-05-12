@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
 import { useSettings } from '../../lib/store';
@@ -64,7 +64,7 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, isReleased, getProxiedUrl, compact, onEpisodeSelect }) {
+const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, isWatched, isReleased, getProxiedUrl, compact, onEpisodeSelect }) {
   const settings = useSettings((state) => state.settings);
   const collapseLanguageUI = settings?.collapseLanguageUI ?? true;
   const thumbnailUrl = episode?.img || episode?.image || null;
@@ -250,7 +250,7 @@ function EpisodeContentCard({ episode, data, defaultProvider, subtype, epnum, is
       </div>
     </Link>
   );
-}
+});
 
 function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress, compact, onEpisodeSelect = null, autoScroll = true }) {
   const getProxiedUrl = useCallback((url) => {
@@ -305,4 +305,4 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
   );
 }
 
-export default EpImgContent;
+export default memo(EpImgContent);
