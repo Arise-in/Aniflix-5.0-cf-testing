@@ -518,8 +518,8 @@ export default function UserProfilePage() {
       try {
         const snap = await getDocs(collection(db, 'users', targetProfile.uid, 'followers'));
         const ids = snap.docs.slice(0, 24).map((docSnap) => docSnap.id);
-        const profiles = await Promise.all(ids.map((id) => firestoreService.getUserProfile(id)));
-        if (!cancelled) setFollowers(profiles.filter(Boolean));
+        const profiles = await firestoreService.getUserProfilesByUids(ids);
+        if (!cancelled) setFollowers(profiles);
       } catch (error) {
         console.error('Failed to load followers:', error);
         if (!cancelled) setFollowers([]);
@@ -541,8 +541,8 @@ export default function UserProfilePage() {
       try {
         const snap = await getDocs(collection(db, 'users', targetProfile.uid, 'following'));
         const ids = snap.docs.slice(0, 24).map((docSnap) => docSnap.id);
-        const profiles = await Promise.all(ids.map((id) => firestoreService.getUserProfile(id)));
-        if (!cancelled) setFollowing(profiles.filter(Boolean));
+        const profiles = await firestoreService.getUserProfilesByUids(ids);
+        if (!cancelled) setFollowing(profiles);
       } catch (error) {
         console.error('Failed to load following:', error);
         if (!cancelled) setFollowing([]);

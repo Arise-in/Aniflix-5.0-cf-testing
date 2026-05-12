@@ -52,7 +52,6 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
       });
 
       const friendsList = mergedList.filter(f => f && f.uid !== user.uid);
-      console.log("ShareMenu - Total Connected Friends:", friendsList);
       
       setFriends(friendsList);
     } catch (error) {
