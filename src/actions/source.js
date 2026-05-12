@@ -1,14 +1,25 @@
 "use server";
 
 import { fetchAnimeKaiStreams } from "@/utils/animeKaiFetcher";
-import { DESIDUB_SERVER_NAMES, fetchDesiDubServers } from "@/utils/desidubProvider";
+import {
+  DESIDUB_SERVER_NAMES,
+  fetchDesiDubServers,
+} from "@/utils/desidubProvider";
 import { isZoroEnabled } from "@/utils/serverConfig";
-import { buildAniflixEmbedUrl, getRandomZoroKey, getZoroKeys, resolveAniflixServerConfig } from "@/utils/serverRuntimeConfig";
+import {
+  buildAniflixEmbedUrl,
+  getRandomZoroKey,
+  getZoroKeys,
+  resolveAniflixServerConfig,
+} from "@/utils/serverRuntimeConfig";
 import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
 import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
-import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
+import {
+  buildProtectedFrameUrl,
+  buildProtectedMediaUrl,
+} from "@/lib/playbackTokens";
 import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { getAppHost } from "@/lib/appIdentity";
 
@@ -33,11 +44,14 @@ function logSourceDebug(label, value) {
     labelText.includes("error");
   if (!SOURCE_DEBUG_ENABLED && !isFailure) return;
 
-  const logger = labelText.includes("failure") || labelText.includes("error")
-    ? console.error
-    : labelText.includes("exhausted") || labelText.includes("empty") || labelText.includes("noplayableresults")
-      ? console.warn
-      : console.log;
+  const logger =
+    labelText.includes("failure") || labelText.includes("error")
+      ? console.error
+      : labelText.includes("exhausted") ||
+          labelText.includes("empty") ||
+          labelText.includes("noplayableresults")
+        ? console.warn
+        : console.log;
 
   if (value === undefined) {
     logger(`[SourceDebug] ${label}`);
@@ -79,7 +93,11 @@ function getCachedSource(episodeId, category, quality, excludeKeys = []) {
   const key = `${episodeId}:${category}:${quality}`;
   const entry = _sourceCache.get(key);
   if (entry && Date.now() - entry.ts < SOURCE_CACHE_TTL) {
-    if (excludeKeys?.length && entry.data?._zoroKey && excludeKeys.includes(entry.data._zoroKey)) {
+    if (
+      excludeKeys?.length &&
+      entry.data?._zoroKey &&
+      excludeKeys.includes(entry.data._zoroKey)
+    ) {
       return null;
     }
     return entry.data;
@@ -97,7 +115,9 @@ function isDesiDubServerName(server) {
 }
 
 async function getDesiDubSource(did, preferredServer = null) {
-  const serverIndex = DESIDUB_SERVER_NAMES.indexOf(String(preferredServer || ""));
+  const serverIndex = DESIDUB_SERVER_NAMES.indexOf(
+    String(preferredServer || ""),
+  );
   const cacheKey = `desidub:${did}:${serverIndex >= 0 ? serverIndex : "any"}`;
   const cached = getCachedSource(cacheKey, "hindi", "default");
   if (cached) return cached;
@@ -105,19 +125,21 @@ async function getDesiDubSource(did, preferredServer = null) {
   const servers = await fetchDesiDubServers(did);
   if (!Array.isArray(servers) || servers.length === 0) return null;
 
-  const selected = serverIndex >= 0
-    ? servers[serverIndex] || null
-    : servers[0] || null;
+  const selected =
+    serverIndex >= 0 ? servers[serverIndex] || null : servers[0] || null;
 
   if (!selected?.url) {
-    console.error(`[DesiDub] No URL found for ${did} server index ${serverIndex}`);
+    console.error(
+      `[DesiDub] No URL found for ${did} server index ${serverIndex}`,
+    );
     return null;
   }
 
   // Double check that it's a URL and not an HTML snippet (safety fallback)
-  const embedUrl = selected.url.includes("<iframe") || selected.url.includes("<IFRAME")
-    ? selected.url.match(/src=['"]([^'"]+)['"]/i)?.[1] || selected.url
-    : selected.url;
+  const embedUrl =
+    selected.url.includes("<iframe") || selected.url.includes("<IFRAME")
+      ? selected.url.match(/src=['"]([^'"]+)['"]/i)?.[1] || selected.url
+      : selected.url;
 
   const payload = {
     type: "aniflix",
@@ -126,7 +148,7 @@ async function getDesiDubSource(did, preferredServer = null) {
     streamProvider: "desidub",
     desidubServers: servers,
   };
-  
+
   console.log(`[DesiDub] Resolved ${preferredServer} for ${did}: ${embedUrl}`);
   setCachedSource(cacheKey, "hindi", "default", payload);
   return payload;
@@ -142,7 +164,10 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
   const timeoutId = setTimeout(() => controller.abort(), 7000);
 
   try {
-    const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
+    const resp = await fetch(url, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
     clearTimeout(timeoutId);
     if (!resp.ok) return null;
 
@@ -155,13 +180,15 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
       data.sources = await Promise.all(
         data.sources.map(async (source) => ({
           ...source,
-          url: source?.url ? await buildProtectedMediaUrl(source.url, null) : source?.url || null,
+          url: source?.url
+            ? await buildProtectedMediaUrl(source.url, null)
+            : source?.url || null,
         })),
       );
     }
 
     return { data, key: baseUrl };
-  } catch (err) {
+  } catch {
     clearTimeout(timeoutId);
     return null;
   }
@@ -183,7 +210,9 @@ async function fetchZoroParallel(episodeId, category, quality, keys) {
         remaining--;
         if (result?.data && !settled) {
           settled = true;
-          console.log(`[Zoro] ok key=${key.slice(-20)} cat=${category} q=${quality}`);
+          console.log(
+            `[Zoro] ok key=${key.slice(-20)} cat=${category} q=${quality}`,
+          );
           resolve(result);
         } else if (remaining === 0 && !settled) {
           resolve(null);
@@ -207,9 +236,16 @@ export async function getZoroSources(
   if (!isZoroEnabled()) return null;
 
   // Cache hit
-  const cached = getCachedSource(episodeId, category, preferredQuality, excludeKeys);
+  const cached = getCachedSource(
+    episodeId,
+    category,
+    preferredQuality,
+    excludeKeys,
+  );
   if (cached) {
-    console.log(`[Zoro] cache hit ${episodeId} ${category} ${preferredQuality}`);
+    console.log(
+      `[Zoro] cache hit ${episodeId} ${category} ${preferredQuality}`,
+    );
     return cached;
   }
 
@@ -230,7 +266,12 @@ export async function getZoroSources(
   // If a specific key is pinned, try it first (single key, sequential qualities)
   if (specificKey) {
     for (const quality of orderedQualities) {
-      const result = await fetchZoroSources(specificKey, episodeId, category, quality);
+      const result = await fetchZoroSources(
+        specificKey,
+        episodeId,
+        category,
+        quality,
+      );
       if (result?.data) {
         const payload = { ...result.data, _zoroKey: result.key };
         setCachedSource(episodeId, category, quality, payload);
@@ -241,7 +282,12 @@ export async function getZoroSources(
 
   // Race all keys in parallel per quality (hd-2 first, then fallbacks)
   for (const quality of orderedQualities) {
-    const result = await fetchZoroParallel(episodeId, category, quality, keysToUse);
+    const result = await fetchZoroParallel(
+      episodeId,
+      category,
+      quality,
+      keysToUse,
+    );
     if (result?.data) {
       const payload = { ...result.data, _zoroKey: result.key };
       setCachedSource(episodeId, category, quality, payload);
@@ -253,7 +299,12 @@ export async function getZoroSources(
   if (category === "dub") {
     console.log(`[Zoro] Dub exhausted, falling back to sub`);
     for (const quality of orderedQualities) {
-      const result = await fetchZoroParallel(episodeId, "sub", quality, keysToUse);
+      const result = await fetchZoroParallel(
+        episodeId,
+        "sub",
+        quality,
+        keysToUse,
+      );
       if (result?.data) {
         const payload = { ...result.data, _zoroKey: result.key };
         setCachedSource(episodeId, "sub", quality, payload);
@@ -278,13 +329,19 @@ export async function getZoroSources(
  * @param {number} episodeNumber
  * @param {string} [preferredServer]  'Filemoon' | 'Cloudio' | 'RpmShare'
  */
-export async function getAniflixSource(aniflixMatch, episodeNumber, preferredServer = null) {
+export async function getAniflixSource(
+  aniflixMatch,
+  episodeNumber,
+  preferredServer = null,
+) {
   const extractRpmFileCode = (value) => {
     const raw = String(value || "").trim();
     if (!raw) return "";
     if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
-    if (raw.includes("/e/")) return raw.split("/e/")[1].split("/")[0].split("?")[0];
-    if (raw.includes("/d/")) return raw.split("/d/")[1].split("/")[0].split("?")[0];
+    if (raw.includes("/e/"))
+      return raw.split("/e/")[1].split("/")[0].split("?")[0];
+    if (raw.includes("/d/"))
+      return raw.split("/d/")[1].split("/")[0].split("?")[0];
     return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
   };
 
@@ -299,12 +356,16 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       const raw = String(value || "").trim();
       if (!raw) return "";
       if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
-      if (raw.includes("/e/")) return raw.split("/e/")[1].split("/")[0].split("?")[0];
-      if (raw.includes("/d/")) return raw.split("/d/")[1].split("/")[0].split("?")[0];
+      if (raw.includes("/e/"))
+        return raw.split("/e/")[1].split("/")[0].split("?")[0];
+      if (raw.includes("/d/"))
+        return raw.split("/d/")[1].split("/")[0].split("?")[0];
       return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
     };
 
-    const resolvedFileCode = String(fileCode || extractRpmFileCode(embedUrl)).trim();
+    const resolvedFileCode = String(
+      fileCode || extractRpmFileCode(embedUrl),
+    ).trim();
     if (!resolvedFileCode) return null;
 
     const rpmData = await scrapeRpmVideo(resolvedFileCode, {
@@ -315,28 +376,30 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
     if (!rpmData?.masterPlaylist) return null;
 
     const playlistReferer = embedUrl || null;
-    const sources = await Promise.all((rpmData.qualities || []).map(async (q) => {
-      const protectedUrl = q.url
-        ? await buildProtectedMediaUrl(q.url, playlistReferer)
-        : null;
-      return {
-        file: protectedUrl,
-        url: protectedUrl,
-        link: protectedUrl,
-        streamUrl: protectedUrl,
-        directUrl: q.url || null,
-        rawUrl: q.url || null,
-        referer: playlistReferer,
-        embed: embedUrl || null,
-        serverLink: embedUrl || null,
-        directDownload: null,
-        resolution: q.resolution || "auto",
-        quality: q.resolution || "auto",
-        type: "hls",
-        isM3U8: true,
-        isDub: true,
-      };
-    }));
+    const sources = await Promise.all(
+      (rpmData.qualities || []).map(async (q) => {
+        const protectedUrl = q.url
+          ? await buildProtectedMediaUrl(q.url, playlistReferer)
+          : null;
+        return {
+          file: protectedUrl,
+          url: protectedUrl,
+          link: protectedUrl,
+          streamUrl: protectedUrl,
+          directUrl: q.url || null,
+          rawUrl: q.url || null,
+          referer: playlistReferer,
+          embed: embedUrl || null,
+          serverLink: embedUrl || null,
+          directDownload: null,
+          resolution: q.resolution || "auto",
+          quality: q.resolution || "auto",
+          type: "hls",
+          isM3U8: true,
+          isDub: true,
+        };
+      }),
+    );
 
     if (sources.length === 0) {
       const protectedMasterPlaylist = await buildProtectedMediaUrl(
@@ -367,25 +430,33 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       serverName: canonicalName,
       sources,
       subtitles: (
-        await Promise.all((rpmData.subtitles || []).map(async (s) => {
-          const proxiedUrl = s.url
-            ? await buildProtectedMediaUrl(s.url, playlistReferer)
-            : null;
-          return {
-            file: proxiedUrl,
-            url: proxiedUrl,
-            directUrl: s.url || null,
-            label: s.label || "Unknown",
-            kind: "captions",
-          };
-        }))
+        await Promise.all(
+          (rpmData.subtitles || []).map(async (s) => {
+            const proxiedUrl = s.url
+              ? await buildProtectedMediaUrl(s.url, playlistReferer)
+              : null;
+            return {
+              file: proxiedUrl,
+              url: proxiedUrl,
+              directUrl: s.url || null,
+              label: s.label || "Unknown",
+              kind: "captions",
+            };
+          }),
+        )
       ).filter((track) => track?.file || track?.url),
       thumbnails: rpmData.thumbnail
         ? [
             {
               kind: "thumbnails",
-              file: await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer),
-              url: await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer),
+              file: await buildProtectedMediaUrl(
+                rpmData.thumbnail,
+                playlistReferer,
+              ),
+              url: await buildProtectedMediaUrl(
+                rpmData.thumbnail,
+                playlistReferer,
+              ),
               directUrl: rpmData.thumbnail,
               label: "Thumbnails",
             },
@@ -398,7 +469,10 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       downloads: rpmData.download
         ? [
             {
-              url: await buildProtectedMediaUrl(rpmData.download, playlistReferer),
+              url: await buildProtectedMediaUrl(
+                rpmData.download,
+                playlistReferer,
+              ),
               directUrl: rpmData.download,
               quality: "auto",
             },
@@ -409,7 +483,8 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
 
   const preferredServerLink = aniflixMatch?.preferredServerLink || null;
   const preferredFileCode = aniflixMatch?.preferredFileCode || null;
-  const getCanonicalName = (value) => resolveAniflixServerConfig(value)?.name || value;
+  const getCanonicalName = (value) =>
+    resolveAniflixServerConfig(value)?.name || value;
 
   if (
     getCanonicalName(preferredServer || "") === "RpmShare" &&
@@ -437,7 +512,9 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
   const { cname, cid, servers } = aniflixMatch;
   const legacyCnames = Array.isArray(cname) ? cname.filter(Boolean) : [];
   const serverMap = servers && typeof servers === "object" ? servers : {};
-  const availableCnames = legacyCnames.length ? legacyCnames : Object.keys(serverMap);
+  const availableCnames = legacyCnames.length
+    ? legacyCnames
+    : Object.keys(serverMap);
 
   if (!availableCnames.length) {
     logSourceDebug("getAniflixSource.emptyCname", {
@@ -456,15 +533,20 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
   if (preferredServer) {
     const isPreferred = (cn) => {
       const canonical = getCanonicalName(cn);
-      if (canonical.toLowerCase() === preferredServer.toLowerCase()) return true;
+      if (canonical.toLowerCase() === preferredServer.toLowerCase())
+        return true;
       if (cn.toLowerCase() === preferredServer.toLowerCase()) return true;
       return false;
     };
     orderedCnames = orderedCnames.filter((cn) => isPreferred(cn));
   } else {
     orderedCnames.sort((a, b) => {
-      const ai = PRIORITY_ORDER.findIndex((p) => p.toLowerCase() === getCanonicalName(a).toLowerCase());
-      const bi = PRIORITY_ORDER.findIndex((p) => p.toLowerCase() === getCanonicalName(b).toLowerCase());
+      const ai = PRIORITY_ORDER.findIndex(
+        (p) => p.toLowerCase() === getCanonicalName(a).toLowerCase(),
+      );
+      const bi = PRIORITY_ORDER.findIndex(
+        (p) => p.toLowerCase() === getCanonicalName(b).toLowerCase(),
+      );
       return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
     });
   }
@@ -491,7 +573,11 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
     }
 
     try {
-      const episodeEntry = await getAniflixEpisodeEntry(cn, folderId, episodeNumber);
+      const episodeEntry = await getAniflixEpisodeEntry(
+        cn,
+        folderId,
+        episodeNumber,
+      );
       if (episodeEntry) {
         const canonicalName = getCanonicalName(cn);
         const embedUrl = episodeEntry?.embedUrl || null;
@@ -525,13 +611,16 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
           embedUrl,
         });
         return {
-          type: 'aniflix',
+          type: "aniflix",
           embedUrl: embedUrl,
           serverName: canonicalName,
         };
       }
     } catch (err) {
-      console.error(`[AniflixSource] ${cn} ep${episodeNumber} failed:`, err.message);
+      console.error(
+        `[AniflixSource] ${cn} ep${episodeNumber} failed:`,
+        err.message,
+      );
       logSourceDebug("getAniflixSource.failure", {
         cname: cn,
         canonicalName: getCanonicalName(cn),
@@ -569,19 +658,19 @@ export async function getAnimePaheSource(titles, episodeNumber) {
     const downloadUrl = result?.downloadUrl || playUrl;
 
     return {
-      type: 'animepahe',
+      type: "animepahe",
       src,
       rawSrc: null,
       downloadUrl: downloadUrl
         ? await buildProtectedMediaUrl(downloadUrl, result.embed || null)
         : null,
-      resolution: result.resolution || '720',
+      resolution: result.resolution || "720",
       isDub: result.isDub ?? false,
       isM3U8: result.isM3U8 ?? /\.m3u8($|\?)/i.test(String(playUrl || "")),
-      serverName: 'AnimePahe',
+      serverName: "AnimePahe",
     };
   } catch (e) {
-    console.error('[getAnimePaheSource] error:', e.message);
+    console.error("[getAnimePaheSource] error:", e.message);
     return null;
   }
 }
@@ -590,7 +679,11 @@ export async function getAnimePaheSource(titles, episodeNumber) {
 // Bellion / AnimeKai source fetching
 // ---------------------------------------------------------------------------
 
-export async function getBellionSources(episodeId, category = "sub", excludeLinkIds = []) {
+export async function getBellionSources(
+  episodeId,
+  category = "sub",
+  excludeLinkIds = [],
+) {
   if (!episodeId) return null;
   console.log("[Bellion] resolve request", {
     episodeId,
@@ -659,10 +752,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
             if (!rawUrl) return null;
             const proxiedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl);
             const resolution =
-              source?.resolution ||
-              source?.quality ||
-              source?.label ||
-              null;
+              source?.resolution || source?.quality || source?.label || null;
 
             return {
               ...source,
@@ -680,8 +770,7 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
                 source?.type ||
                 (String(rawUrl).includes(".m3u8") ? "hls" : "auto"),
               isM3U8:
-                source?.isM3U8 === true ||
-                String(rawUrl).includes(".m3u8"),
+                source?.isM3U8 === true || String(rawUrl).includes(".m3u8"),
             };
           }),
         )
@@ -690,24 +779,28 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
 
       const tracks = (
         await Promise.all(
-          (firstPlayable.tracks || firstPlayable.subtitles || []).map(async (track) => {
-            const rawUrl = track?.url || track?.file || null;
-            if (!rawUrl) return null;
-            const proxiedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl);
+          (firstPlayable.tracks || firstPlayable.subtitles || []).map(
+            async (track) => {
+              const rawUrl = track?.url || track?.file || null;
+              if (!rawUrl) return null;
+              const proxiedUrl = await buildProtectedMediaUrl(rawUrl, embedUrl);
 
-            return {
-              kind: track?.kind || "subtitles",
-              src: proxiedUrl,
-              file: proxiedUrl,
-              url: proxiedUrl,
-              directUrl: rawUrl,
-              label: track?.label || track?.lang || "",
-              lang: track?.lang || track?.label || "",
-              srcLang: track?.srcLang || track?.srclang || null,
-              srclang: track?.srcLang || track?.srclang || null,
-              default: (track?.label || track?.lang || "").toLowerCase() === "english",
-            };
-          }),
+              return {
+                kind: track?.kind || "subtitles",
+                src: proxiedUrl,
+                file: proxiedUrl,
+                url: proxiedUrl,
+                directUrl: rawUrl,
+                label: track?.label || track?.lang || "",
+                lang: track?.lang || track?.label || "",
+                srcLang: track?.srcLang || track?.srclang || null,
+                srclang: track?.srcLang || track?.srclang || null,
+                default:
+                  (track?.label || track?.lang || "").toLowerCase() ===
+                  "english",
+              };
+            },
+          ),
         )
       ).filter((track) => track?.file);
 
@@ -758,9 +851,9 @@ export async function getBellionSources(episodeId, category = "sub", excludeLink
                 directDownload: rawDownloadUrl || null,
                 embed: embedUrl || null,
                 isDub,
-                resolution: sources[0]?.resolution || sources[0]?.quality || null,
-                type:
-                  "download",
+                resolution:
+                  sources[0]?.resolution || sources[0]?.quality || null,
+                type: "download",
               },
             ]
           : [],
@@ -856,12 +949,13 @@ export async function resolveSource({
       ? {
           ...(aniflixMatch || {}),
           servers:
-            aniflixMatch?.servers ||
-            (server ? { [server]: "__direct__" } : {}),
+            aniflixMatch?.servers || (server ? { [server]: "__direct__" } : {}),
           preferredFileCode:
             preferredAniflixFileCode || aniflixMatch?.preferredFileCode || null,
           preferredServerLink:
-            preferredAniflixServerLink || aniflixMatch?.preferredServerLink || null,
+            preferredAniflixServerLink ||
+            aniflixMatch?.preferredServerLink ||
+            null,
         }
       : null;
   logSourceDebug("resolveSource.start", {
@@ -892,7 +986,11 @@ export async function resolveSource({
       if (desidubResult) return desidubResult;
     }
 
-    const result = await getAniflixSource(aniflixContext, episodeNumber, server);
+    const result = await getAniflixSource(
+      aniflixContext,
+      episodeNumber,
+      server,
+    );
     if (result) {
       logSourceDebug("resolveSource.hindiResolved", {
         episodeNumber,
@@ -908,7 +1006,11 @@ export async function resolveSource({
       (s) => s !== server,
     );
     for (const fb of fallbackServers) {
-      const fbResult = await getAniflixSource(aniflixContext, episodeNumber, fb);
+      const fbResult = await getAniflixSource(
+        aniflixContext,
+        episodeNumber,
+        fb,
+      );
       if (fbResult) {
         logSourceDebug("resolveSource.hindiFallbackResolved", {
           episodeNumber,
@@ -921,13 +1023,23 @@ export async function resolveSource({
     }
 
     // Hindi completely failed — fall through to Zoro sub
-    console.warn(`[Source] Hindi exhausted ep${episodeNumber}, trying Zoro sub`);
+    console.warn(
+      `[Source] Hindi exhausted ep${episodeNumber}, trying Zoro sub`,
+    );
   }
 
   // ── C. English / Zoro path ─────────────────────────────────────────────────
   if (zoroEpisodeId) {
-    const zoroCategory = isHindi ? "dub" : language === "english" ? "dub" : "sub";
-    const bellionData = await getBellionSources(zoroEpisodeId, zoroCategory, excludeBellionLinkIds);
+    const zoroCategory = isHindi
+      ? "dub"
+      : language === "english"
+        ? "dub"
+        : "sub";
+    const bellionData = await getBellionSources(
+      zoroEpisodeId,
+      zoroCategory,
+      excludeBellionLinkIds,
+    );
     if (bellionData?.sources?.length) {
       logSourceDebug("resolveSource.bellionResolved", {
         zoroEpisodeId,
@@ -946,7 +1058,13 @@ export async function resolveSource({
       excludeBellionLinkIds,
     });
 
-    const data = await getZoroSources(zoroEpisodeId, zoroCategory, quality, null, excludeZoroKeys);
+    const data = await getZoroSources(
+      zoroEpisodeId,
+      zoroCategory,
+      quality,
+      null,
+      excludeZoroKeys,
+    );
     if (data) {
       return { type: "zoro", data, serverName: "Zoro" };
     }
@@ -970,7 +1088,15 @@ export async function resolveSource({
  * The new PlayerComponent will call resolveSource() directly, but for any
  * code path still calling getAnimeSources we return Zoro data.
  */
-export async function getAnimeSources(id, provider, epid, epnum, subtype, server, apiServerUrl) {
+export async function getAnimeSources(
+  id,
+  provider,
+  epid,
+  epnum,
+  subtype,
+  server,
+  apiServerUrl,
+) {
   try {
     const bellionCategory = subtype === "dub" ? "dub" : "sub";
     const bellionData = await getBellionSources(epid, bellionCategory);
