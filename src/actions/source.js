@@ -292,8 +292,6 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
     fileCode,
     embedUrl,
     canonicalName = "RpmShare",
-    cname = "RpmShare",
-    folderId = null,
   } = {}) => {
     const extractRpmFileCode = (value) => {
       const raw = String(value || "").trim();
@@ -419,7 +417,6 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
       fileCode: preferredFileCode,
       embedUrl: preferredServerLink,
       canonicalName: "RpmShare",
-      cname: preferredServer || "RpmShare",
     });
     if (directRpmResult) {
       return directRpmResult;
@@ -510,8 +507,6 @@ export async function getAniflixSource(aniflixMatch, episodeNumber, preferredSer
             fileCode: preferredFileCode || fileCode,
             embedUrl: preferredServerLink || embedUrl,
             canonicalName,
-            cname: cn,
-            folderId,
           });
           if (rpmResult) {
             return rpmResult;
