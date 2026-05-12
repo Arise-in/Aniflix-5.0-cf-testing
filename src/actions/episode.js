@@ -29,7 +29,7 @@ async function fetchWithTracking(url, serverName) {
     recordServerRequest(serverName, responseTime, success);
     
     return { success, data: jsonResponse, responseTime };
-  } catch (error) {
+  } catch {
     clearTimeout(timeoutId);
     const responseTime = Date.now() - startTime;
     recordServerRequest(serverName, responseTime, false);
@@ -49,7 +49,7 @@ export async function fetchAnizipData(anilistId) {
     const jsonResponse = await resp.json();
 
     return jsonResponse.episodes ? Object.values(jsonResponse.episodes) : [];
-  } catch (err) {
+  } catch {
     return [];
   }
 }
@@ -374,7 +374,7 @@ export const getEpisodes = async (id, status, refresh = false, title = "", apiSe
             searchTitle = aniflixMatch.name;
             console.log(`[getEpisodes] Using ADATA canonical name for Zoro search: "${searchTitle}" (was: "${title}")`);
           }
-        } catch (e) {
+        } catch {
           // Non-critical — fall back to AniList title
         }
       }
