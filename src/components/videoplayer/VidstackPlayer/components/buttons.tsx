@@ -41,7 +41,7 @@ import {
   AirPlayIcon,
   DownloadIcon,
 } from "@vidstack/react/icons";
-import { toast } from 'sonner';
+import { toast } from "sonner";
 import { buildWatchUrl, normalizeWatchType } from "@/utils/watchUrl";
 
 export interface MediaButtonProps {
@@ -332,13 +332,11 @@ export function PlayNextButton({
   tooltipPlacement,
   groupedEp,
 }: MediaButtonProps) {
-  // const remote = useMediaRemote();
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
   const setWatchRoute = useWatchRoute((state) => state.setRoute);
   return (
     <button
-      // title="Next Ep"
       type="button"
       onClick={() => {
         if (groupedEp?.nextep) {
@@ -430,29 +428,27 @@ export function AirPlay({ tooltipPlacement, offset }: MediaButtonProps) {
   );
 }
 
-export function Download({
-  tooltipPlacement,
-  offset,
-}: MediaButtonProps) {
+export function Download({ tooltipPlacement, offset }: MediaButtonProps) {
   const nowPlaying = useStore(useNowPlaying, (state) => state.nowPlaying);
   const dataInfo = useStore(useDataInfo, (state) => state.dataInfo);
-  
+
   async function handleDownload() {
     if (!nowPlaying?.src) {
-      toast.error('No video source available');
+      toast.error("No video source available");
       return;
     }
 
     try {
       await navigator.clipboard.writeText(nowPlaying.src);
-      toast.success('Stream URL copied! Use VLC or yt-dlp to download', {
+      toast.success("Stream URL copied! Use VLC or yt-dlp to download", {
         duration: 4000,
-        description: 'Paste in VLC (Media > Open Network Stream) or run: yt-dlp "URL"'
+        description:
+          'Paste in VLC (Media > Open Network Stream) or run: yt-dlp "URL"',
       });
     } catch (error) {
       toast.info(nowPlaying.src, {
         duration: 10000,
-        description: 'Copy this URL manually for VLC/yt-dlp'
+        description: "Copy this URL manually for VLC/yt-dlp",
       });
     }
   }
@@ -464,7 +460,10 @@ export function Download({
       <Tooltip.Trigger asChild>
         <div
           onClick={handleDownload}
-          onTouchEnd={(e) => { e.preventDefault(); handleDownload(); }}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            handleDownload();
+          }}
           className={`play-button cursor-pointer ${buttonStyles.button}`}
         >
           <DownloadIcon className="w-7 h-7" />

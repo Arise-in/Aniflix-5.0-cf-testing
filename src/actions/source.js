@@ -188,7 +188,7 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
     }
 
     return { data, key: baseUrl };
-  } catch (err) {
+  } catch {
     clearTimeout(timeoutId);
     return null;
   }
@@ -265,12 +265,13 @@ export async function getZoroSources(
 
   // If a specific key is pinned, try it first (single key, sequential qualities)
   if (specificKey) {
-    const specificPromises = orderedQualities.map((quality) => ({
-      quality,
-      promise: fetchZoroSources(specificKey, episodeId, category, quality),
-    }));
-    for (const { quality, promise } of specificPromises) {
-      const result = await promise;
+    for (const quality of orderedQualities) {
+      const result = await fetchZoroSources(
+        specificKey,
+        episodeId,
+        category,
+        quality,
+      );
       if (result?.data) {
         const payload = { ...result.data, _zoroKey: result.key };
         setCachedSource(episodeId, category, quality, payload);
@@ -280,12 +281,13 @@ export async function getZoroSources(
   }
 
   // Race all keys in parallel per quality (hd-2 first, then fallbacks)
-  const parallelPromises = orderedQualities.map((quality) => ({
-    quality,
-    promise: fetchZoroParallel(episodeId, category, quality, keysToUse),
-  }));
-  for (const { quality, promise } of parallelPromises) {
-    const result = await promise;
+  for (const quality of orderedQualities) {
+    const result = await fetchZoroParallel(
+      episodeId,
+      category,
+      quality,
+      keysToUse,
+    );
     if (result?.data) {
       const payload = { ...result.data, _zoroKey: result.key };
       setCachedSource(episodeId, category, quality, payload);
@@ -296,12 +298,13 @@ export async function getZoroSources(
   // Dub fallback → sub
   if (category === "dub") {
     console.log(`[Zoro] Dub exhausted, falling back to sub`);
-    const dubFallbackPromises = orderedQualities.map((quality) => ({
-      quality,
-      promise: fetchZoroParallel(episodeId, "sub", quality, keysToUse),
-    }));
-    for (const { quality, promise } of dubFallbackPromises) {
-      const result = await promise;
+    for (const quality of orderedQualities) {
+      const result = await fetchZoroParallel(
+        episodeId,
+        "sub",
+        quality,
+        keysToUse,
+      );
       if (result?.data) {
         const payload = { ...result.data, _zoroKey: result.key };
         setCachedSource(episodeId, "sub", quality, payload);
@@ -346,8 +349,6 @@ export async function getAniflixSource(
     fileCode,
     embedUrl,
     canonicalName = "RpmShare",
-    cname = "RpmShare",
-    folderId = null,
   } = {}) => {
     const extractRpmFileCode = (value) => {
       const raw = String(value || "").trim();
@@ -491,7 +492,6 @@ export async function getAniflixSource(
       fileCode: preferredFileCode,
       embedUrl: preferredServerLink,
       canonicalName: "RpmShare",
-      cname: preferredServer || "RpmShare",
     });
     if (directRpmResult) {
       return directRpmResult;
@@ -593,8 +593,6 @@ export async function getAniflixSource(
             fileCode: preferredFileCode || fileCode,
             embedUrl: preferredServerLink || embedUrl,
             canonicalName,
-            cname: cn,
-            folderId,
           });
           if (rpmResult) {
             return rpmResult;
