@@ -349,8 +349,6 @@ export async function getAniflixSource(
     fileCode,
     embedUrl,
     canonicalName = "RpmShare",
-    cname = "RpmShare",
-    folderId = null,
   } = {}) => {
     const extractRpmFileCode = (value) => {
       const raw = String(value || "").trim();
@@ -494,7 +492,6 @@ export async function getAniflixSource(
       fileCode: preferredFileCode,
       embedUrl: preferredServerLink,
       canonicalName: "RpmShare",
-      cname: preferredServer || "RpmShare",
     });
     if (directRpmResult) {
       return directRpmResult;
@@ -596,8 +593,6 @@ export async function getAniflixSource(
             fileCode: preferredFileCode || fileCode,
             embedUrl: preferredServerLink || embedUrl,
             canonicalName,
-            cname: cn,
-            folderId,
           });
           if (rpmResult) {
             return rpmResult;
