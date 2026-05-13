@@ -210,9 +210,10 @@ async function resolveMalUsername(identity) {
 async function fetchMalLibrary(username) {
   const normalizedUsername = encodeURIComponent(username);
   const entries = [];
+  const CONCURRENCY = 4;
 
-  for (let offset = 0; ; offset += MAL_PAGE_SIZE) {
-    const batch = await fetchJson(
+  const fetchBatch = (offset) =>
+    fetchJson(
       `https://myanimelist.net/animelist/${normalizedUsername}/load.json?status=7&offset=${offset}`,
       {
         headers: {
@@ -226,13 +227,33 @@ async function fetchMalLibrary(username) {
       "Unable to load that MyAnimeList library",
     );
 
-    if (!Array.isArray(batch)) {
-      throw new Error("Unexpected response returned by MyAnimeList");
-    }
+  const firstBatch = await fetchBatch(0);
+  if (!Array.isArray(firstBatch)) {
+    throw new Error("Unexpected response returned by MyAnimeList");
+  }
 
-    entries.push(...batch);
-    if (batch.length < MAL_PAGE_SIZE) {
-      break;
+  entries.push(...firstBatch);
+
+  if (firstBatch.length >= MAL_PAGE_SIZE) {
+    let offset = MAL_PAGE_SIZE;
+    while (true) {
+      const offsets = Array.from({ length: CONCURRENCY }, (_, i) => offset + i * MAL_PAGE_SIZE);
+      const batches = await Promise.all(offsets.map(fetchBatch));
+
+      let foundEnd = false;
+      for (const batch of batches) {
+        if (!Array.isArray(batch)) {
+          throw new Error("Unexpected response returned by MyAnimeList");
+        }
+        entries.push(...batch);
+        if (batch.length < MAL_PAGE_SIZE) {
+          foundEnd = true;
+          break;
+        }
+      }
+
+      if (foundEnd) break;
+      offset += CONCURRENCY * MAL_PAGE_SIZE;
     }
   }
 

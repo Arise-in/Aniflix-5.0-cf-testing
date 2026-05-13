@@ -5,7 +5,7 @@ const TOKEN_SECRET =
   process.env.ANIME_EPISODE_API_SECRET ||
   process.env.AUTH_SECRET ||
   process.env.NEXTAUTH_SECRET ||
-  "aniflix-dev-playback-secret";
+  crypto.randomUUID();
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -34,12 +34,18 @@ function fromBase64(value) {
 }
 
 function toBase64Url(bytes) {
-  return toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return toBase64(bytes)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
 }
 
 function fromBase64Url(value) {
-  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
-  const padding = normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
+  const normalized = String(value || "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const padding =
+    normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
   return fromBase64(`${normalized}${padding}`);
 }
 
@@ -55,16 +61,29 @@ async function getSigningKey() {
 
 async function signPayload(payload) {
   const key = await getSigningKey();
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(payload),
+  );
   return toBase64Url(new Uint8Array(signature));
 }
 
 async function verifyPayload(payload, signature) {
   const key = await getSigningKey();
-  return crypto.subtle.verify("HMAC", key, fromBase64Url(signature), encoder.encode(payload));
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    fromBase64Url(signature),
+    encoder.encode(payload),
+  );
 }
 
-export async function createSignedPlaybackToken(purpose, payload, ttlSeconds = 900) {
+export async function createSignedPlaybackToken(
+  purpose,
+  payload,
+  ttlSeconds = 900,
+) {
   const body = JSON.stringify({
     purpose,
     payload,
@@ -95,11 +114,19 @@ export async function verifySignedPlaybackToken(token, expectedPurpose) {
 }
 
 export async function buildProtectedFrameUrl(targetUrl, ttlSeconds = 900) {
-  const token = await createSignedPlaybackToken("frame", { url: targetUrl }, ttlSeconds);
+  const token = await createSignedPlaybackToken(
+    "frame",
+    { url: targetUrl },
+    ttlSeconds,
+  );
   return `/api/player/frame?token=${encodeURIComponent(token)}`;
 }
 
-export async function buildProtectedMediaUrl(targetUrl, referer = null, ttlSeconds = 1800) {
+export async function buildProtectedMediaUrl(
+  targetUrl,
+  referer = null,
+  ttlSeconds = 1800,
+) {
   const token = await createSignedPlaybackToken(
     "media",
     {
@@ -112,7 +139,11 @@ export async function buildProtectedMediaUrl(targetUrl, referer = null, ttlSecon
 }
 
 export async function buildProtectedAnimePaheLink(link, ttlSeconds = 1800) {
-  const token = await createSignedPlaybackToken("animepahe-link", { link }, ttlSeconds);
+  const token = await createSignedPlaybackToken(
+    "animepahe-link",
+    { link },
+    ttlSeconds,
+  );
   return `pahetk:${token}`;
 }
 
@@ -121,6 +152,9 @@ export async function unwrapProtectedAnimePaheLink(value) {
   if (!rawValue) return null;
   if (!rawValue.startsWith("pahetk:")) return rawValue;
 
-  const payload = await verifySignedPlaybackToken(rawValue.slice("pahetk:".length), "animepahe-link");
+  const payload = await verifySignedPlaybackToken(
+    rawValue.slice("pahetk:".length),
+    "animepahe-link",
+  );
   return payload?.link || null;
 }
