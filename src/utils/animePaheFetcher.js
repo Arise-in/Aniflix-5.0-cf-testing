@@ -513,11 +513,15 @@ export async function getAnimePaheEpisodeSession(animeSession, episodeNumber) {
   const pagesToTry = likelyPage === 1 ? [1] : [likelyPage, 1];
   const tried = new Set();
 
-  for (const page of pagesToTry) {
-    if (tried.has(page)) continue;
+  const fetchPromises = pagesToTry.map((page) => {
+    if (tried.has(page)) return null;
     tried.add(page);
+    return fetchReleasePage(animeSession, page).catch(() => null);
+  });
 
-    const data = await fetchReleasePage(animeSession, page);
+  for (const promise of fetchPromises) {
+    if (!promise) continue;
+    const data = await promise;
     if (!data?.data?.length) continue;
 
     const match = data.data.find(
@@ -632,14 +636,10 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
 
   processPageData(firstPageData);
 
-  const detectedLast =
-    parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
-  const targetLastPage = Math.min(detectedLast, MAX_ANIMEPAHE_PAGES);
-
-  if (targetLastPage > 1) {
-    const promises = [];
-    for (let page = 2; page <= targetLastPage; page++) {
-      promises.push(fetchReleasePage(animeSession, page));
+    const detectedLast =
+      parseEpisodeNumber(data?.paginationInfo?.lastPage) || null;
+    if (detectedLast) {
+      lastPage = detectedLast;
     }
 
     const remainingPagesData = await Promise.all(promises);
