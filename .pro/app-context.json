@@ -18,13 +18,39 @@
     "ai": "Gemini 1.5 Flash + Cloudflare Workers AI"
   },
   "key_dependencies": {
-    "core": ["next", "react", "react-dom"],
-    "streaming": ["@vidstack/react", "vidstack", "hls.js"],
-    "ui": ["@nextui-org/react", "@headlessui/react", "framer-motion", "lucide-react"],
-    "anime_api": ["aniflixkai", "axios", "cheerio"],
-    "auth": ["next-auth", "firebase", "next-firebase-auth-edge"],
-    "state": ["zustand"],
-    "data": ["date-fns", "string-similarity"]
+    "core": [
+      "next",
+      "react",
+      "react-dom"
+    ],
+    "streaming": [
+      "@vidstack/react",
+      "vidstack",
+      "hls.js"
+    ],
+    "ui": [
+      "@nextui-org/react",
+      "@headlessui/react",
+      "framer-motion",
+      "lucide-react"
+    ],
+    "anime_api": [
+      "aniflixkai",
+      "axios",
+      "cheerio"
+    ],
+    "auth": [
+      "next-auth",
+      "firebase",
+      "next-firebase-auth-edge"
+    ],
+    "state": [
+      "zustand"
+    ],
+    "data": [
+      "date-fns",
+      "string-similarity"
+    ]
   },
   "package_manager": "yarn@1.22.22",
   "build_commands": {
@@ -185,12 +211,36 @@
     "admin_setup": "ADMIN_SETUP.md"
   },
   "key_files": {
-    "config": ["next.config.js", "wrangler.toml", "tailwind.config.js", "tsconfig.json"],
-    "auth": ["src/auth.config.js", "src/auth.js", "src/lib/auth.js", "src/lib/auth-edge.js"],
-    "api": ["src/app/api/anime/episodes/route.js", "src/app/api/hlsproxy/route.js"],
-    "ai": ["src/app/ai/page.js", "src/lib/ai/assistantEngine.js", "src/lib/ai/skills/"],
-    "player": ["src/components/videoplayer/PlayerComponent.js", "src/components/videoplayer/PlayerEpisodeList.js"],
-    "fetchers": ["src/utils/aniflixFetcher.js", "src/utils/animePaheFetcher.js", "src/utils/animeKaiFetcher.js", "src/lib/pahe/index.js"]
+    "config": [
+      "next.config.js",
+      "wrangler.toml",
+      "tailwind.config.js",
+      "tsconfig.json"
+    ],
+    "auth": [
+      "src/auth.config.js",
+      "src/auth.js",
+      "src/lib/auth-edge.js"
+    ],
+    "api": [
+      "src/app/api/anime/episodes/route.js",
+      "src/app/api/hlsproxy/route.js"
+    ],
+    "ai": [
+      "src/app/ai/page.js",
+      "src/lib/ai/assistantEngine.js",
+      "src/lib/ai/skills/"
+    ],
+    "player": [
+      "src/components/videoplayer/PlayerComponent.js",
+      "src/components/videoplayer/PlayerEpisodeList.js"
+    ],
+    "fetchers": [
+      "src/utils/aniflixFetcher.js",
+      "src/utils/animePaheFetcher.js",
+      "src/utils/animeKaiFetcher.js",
+      "src/lib/pahe/index.js"
+    ]
   },
   "important_notes": [
     "AniflixKai (aniflixkai package) replaces Zoro for English sub/dub - configure server alias as 'Bellion'",

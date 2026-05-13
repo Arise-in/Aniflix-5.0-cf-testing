@@ -5,11 +5,7 @@ const basePath = pathToFileURL(join(process.cwd(), '/src')).href;
 
 export async function resolve(specifier, context, defaultResolve) {
   if (specifier === 'next/server') {
-    return {
-      url: pathToFileURL(join(process.cwd(), 'node_modules/next/server.js')).href,
-      format: 'commonjs',
-      shortCircuit: true
-    };
+     return defaultResolve('next/server.js', context, defaultResolve);
   }
 
   if (specifier.startsWith('@/')) {
