@@ -93,9 +93,6 @@ function isCacheable(req: Request, url: URL): boolean {
   // Cache all other /api/* routes
   if (p.startsWith('/api/')) return true;
 
-  // Cache SSR pages (optional — comment out if you only want API caching)
-  // if (!p.includes('.'))           return true;
-
   return false;
 }
 
