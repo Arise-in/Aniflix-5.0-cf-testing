@@ -1,16 +1,25 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { BRAND_ICON_SRC } from '@/lib/themeBrand';
-import DOMPurify from 'dompurify';
+import DOMPurify from 'isomorphic-dompurify';
 
 // ✅ Start fetching immediately when the module is first imported
 // This runs before any component mounts, so by the time React renders,
 // the SVG is already in-flight or fully cached
 let _svgCache = '';
-const _svgPromise = fetch(BRAND_ICON_SRC)
-  .then((r) => r.text())
-  .then((text) => { _svgCache = text; })
-  .catch(() => {});
+let _svgPromise = null;
+
+if (typeof window !== 'undefined') {
+  _svgPromise = fetch(BRAND_ICON_SRC)
+    .then((r) => r.text())
+    .then((text) => {
+      // Pre-sanitize the text before caching it
+      const cleanSvg = DOMPurify.sanitize(text);
+      _svgCache = cleanSvg;
+      return cleanSvg;
+    })
+    .catch(() => {});
+}
 
 function useInlineSvg() {
   const [svg, setSvg] = useState(_svgCache); // ✅ sync read — instant if already cached
@@ -20,8 +29,10 @@ function useInlineSvg() {
       setSvg(_svgCache); // already done, sync update
       return;
     }
-    // Still in-flight — wait for the existing promise, don't re-fetch
-    _svgPromise.then(() => setSvg(_svgCache));
+    if (_svgPromise) {
+      // Still in-flight — wait for the existing promise, don't re-fetch
+      _svgPromise.then((cleanSvg) => setSvg(cleanSvg || _svgCache));
+    }
   }, []);
 
   return svg;
@@ -56,7 +67,8 @@ export default function BrandBufferLoader({ label = 'Loading', mode = 'page' }) 
           {svgMarkup ? (
             <div
               className="brand-buffer-logo"
-              dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? DOMPurify.sanitize(svgMarkup) : svgMarkup }}
+              suppressHydrationWarning
+              dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? svgMarkup : '' }}
             />
           ) : (
             <div className="brand-buffer-logo brand-buffer-logo--placeholder" />

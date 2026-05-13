@@ -188,7 +188,7 @@ async function fetchZoroSources(baseUrl, episodeId, category, server) {
     }
 
     return { data, key: baseUrl };
-  } catch (err) {
+  } catch {
     clearTimeout(timeoutId);
     return null;
   }
@@ -334,6 +334,17 @@ export async function getAniflixSource(
   episodeNumber,
   preferredServer = null,
 ) {
+  const extractRpmFileCode = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
+    if (raw.includes("/e/"))
+      return raw.split("/e/")[1].split("/")[0].split("?")[0];
+    if (raw.includes("/d/"))
+      return raw.split("/d/")[1].split("/")[0].split("?")[0];
+    return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
+  };
+
   const resolveRpmShareSource = async ({
     fileCode,
     embedUrl,

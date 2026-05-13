@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import DOMPurify from 'dompurify';
+import DOMPurify from 'isomorphic-dompurify';
 
 function escapeHtml(value) {
   return String(value || "")
@@ -121,7 +121,7 @@ function markdownToHtml(markdown) {
 }
 
 export default function MarkdownRenderer({ content, className = "" }) {
-  const html = useMemo(() => typeof window !== 'undefined' ? DOMPurify.sanitize(markdownToHtml(content)) : markdownToHtml(content), [content]);
+  const html = useMemo(() => DOMPurify.sanitize(markdownToHtml(content)), [content]);
 
   return (
     <div
