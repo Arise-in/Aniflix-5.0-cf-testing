@@ -621,20 +621,20 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
   if (!animeSession) return [];
 
   const episodes = [];
-  let page = 1;
-  let lastPage = 1;
 
-  while (page <= lastPage && page <= MAX_ANIMEPAHE_PAGES) {
-    const data = await fetchReleasePage(animeSession, page);
-    if (!data) break;
+  const firstPageData = await fetchReleasePage(animeSession, 1);
+  if (!firstPageData) return [];
 
+  const processPageData = (data) => {
+    if (!data) return;
     const list = Array.isArray(data.data) ? data.data : [];
-    if (!list.length) break;
-
     for (const item of list) {
       const mapped = mapReleaseEpisode(item);
       if (mapped) episodes.push(mapped);
     }
+  };
+
+  processPageData(firstPageData);
 
     const detectedLast =
       parseEpisodeNumber(data?.paginationInfo?.lastPage) || null;
@@ -642,7 +642,10 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
       lastPage = detectedLast;
     }
 
-    page += 1;
+    const remainingPagesData = await Promise.all(promises);
+    for (const data of remainingPagesData) {
+      processPageData(data);
+    }
   }
 
   if (!episodes.length) return [];
