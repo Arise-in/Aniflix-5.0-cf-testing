@@ -1,43 +1,53 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import styles from '../../../styles/AnimeDetailsBottom.module.css'
-import { Tooltip, Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from "@nextui-org/react";
-import Link from 'next/link';
-import DOMPurify from 'isomorphic-dompurify';
+import React, { useEffect, useMemo, useState } from "react";
+import styles from "../../../styles/AnimeDetailsBottom.module.css";
+import {
+  Tooltip,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  useDisclosure,
+} from "@nextui-org/react";
+import Link from "next/link";
+import DOMPurify from "isomorphic-dompurify";
 
-function Overview({data}) {
-    const { isOpen: isTrailerOpen, onOpen: onTrailerOpen, onOpenChange: onTrailerOpenChange } = useDisclosure();
-    const [showFullDescription, setShowFullDescription] = useState(false);
-    const [showMoreInfo, setShowMoreInfo] = useState(false);
-    const [accent, setAccent] = useState(null);
-    const [malSynonyms, setMalSynonyms] = useState([]);
-    const [malAiredString, setMalAiredString] = useState(null);
-    const [malProducers, setMalProducers] = useState([]);
+function Overview({ data }) {
+  const {
+    isOpen: isTrailerOpen,
+    onOpen: onTrailerOpen,
+    onOpenChange: onTrailerOpenChange,
+  } = useDisclosure();
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [showMoreInfo, setShowMoreInfo] = useState(false);
+  const [accent, setAccent] = useState(null);
+  const [malSynonyms, setMalSynonyms] = useState([]);
+  const [malAiredString, setMalAiredString] = useState(null);
+  const [malProducers, setMalProducers] = useState([]);
 
-    // Fetch MAL data for synonyms and aired date
-    useEffect(() => {
-        if (!data?.idMal) return;
-        let cancelled = false;
-        fetch(`https://api.jikan.moe/v4/anime/${data.idMal}`)
-            .then(res => res.json())
-            .then(json => {
-                if (!cancelled) {
-                    if (Array.isArray(json?.data?.title_synonyms)) {
-                        setMalSynonyms(json.data.title_synonyms);
-                    }
-                    if (json?.data?.aired?.string) {
-                        setMalAiredString(json.data.aired.string);
-                    }
-                    if (Array.isArray(json?.data?.producers)) {
-                        setMalProducers(json.data.producers.map(p => p.name).filter(Boolean));
-                    }
-                }
-            })
-            .catch(() => {});
-        return () => { cancelled = true; };
-    }, [data?.idMal]);
-
-    const toggleDescription = () => {
-        setShowFullDescription(!showFullDescription);
+  // Fetch MAL data for synonyms and aired date
+  useEffect(() => {
+    if (!data?.idMal) return;
+    let cancelled = false;
+    fetch(`https://api.jikan.moe/v4/anime/${data.idMal}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!cancelled) {
+          if (Array.isArray(json?.data?.title_synonyms)) {
+            setMalSynonyms(json.data.title_synonyms);
+          }
+          if (json?.data?.aired?.string) {
+            setMalAiredString(json.data.aired.string);
+          }
+          if (Array.isArray(json?.data?.producers)) {
+            setMalProducers(
+              json.data.producers.map((p) => p.name).filter(Boolean),
+            );
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
     };
   }, [data?.idMal]);
 
@@ -606,300 +616,6 @@ function Overview({data}) {
 
             {data?.source && (
               <p className={styles.sourceText}>(Source: {data.source})</p>
-            )}
-          </div>
-        </div>
-
-    const accentStyle = useMemo(() => {
-        if (!accent) return undefined;
-        return {
-            ['--info-accent-h']: String(accent.h),
-            ['--info-accent-s']: `${accent.s}%`,
-            ['--info-accent-l']: `${accent.l}%`,
-        };
-    }, [accent]);
-
-    // ✅ FIXED: Show all synonyms without limiting
-    const visibleSynonyms = useMemo(() => synonyms, [synonyms]);
-    const hiddenSynonymsCount = 0; // No hidden synonyms
-    const visibleTags = useMemo(() => tags, [tags]);
-    const hiddenTagsCount = 0;
-
-    return (
-        <div className={styles.overviewContainer} style={accentStyle}>
-            {/* SECTION 2: MAIN CONTENT ROW */}
-            <div className={styles.overviewGrid}>
-                <div className={styles.overviewMain}>
-                    {/* SECTION 1: TOP BAR WITH AIR DATES */}
-                    {topPills.length > 0 && (
-                        <div className={styles.topBarCard}>
-                            {topPills.map((pill) => (
-                                <div className={styles.topPill} key={pill.label} style={pill.rightAlign ? { marginLeft: 'auto' } : {}}>
-                                    {pill.label}
-                                </div>
-                            ))}
-                            {data?.trailer?.id && (
-                                <>
-                                    <button 
-                                        onClick={onTrailerOpen}
-                                        className="ml-auto flex items-center gap-2 bg-[#1a1a1c] border border-white/10 px-2 py-1.5 rounded-full text-white text-[12px] font-bold transition-all hover:bg-white/10"
-                                    >
-                                        <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center flex-shrink-0">
-                                            <svg viewBox="0 0 24 24" fill="black" className="w-3 h-3 ml-0.5"><path d="M8 5v14l11-7z" /></svg>
-                                        </div>
-                                        <span className="pr-1.5">Trailer</span>
-                                    </button>
-                                    <Modal
-                                        backdrop='blur'
-                                        isOpen={isTrailerOpen}
-                                        onOpenChange={onTrailerOpenChange}
-                                        size="4xl"
-                                        placement="center"
-                                        classNames={{
-                                            base: "bg-[#18181b] border border-white/10 rounded-xl overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.8)]",
-                                            header: "border-b border-white/5 py-4 px-6 text-white text-lg font-bold",
-                                            body: "p-0 bg-black aspect-video",
-                                            closeButton: "hover:bg-white/10 text-white/70 hover:text-white transition-colors right-4 top-4"
-                                        }}
-                                    >
-                                        <ModalContent>
-                                            {(onClose) => (
-                                                <>
-                                                    <ModalHeader>
-                                                        {data.title?.english || data?.title?.romaji || 'Trailer'}
-                                                    </ModalHeader>
-                                                    <ModalBody>
-                                                        <iframe
-                                                            className="w-full h-full"
-                                                            src={`https://www.youtube.com/embed/${data.trailer.id}?autoplay=1&mute=0&controls=1&rel=0&modestbranding=1`}
-                                                            title="Anime Trailer"
-                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                                                            allowFullScreen
-                                                        />
-                                                    </ModalBody>
-                                                </>
-                                            )}
-                                        </ModalContent>
-                                    </Modal>
-                                </>
-                            )}
-                        </div>
-                    )}
-
-                    {/* SYNOPSIS SECTION */}
-                    <div className={styles.synopsisCard}>
-                        <div className={styles.cardTitleRow}>
-                            <div className={`${styles.cardTitle} flex items-center gap-2`}>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-80"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
-                                Synopsis
-                            </div>
-                        </div>
-
-                        <div className={styles.synopsisDesktop}>
-                            <div className={styles.synopsisText} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(descriptionHtml) }} />
-                        </div>
-
-                        <div className={styles.synopsisMobile}>
-                            <div
-                                className={styles.synopsisText}
-                                dangerouslySetInnerHTML={{
-                                    __html: showFullDescription ? DOMPurify.sanitize(descriptionHtml) : DOMPurify.sanitize(`${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? '...' : ''}`),
-                                }}
-                            />
-                            {descriptionHtml?.length > 320 && (
-                                <button className={styles.readMoreBar} onClick={toggleDescription}>
-                                    {showFullDescription ? 'Read Less' : 'Read More'}
-                                </button>
-                            )}
-                        </div>
-
-                        {data?.source && (
-                            <p className={styles.sourceText}>(Source: {data.source})</p>
-                        )}
-                    </div>
-                </div>
-                <div className={styles.chipWrap}>
-                  {studios.map((studio) => (
-                    <span className={styles.neutralChip} key={studio}>
-                      {studio}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* PRODUCERS */}
-            {producers.length > 0 && (
-              <div className={styles.sidebarSection}>
-                <div
-                  className={`${styles.sectionHeading} flex items-center gap-1.5`}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="opacity-80"
-                  >
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                  Producers
-                </div>
-                <div className={styles.chipWrap}>
-                  {producers.map((producer) => (
-                    <span className={styles.neutralChip} key={producer}>
-                      {producer}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* SYNONYMS - Now shows ALL */}
-            {visibleSynonyms.length > 0 && (
-              <div className={styles.sidebarSection}>
-                <div
-                  className={`${styles.sectionHeading} flex items-center gap-1.5`}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="opacity-80"
-                  >
-                    <polyline points="4 7 4 4 20 4 20 7"></polyline>
-                    <line x1="9" y1="20" x2="15" y2="20"></line>
-                    <line x1="12" y1="4" x2="12" y2="20"></line>
-                  </svg>
-                  Synonyms{" "}
-                  {visibleSynonyms.length > 0 && `(${visibleSynonyms.length})`}
-                </div>
-                <div className={styles.chipWrap}>
-                  {visibleSynonyms.map((name) => (
-                    <span className={styles.neutralChip} key={name}>
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* GENRES */}
-            {genres.length > 0 && (
-              <div className={styles.sidebarSection}>
-                <div
-                  className={`${styles.sectionHeading} flex items-center gap-1.5`}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="opacity-80"
-                  >
-                    <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                    <polyline points="2 17 12 22 22 17"></polyline>
-                    <polyline points="2 12 12 17 22 12"></polyline>
-                  </svg>
-                  Genres
-                </div>
-                <div className={styles.chipWrap}>
-                  {genres.map((genre) => (
-                    <Link
-                      href={`/catalog?genre=${encodeURIComponent(genre)}`}
-                      key={genre}
-                      prefetch={false}
-                      className={styles.accentChip}
-                    >
-                      {genre}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* EXTERNAL LINKS */}
-            {externalLinks.length > 0 && (
-              <div className={styles.sidebarSection}>
-                <div
-                  className={`${styles.sectionHeading} flex items-center gap-1.5`}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="opacity-80"
-                  >
-                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                    <polyline points="15 3 21 3 21 9"></polyline>
-                    <line x1="10" y1="14" x2="21" y2="3"></line>
-                  </svg>
-                  Track On
-                </div>
-                <div className={styles.linkPills}>
-                  {externalLinks.map((link) => (
-                    <a
-                      className={styles.linkPill}
-                      key={link.url}
-                      href={link.url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {link.site}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* TAGS */}
-            {visibleTags.length > 0 && (
-              <div className={styles.sidebarSection}>
-                <div
-                  className={`${styles.sectionHeading} flex items-center gap-1.5`}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="opacity-80"
-                  >
-                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
-                    <line x1="7" y1="7" x2="7.01" y2="7"></line>
-                  </svg>
-                  Tags
-                </div>
-                <div className={styles.chipWrap}>
-                  {visibleTags.map((tag) => (
-                    <span className={styles.tagChip} key={tag.name}>
-                      {tag.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
             )}
           </div>
         </div>
