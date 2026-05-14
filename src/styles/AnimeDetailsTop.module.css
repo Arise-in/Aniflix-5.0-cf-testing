@@ -2,6 +2,7 @@
   position: relative;
   height: 350px;
   bottom: 0;
+  margin-bottom: 140px; /* Accounts for the absolutely positioned .detailsinfo hanging below */
 }
 
 .detailsbgimage {
@@ -37,7 +38,7 @@
 .detailsinfo {
   position: absolute;
   bottom: -35%;
-  left: 8%;
+  left: 2%;
   display: flex;
 }
 
@@ -311,7 +312,7 @@
 
 @media (max-width: 900px) {
   .detailsinfo {
-    left: 3%;
+    left: 2%;
   }
   .detailsimgcon {
     width: 180px;
@@ -329,6 +330,10 @@
 }
 
 @media (max-width: 640px) {
+  .detailsbanner {
+    margin-bottom: 240px; /* More space needed on mobile for the larger hanging percentage */
+  }
+
   .detailsinfo {
     bottom: -55%;
     left: 0;

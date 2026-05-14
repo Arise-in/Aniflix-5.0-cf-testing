@@ -588,7 +588,7 @@ function Overview({ data }) {
               <div
                 className={styles.synopsisText}
                 dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(descriptionHtml),
+                  __html: (DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(descriptionHtml) : descriptionHtml,
                 }}
               />
             </div>
@@ -598,10 +598,10 @@ function Overview({ data }) {
                 className={styles.synopsisText}
                 dangerouslySetInnerHTML={{
                   __html: showFullDescription
-                    ? DOMPurify.sanitize(descriptionHtml)
-                    : DOMPurify.sanitize(
+                    ? ((DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(descriptionHtml) : descriptionHtml)
+                    : ((DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(
                         `${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? "..." : ""}`,
-                      ),
+                      ) : `${descriptionHtml?.slice(0, 320)}${descriptionHtml?.length > 320 ? "..." : ""}`),
                 }}
               />
               {descriptionHtml?.length > 320 && (
@@ -616,6 +616,217 @@ function Overview({ data }) {
 
             {data?.source && (
               <p className={styles.sourceText}>(Source: {data.source})</p>
+            )}
+          </div>
+        </div>
+
+        {/* SIDEBAR */}
+        <div className={styles.overviewSide}>
+          {/* Mobile Toggle */}
+          <button
+            className={styles.moreInfoToggle}
+            onClick={() => setShowMoreInfo(!showMoreInfo)}
+          >
+            <div className="flex items-center gap-2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>More Anime Info</span>
+            </div>
+            <div
+              className={`${styles.moreInfoChevron} transition-transform duration-300 ${showMoreInfo ? "rotate-180" : ""}`}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </button>
+
+          <div
+            className={`${styles.sidebarCard} ${showMoreInfo ? styles.sidebarOpen : styles.sidebarClosed}`}
+          >
+            {/* Main Stats Grid */}
+            {mainStats.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.statsGrid}>
+                  {mainStats.map((stat) => (
+                    <div key={stat.label} className={styles.statItem}>
+                      <div className={styles.statLabel}>{stat.label}</div>
+                      <div className={styles.statValue}>{stat.value}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Studios Section */}
+            {studios.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.cardTitleRow}>
+                  <div className={styles.cardTitle}>
+                    <div className="flex items-center gap-2">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="opacity-70"
+                      >
+                        <rect width="18" height="18" x="3" y="3" rx="2" />
+                        <path d="M7 3v18" />
+                        <path d="M3 7.5h4" />
+                        <path d="M3 12h18" />
+                        <path d="M3 16.5h4" />
+                        <path d="M17 3v18" />
+                        <path d="M17 7.5h4" />
+                        <path d="M17 16.5h4" />
+                      </svg>
+                      Studios
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.chipWrap}>
+                  {studios.map((s) => (
+                    <div key={s} className={styles.neutralChip}>
+                      {s}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Synonyms Section */}
+            {visibleSynonyms.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.cardTitleRow}>
+                  <div className={styles.cardTitle}>
+                    <div className="flex items-center gap-2">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="opacity-70"
+                      >
+                        <path d="m5 15 3-16 12 16h-12Z" />
+                        <path d="M17.43 14.6V7H20" />
+                        <path d="M17 11h3" />
+                        <path d="M5 15 8 7l3 8" />
+                        <path d="M7 11h3" />
+                      </svg>
+                      Synonyms ({visibleSynonyms.length})
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.chipWrap}>
+                  {visibleSynonyms.map((syn) => (
+                    <div key={syn} className={styles.neutralChip}>
+                      {syn}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Genres Section */}
+            {genres.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.cardTitleRow}>
+                  <div className={styles.cardTitle}>
+                    <div className="flex items-center gap-2">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="opacity-70"
+                      >
+                        <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+                      </svg>
+                      Genres
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.chipWrap}>
+                  {genres.map((g) => (
+                    <div key={g} className={styles.accentChip}>
+                      {g}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Links Section */}
+            {externalLinks.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.cardTitleRow}>
+                  <div className={styles.cardTitle}>
+                    <div className="flex items-center gap-2">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="opacity-70"
+                      >
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                      </svg>
+                      External Links
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.linkPills}>
+                  {externalLinks.map((link) => (
+                    <a
+                      key={link.url}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.linkPill}
+                    >
+                      {link.site}
+                    </a>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         </div>

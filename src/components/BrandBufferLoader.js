@@ -14,7 +14,7 @@ if (typeof window !== 'undefined') {
     .then((r) => r.text())
     .then((text) => {
       // Pre-sanitize the text before caching it
-      const cleanSvg = DOMPurify.sanitize(text);
+      const cleanSvg = (DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(text) : text;
       _svgCache = cleanSvg;
       return cleanSvg;
     })

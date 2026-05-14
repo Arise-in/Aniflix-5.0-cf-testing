@@ -59,8 +59,7 @@
 
 .epnumlist{
     max-width: 100%;
-    max-height: 35rem;
-    overflow-y: scroll;
+    height: auto;
     display: flex;
 }
 
@@ -115,7 +114,18 @@
         transition: all .3s ease-in-out!important;
     }
     .epnumlist{
-        max-height: 14rem!important;
+        max-height: 280px!important;
+        overflow-y: auto;
+        overflow-x: hidden;
+        height: auto;
+        display: block;
+    }
+    .epnumlist::-webkit-scrollbar {
+        width: 4px;
+    }
+    .epnumlist::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,0.1);
+        border-radius: 10px;
     }
     .bar{
         width: 0.35rem;

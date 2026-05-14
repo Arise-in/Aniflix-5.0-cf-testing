@@ -298,27 +298,27 @@ function DetailsContainer({ data, aniflixData, id, session }) {
 
   return (
     <>
-      <div className='h-[500px] '>
+      <div className='h-auto'>
         <AnimeDetailsTop data={displayData} list={list} session={session} setList={setList} url={url} />
       </div>
+      
       <AnimeDetailsBottom data={displayData} />
+      
       <Episodesection data={displayData} id={id} setUrl={setUrl} progress={progress} />
 
       {numericRecommendationsId ? (
-        <div className="max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1">
+        <div className="max-w-[1400px] mx-auto px-[10px]">
           <Recommendations animeId={numericRecommendationsId} initialData={displayData?.recommendations?.nodes || []} />
         </div>
       ) : null}
 
       {/* ── Aniflix-only: Related + Similar sections ───────────────────────── */}
       {isAniflixOnly && aid && (
-        <div className="px-4 md:px-6 lg:px-1 mt-6 space-y-6 max-w-[1400px] mx-auto">
+        <div className="px-[10px] mt-6 space-y-6 max-w-[1400px] mx-auto">
           <DeferredAniflixRelatedCards aid={aid} section="related" title="Related Anime" />
           <DeferredAniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
         </div>
       )}
-
-
     </>
   )
 }
