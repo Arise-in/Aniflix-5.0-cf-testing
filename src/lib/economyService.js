@@ -285,8 +285,9 @@ export function classifyWatchSource({
   const paidServers = new Set([
     'AnimePahe',
     'Anikai',
-    'Greed',
-    'Kaisel',
+    'Vmoly',
+    'Mirror',
+
     'Kamish',
     'Jima',
     'Cloudio',
