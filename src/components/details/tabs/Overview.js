@@ -1,40 +1,55 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import styles from '../../../styles/AnimeDetailsBottom.module.css'
-import { Tooltip, Modal, ModalContent, ModalHeader, ModalBody, useDisclosure } from "@nextui-org/react";
-import Link from 'next/link';
-import DOMPurify from 'isomorphic-dompurify';
+import React, { useEffect, useMemo, useState } from "react";
+import styles from "../../../styles/AnimeDetailsBottom.module.css";
+import {
+  Tooltip,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  useDisclosure,
+} from "@nextui-org/react";
+import Link from "next/link";
+import DOMPurify from "isomorphic-dompurify";
 
-function Overview({data}) {
-    const { isOpen: isTrailerOpen, onOpen: onTrailerOpen, onOpenChange: onTrailerOpenChange } = useDisclosure();
-    const [showFullDescription, setShowFullDescription] = useState(false);
-    const [showMoreInfo, setShowMoreInfo] = useState(false);
-    const [accent, setAccent] = useState(null);
-    const [malSynonyms, setMalSynonyms] = useState([]);
-    const [malAiredString, setMalAiredString] = useState(null);
-    const [malProducers, setMalProducers] = useState([]);
+function Overview({ data }) {
+  const {
+    isOpen: isTrailerOpen,
+    onOpen: onTrailerOpen,
+    onOpenChange: onTrailerOpenChange,
+  } = useDisclosure();
+  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [showMoreInfo, setShowMoreInfo] = useState(false);
+  const [accent, setAccent] = useState(null);
+  const [malSynonyms, setMalSynonyms] = useState([]);
+  const [malAiredString, setMalAiredString] = useState(null);
+  const [malProducers, setMalProducers] = useState([]);
 
-    // Fetch MAL data for synonyms and aired date
-    useEffect(() => {
-        if (!data?.idMal) return;
-        let cancelled = false;
-        fetch(`https://api.jikan.moe/v4/anime/${data.idMal}`)
-            .then(res => res.json())
-            .then(json => {
-                if (!cancelled) {
-                    if (Array.isArray(json?.data?.title_synonyms)) {
-                        setMalSynonyms(json.data.title_synonyms);
-                    }
-                    if (json?.data?.aired?.string) {
-                        setMalAiredString(json.data.aired.string);
-                    }
-                    if (Array.isArray(json?.data?.producers)) {
-                        setMalProducers(json.data.producers.map(p => p.name).filter(Boolean));
-                    }
-                }
-            })
-            .catch(() => {});
-        return () => { cancelled = true; };
-    }, [data?.idMal]);
+  // Fetch MAL data for synonyms and aired date
+  useEffect(() => {
+    if (!data?.idMal) return;
+    let cancelled = false;
+    fetch(`https://api.jikan.moe/v4/anime/${data.idMal}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!cancelled) {
+          if (Array.isArray(json?.data?.title_synonyms)) {
+            setMalSynonyms(json.data.title_synonyms);
+          }
+          if (json?.data?.aired?.string) {
+            setMalAiredString(json.data.aired.string);
+          }
+          if (Array.isArray(json?.data?.producers)) {
+            setMalProducers(
+              json.data.producers.map((p) => p.name).filter(Boolean),
+            );
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.idMal]);
 
   const toggleDescription = () => {
     setShowFullDescription(!showFullDescription);
@@ -604,7 +619,6 @@ function Overview({data}) {
             )}
           </div>
         </div>
-
       </div>
     </div>
   );

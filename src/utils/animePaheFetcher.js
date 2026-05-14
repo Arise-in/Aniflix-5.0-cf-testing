@@ -636,14 +636,15 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
 
   processPageData(firstPageData);
 
-  let lastPage = parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
+  let lastPage =
+    parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
 
   if (lastPage > 1) {
-    const pLimit = (await import("p-limit")).default;
-    const limit = pLimit(10);
+    if (lastPage > MAX_ANIMEPAHE_PAGES) lastPage = MAX_ANIMEPAHE_PAGES;
+
     const promises = [];
-    for (let page = 2; page <= Math.min(lastPage, MAX_ANIMEPAHE_PAGES); page += 1) {
-      promises.push(limit(() => fetchReleasePage(animeSession, page)));
+    for (let p = 2; p <= lastPage; p++) {
+      promises.push(fetchReleasePage(animeSession, p).catch(() => null));
     }
 
     const remainingPagesData = await Promise.all(promises);
