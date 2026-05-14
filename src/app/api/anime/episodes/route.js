@@ -43,8 +43,9 @@ const SERVER_ALIASES = {
   animekai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   AnimePahe: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
   Anikoto: "Iron",
-  Greed: "Greed",
-  Kaisel: "Kaisel",
+  Vmoly: "Vmoly",
+  Mirror: "Mirror",
+
   Kamish: "Kamish",
   Jima: "Jima",
 };
@@ -818,6 +819,8 @@ export async function GET(req) {
           if (ep?.embedUrl) {
             servers.hindi.push(
               mapServerEntry("Filemoon", ep.embedUrl, false, {
+                stream_provider: "aniflix",
+                is_embed: true,
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),

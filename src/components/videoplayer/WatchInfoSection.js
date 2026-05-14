@@ -821,8 +821,9 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     const paidServers = new Set([
       "AnimePahe",
       "Anikai",
-      "Greed",
-      "Kaisel",
+      "Vmoly",
+      "Mirror",
+
       "Kamish",
       "Jima",
       "Cloudio",
@@ -890,8 +891,9 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
-    Greed: "Hindi · Icy Cyan",
-    Kaisel: "Hindi · Shadow Purple",
+    Vmoly: "Hindi · Icy Cyan",
+    Mirror: "Hindi · Shadow Purple",
+
     Kamish: "Hindi · Dragon Red",
     Jima: "Hindi · Venom Teal",
   };
@@ -1126,8 +1128,9 @@ function MobileServerToast({
     const paidServers = new Set([
       "AnimePahe",
       "Anikai",
-      "Greed",
-      "Kaisel",
+      "Vmoly",
+      "Mirror",
+
       "Kamish",
       "Jima",
       "Cloudio",
@@ -1190,8 +1193,9 @@ function MobileServerToast({
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
-    Greed: "Hindi · Icy Cyan",
-    Kaisel: "Hindi · Shadow Purple",
+    Vmoly: "Hindi · Icy Cyan",
+    Mirror: "Hindi · Shadow Purple",
+
     Kamish: "Hindi · Dragon Red",
     Jima: "Hindi · Venom Teal",
   };
