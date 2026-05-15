@@ -53,7 +53,7 @@
     display: flex;
     flex-direction: row;
     color: #fff;
-    background-color: #18181b;
+    background-color: #0d0d0d;
     overflow: auto;
     border-radius: 14px;
     margin: 20px 4px 4px 4px;
@@ -174,23 +174,130 @@
 
 .overviewGrid{
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
-    gap: 24px;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 16px;
+    align-items: stretch; /* Match height */
 }
 
 .overviewMain{
+    grid-column: span 7;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
 }
 
 .overviewSide{
+    grid-column: span 5;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
 }
 
+/* New Stacked Bars */
+.airingCountdownBar {
+    background: #0d0d0d;
+    backdrop-filter: blur(20px);
+    border: none;
+    border-radius: 12px;
+    height: 52px;
+    display: flex;
+    overflow: hidden;
+    align-items: center;
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+}
+
+.airingIndicator {
+    width: 6px;
+    height: 100%;
+    background: #4ade80; /* Nice green */
+    box-shadow: 0 0 20px rgba(74, 222, 128, 0.4);
+}
+
+.airingContent {
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.airingText {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.airingText strong {
+    color: #4ade80;
+    font-weight: 700;
+}
+
+.airingDate {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.35);
+}
+
+.metaRowBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #0d0d0d;
+    backdrop-filter: blur(20px);
+    border: none;
+    border-radius: 12px;
+    height: 52px;
+}
+
+.metaLeft {
+    display: flex;
+    gap: 10px;
+}
+
+.subtleBadge {
+    background: rgba(255, 255, 255, 0.04);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.trailerButtonCompact {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 6px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    font-size: 13px;
+    font-weight: 700;
+    color: white;
+}
+
+.trailerButtonCompact:hover {
+    background: rgba(255, 255, 255, 0.15);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+}
+
+.playIconCircle {
+    width: 26px;
+    height: 26px;
+    background: white;
+    color: black;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px rgba(255,255,255,0.3);
+}
+
 .topBarCard {
-    background-color: #18181b;
+    background-color: #0d0d0d;
     border-radius: 12px;
     border: none;
     box-shadow: 0 8px 20px rgba(0,0,0,0.3);
@@ -203,7 +310,7 @@
 .synopsisCard,
 .statsCard,
 .sidebarCard {
-    background-color: #18181b;
+    background-color: #0d0d0d;
     border-radius: 16px;
     border: none;
     box-shadow: 0 12px 30px rgba(0,0,0,0.35);
@@ -211,17 +318,21 @@
 }
 
 .synopsisCard {
-    height: auto;
+    display: flex;
+    flex-direction: column;
+    flex: 1; /* Grow to fill height */
 }
 
 .sidebarCard {
-    height: auto;
+    display: flex;
+    flex-direction: column;
+    flex: 1; /* Grow to fill height */
 }
 
 .synopsisCard,
 .sidebarCard,
 .statsCard {
-    padding: 16px;
+    padding: 12px 14px;
 }
 
 .topPills{
@@ -246,7 +357,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .cardTitle{
@@ -289,7 +400,7 @@
 .sourceText {
     font-size: 11px;
     color: rgba(255,255,255,0.4);
-    margin-top: 14px;
+    margin-top: 10px;
     font-style: italic;
 }
 
@@ -345,16 +456,19 @@
 
 .statsGrid{
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
 }
 
 .statItem{
-    padding: 10px 12px;
-    border-radius: 14px;
-    background: rgba(255,255,255,0.035);
-    border: 1px solid rgba(255,255,255,0.06);
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 
 .statLabel{
@@ -365,8 +479,8 @@
 }
 
 .statValue{
-    margin-top: 4px;
-    font-size: 14px;
+    margin-top: 2px;
+    font-size: 13px;
     font-weight: 600;
     color: rgba(255,255,255,0.9);
 }
@@ -443,7 +557,7 @@
 }
 
 .sidebarSection{
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .sidebarSection:last-child{
@@ -489,14 +603,13 @@
 }
 
 @media(max-width:1100px){
-    .overviewGrid{
-        grid-template-columns: minmax(0, 6.5fr) minmax(280px, 3.5fr);
-    }
+    .overviewMain { grid-column: span 6; }
+    .overviewSide { grid-column: span 6; }
 }
 
 @media(max-width:900px){
-    .overviewGrid{
-        grid-template-columns: 1fr;
+    .formatCard, .dateCard, .trailerCard, .overviewMain, .overviewSide {
+        grid-column: span 12;
     }
     .overviewSide{
         order: 2;

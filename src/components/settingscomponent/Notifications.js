@@ -288,7 +288,7 @@ function Notifications({ session }) {
                                     {[1, 2, 3].map((item) => (
                                         <Skeleton
                                             key={item}
-                                            className="bg-[#18181b] flex w-full h-[80px] rounded-xl"
+                                            className="bg-[#0d0d0d] flex w-full h-[80px] rounded-xl"
                                         />
                                     ))}
                                 </div>
@@ -443,7 +443,7 @@ function Notifications({ session }) {
                                     {[1, 2, 3].map((item) => (
                                         <Skeleton
                                             key={item}
-                                            className="bg-[#18181b] flex w-full h-[80px] rounded-xl"
+                                            className="bg-[#0d0d0d] flex w-full h-[80px] rounded-xl"
                                         />
                                     ))}
                                 </div>

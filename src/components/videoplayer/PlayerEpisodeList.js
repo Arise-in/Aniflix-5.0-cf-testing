@@ -784,7 +784,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       {/* ── Episode list ──────────────────────────────────────────────────── */}
       <div className={styles.episodebottom}>
         {currentEpisodes?.length === 0 && !loading ? (
-          <div className='text-center bg-[#18181b] py-2 rounded-lg'>No episodes found.</div>
+          <div className='text-center bg-[#0d0d0d] py-2 rounded-lg'>No episodes found.</div>
         ) : (
           <>
             {loading ? (

@@ -37,7 +37,7 @@ export function FirebaseAuthProvider({ children }) {
             <HindiAvailabilityProvider>
                 <PushNotificationsBridge />
                 <NotificationPermissionPrompt />
-                <SkeletonTheme baseColor="#18181b" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
+                <SkeletonTheme baseColor="#0d0d0d" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
                     {children}
                 </SkeletonTheme>
             </HindiAvailabilityProvider>

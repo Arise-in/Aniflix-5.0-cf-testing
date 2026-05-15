@@ -196,7 +196,7 @@ function Catalog({ searchParams }) {
                                     leaveTo="transform scale-95 opacity-0"
                                     afterLeave={() => setQuery("")}
                                 >
-                                    <Combobox.Options className="absolute z-50 mt-1 max-h-[220px] overflow-auto !rounded-lg bg-[#18181b] py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                                    <Combobox.Options className="absolute z-50 mt-1 max-h-[220px] overflow-auto !rounded-lg bg-[#0d0d0d] py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                                         {filteredGenre.length === 0 && filteredTags.length === 0 && query !== '' ? (
                                             <div className="relative cursor-default select-none px-4 py-2 text-white">
                                                 No Such Genre.

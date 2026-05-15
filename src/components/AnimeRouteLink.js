@@ -11,6 +11,8 @@ function isInternalRoute(href) {
 }
 
 function getCanonicalHref(anime, href) {
+  // If href is explicitly provided and is a watch URL, respect it
+  if (href && (href.includes('/watch/') || href.includes('/anime/watch/'))) return href;
   if (!anime) return href;
 
   // RULE 1: AniList ID ALWAYS WINS

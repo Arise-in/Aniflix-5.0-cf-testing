@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import styles from '../../styles/Epimglist.module.css'
 import Link from 'next/link'
 import { useSettings } from '../../lib/store';
@@ -76,29 +76,21 @@ const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, def
   const [hovered, setHovered] = useState(false);
   const [thumbColor, setThumbColor] = useState(null);
 
+  const imgRef = useRef(null);
+
+  // Extract color from the rendered image once it loads
+  const handleImgLoad = useCallback((e) => {
+    try {
+      const color = extractDominantColor(e.currentTarget);
+      if (color) setThumbColor(color);
+    } catch (err) {
+      // Silence cross-origin errors if proxy fails to set headers correctly
+    }
+  }, []);
+
   const isActive = episode.number === parseInt(epnum);
   const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
   const ratingLabel = formatEpisodeRating(episode?.rating);
-  const watchHref = buildWatchUrl({
-    animeId: data?.id,
-    episodeNumber: episode?.number,
-    type: effectiveSubtype,
-    server: effectiveSubtype === 'hindi' ? defaultProvider : null,
-    episodeId: episode?.id || episode?.episodeId || null,
-  });
-
-  // Extract color from this episode's own thumbnail
-  useEffect(() => {
-    const src = getProxiedUrl(thumbnailUrl || fallbackSrc || null);
-    if (!src || typeof window === "undefined") return;
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    img.src = src;
-    img.onload = () => {
-      const color = extractDominantColor(img);
-      if (color) setThumbColor(color);
-    };
-  }, [thumbnailUrl, fallbackSrc, getProxiedUrl]);
 
   // Downloads popup for Beru (AnimePahe) choices
   const [downloadsOpen, setDownloadsOpen] = useState(false);
@@ -107,6 +99,14 @@ const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, def
     (episode.downloads.eng && episode.downloads.eng.length) ||
     (episode.downloads.jap && episode.downloads.jap.length)
   ));
+
+  const watchHref = buildWatchUrl({
+    animeId: data?.id,
+    episodeNumber: episode?.number,
+    type: effectiveSubtype,
+    server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+    episodeId: episode?.id || episode?.episodeId || null,
+  });
 
   // Sync imgSrc when episode changes
   useEffect(() => {
@@ -121,7 +121,7 @@ const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, def
 
   const activeBg = thumbColor
     ? `hsl(${thumbColor.h}, ${Math.min(thumbColor.s, 50)}%, 13%)`
-    : '#18181b';
+    : '#0d0d0d';
 
   return (
     <Link
@@ -147,15 +147,19 @@ const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, def
             ? undefined
             : (hovered && isReleased)
               ? hoverBg
-              : '#18181b',
+              : '#0d0d0d',
       }}
     >
       <div className={styles.epcondiv} style={compact ? { width: 150, height: 84, marginRight: 12 } : undefined}>
         {imgSrc && !imgFailed ? (
           <img
+            ref={imgRef}
             src={imgSrc}
             alt={episode?.title || "Episode " + episode?.number}
             className={styles.epimgcon}
+            loading="lazy"
+            crossOrigin="anonymous"
+            onLoad={handleImgLoad}
             onError={() => {
               if (imgSrc !== resolvedFallbackSrc && resolvedFallbackSrc) {
                 setImgSrc(resolvedFallbackSrc);
@@ -253,6 +257,11 @@ const EpisodeContentCard = memo(function EpisodeContentCard({ episode, data, def
 });
 
 function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress, compact, onEpisodeSelect = null, autoScroll = true }) {
+  const [scrollTop, setScrollTop] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(520);
+  const containerRef = useRef(null);
+  const activeRef = useRef(null);
+
   const getProxiedUrl = useCallback((url) => {
     const value = String(url || '').trim();
     if (!value) return null;
@@ -268,7 +277,10 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
     }
     return value;
   }, []);
-  const activeRef = useRef(null);
+
+  const handleScroll = useCallback((e) => {
+    setScrollTop(e.target.scrollTop);
+  }, []);
 
   useEffect(() => {
     if (autoScroll && activeRef.current) {
@@ -276,31 +288,94 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
     }
   }, [autoScroll, epnum, epdata]);
 
-  return (
-    <div className={styles.epimgcondiv}>
-      {epdata?.map((episode) => {
-        const isWatched = parseInt(progress) >= episode.number;
-        const isActive = episode.number === parseInt(epnum);
-        const nextEp = data?.nextAiringEpisode?.episode;
-        const isReleased = nextEp ? episode.number < nextEp : true;
+  // Use absolute episode numbers for mapping
+  const items = useMemo(() => epdata || [], [epdata]);
 
-        return (
-          <div key={episode?.id || episode?.episodeId || episode?.number} ref={isActive ? activeRef : null}>
-            <EpisodeContentCard
-              episode={episode}
-              data={data}
-              defaultProvider={defaultProvider}
-              subtype={subtype}
-              epnum={epnum}
-              isWatched={isWatched}
-              isReleased={isReleased}
-              getProxiedUrl={getProxiedUrl}
-              compact={compact}
-              onEpisodeSelect={onEpisodeSelect}
-            />
-          </div>
-        );
-      })}
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    
+    const updateHeight = () => {
+      if (el.clientHeight) {
+        setContainerHeight(el.clientHeight);
+      }
+    };
+    
+    // Initial update
+    updateHeight();
+
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [items]); // Re-run if items change to ensure ref is still valid
+  
+  // Custom Virtualization Constants
+  const itemHeight = compact ? 90 : 114; // Approximate height including margin
+  const buffer = 5;
+
+  const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - buffer);
+  const endIndex = Math.min(items.length, Math.ceil((scrollTop + containerHeight) / itemHeight) + buffer);
+
+  const visibleItems = useMemo(() => items.slice(startIndex, endIndex), [items, startIndex, endIndex]);
+
+  const handleWheel = (e) => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    // Check if we are scrolling up at the top or down at the bottom
+    const isAtTop = e.deltaY < 0 && scrollTop <= 0;
+    const isAtBottom = e.deltaY > 0 && scrollTop + clientHeight >= scrollHeight - 1; // -1 for sub-pixel precision
+
+    // If we are in the middle of the list, stop propagation so Lenis doesn't scroll the page
+    if (!isAtTop && !isAtBottom) {
+      e.stopPropagation();
+    }
+    // If we ARE at the top/bottom, we let the event bubble up to Lenis for chaining
+  };
+
+  return (
+    <div 
+      className={styles.epimgcondiv} 
+      onScroll={handleScroll}
+      onWheel={handleWheel}
+      ref={containerRef}
+    >
+      <div style={{ height: items.length * itemHeight, position: 'relative', width: '100%' }}>
+        {visibleItems.map((episode, index) => {
+          const absoluteIndex = startIndex + index;
+          const isWatched = parseInt(progress) >= episode.number;
+          const isActive = progress >= 0 && episode.number === parseInt(epnum);
+          const nextEp = data?.nextAiringEpisode?.episode;
+          const isReleased = nextEp ? episode.number < nextEp : true;
+
+          return (
+            <div 
+              key={`${data.id}-${episode.number}`} 
+              style={{ 
+                position: 'absolute', 
+                top: absoluteIndex * itemHeight, 
+                width: '100%',
+                height: itemHeight
+              }}
+              ref={isActive ? activeRef : null}
+            >
+              <EpisodeContentCard
+                episode={episode}
+                data={data}
+                defaultProvider={defaultProvider}
+                subtype={subtype}
+                epnum={epnum}
+                isWatched={isWatched}
+                isReleased={isReleased}
+                getProxiedUrl={getProxiedUrl}
+                compact={compact}
+                onEpisodeSelect={onEpisodeSelect}
+              />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

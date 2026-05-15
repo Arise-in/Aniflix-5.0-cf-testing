@@ -283,7 +283,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
 
   if (!displayData) {
     return (
-      <div className="min-h-[calc(100vh-70px)] flex items-center justify-center px-6 text-center">
+      <div className="min-h-[calc(100vh)] flex items-center justify-center px-6 text-center">
         <div className="max-w-md rounded-[28px] border border-white/10 bg-white/[0.03] px-6 py-8">
           <h2 className="text-xl font-semibold text-white">Could not load this anime right now</h2>
           <p className="mt-3 text-sm leading-6 text-white/60">
@@ -294,7 +294,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
     );
   }
 
-  const progress = list !== null ? list?.status === 'COMPLETED' ? 0 : list?.progress : 0;
+  const progress = list !== null ? (list?.status === 'COMPLETED' ? 0 : (list?.progress ?? -1)) : -1;
 
   return (
     <>

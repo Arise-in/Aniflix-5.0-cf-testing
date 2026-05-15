@@ -130,7 +130,7 @@ function Search() {
                     leaveFrom="opacity-100"
                     leaveTo="opacity-0"
                 >
-                    <div className="fixed inset-0 bg-black/90" />
+                    <div className="fixed inset-0 bg-black/40 backdrop-blur-md" />
                 </Transition.Child>
 
                 <div className="fixed inset-0 overflow-y-auto" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
@@ -144,30 +144,41 @@ function Search() {
                             leaveFrom="opacity-100 scale-100"
                             leaveTo="opacity-0 scale-95"
                         >
-                            <Dialog.Panel className="flex max-h-[calc(100dvh-4rem)] w-full max-w-2xl transform flex-col overflow-hidden text-left transition-all">
+                            <Dialog.Panel className="flex max-h-[calc(100dvh-6rem)] w-full max-w-2xl transform flex-col text-left transition-all sm:p-4">
                                 <Combobox
                                     as="div"
-                                    className="relative mx-auto flex max-w-[600px] min-h-0 flex-col rounded-lg shadow-2xl"
+                                    className="relative mx-auto flex w-full max-w-[600px] min-h-0 flex-col rounded-[24px] bg-black/15 backdrop-blur-[40px] border border-white/10 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.6)] overflow-hidden"
                                     onChange={() => {
                                         useSearchbar.setState({ Isopen: false });
                                         setData(null);
                                         setQuery("");
                                     }}
                                 >
-                                    <div className="flex justify-between py-1">
-                                        <div className="flex items-center px-2 gap-2">
-                                            <p className="my-1">For quick access :</p>
-                                            <div className="bg-[#1a1a1f] text-white text-xs font-bold px-2 py-1 rounded-md">CTRL</div>
-                                            <span>+</span>
-                                            <div className="bg-[#1a1a1f] text-white text-xs font-bold px-2 py-1 rounded-md">S</div>
+                                    {/* Header / Quick Access */}
+                                    <div className="flex justify-between py-2.5 px-4 border-b border-white/[0.08]">
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-[10px] opacity-40 uppercase tracking-[0.15em] font-bold">Quick Access</p>
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="bg-white/5 text-white/80 text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/10">CTRL</div>
+                                                <span className="text-white/20 text-xs">+</span>
+                                                <div className="bg-white/5 text-white/80 text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/10">S</div>
+                                            </div>
                                         </div>
-                                        <div className="mx-1 bg-[#1a1a1f] text-xs font-bold px-2 py-1 rounded-lg flex items-center justify-center">Anime</div>
+                                        <div className="bg-white/5 text-white/60 text-[9px] font-bold px-2 py-1 rounded-md border border-white/10 uppercase tracking-widest">Anime</div>
                                     </div>
-                                    <div className="flex items-center text-base font-medium rounded-lg bg-[#1a1a1f]">
+
+                                    {/* Search Input Area */}
+                                    <div className="flex items-center text-base font-medium relative group">
+                                        <div className="pl-5 text-white/30 group-focus-within:text-white/60 transition-colors">
+                                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                <circle cx="11" cy="11" r="8"></circle>
+                                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                            </svg>
+                                        </div>
                                         <Combobox.Input
                                             ref={focusInput}
-                                            className="p-4 text-white w-full bg-transparent border-0 outline-none"
-                                            placeholder="Search Anime..."
+                                            className="p-5 text-white w-full bg-transparent border-0 outline-none placeholder:text-white/20 text-[15px]"
+                                            placeholder="Search your favorite anime..."
                                             onChange={(event) => setQuery(event.target.value)}
                                             onKeyDown={(event) => {
                                                 if (event.key === "Enter") {
@@ -180,12 +191,12 @@ function Search() {
                                             autoComplete="off"
                                         />
                                     </div>
+
+                                    {/* Options Area */}
                                     <Combobox.Options
                                          static
                                          data-lenis-prevent
-                                         data-lenis-prevent-wheel
-                                         data-lenis-prevent-touch
-                                         className="mt-2 flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain rounded-xl bg-[#1a1a1f] scrollbar-thin scrollbar-thumb-primary scrollbar-thumb-rounded"
+                                         className="flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain border-t border-white/[0.08]"
                                      >
                                          {!loading ? (
                                              <Fragment>
@@ -210,43 +221,45 @@ function Search() {
                                                                  key={id}
                                                                  value={id}
                                                                  className={({ active }) =>
-                                                                     `relative flex items-center gap-3 py-[8px] px-5 border-b border-solid border-gray-800  ${active ? "bg-black/20 cursor-pointer" : ""
+                                                                     `relative flex items-center gap-4 py-3 px-5 border-b border-white/5 transition-colors ${active ? "bg-white/5 cursor-pointer" : ""
                                                                      }`
                                                                  }>
                                                                  {isHindi && <HindiBadge variant="glass" className="bottom-2 right-4 tracking-[0.1em]" />}
                                                                  <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="shrink-0">
-                                                                 <div className="relative shrink-0 overflow-hidden rounded">
+                                                                 <div className="relative shrink-0 overflow-hidden rounded-md shadow-lg group-hover:scale-105 transition-transform">
                                                                      {poster ? (
                                                                          <Image
                                                                              src={poster}
                                                                              alt={title || 'Anime cover'}
                                                                              width={52}
-                                                                             height={70}
-                                                                             className="rounded object-cover"
+                                                                             height={72}
+                                                                             className="rounded-md object-cover"
                                                                              unoptimized // API posters might be external
                                                                              referrerPolicy="no-referrer"
                                                                          />
                                                                      ) : (
-                                                                         <div className="w-[52px] h-[70px] rounded bg-[#2a2a2f] flex items-center justify-center text-white/30 text-xs">?</div>
+                                                                         <div className="w-[52px] h-[72px] rounded-md bg-white/5 border border-white/10 flex items-center justify-center text-white/20 text-xs">?</div>
                                                                      )}
                                                                  </div>
                                                                  </Link>
                                                                  <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="min-w-0 flex-1">
                                                                      <div className="flex flex-col overflow-hidden min-w-0">
-                                                                         <p className="anime-title line-clamp-2 text-sm leading-snug pr-8">
+                                                                         <p className="font-bold text-white/90 truncate text-sm">
                                                                              {title}
                                                                          </p>
-                                                                         <span className="my-1 text-xs text-gray-400">Episodes - {episodes || "?"}</span>
-                                                                         <div className="flex items-center text-gray-400 text-xs">
-                                                                             <span className="flex gap-1">
-                                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 mt-[1px]" viewBox="0 0 1664 1600"><path fill="currentColor" d="M1664 615q0 22-26 48l-363 354l86 500q1 7 1 20q0 21-10.5 35.5T1321 1587q-19 0-40-12l-449-236l-449 236q-22 12-40 12q-21 0-31.5-14.5T301 1537q0-6 2-20l86-500L25 663Q0 636 0 615q0-37 56-46l502-73L783 41q19-41 49-41t49 41l225 455l502 73q56 9 56 46" /></svg>
+                                                                         <div className="flex items-center gap-2 mt-1">
+                                                                             <span className="text-[10px] uppercase font-bold text-white/40 tracking-wider bg-white/5 px-1.5 py-0.5 rounded border border-white/5">{format || "TV"}</span>
+                                                                             <span className="text-[10px] text-white/30">•</span>
+                                                                             <span className="text-[10px] font-medium text-white/50 uppercase tracking-tighter">{status}</span>
+                                                                         </div>
+                                                                         <div className="flex items-center gap-3 mt-1.5 text-white/40 text-[11px] font-medium">
+                                                                             <span className="flex items-center gap-1">
+                                                                                 <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-yellow-500/80" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
                                                                                  {score || "0"}
                                                                              </span>
-                                                                             <span className='mx-1 mb-[5px]'>.</span>
-                                                                             <span>{format || "Na"}</span>
-                                                                             {year && <><span className='mx-1 mb-[5px]'>.</span><span>{year}</span></>}
-                                                                             <span className='mx-1 mb-[5px]'>.</span>
-                                                                             <span>{status}</span>
+                                                                             <span className="text-white/20">|</span>
+                                                                             <span>{episodes ? `${episodes} EP` : "? EP"}</span>
+                                                                             {year && <><span className="text-white/20">|</span><span>{year}</span></>}
                                                                          </div>
                                                                      </div>
                                                                  </Link>
@@ -267,16 +280,17 @@ function Search() {
                                                                 useSearchbar.setState({ Isopen: false });
                                                                 setQuery("");
                                                             }}
-                                                            className="z-[5] flex w-full cursor-pointer items-center justify-center gap-2 border-none bg-primary py-4 text-base text-white shadow-[0_12px_30px_-16px_rgba(var(--primary-color),0.7)] transition duration-300 ease-in-out hover:brightness-110">
-                                                            View More Results
+                                                            className="z-[5] mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 py-4 text-sm font-bold text-white/80 backdrop-blur-xl transition duration-300 ease-in-out hover:bg-white/10">
+                                                            View All Results
                                                         </button>
                                                     </Link>
                                                 )}
                                             </Fragment>
                                         ) : (
                                             query !== "" &&
-                                            <div className="flex items-center justify-center py-4">
-                                                Loading...
+                                            <div className="flex flex-col items-center justify-center py-12 gap-3 text-white/30">
+                                                <div className="w-8 h-8 border-2 border-white/10 border-t-white/40 rounded-full animate-spin" />
+                                                <span className="text-xs font-bold uppercase tracking-widest">Searching...</span>
                                             </div>
                                         )}
                                     </Combobox.Options>

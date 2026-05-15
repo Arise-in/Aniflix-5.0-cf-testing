@@ -265,9 +265,9 @@ html[data-perf='low'] .perf-section {
 
 .skel {
   background: linear-gradient(90deg,
-      #18181b 0%,
+      #0d0d0d 0%,
       #222228 50%,
-      #18181b 100%);
+      #0d0d0d 100%);
   background-size: 200% 100%;
   animation: shimmer 1.2s infinite linear;
   border-radius: 0.5rem;

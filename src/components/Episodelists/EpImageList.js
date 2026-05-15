@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, memo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildWatchUrl } from '@/utils/watchUrl'
@@ -11,9 +11,9 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect }) {
-  const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage.extraLarge);
-  const fallbackSrc = data?.bannerImage || data?.coverImage.extraLarge;
+const EpisodeCard = memo(function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect }) {
+  const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage?.extraLarge);
+  const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
   const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
   const ratingLabel = formatEpisodeRating(episode?.rating);
   const watchHref = buildWatchUrl({
@@ -27,7 +27,7 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isRel
   return (
     <Link
       href={isReleased ? watchHref : '#'}
-      key={episode?.id || episode?.episodeId}
+      key={`${data.id}-${episode.number}`}
       className={`relative group ${episode?.isFiller === true ? 'ring-1 ring-yellow-500/50' : ''} ${!isReleased ? 'opacity-40 cursor-not-allowed' : ''}`}
       onClick={(event) => {
         if (!isReleased) {
@@ -40,13 +40,13 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isRel
         }
       }}
     >
-      <div className={`relative w-full flex-1 rounded-lg overflow-hidden aspect-video ${isWatched ? 'opacity-60' : ''} ${episode?.isFiller === true ? 'bg-yellow-900/30' : 'bg-[#18181b]'}`}>
+      <div className={`relative w-full flex-1 rounded-lg overflow-hidden aspect-video ${isWatched ? 'opacity-60' : ''} ${episode?.isFiller === true ? 'bg-yellow-900/30' : 'bg-[#0d0d0d]'}`}>
         <Image
           src={imgSrc}
           width={200}
           height={200}
           alt={episode?.title}
-          className="bg-[#18181b] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
+          className="bg-[#0d0d0d] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
           quality={100}
           onError={() => {
             if (imgSrc !== fallbackSrc) {
@@ -96,18 +96,37 @@ function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isRel
       />
     </Link>
   )
-}
+});
 
 function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpisodeSelect = null }) {
+  const containerRef = React.useRef(null);
+
+  const handleWheel = (e) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const isAtTop = e.deltaY < 0 && scrollTop <= 0;
+    const isAtBottom = e.deltaY > 0 && scrollTop + clientHeight >= scrollHeight - 1;
+    if (!isAtTop && !isAtBottom) {
+      e.stopPropagation();
+    }
+  };
+
+  if (!epdata) return null;
+  
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto ">
-      {epdata?.map((episode) => {
+    <div 
+      ref={containerRef}
+      onWheel={handleWheel}
+      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto "
+    >
+      {epdata.map((episode) => {
         const isWatched = parseInt(progress) >= episode.number;
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased = nextEp ? episode.number < nextEp : true;
         return (
           <EpisodeCard
-            key={episode?.id || episode?.episodeId || episode?.number}
+            key={`${data.id}-${episode.number}`}
             episode={episode}
             data={data}
             defaultProvider={defaultProvider}
@@ -122,4 +141,4 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
   )
 }
 
-export default EpImageList
+export default memo(EpImageList)

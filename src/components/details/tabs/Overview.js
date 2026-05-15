@@ -19,6 +19,7 @@ function Overview({ data }) {
   } = useDisclosure();
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [showMoreInfo, setShowMoreInfo] = useState(false);
+  const [showMoreSynonyms, setShowMoreSynonyms] = useState(false);
   const [accent, setAccent] = useState(null);
   const [malSynonyms, setMalSynonyms] = useState([]);
   const [malAiredString, setMalAiredString] = useState(null);
@@ -480,102 +481,101 @@ function Overview({ data }) {
     };
   }, [accent]);
 
-  // ✅ FIXED: Show all synonyms without limiting
-  const visibleSynonyms = useMemo(() => synonyms, [synonyms]);
-  const hiddenSynonymsCount = 0; // No hidden synonyms
+  // ✅ FIXED: Show synonyms with a toggle
+  const visibleSynonyms = useMemo(() => {
+    if (showMoreSynonyms) return synonyms;
+    return synonyms.slice(0, 6);
+  }, [synonyms, showMoreSynonyms]);
+  const hiddenSynonymsCount = synonyms.length - visibleSynonyms.length;
+
   const visibleTags = useMemo(() => tags, [tags]);
   const hiddenTagsCount = 0;
 
   return (
     <div className={styles.overviewContainer} style={accentStyle}>
-      {/* SECTION 2: MAIN CONTENT ROW */}
+      {/* SECTION 1: BENTO-ALIGNED TOP BAR (Individual Cards) */}
       <div className={styles.overviewGrid}>
+        {/* LEFT COLUMN: Main Stack */}
         <div className={styles.overviewMain}>
-          {/* SECTION 1: TOP BAR WITH AIR DATES */}
-          {topPills.length > 0 && (
-            <div className={styles.topBarCard}>
-              {topPills.map((pill) => (
-                <div
-                  className={styles.topPill}
-                  key={pill.label}
-                  style={pill.rightAlign ? { marginLeft: "auto" } : {}}
-                >
-                  {pill.label}
-                </div>
-              ))}
-              {data?.trailer?.id && (
-                <>
-                  <button
-                    onClick={onTrailerOpen}
-                    className="ml-auto flex items-center gap-2 bg-[#1a1a1c] border border-white/10 px-2 py-1.5 rounded-full text-white text-[12px] font-bold transition-all hover:bg-white/10"
-                  >
-                    <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center flex-shrink-0">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="black"
-                        className="w-3 h-3 ml-0.5"
-                      >
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </div>
-                    <span className="pr-1.5">Trailer</span>
-                  </button>
-                  <Modal
-                    backdrop="blur"
-                    isOpen={isTrailerOpen}
-                    onOpenChange={onTrailerOpenChange}
-                    size="4xl"
-                    placement="center"
-                    classNames={{
-                      base: "bg-[#18181b] border border-white/10 rounded-xl overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.8)]",
-                      header:
-                        "border-b border-white/5 py-4 px-6 text-white text-lg font-bold",
-                      body: "p-0 bg-black aspect-video",
-                      closeButton:
-                        "hover:bg-white/10 text-white/70 hover:text-white transition-colors right-4 top-4",
-                    }}
-                  >
-                    <ModalContent>
-                      {(onClose) => (
-                        <>
-                          <ModalHeader>
-                            {data.title?.english ||
-                              data?.title?.romaji ||
-                              "Trailer"}
-                          </ModalHeader>
-                          <ModalBody>
-                            <iframe
-                              className="w-full h-full"
-                              src={`https://www.youtube.com/embed/${data.trailer.id}?autoplay=1&mute=0&controls=1&rel=0&modestbranding=1`}
-                              title="Anime Trailer"
-                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                              allowFullScreen
-                            />
-                          </ModalBody>
-                        </>
-                      )}
-                    </ModalContent>
-                  </Modal>
-                </>
-              )}
+          {/* BAR 1: Airing Countdown (Only if releasing) */}
+          {data?.nextAiringEpisode && (
+            <div className={styles.airingCountdownBar}>
+              <div className={styles.airingIndicator} />
+              <div className={styles.airingContent}>
+                <span className={styles.airingText}>
+                  <strong>Episode {data.nextAiringEpisode.episode}</strong> airing in {getAiringTime(data.nextAiringEpisode.airingAt)}
+                </span>
+                <span className={styles.airingDate}>
+                  • {getAiringTimeUnix(data.nextAiringEpisode.airingAt).split(',')[0]}, {getAiringTimeUnix(data.nextAiringEpisode.airingAt).split(',')[1]}
+                </span>
+              </div>
             </div>
           )}
 
-          {/* SYNOPSIS SECTION */}
+          {/* BAR 2: Meta Row (Format Left, Trailer Right) */}
+          <div className={styles.metaRowBar}>
+            <div className={styles.metaLeft}>
+              {data?.format && (
+                <div className={styles.subtleBadge}>{data.format.replace(/_/g, " ")}</div>
+              )}
+              {topPills.find(p => p.label.startsWith('Aired')) && (
+                <div className={styles.subtleBadge}>
+                  {topPills.find(p => p.label.startsWith('Aired'))?.label}
+                </div>
+              )}
+            </div>
+
+            {data?.trailer?.id && (
+              <div className={styles.trailerButtonCompact} onClick={onTrailerOpen}>
+                <div className={styles.playIconCircle}>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide-icon lucide lucide-play">
+                    <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>
+                  </svg>
+
+                </div>
+                <span>Trailer</span>
+              </div>
+            )}
+
+            <Modal
+              backdrop="blur"
+              isOpen={isTrailerOpen}
+              onOpenChange={onTrailerOpenChange}
+              size="4xl"
+              placement="center"
+              classNames={{
+                base: "bg-[#0d0d0d] border border-white/10 rounded-xl overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.8)]",
+                header: "border-b border-white/5 py-4 px-6 text-white text-lg font-bold",
+                body: "p-0 bg-black aspect-video",
+                closeButton: "hover:bg-white/10 text-white/70 hover:text-white transition-colors right-4 top-4",
+              }}
+            >
+              <ModalContent>
+                {(onClose) => (
+                  <>
+                    <ModalHeader>
+                      {data.title?.english || data?.title?.romaji || "Trailer"}
+                    </ModalHeader>
+                    <ModalBody>
+                      <iframe
+                        className="w-full h-full"
+                        src={`https://www.youtube.com/embed/${data.trailer.id}?autoplay=1&mute=0&controls=1&rel=0&modestbranding=1`}
+                        title="Anime Trailer"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                      />
+                    </ModalBody>
+                  </>
+                )}
+              </ModalContent>
+            </Modal>
+          </div>
+
+          {/* SECTION 3: SYNOPSIS CARD */}
           <div className={styles.synopsisCard}>
             <div className={styles.cardTitleRow}>
               <div className={`${styles.cardTitle} flex items-center gap-2`}>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="opacity-80"
-                >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-80">
                   <circle cx="12" cy="12" r="10"></circle>
                   <path d="M12 16v-4"></path>
                   <path d="M12 8h.01"></path>
@@ -605,10 +605,7 @@ function Overview({ data }) {
                 }}
               />
               {descriptionHtml?.length > 320 && (
-                <button
-                  className={styles.readMoreBar}
-                  onClick={toggleDescription}
-                >
+                <button className={styles.readMoreBar} onClick={toggleDescription}>
                   {showFullDescription ? "Read Less" : "Read More"}
                 </button>
               )}
@@ -619,6 +616,8 @@ function Overview({ data }) {
             )}
           </div>
         </div>
+
+
 
         {/* SIDEBAR */}
         <div className={styles.overviewSide}>
@@ -752,6 +751,22 @@ function Overview({ data }) {
                       {syn}
                     </div>
                   ))}
+                  {hiddenSynonymsCount > 0 && (
+                    <button 
+                      className={styles.mutedChip}
+                      onClick={() => setShowMoreSynonyms(true)}
+                    >
+                      + {hiddenSynonymsCount} more
+                    </button>
+                  )}
+                  {showMoreSynonyms && synonyms.length > 6 && (
+                    <button 
+                      className={styles.mutedChip}
+                      onClick={() => setShowMoreSynonyms(false)}
+                    >
+                      Show Less
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -783,6 +798,40 @@ function Overview({ data }) {
                   {genres.map((g) => (
                     <div key={g} className={styles.accentChip}>
                       {g}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Tags Section */}
+            {visibleTags.length > 0 && (
+              <div className={styles.sidebarSection}>
+                <div className={styles.cardTitleRow}>
+                  <div className={styles.cardTitle}>
+                    <div className="flex items-center gap-2">
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="opacity-70"
+                      >
+                        <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l5.58-5.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+                        <path d="M7 7h.01" />
+                      </svg>
+                      Tags ({visibleTags.length})
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.chipWrap}>
+                  {visibleTags.map((tag) => (
+                    <div key={tag.name} className={styles.tagChip}>
+                      {tag.name}
                     </div>
                   ))}
                 </div>

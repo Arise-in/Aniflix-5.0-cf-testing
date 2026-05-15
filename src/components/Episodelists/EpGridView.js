@@ -60,7 +60,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
             <div
               className={`group relative overflow-hidden rounded-lg transition-all duration-200 ${isActive ? 'pointer-events-none scale-[0.97] ring-2 ring-white/60 opacity-60' : isReleased ? 'hover:scale-[0.97] hover:ring-1 hover:ring-white/20' : 'cursor-not-allowed opacity-55 saturate-[0.7]'} ${episode?.isFiller ? 'ring-1 ring-yellow-500/50' : ''}`}
             >
-              <div className="relative w-full aspect-video bg-[#18181b]">
+              <div className="relative w-full aspect-video bg-[#0d0d0d]">
                 <EpGridThumb src={thumb} alt={episode?.title || 'Episode ' + episode?.number} />
 
                 {!isReleased && (
@@ -105,7 +105,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
                 )}
               </div>
 
-              <div className="px-1.5 py-1.5 bg-[#18181b]">
+              <div className="px-1.5 py-1.5 bg-[#0d0d0d]">
                 <p className="text-[11px] text-white/80 leading-tight line-clamp-1">
                   {episode?.title || `Episode ${episode.number}`}
                 </p>

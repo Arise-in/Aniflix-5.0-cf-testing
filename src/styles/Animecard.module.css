@@ -637,7 +637,7 @@
 .pulse {
     position: relative;
     overflow: hidden;
-    background-color: #18181b !important;
+    background-color: #0d0d0d !important;
 }
 
 .pulse::after {

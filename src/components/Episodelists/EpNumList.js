@@ -12,10 +12,27 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
         }
     }, [autoScroll, epnum, epdata]);
 
+    const containerRef = useRef(null);
+
+    const handleWheel = (e) => {
+        const el = containerRef.current;
+        if (!el) return;
+        const { scrollTop, scrollHeight, clientHeight } = el;
+        const isAtTop = e.deltaY < 0 && scrollTop <= 0;
+        const isAtBottom = e.deltaY > 0 && scrollTop + clientHeight >= scrollHeight - 1;
+        if (!isAtTop && !isAtBottom) {
+            e.stopPropagation();
+        }
+    };
+
     if (!epdata) return null;
 
     return (
-        <div className={styles.epnumlistcontainer}>
+        <div 
+            className={styles.epnumlistcontainer}
+            ref={containerRef}
+            onWheel={handleWheel}
+        >
             {epdata
                 .map((episode) => {
                     const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
@@ -31,7 +48,7 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
                     return (
                         <Link
                             href={isReleased ? watchHref : '#'}
-                            key={episode?.id || episode?.episodeId || episode?.number}
+                            key={`${data.id}-${episode.number}`}
                             onClick={(event) => {
                                 if (!isReleased) {
                                     event.preventDefault();

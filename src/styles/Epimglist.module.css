@@ -17,11 +17,11 @@
     flex: 1;
     border-radius: 8px;
     overflow: hidden;
-    background-color: #18181b;
+    background-color: #0d0d0d;
     position: relative;
 }
 .epimage{
-    background-color: #18181b;
+    background-color: #0d0d0d;
     height: 100%;
     width: 100%;
     object-fit: cover;
@@ -77,7 +77,7 @@
 }
 
 .epdiv{
-    /* background-color: #18181b; */
+    /* background-color: #0d0d0d; */
     display: inline-block;
     padding: 8px 0;
     border-radius: 10px;
@@ -126,9 +126,11 @@
     display: flex;
     flex-direction: column;
     max-height: 520px;
-    overflow-y: auto;
+    height: auto;
+    overflow-y: scroll;
     overflow-x: hidden;
     padding-right: 10px;
+    overscroll-behavior: auto;
 }
 
 .epimgcondiv::-webkit-scrollbar {
@@ -152,7 +154,7 @@
 .epimageconitem{
     align-items: center;
     flex-direction: row;
-    background-color: #18181b;
+    background-color: #0d0d0d;
     border-radius: 8px;
 }
 
@@ -260,11 +262,11 @@
     color: #ffffffb2;
 }
 
-@media(min-width:1400px){
+/* @media(min-width:1400px){
     .epimgcondiv{
         max-height: none;
     }
-}
+} */
 
 @media(max-width:1400px){
     .epimgright{
@@ -284,7 +286,7 @@
 
 @media(max-width:565px){
     .epimgcondiv{
-        max-height: none!important;
+        max-height: 70vh!important;
     }
     .epimgright{
         max-width: 60%;

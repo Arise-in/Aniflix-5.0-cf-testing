@@ -58,9 +58,8 @@
 }
 
 .epnumlist{
-    max-width: 100%;
+    width: 100%;
     height: auto;
-    display: flex;
 }
 
 
@@ -138,3 +137,81 @@
 @media(max-width:600px){
 }
 
+.episodeListWrapper {
+    width: 100%;
+    display: flex;
+    overflow: visible; 
+}
+
+.segmentContainer {
+    margin: 10px 0 20px 0;
+    padding: 10px 5px;
+    width: 100%;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-blur: 10px;
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.segmentScroll {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none;  /* IE and Edge */
+}
+
+.segmentScroll::-webkit-scrollbar {
+    display: none; /* Chrome, Safari and Opera */
+}
+
+.segmentPill {
+    padding: 8px 18px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.segmentPill:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.segmentPillActive {
+    background: white;
+    color: black;
+    border-color: white;
+    box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+}
+
+@media(max-width:768px){
+    .segmentPill {
+        padding: 6px 14px;
+        font-size: 13px;
+        border-radius: 10px;
+    }
+    .segmentContainer {
+        margin: 5px 0 15px 0;
+    }
+}
+
+.epimgcondiv {
+    width: 100%;
+    height: 520px; /* Fixed height for the scroll area */
+    max-height: 520px;
+    overflow-y: auto !important; /* Force scroll */
+    overflow-x: hidden;
+    scrollbar-width: thin; /* Show thin scrollbar on Firefox */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: auto;
+}
