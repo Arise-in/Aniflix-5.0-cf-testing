@@ -215,18 +215,29 @@ function getAniZipMeta(ep) {
   };
 }
 
-async function fetchAniZipEpisodes(anilistId) {
+async function fetchAniZipEpisodes(anilistId, traceId = "na") {
   if (!anilistId) return null;
   const url = `https://api.ani.zip/mappings?anilist_id=${encodeURIComponent(anilistId)}`;
   const startedAt = nowMs();
+  const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+  
   try {
-    const resp = await fetch(url, { next: { revalidate: ANIZIP_TTL } });
-    logTimedResult("AniZip mappings", startedAt, `status=${resp.status}`);
-    if (!resp.ok) return null;
+    const resp = await fetch(url, { 
+      next: { revalidate: ANIZIP_TTL },
+      headers: { "User-Agent": userAgent }
+    });
+    const elapsed = Math.round(nowMs() - startedAt);
+    
+    if (!resp.ok) {
+      console.error(`[api/anime/episodes][${traceId}] ANIZIP_ERROR: ${resp.status} | URL: ${url} | Time: ${elapsed}ms`);
+      return null;
+    }
+    
     const json = await resp.json();
+    console.log(`[api/anime/episodes][${traceId}] ANIZIP_SUCCESS: ${resp.status} | Time: ${elapsed}ms`);
     return json || null;
-  } catch {
-    logTimedResult("AniZip mappings", startedAt, "failed=request");
+  } catch (error) {
+    console.error(`[api/anime/episodes][${traceId}] ANIZIP_FATAL: ${error.message} | Time: ${Math.round(nowMs() - startedAt)}ms`);
     return null;
   }
 }
@@ -330,17 +341,36 @@ function getZoroBases() {
   return [...new Set(bases)];
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = ZORO_TIMEOUT) {
+async function fetchJsonWithTimeout(url, timeoutMs = ZORO_TIMEOUT, traceId = "na") {
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = nowMs();
+  const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+  
   try {
-    const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
-    logTimedResult("JSON fetch", startedAt, `status=${resp.status} url=${url}`);
-    if (!resp.ok) return null;
-    return await resp.json();
-  } catch {
-    logTimedResult("JSON fetch", startedAt, `failed url=${url}`);
+    const resp = await fetch(url, { 
+      cache: "no-store", 
+      signal: controller.signal,
+      headers: {
+        "User-Agent": userAgent,
+        "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      }
+    });
+    
+    const elapsed = Math.round(nowMs() - startedAt);
+    if (!resp.ok) {
+      console.error(`[api/anime/episodes][${traceId}] FETCH_ERROR: ${resp.status} ${resp.statusText} | URL: ${url} | Time: ${elapsed}ms`);
+      return null;
+    }
+    
+    const data = await resp.json();
+    console.log(`[api/anime/episodes][${traceId}] FETCH_SUCCESS: ${resp.status} | URL: ${url} | Time: ${elapsed}ms`);
+    return data;
+  } catch (error) {
+    const elapsed = Math.round(nowMs() - startedAt);
+    const isTimeout = error.name === 'AbortError';
+    console.error(`[api/anime/episodes][${traceId}] FETCH_FATAL: ${isTimeout ? 'TIMEOUT' : error.message} | URL: ${url} | Time: ${elapsed}ms`);
     return null;
   } finally {
     clearTimeout(tid);
@@ -425,7 +455,7 @@ async function searchZoroSlugOnBase(baseUrl, titles, anilistId) {
   }
 }
 
-async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = []) {
+async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = [], traceId = "na") {
   const bases = getZoroBases();
   if (!bases.length) return [];
 
@@ -445,13 +475,15 @@ async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = []) {
 
   try {
     const episodes = await Promise.any(lookups);
+    console.log(`[api/anime/episodes][${traceId}] ZORO_SUCCESS: Found ${episodes.length} episodes`);
     return episodes.map((ep) => ({
       number: ep.number,
       id: ep.episodeId,
       title: ep.title,
       isFiller: ep.isFiller,
     }));
-  } catch {
+  } catch (error) {
+    console.error(`[api/anime/episodes][${traceId}] ZORO_FATAL: All providers failed or no slug found. Error: ${error.message}`);
     return [];
   }
 }
@@ -551,7 +583,7 @@ export async function GET(req) {
 
     const globalDeadline = Date.now() + MAX_FETCH_TIME_MS;
     
-    const anizipPromise = fetchAniZipEpisodes(effectiveAnilistId);
+    const anizipPromise = fetchAniZipEpisodes(effectiveAnilistId, traceId);
 
     const aniflixEpisodesByServer = {
       Filemoon: [],
@@ -633,7 +665,7 @@ export async function GET(req) {
     const zoroPromise = toggles.zoro
       ? withTiming("Zoro episodes", async () => {
           if (Date.now() > globalDeadline) return [];
-          return fetchZoroEpisodes(effectiveAnilistId, animeTitle, titleVariants);
+          return fetchZoroEpisodes(effectiveAnilistId, animeTitle, titleVariants, traceId);
         })
       : Promise.resolve([]);
 
@@ -672,7 +704,7 @@ export async function GET(req) {
       });
     });
 
-    const [aniflixMatch, bellionInfo, zoroEpisodes, beruResult, desidubResult, _, trueMalTitle] = await Promise.all([
+    const providerResults = await Promise.allSettled([
       aniflixMatchPromise,
       bellionPromise,
       zoroPromise,
@@ -681,6 +713,21 @@ export async function GET(req) {
       aniflixEpisodesPromise,
       trueMalTitlePromise,
     ]);
+
+    const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
+    const bellionInfo = providerResults[1].status === 'fulfilled' ? providerResults[1].value : null;
+    const zoroEpisodes = providerResults[2].status === 'fulfilled' ? providerResults[2].value : [];
+    const beruResult = providerResults[3].status === 'fulfilled' ? providerResults[3].value : null;
+    const desidubResult = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
+    const trueMalTitle = providerResults[6].status === 'fulfilled' ? providerResults[6].value : null;
+
+    if (providerResults.some(r => r.status === 'rejected')) {
+      providerResults.forEach((r, i) => {
+        if (r.status === 'rejected') {
+          console.error(`[api/anime/episodes][${traceId}] PROVIDER_REJECTED index=${i} reason=${r.reason?.message || r.reason}`);
+        }
+      });
+    }
 
     logRouteEvent(traceId, "log", "provider summary", {
       anizipEpisodes: anizipData?.episodes ? Object.keys(anizipData.episodes).length : 0,

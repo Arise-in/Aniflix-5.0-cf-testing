@@ -34,6 +34,9 @@ export async function getOrSearchTMDBId(animeName) {
 
   if (pendingIdRequests.has(cleanName)) {
     const id = await pendingIdRequests.get(cleanName);
+
+  if (pendingIdRequests.has(cleanName)) {
+    const id = await pendingIdRequests.get(cleanName);
     return { id, detectedSeason };
   }
 
@@ -42,9 +45,16 @@ export async function getOrSearchTMDBId(animeName) {
         const url = `https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(cleanName)}&include_adult=false&api_key=${TMDB_KEY}&language=en-US`;
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(url, { signal: ctrl.signal });
+        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+        const res = await fetch(url, { 
+          signal: ctrl.signal,
+          headers: { "User-Agent": userAgent }
+        });
         clearTimeout(t);
-        if (!res.ok) return null;
+        if (!res.ok) {
+          console.error(`TMDB search error for ${animeName}: Status ${res.status} ${res.statusText}`);
+          return null;
+        }
       const data = await res.json();
       const tmdbId = data.results?.find(res => 
         res.original_language === 'ja' || 
@@ -85,9 +95,13 @@ export async function getTMDBShowDetails(tmdbId, forceRefresh = false) {
         const url = `https://api.themoviedb.org/3/tv/${tmdbId}?api_key=${TMDB_KEY}&language=en-US`;
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(url, { signal: ctrl.signal });
+        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+        const res = await fetch(url, { 
+          signal: ctrl.signal,
+          headers: { "User-Agent": userAgent }
+        });
         clearTimeout(t);
-        if (!res.ok) throw new Error(`Status ${res.status}`);
+        if (!res.ok) throw new Error(`Status ${res.status} ${res.statusText}`);
       const data = await res.json();
       const details = {
         id: data.id,
@@ -181,13 +195,17 @@ export async function getTMDBSeasonData(tmdbId, season, debugLogs = null) {
         const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${season}?api_key=${TMDB_KEY}&language=en-US`;
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 5000);
-        const res = await fetch(url, { signal: ctrl.signal });
+        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+        const res = await fetch(url, { 
+          signal: ctrl.signal,
+          headers: { "User-Agent": userAgent }
+        });
         clearTimeout(t);
         if (!res.ok) {
-        log(`S${season} Fetch Failed (${res.status})`, "#ff4444");
-        failedSeasonRequests.set(cacheKey, Date.now());
-        return null;
-      }
+          log(`S${season} Fetch Failed (${res.status} ${res.statusText})`, "#ff4444");
+          failedSeasonRequests.set(cacheKey, Date.now());
+          return null;
+        }
       const data = await res.json();
       if (!data.episodes) return null;
 

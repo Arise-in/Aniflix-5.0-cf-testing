@@ -138,7 +138,7 @@ export async function getAniflixData() {
 
       return raw.map(parseRecord);
     } catch (error) {
-      console.error('[AniflixFetcher] Failed to fetch data:', error.message);
+      console.error(`[AniflixFetcher] FETCH_DATA_ERROR: ${error.message} | URL: ${ADATA_URL}`);
       _serverDataPromise = null; // Allow retry on failure
       return [];
     }

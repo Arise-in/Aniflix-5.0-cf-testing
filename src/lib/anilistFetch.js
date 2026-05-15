@@ -198,16 +198,20 @@ export async function fetchAnilistJson({
       json = await res.json();
       const graphQLError = getGraphQLError(json);
       if (graphQLError) {
+        console.error(`[AniList] GraphQL_ERROR (Attempt ${attempt}): ${graphQLError.message} | Variables: ${JSON.stringify(variables)}`);
         const error = new Error(`[AniList] GraphQL ${graphQLError.message}`);
         error.status = graphQLError.status;
         throw error;
       }
 
+      console.log(`[AniList] FETCH_SUCCESS (Attempt ${attempt}) | Variables: ${JSON.stringify(variables)}`);
       lastError = null;
       break;
     } catch (error) {
       lastError = error;
       const status = Number(error?.status) || null;
+      console.warn(`[AniList] ATTEMPT_FAILED (${attempt}/${ANILIST_MAX_ATTEMPTS}): ${error.message} | Status: ${status}`);
+      
       const shouldRetry =
         attempt < ANILIST_MAX_ATTEMPTS &&
         (isAbortError(error) || isRetryableNetworkError(error) || (status && RETRYABLE_STATUSES.has(status)));

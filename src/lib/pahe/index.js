@@ -101,15 +101,20 @@ async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_US
         },
         timeout,
       );
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.error(`[AnimePahe] JSON_ERROR: ${response.status} ${response.statusText} | URL: ${base}${path}`);
+        continue;
+      }
 
       const text = await response.text();
       try {
         return JSON.parse(text);
-      } catch {
+      } catch (e) {
+        console.error(`[AnimePahe] JSON_PARSE_ERROR: ${e.message} | URL: ${base}${path}`);
         continue;
       }
-    } catch {
+    } catch (e) {
+      console.error(`[AnimePahe] FETCH_FATAL: ${e.message} | URL: ${base}${path}`);
       continue;
     }
   }
@@ -127,13 +132,20 @@ async function fetchPaheHtml(path, { animeSession = null, userAgent = DEFAULT_US
         },
         timeout,
       );
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.error(`[AnimePahe] HTML_ERROR: ${response.status} ${response.statusText} | URL: ${base}${path}`);
+        continue;
+      }
 
       const html = await response.text();
-      if (!html) continue;
+      if (!html) {
+        console.error(`[AnimePahe] EMPTY_HTML | URL: ${base}${path}`);
+        continue;
+      }
 
       return { html, baseUrl: base };
-    } catch {
+    } catch (e) {
+      console.error(`[AnimePahe] HTML_FATAL: ${e.message} | URL: ${base}${path}`);
       continue;
     }
   }

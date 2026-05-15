@@ -30,12 +30,16 @@ async function fetchAniflixJson(apiUrl) {
       });
 
       if (!response.ok) {
+        console.error(`[AniflixEpisodeFetcher] FETCH_ERROR: ${response.status} ${response.statusText} | URL: ${apiUrl}`);
         throw new Error(`HTTP ${response.status}`);
       }
 
-      return await response.json();
+      const json = await response.json();
+      console.log(`[AniflixEpisodeFetcher] FETCH_SUCCESS: ${response.status} | URL: ${apiUrl}`);
+      return json;
     } catch (error) {
       if (attempt === ANIFLIX_FETCH_RETRIES) {
+        console.error(`[AniflixEpisodeFetcher] FETCH_FATAL: ${error.message} | URL: ${apiUrl}`);
         throw error;
       }
       await new Promise((resolve) => setTimeout(resolve, 350 * (attempt + 1)));
