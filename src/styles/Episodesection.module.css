@@ -55,6 +55,11 @@
 
 .epchangeicons{
     display: flex;
+    align-items: center;
+}
+
+.searchWrapper {
+    position: relative;
 }
 
 .epnumlist{

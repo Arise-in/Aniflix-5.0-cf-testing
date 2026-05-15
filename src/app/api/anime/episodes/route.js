@@ -650,6 +650,7 @@ export async function GET(req) {
 
     const anizipData = await anizipPromise;
     const finalMalId = anizipData?.mappings?.mal_id || effectiveMalId;
+    if (finalMalId && !effectiveMalId) effectiveMalId = finalMalId;
     const trueMalTitlePromise = finalMalId ? fetchMALTitle(finalMalId) : Promise.resolve(null);
     const malTitle = anizipData?.titles?.en || anizipData?.titles?.rj || null;
 
@@ -1018,7 +1019,7 @@ export async function GET(req) {
     const responsePayload = {
       anime: {
         anilist_id: Number.isFinite(Number(anilistId)) ? Number(anilistId) : anilistId,
-        mal_id: Number.isFinite(Number(effectiveMalId)) ? Number(effectiveMalId) : effectiveMalId,
+        mal_id: (effectiveMalId !== null && effectiveMalId !== undefined) ? (Number.isFinite(Number(effectiveMalId)) ? Number(effectiveMalId) : effectiveMalId) : null,
         anime_name: animeTitle,
         malslug: malToDesidubSlug(bestTitle),
         episode_count: normalizedEpisodes.length,

@@ -138,6 +138,7 @@ function Episodesection({ data, id, progress, setUrl }) {
   const [filteredEpisodes, setFilteredEpisodes] = useState([]);
   const [selectedRange, setSelectedRange] = useState("1-100");
   const [searchTerm, setSearchTerm] = useState("");
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
   const segmentScrollRef = useRef(null);
 
   const [eplisttype, setEplistType] = useState(2);
@@ -468,8 +469,9 @@ function Episodesection({ data, id, progress, setUrl }) {
         {!loading && (
           <div className={styles.epright}>
             <div className={styles.epchangeicons}>
+              {/* Desktop Search Bar */}
               {!loading && currentEpisodes?.length > 10 && (
-                <div className="relative flex items-center mr-4">
+                <div className={`${styles.searchWrapper} hidden md:flex items-center mr-4`}>
                   <svg className="absolute left-3 h-3.5 w-3.5 text-white/40" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
@@ -492,6 +494,19 @@ function Episodesection({ data, id, progress, setUrl }) {
                   )}
                 </div>
               )}
+
+              {/* Mobile Search Toggle */}
+              {!loading && currentEpisodes?.length > 10 && (
+                <button 
+                  className="flex md:hidden items-center justify-center p-2 text-white/70 hover:text-white"
+                  onClick={() => setShowMobileSearch(!showMobileSearch)}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-6 h-6">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                  </svg>
+                </button>
+              )}
+
               <div className={styles.epchangeopt}>
                 <span
                   className={`mx-[6px] cursor-pointer ${eplisttype === 1 ? 'selected' : ''}`}
@@ -528,6 +543,45 @@ function Episodesection({ data, id, progress, setUrl }) {
           </div>
         )}
       </div>
+
+      {/* Full Width Mobile Search Bar */}
+      {showMobileSearch && (
+        <div className="flex md:hidden w-full px-2 mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="relative w-full">
+            <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              autoFocus
+              placeholder="Search Episode..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="bg-[#1a1a1a] border border-white/10 rounded-xl pl-11 pr-12 py-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-white/30 w-full"
+            />
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+              {searchTerm && (
+                <button 
+                  onClick={() => setSearchTerm("")}
+                  className="p-1 text-white/40 hover:text-white"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              )}
+              <button 
+                onClick={() => setShowMobileSearch(false)}
+                className="p-1 text-white/60 hover:text-white"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Segmented Ranges UI */}
       {!loading && totalEpisodes >= 100 && !searchTerm && (
