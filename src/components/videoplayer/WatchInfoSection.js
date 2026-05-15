@@ -3340,7 +3340,7 @@ export default function WatchInfoSection({
   return (
     <div className="relative z-[100] w-full">
       {/* ── Top action area (transparent, no bg) ── */}
-      <div className="px-4 pt-5 pb-0">
+      <div className="px-1 pt-5 pb-0">
         {/* ── Episode title ── */}
         <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3">
           {epTitle || `Episode ${currentEpNum}`}
@@ -3657,11 +3657,11 @@ export default function WatchInfoSection({
       {false && (
         <>
           {/* ── Info card: colored background, collapsible ── */}
-          <div className="rounded-xl mx-4 mt-3 overflow-hidden" style={cardBg}>
+          <div className="rounded-xl mt-3 overflow-hidden" style={cardBg}>
             {/* ── Always-visible: views + date + episode synopsis ── */}
             <button
               onClick={() => setCardExpanded((e) => !e)}
-              className="w-full text-left px-4 pt-4 pb-3 group"
+              className="w-full text-left px-2 pt-4 pb-3 group"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1 min-w-0">
@@ -3712,7 +3712,7 @@ export default function WatchInfoSection({
 
             {/* ── Expanded content ── */}
             {cardExpanded && (
-              <div className="px-4 pb-4">
+              <div className="px-2 pb-4">
                 <div className="border-t border-white/[0.10] pt-4 flex gap-4">
                   {/* Poster */}
                   {coverImage && (

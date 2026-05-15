@@ -520,10 +520,6 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// PlayerComponent
-// ─────────────────────────────────────────────────────────────────────────────
-
 function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
     const { user, userProfile } = useAuth();
     const [, UpdateVideoProgress] = useVideoProgressSave();
@@ -652,6 +648,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const zoroQualityMenuRef = useRef(null);
     const [playerMode, setPlayerMode] = useState(isAniflixOnlyId ? 'aniflix' : 'zoro');
     const [error, setError] = useState(false);
+    const [errorMessage, setErrorMessage] = useState(null);
+
+    const triggerError = useCallback((msg) => {
+        setErrorMessage(msg);
+        setError(true);
+    }, []);
+
     const [isPlayerReady, setIsPlayerReady] = useState(false);
     const [loading, setLoading] = useState(true);
     const [showBuffer, setShowBuffer] = useState(false);
@@ -759,6 +762,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     useEffect(() => {
         if (isIgrisActiveServer && error) {
             setError(false);
+            setErrorMessage(null);
         }
     }, [error, isIgrisActiveServer]);
 
@@ -820,8 +824,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (serverAvailabilityRef.current['AnimePahe'] === true) {
             setSelectedServer(animePaheServerConfig, id); setDubLanguage('english'); setCurrentSubdub('dub'); setLoading(false); return;
         }
-        setError(true); setLoading(false);
-    }, [animePaheServerConfig, clearAniflixIframeTimeout, id, isIgrisActiveServer, serverName, setDubLanguage, setSelectedServer]);
+        triggerError("Aniflix player failed to load. The stream may be restricted or expired.");
+        setLoading(false);
+    }, [animePaheServerConfig, clearAniflixIframeTimeout, id, isIgrisActiveServer, serverName, setDubLanguage, setSelectedServer, triggerError]);
 
     // ── Aniflix iframe watchdog ──
     useEffect(() => {
@@ -1349,7 +1354,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             // ── AniflixOnly shortcut ──
             if (isAniflixOnlyId) {
                 if (!prefetchDone) { setLoading(true); return; }
-                if (!aniflixEmbedUrl) { setError(true); setLoading(false); }
+                if (!aniflixEmbedUrl) { triggerError("Aniflix embed unavailable."); setLoading(false); }
                 return;
             }
 
@@ -1404,7 +1409,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 lastAnimePaheLoadRef.current = animePaheLoadKey;
 
                 if (!canUseZoroForEpisode && !hasAnimePaheAvailable && availabilityReady) {
-                    setError(true); setLoading(false); return;
+                    triggerError("AnimePahe source unavailable."); setLoading(false); return;
                 }
 
                 setError(false); setLoading(true); setIsPlayerReady(false);
@@ -1433,7 +1438,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                             return;
                         }
-                        setError(true); setLoading(false); return;
+                        triggerError("No playable AnimePahe source found."); setLoading(false); return;
                     }
 
                     const resolvedIds = mergeAnimePaheIds(buf.ids, animePaheSourceHint?.ids);
@@ -1668,7 +1673,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // ── Zoro (Bellion) path ──
             if (!canUseZoroForEpisode) {
-                setError(true); setLoading(false); return;
+                triggerError("No stream mapping found for Bellion on this episode.");
+                setLoading(false); return;
             }
 
             lastAnimePaheLoadRef.current = null;
@@ -1743,7 +1749,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 }
             }
 
-            setError(true); setLoading(false);
+            triggerError("No playable source found on any server."); setLoading(false);
             useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: subdub || null } });
         };
 
@@ -1768,22 +1774,29 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const handleZoroPlaybackError = useCallback(async () => {
         if (playerMode !== 'zoro' || !resolvedEpId) return;
         if (zoroRetryInFlightRef.current) return;
+
         if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
             const beruServer = getServers().find(s => s.type === 'animepahe');
             if (beruServer && serverAvailabilityRef.current['AnimePahe'] === true) {
                 import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
-                setSelectedServer(beruServer, id); setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
-                zoroRetryInFlightRef.current = false; zoroRetryRef.current = 0; return;
+                setSelectedServer(beruServer, id);
+                setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
+                zoroRetryInFlightRef.current = false;
+                zoroRetryRef.current = 0;
+                return;
             }
             setError(true); setLoading(false); return;
         }
+
         zoroRetryInFlightRef.current = true;
         zoroRetryRef.current += 1;
         const attempt = zoroRetryRef.current;
         const excludeKeys = lastZoroKeyRef.current ? [lastZoroKeyRef.current] : [];
+
         try {
             setError(false); setLoading(true);
             if (attempt === 1) toast.error('Stream error. Finding alternative source...', { duration: 2200 });
+
             const tryZoro = async (category) => {
                 const result = await resolveSource({
                     zoroEpisodeId: resolvedEpId, aniflixMatch: aniflixMatchRef.current,
@@ -1801,8 +1814,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 if (!url) return null;
                 return { url, response, category };
             };
+
             let zoroResult = await tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub');
             if (!zoroResult && currentSubdub === 'dub') zoroResult = await tryZoro('sub');
+
             if (zoroResult) {
                 const { url, response, category: usedCategory } = zoroResult;
                 const subtitlesArray = response.tracks || response.subtitles || [];
@@ -1813,10 +1828,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     srcLang: i?.srcLang || i?.srclang || null,
                     srclang: i?.srcLang || i?.srclang || null,
                 }));
+
                 let skiptime = [];
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
                 if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
+
                 const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
+
                 setPlayerMode('zoro'); setSrc(url); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
@@ -1826,6 +1844,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 lastZoroKeyRef.current = response?._animeKaiLinkId || response?._zoroKey || null;
                 setLoading(false); zoroRetryInFlightRef.current = false; return;
             }
+
             setLoading(false);
             if (attempt >= MAX_ZORO_RETRIES) setError(true);
         } catch (err) {
@@ -1864,7 +1883,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
                                         <span>{s.quality}</span>
                                         {s.url === src && (
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-red-400 flex-shrink-0">
+                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
                                                 <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
                                             </svg>
                                         )}
@@ -2044,6 +2063,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         </div>
                     )}
 
+
                     {/* Loading / Error overlay */}
                     <AnimatePresence>
                         {(error || showBuffer) && (
@@ -2065,7 +2085,23 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                             </div>
                                             <div className="space-y-2">
                                                 <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Stream Unavailable</h2>
-                                                <p className="mx-auto max-w-[28ch] text-[13px] leading-relaxed text-white/60 sm:text-base">This episode is unavailable on the current server. Please try switching to a different server.</p>
+                                                {errorMessage ? (
+                                                    <div className="mx-auto space-y-3">
+                                                        <p className="max-w-[32ch] text-[13px] leading-relaxed text-white/70 sm:text-base">{errorMessage}</p>
+                                                        <button 
+                                                            onClick={() => { navigator.clipboard.writeText(errorMessage); toast.success('Error copied to clipboard'); }}
+                                                            className="text-[11px] font-bold uppercase tracking-widest text-white/40 hover:text-white/80 transition-colors flex items-center justify-center gap-2 w-full"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
+                                                                <path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h3.879a1.5 1.5 0 0 1 1.06.44l3.122 3.12a1.5 1.5 0 0 1 .439 1.061V16.5a1.5 1.5 0 0 1-1.5 1.5H8.5A1.5 1.5 0 0 1 7 16.5v-13Zm1.5-.5a.5.5 0 0 0-.5.5v13a.5.5 0 0 0 .5.5h8a.5.5 0 0 0 .5-.5V7.414a.5.5 0 0 0-.146-.353l-3.122-3.122A.5.5 0 0 0 12.379 3H8.5Z" />
+                                                                <path d="M4.5 6A1.5 1.5 0 0 0 3 7.5v9A2.5 2.5 0 0 0 5.5 19h7a1.5 1.5 0 0 0 1.5-1.5v-1.5a.75.75 0 0 0-1.5 0v1.5a.5.5 0 0 1-.5.5h-7a1.5 1.5 0 0 1-1.5-1.5v-9A.5.5 0 0 1 3.5 7h1a.75.75 0 0 0 0-1.5h-1Z" />
+                                                            </svg>
+                                                            Copy Error Code
+                                                        </button>
+                                                    </div>
+                                                ) : (
+                                                    <p className="mx-auto max-w-[28ch] text-[13px] leading-relaxed text-white/60 sm:text-base">This episode is unavailable on the current server. Please try switching to a different server.</p>
+                                                )}
                                             </div>
                                             <div className="pt-2 sm:pt-4">
                                                 <button onClick={() => window.location.reload()} className="w-full rounded-full bg-white px-6 py-3 text-sm font-bold text-black transition-all hover:bg-white/90 active:scale-95 sm:w-auto">
