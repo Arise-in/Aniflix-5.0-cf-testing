@@ -125,8 +125,8 @@ export function getServers() {
 
   if (isServerEnabled("SERVER_DESIDUB_ENABLED", true)) {
     const desidubConfigs = [
-      { alias: "Greed", icon: SERVER_7_ICON, color: "#4CC9F0", priority: 3.1 },
-      { alias: "Kaisel", icon: SERVER_8_ICON, color: "#8B5CF6", priority: 3.2 },
+      { alias: "Vmoly", icon: SERVER_7_ICON, color: "#4CC9F0", priority: 3.1 },
+      { alias: "Mirror", icon: SERVER_8_ICON, color: "#8B5CF6", priority: 3.2 },
       { alias: "Kamish", icon: SERVER_9_ICON, color: "#EF4444", priority: 3.3 },
       { alias: "Jima", icon: SERVER_10_ICON, color: "#14B8A6", priority: 3.4 },
     ];

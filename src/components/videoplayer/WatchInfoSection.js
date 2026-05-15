@@ -821,8 +821,9 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     const paidServers = new Set([
       "AnimePahe",
       "Anikai",
-      "Greed",
-      "Kaisel",
+      "Vmoly",
+      "Mirror",
+
       "Kamish",
       "Jima",
       "Cloudio",
@@ -890,8 +891,9 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
-    Greed: "Hindi · Icy Cyan",
-    Kaisel: "Hindi · Shadow Purple",
+    Vmoly: "Hindi · Icy Cyan",
+    Mirror: "Hindi · Shadow Purple",
+
     Kamish: "Hindi · Dragon Red",
     Jima: "Hindi · Venom Teal",
   };
@@ -933,20 +935,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     <div className="relative hidden sm:block" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 h-9 px-3.5 rounded-full transition-all text-[13px] font-semibold"
-        style={
-          activeObj
-            ? {
-                background: activeObj.accentBg,
-                border: `1px solid ${activeObj.accentBorder}`,
-                color: activeObj.accentText,
-              }
-            : {
-                background: "rgba(255,255,255,0.10)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                color: "#fff",
-              }
-        }
+        className="flex items-center gap-2 h-9 px-4 rounded-full transition-all text-[13px] font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/5"
       >
         {activeObj?.icon ? (
           <ServerIcon icon={activeObj.icon} size={18} />
@@ -957,15 +946,13 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       </button>
       {open && (
         <div
-          className="absolute left-0 top-[calc(100%+10px)] z-50 min-w-[308px] rounded-[26px] border border-white/10 p-3.5 backdrop-blur-[28px]"
+          className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] min-w-[280px] rounded-[24px] border border-white/10 p-2 backdrop-blur-2xl"
           style={{
-            background:
-              "linear-gradient(180deg, rgba(15,18,22,0.94), rgba(7,9,12,0.9))",
-            boxShadow:
-              "0 28px 80px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.04)",
+            background: "rgba(10, 10, 12, 0.95)",
+            boxShadow: "0 20px 50px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
           }}
         >
-          <div className="flex items-center gap-1 rounded-[18px] bg-white/[0.08] p-1.5 mb-3">
+          <div className="flex items-center gap-1 rounded-[16px] bg-white/[0.05] p-1 mb-2">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -1006,74 +993,44 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
                   onSelect(s);
                   setOpen(false);
                 }}
-                className={`w-full flex items-center gap-3.5 rounded-[20px] px-3.5 py-3 text-left transition-all ${isLocked ? "opacity-60 cursor-not-allowed" : ""}`}
-                style={
-                  active && !isLocked
-                    ? {
-                        background: `linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), ${s.accentBg}`,
-                        boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 14px 28px rgba(0,0,0,0.24)`,
-                      }
-                    : {}
-                }
-                onMouseEnter={(e) => {
-                  if (!active)
-                    e.currentTarget.style.background =
-                      "rgba(255,255,255,0.045)";
-                }}
-                onMouseLeave={(e) => {
-                  if (!active) e.currentTarget.style.background = "";
-                }}
+                className={`w-full flex items-center gap-3.5 rounded-[18px] px-3.5 py-3 text-left transition-all relative group ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
               >
-                {/* Icon circle with theme glow */}
                 <div
-                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
-                  style={{
-                    background: active
-                      ? "rgba(255,255,255,0.08)"
-                      : "rgba(255,255,255,0.05)",
-                    border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
-                    boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
-                  }}
+                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all ${active ? "border-white bg-white/10" : "border-white/20 group-hover:border-white/40"}`}
                 >
-                  {s.icon ? (
-                    <ServerIcon icon={s.icon} size={26} />
-                  ) : (
-                    <MonitorIcon />
+                  {active && (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="3.5"
+                      className="w-3.5 h-3.5 text-white"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p
-                    className="text-[13px] font-bold leading-tight"
-                    style={{
-                      color: active ? s.accentText : "rgba(255,255,255,0.88)",
-                    }}
-                  >
+                  <p className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}>
                     {s.alias || s.name}
                   </p>
-                  <p
-                    className="mt-0.5 text-[11px] leading-snug"
-                    style={{ color: "rgba(255,255,255,0.34)" }}
-                  >
-                    {category === "hindi"
-                      ? "Hindi Dub"
-                      : category === "eng"
-                        ? "English Dub"
-                        : "Japanese Sub"}
-                    {" \u00B7 "}
+                  <p className="mt-0.5 text-[11px] leading-snug text-white/30">
                     {descs[s.name] || "Multi quality"}
                   </p>
                 </div>
-                {active && !isLocked && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    className="w-3.5 h-3.5 flex-shrink-0"
-                    style={{ color: s.accentText }}
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+                {isLocked && (
+                  <div className="flex-shrink-0">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      className="w-4 h-4 text-yellow-500"
+                    >
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </div>
                 )}
                 {isLocked && (
                   <svg
@@ -1126,8 +1083,9 @@ function MobileServerToast({
     const paidServers = new Set([
       "AnimePahe",
       "Anikai",
-      "Greed",
-      "Kaisel",
+      "Vmoly",
+      "Mirror",
+
       "Kamish",
       "Jima",
       "Cloudio",
@@ -1190,8 +1148,9 @@ function MobileServerToast({
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
-    Greed: "Hindi · Icy Cyan",
-    Kaisel: "Hindi · Shadow Purple",
+    Vmoly: "Hindi · Icy Cyan",
+    Mirror: "Hindi · Shadow Purple",
+
     Kamish: "Hindi · Dragon Red",
     Jima: "Hindi · Venom Teal",
   };
@@ -1406,7 +1365,7 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
   return (
     <div
       ref={ref}
-      className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[210px]"
+      className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] bg-[#0a0a0c]/95 border border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] py-2 min-w-[210px] backdrop-blur-2xl"
     >
       <p className="text-[11px] font-semibold text-white/35 uppercase tracking-wider px-4 pb-2 pt-1">
         Select Language
@@ -1420,30 +1379,28 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
               onSelect(l.value);
               onClose();
             }}
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/5 transition-colors"
+            className={`w-full flex items-center gap-3.5 px-4 py-3 text-left transition-all relative group ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
           >
             <div
-              className={`w-5 h-5 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center ${active ? "border-white bg-white/20" : "border-white/25"}`}
+              className={`w-6 h-6 rounded-full border-[1.5px] flex-shrink-0 flex items-center justify-center transition-all ${active ? "border-white bg-white/10" : "border-white/20 group-hover:border-white/40"}`}
             >
               {active && (
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="3"
-                  className="w-3 h-3 text-white"
+                  strokeWidth="3.5"
+                  className="w-3.5 h-3.5 text-white"
                 >
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               )}
             </div>
             <div>
-              <p
-                className={`text-[13px] font-semibold leading-tight ${active ? "text-white" : "text-white/65"}`}
-              >
+              <p className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}>
                 {l.label}
               </p>
-              <p className="text-[11px] text-white/35 mt-0.5">{l.desc}</p>
+              <p className="text-[11px] text-white/30 mt-0.5">{l.desc}</p>
             </div>
           </button>
         );
@@ -3381,9 +3338,9 @@ export default function WatchInfoSection({
   if (!data) return null;
 
   return (
-    <div className="relative z-10 w-full">
+    <div className="relative z-[100] w-full">
       {/* ── Top action area (transparent, no bg) ── */}
-      <div className="px-4 pt-5 pb-0">
+      <div className="px-1 pt-5 pb-0">
         {/* ── Episode title ── */}
         <h2 className="text-[20px] sm:text-[22px] font-bold text-white leading-snug mb-3">
           {epTitle || `Episode ${currentEpNum}`}
@@ -3453,7 +3410,7 @@ export default function WatchInfoSection({
             <button
               onClick={handleDubClick}
               onContextMenu={handleDubRightClick}
-              className={`group flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 px-2.5 sm:hover:px-4 ${isHindiSelected ? "bg-red-600/30 text-red-200 border border-red-500/40" : "bg-white/10 text-white sm:hover:bg-white/20"}`}
+              className={`group flex items-center h-9 rounded-full text-[13px] font-semibold transition-all duration-300 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/5`}
               title={`Current: ${activeLanguage === "hindi" ? "Hindi" : activeLanguage === "english" ? "English" : "Sub"} - Click to cycle`}
             >
               <span className="flex-shrink-0">
@@ -3700,11 +3657,11 @@ export default function WatchInfoSection({
       {false && (
         <>
           {/* ── Info card: colored background, collapsible ── */}
-          <div className="rounded-xl mx-4 mt-3 overflow-hidden" style={cardBg}>
+          <div className="rounded-xl mt-3 overflow-hidden" style={cardBg}>
             {/* ── Always-visible: views + date + episode synopsis ── */}
             <button
               onClick={() => setCardExpanded((e) => !e)}
-              className="w-full text-left px-4 pt-4 pb-3 group"
+              className="w-full text-left px-2 pt-4 pb-3 group"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1 min-w-0">
@@ -3755,7 +3712,7 @@ export default function WatchInfoSection({
 
             {/* ── Expanded content ── */}
             {cardExpanded && (
-              <div className="px-4 pb-4">
+              <div className="px-2 pb-4">
                 <div className="border-t border-white/[0.10] pt-4 flex gap-4">
                   {/* Poster */}
                   {coverImage && (

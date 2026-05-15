@@ -125,9 +125,28 @@
     width: 100%;
     display: flex;
     flex-direction: column;
+    max-height: 520px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 10px;
 }
-.epimgcondiv::-webkit-scrollbar{
-    display: none;
+
+.epimgcondiv::-webkit-scrollbar {
+    width: 6px;
+}
+
+.epimgcondiv::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+}
+
+.epimgcondiv::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+}
+
+.epimgcondiv::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
 }
 
 .epimageconitem{
@@ -243,9 +262,8 @@
 
 @media(min-width:1400px){
     .epimgcondiv{
-        max-height: 50rem;
+        max-height: none;
     }
-    
 }
 
 @media(max-width:1400px){
@@ -266,7 +284,7 @@
 
 @media(max-width:565px){
     .epimgcondiv{
-        max-height: 25rem!important;
+        max-height: none!important;
     }
     .epimgright{
         max-width: 60%;

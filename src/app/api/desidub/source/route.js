@@ -16,7 +16,7 @@ export async function GET(req) {
 
   const { searchParams } = new URL(req.url);
   const did = searchParams.get("did");
-  const serverParam = searchParams.get("server") || "Greed";
+  const serverParam = searchParams.get("server") || "Vmoly";
 
   if (!did) {
     return NextResponse.json({ error: "Missing 'did' parameter" }, { status: 400 });

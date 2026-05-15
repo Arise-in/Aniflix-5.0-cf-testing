@@ -197,7 +197,7 @@ async function AnimeWatchContent({ params, searchParams }) {
     const relationData = data?.relations?.edges || [];
     return (
       <>
-        <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+        <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
           {/* ── Left: Player + info ── */}
           <div
             className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
@@ -231,10 +231,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
           {/* ── Right: Sidebar Discovery ── */}
           <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
-            <div 
-              className="sticky top-[70px] h-[calc(100vh-80px)] overflow-y-auto scrollbar-hide overscroll-contain px-2 pb-10"
-              data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch
-            >
+            <div className="h-auto px-2 pb-10">
               <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
             </div>
 
@@ -256,7 +253,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
         {/* Bottom Discovery (Mobile Only) */}
         <div className="mt-8 pb-12 lg:hidden">
-          <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
+          <div className="w-full px-[10px] space-y-8">
             {hasAnilistId ? (
               <>
                 <div className="lg:hidden">
@@ -290,7 +287,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
   return (
     <>
-      <div className="w-full flex flex-col lg:flex-row lg:max-w-[98%] mx-auto xl:max-w-[94%] lg:gap-[6px] mt-[70px]">
+      <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
         {/* ── Left: Player + info ── */}
         <div
           className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
@@ -331,10 +328,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
         {/* ── Right: Sidebar Discovery ── */}
         <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
-          <div 
-            className="sticky top-[70px] h-[calc(100vh-80px)] overflow-y-auto scrollbar-hide overscroll-contain px-2 pb-10"
-            data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch
-          >
+          <div className="h-auto px-2 pb-10">
             <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
           </div>
 
@@ -347,7 +341,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
       {/* Bottom Discovery (Mobile Only) */}
       <div className="mt-8 pb-12 lg:hidden">
-        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 lg:px-1 space-y-8">
+        <div className="w-full px-[10px] space-y-8">
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>

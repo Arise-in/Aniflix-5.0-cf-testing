@@ -62,7 +62,7 @@ function getSimilarity(s1, s2) {
   return (2 * intersection) / (bigrams1.size + bigrams2.size);
 }
 
-export const DESIDUB_SERVER_NAMES = ["Greed", "Kaisel", "Kamish", "Jima"];
+export const DESIDUB_SERVER_NAMES = ["Vmoly", "Mirror", "Kamish", "Jima"];
 
 export function malToDesidubSlug(input) {
   const key = String(input || "");
