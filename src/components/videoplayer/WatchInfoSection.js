@@ -797,11 +797,22 @@ function AddToListDropdown({
 // ── Server icon renderer ───────────────────────────────────────────────────────
 function ServerIcon({ icon, size = 28 }) {
   if (!icon) return null;
+  // Robust replacement for width and height in SVG strings
+  const updatedIcon = icon
+    .replace(/(width=["'])(?:[^"']*)(["'])/i, `$1${size}$2`)
+    .replace(/(height=["'])(?:[^"']*)(["'])/i, `$1${size}$2`);
+
   return (
     <span
-      className="flex-shrink-0 rounded-full overflow-hidden"
+      className="flex-shrink-0 rounded-full overflow-hidden inline-flex items-center justify-center"
       style={{ width: size, height: size, minWidth: size }}
-      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(icon.replace(/width="[^"]*"/, `width="${size}"`).replace(/height="[^"]*"/, `height="${size}"`), { ADD_TAGS: ['iframe', 'embed', 'object'], ADD_ATTR: ['allowfullscreen', 'frameborder', 'sandbox', 'scrolling'] }) }}
+      dangerouslySetInnerHTML={{
+        __html: DOMPurify.sanitize(updatedIcon, {
+          USE_PROFILES: { svg: true, svgFilters: true },
+          ADD_TAGS: ["iframe", "embed", "object"],
+          ADD_ATTR: ["allowfullscreen", "frameborder", "sandbox", "scrolling"],
+        }),
+      }}
     />
   );
 }
@@ -993,64 +1004,56 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
                   onSelect(s);
                   setOpen(false);
                 }}
-                className={`w-full flex items-center gap-3.5 rounded-[18px] px-3.5 py-3 text-left transition-all relative group ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
+                className={`w-full flex items-center gap-3.5 rounded-[18px] px-3 py-2.5 text-left transition-all relative group ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.04]"}`}
               >
                 <div
-                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all ${active ? "border-white bg-white/10" : "border-white/20 group-hover:border-white/40"}`}
+                  className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl overflow-hidden border transition-all ${active ? "border-white/20 bg-white/10" : "border-white/5 bg-white/5 group-hover:border-white/10"}`}
                 >
-                  {active && (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="3.5"
-                      className="w-3.5 h-3.5 text-white"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
+                  {s.icon ? (
+                    <ServerIcon icon={s.icon} size={24} />
+                  ) : (
+                    <div className="text-white/40 group-hover:text-white/60">
+                      <MonitorIcon />
+                    </div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}>
+                  <p
+                    className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}
+                  >
                     {s.alias || s.name}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-white/30">
+                  <p className="mt-0.5 text-[11px] leading-snug text-white/30 truncate">
                     {descs[s.name] || "Multi quality"}
                   </p>
                 </div>
-                {isLocked && (
-                  <div className="flex-shrink-0">
+                <div className="flex-shrink-0 flex items-center gap-2">
+                  {isLocked && (
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
-                      className="w-4 h-4 text-yellow-500"
+                      className="w-3.5 h-3.5 text-yellow-500/80"
                     >
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
-                  </div>
-                )}
-                {isLocked && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="w-4 h-4 flex-shrink-0 text-white/40"
-                  >
-                    <rect
-                      x="3"
-                      y="11"
-                      width="18"
-                      height="11"
-                      rx="2"
-                      ry="2"
-                    ></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                  </svg>
-                )}
+                  )}
+                  {active && (
+                    <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="black"
+                        strokeWidth="4"
+                        className="w-3 h-3"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
               </button>
             );
           })}
@@ -1255,19 +1258,21 @@ function MobileServerToast({
                   }
                 >
                   <div
-                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
+                    className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border transition-all"
                     style={{
                       background: active
                         ? "rgba(255,255,255,0.08)"
                         : "rgba(255,255,255,0.05)",
-                      border: `1.5px solid ${active ? s.accentBorder : "rgba(255,255,255,0.08)"}`,
+                      borderColor: active ? s.accentBorder : "rgba(255,255,255,0.08)",
                       boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
                     }}
                   >
                     {s.icon ? (
-                      <ServerIcon icon={s.icon} size={30} />
+                      <ServerIcon icon={s.icon} size={28} />
                     ) : (
-                      <MonitorIcon />
+                      <div className="text-white/40">
+                        <MonitorIcon />
+                      </div>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -1280,7 +1285,7 @@ function MobileServerToast({
                       {s.alias || s.name}
                     </p>
                     <p
-                      className="mt-0.5 text-[12px] leading-snug"
+                      className="mt-1 text-[12px] leading-snug"
                       style={{ color: "rgba(255,255,255,0.42)" }}
                     >
                       {category === "hindi"
@@ -1293,16 +1298,20 @@ function MobileServerToast({
                     </p>
                   </div>
                   {active && !isLocked && (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      className="w-4 h-4 flex-shrink-0"
-                      style={{ color: s.accentText }}
+                    <div
+                      className="w-6 h-6 rounded-full flex items-center justify-center"
+                      style={{ background: s.accentText }}
                     >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="rgba(0,0,0,0.8)"
+                        strokeWidth="3.5"
+                        className="w-3.5 h-3.5"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </div>
                   )}
                   {isLocked && (
                     <svg
