@@ -1,3 +1,4 @@
+// CLEAN VERSION - FIXED SYNTAX
 const tmdbAnimeMap = {};
 
 const TMDB_KEY = String(process.env.TMDB_API_KEY || "").trim();
@@ -34,27 +35,24 @@ export async function getOrSearchTMDBId(animeName) {
 
   if (pendingIdRequests.has(cleanName)) {
     const id = await pendingIdRequests.get(cleanName);
-
-  if (pendingIdRequests.has(cleanName)) {
-    const id = await pendingIdRequests.get(cleanName);
     return { id, detectedSeason };
   }
 
-    const searchPromise = (async () => {
-      try {
-        const url = `https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(cleanName)}&include_adult=false&api_key=${TMDB_KEY}&language=en-US`;
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
-        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
-        const res = await fetch(url, { 
-          signal: ctrl.signal,
-          headers: { "User-Agent": userAgent }
-        });
-        clearTimeout(t);
-        if (!res.ok) {
-          console.error(`TMDB search error for ${animeName}: Status ${res.status} ${res.statusText}`);
-          return null;
-        }
+  const searchPromise = (async () => {
+    try {
+      const url = `https://api.themoviedb.org/3/search/tv?query=${encodeURIComponent(cleanName)}&include_adult=false&api_key=${TMDB_KEY}&language=en-US`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+      const res = await fetch(url, { 
+        signal: ctrl.signal,
+        headers: { "User-Agent": userAgent }
+      });
+      clearTimeout(t);
+      if (!res.ok) {
+        console.error(`TMDB search error for ${animeName}: Status ${res.status} ${res.statusText}`);
+        return null;
+      }
       const data = await res.json();
       const tmdbId = data.results?.find(res => 
         res.original_language === 'ja' || 
@@ -90,18 +88,18 @@ export async function getTMDBShowDetails(tmdbId, forceRefresh = false) {
 
   if (pendingShowRequests.has(tmdbId)) return await pendingShowRequests.get(tmdbId);
 
-    const showPromise = (async () => {
-      try {
-        const url = `https://api.themoviedb.org/3/tv/${tmdbId}?api_key=${TMDB_KEY}&language=en-US`;
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
-        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
-        const res = await fetch(url, { 
-          signal: ctrl.signal,
-          headers: { "User-Agent": userAgent }
-        });
-        clearTimeout(t);
-        if (!res.ok) throw new Error(`Status ${res.status} ${res.statusText}`);
+  const showPromise = (async () => {
+    try {
+      const url = `https://api.themoviedb.org/3/tv/${tmdbId}?api_key=${TMDB_KEY}&language=en-US`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+      const res = await fetch(url, { 
+        signal: ctrl.signal,
+        headers: { "User-Agent": userAgent }
+      });
+      clearTimeout(t);
+      if (!res.ok) throw new Error(`Status ${res.status} ${res.statusText}`);
       const data = await res.json();
       const details = {
         id: data.id,
@@ -190,22 +188,22 @@ export async function getTMDBSeasonData(tmdbId, season, debugLogs = null) {
 
   log(`Fetching S${season} for ID ${tmdbId}...`);
 
-    const seasonPromise = (async () => {
-      try {
-        const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${season}?api_key=${TMDB_KEY}&language=en-US`;
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 5000);
-        const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
-        const res = await fetch(url, { 
-          signal: ctrl.signal,
-          headers: { "User-Agent": userAgent }
-        });
-        clearTimeout(t);
-        if (!res.ok) {
-          log(`S${season} Fetch Failed (${res.status} ${res.statusText})`, "#ff4444");
-          failedSeasonRequests.set(cacheKey, Date.now());
-          return null;
-        }
+  const seasonPromise = (async () => {
+    try {
+      const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${season}?api_key=${TMDB_KEY}&language=en-US`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+      const res = await fetch(url, { 
+        signal: ctrl.signal,
+        headers: { "User-Agent": userAgent }
+      });
+      clearTimeout(t);
+      if (!res.ok) {
+        log(`S${season} Fetch Failed (${res.status} ${res.statusText})`, "#ff4444");
+        failedSeasonRequests.set(cacheKey, Date.now());
+        return null;
+      }
       const data = await res.json();
       if (!data.episodes) return null;
 
@@ -314,63 +312,60 @@ export async function fetchTMDBMetadataForRange(animeName, misses, debugLogs, op
     if (seasonData) {
       let matchedInSeason = 0;
       
-        for (const miss of missesAsObjects) {
-          if (results[miss.number.toString()]) continue; // Already filled
+      for (const miss of missesAsObjects) {
+        if (results[miss.number.toString()]) continue; // Already filled
 
-          let epMeta = null;
+        let epMeta = null;
 
-          // Try mapping match first
-          if (miss.mapping && parseInt(miss.mapping.season) === sNum) {
-            const relEp = parseInt(miss.mapping.episode);
-            // Try as relative first, then as absolute
-            epMeta = seasonData[relEp] || seasonData[relEp.toString()];
-            
-            // If mapping used absolute episode number (e.g. 201) but TMDB uses relative (6)
-            if (!epMeta && relEp === miss.number) {
-              const seasonEntry = seasonMap.find(sm => sm.season === sNum);
-              if (seasonEntry) {
-                const calculatedRel = miss.number - seasonEntry.start + 1;
-                epMeta = seasonData[calculatedRel] || seasonData[calculatedRel.toString()];
-              }
-            }
-            
-            if (epMeta) log(`S${sNum} Mapped Match: Ep ${miss.number} -> TMDB E${relEp}`);
-          }
-
-          // Try map-based match second
-          if (!epMeta) {
+        // Try mapping match first
+        if (miss.mapping && parseInt(miss.mapping.season) === sNum) {
+          const relEp = parseInt(miss.mapping.episode);
+          // Try as relative first, then as absolute
+          epMeta = seasonData[relEp] || seasonData[relEp.toString()];
+          
+          // If mapping used absolute episode number (e.g. 201) but TMDB uses relative (6)
+          if (!epMeta && relEp === miss.number) {
             const seasonEntry = seasonMap.find(sm => sm.season === sNum);
             if (seasonEntry) {
-              const relativeEpNum = miss.number - seasonEntry.start + 1;
-              epMeta = seasonData[relativeEpNum] || seasonData[relativeEpNum.toString()];
-              
-              // Fallback: Try absolute matching if TMDB somehow uses absolute numbers in this season
-              if (!epMeta) {
-                epMeta = seasonData[miss.number] || seasonData[miss.number.toString()];
-              }
+              const calculatedRel = miss.number - seasonEntry.start + 1;
+              epMeta = seasonData[calculatedRel] || seasonData[calculatedRel.toString()];
             }
           }
+          
+          if (epMeta) log(`S${sNum} Mapped Match: Ep ${miss.number} -> TMDB E${relEp}`);
+        }
 
-          // Try blind match last - Assume the episode belongs to this season if it's "close enough"
-          // This helps when the map is shifted
-          if (!epMeta) {
-             const seasonEntry = seasonMap.find(sm => sm.season === sNum);
-             const epCount = Object.keys(seasonData).length;
-             
-             // If we have no mapping, but we are in this season, try all possible relative positions
-             // This is a bit desperate but works if the map is just slightly off
-             const prevSeason = seasonMap.find(sm => sm.season === sNum - 1);
-             const baseOffset = prevSeason ? prevSeason.end : 0;
-             const relativeByPrevEnd = miss.number - baseOffset;
-             
-             if (relativeByPrevEnd > 0 && relativeByPrevEnd <= epCount) {
-               epMeta = seasonData[relativeByPrevEnd] || seasonData[relativeByPrevEnd.toString()];
-               if (epMeta) log(`S${sNum} Blind Match (via Prev End): Ep ${miss.number} -> TMDB E${relativeByPrevEnd}`);
-             }
-             
-             // One last try: if the absolute episode number is within the total range of this season's count
-             // but our map is completely wrong, we can't do much without more info.
+        // Try map-based match second
+        if (!epMeta) {
+          const seasonEntry = seasonMap.find(sm => sm.season === sNum);
+          if (seasonEntry) {
+            const relativeEpNum = miss.number - seasonEntry.start + 1;
+            epMeta = seasonData[relativeEpNum] || seasonData[relativeEpNum.toString()];
+            
+            // Fallback: Try absolute matching if TMDB somehow uses absolute numbers in this season
+            if (!epMeta) {
+              epMeta = seasonData[miss.number] || seasonData[miss.number.toString()];
+            }
           }
+        }
+
+        // Try blind match last - Assume the episode belongs to this season if it's "close enough"
+        // This helps when the map is shifted
+        if (!epMeta) {
+          const seasonEntry = seasonMap.find(sm => sm.season === sNum);
+          const epCount = Object.keys(seasonData).length;
+          
+          // If we have no mapping, but we are in this season, try all possible relative positions
+          // This is a bit desperate but works if the map is just slightly off
+          const prevSeason = seasonMap.find(sm => sm.season === sNum - 1);
+          const baseOffset = prevSeason ? prevSeason.end : 0;
+          const relativeByPrevEnd = miss.number - baseOffset;
+          
+          if (relativeByPrevEnd > 0 && relativeByPrevEnd <= epCount) {
+            epMeta = seasonData[relativeByPrevEnd] || seasonData[relativeByPrevEnd.toString()];
+            if (epMeta) log(`S${sNum} Blind Match (via Prev End): Ep ${miss.number} -> TMDB E${relativeByPrevEnd}`);
+          }
+        }
 
 
         if (epMeta) {
