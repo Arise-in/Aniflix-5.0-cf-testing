@@ -636,7 +636,7 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
 
   processPageData(firstPageData);
 
-let lastPage =
+  let lastPage =
     parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
 
   if (lastPage > 1) {
@@ -645,12 +645,6 @@ let lastPage =
     const promises = [];
     for (let p = 2; p <= lastPage; p++) {
       promises.push(fetchReleasePage(animeSession, p).catch(() => null));
-    }
-
-  if (lastPage > 1) {
-    const promises = [];
-    for (let i = 2; i <= lastPage; i++) {
-      promises.push(fetchReleasePage(animeSession, i));
     }
     const remainingPagesData = await Promise.all(promises);
     for (const data of remainingPagesData) {
