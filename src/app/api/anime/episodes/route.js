@@ -13,6 +13,7 @@ import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
 import { isDefaultImage } from "@/utils/EpisodeFunctions";
+import { fetchAllJikanEpisodes } from "@/utils/jikanFallback";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
@@ -796,6 +797,10 @@ export async function GET(req) {
       });
     });
 
+    const jikanPromise = finalMalId 
+      ? withTiming("Jikan Filler Data", () => fetchAllJikanEpisodes(finalMalId))
+      : Promise.resolve(new Map());
+
     const providerResults = await Promise.allSettled([
       aniflixMatchPromise,
       bellionPromise,
@@ -804,6 +809,7 @@ export async function GET(req) {
       desidubPromise,
       aniflixEpisodesPromise,
       trueMalTitlePromise,
+      jikanPromise,
     ]);
 
     const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
@@ -812,6 +818,7 @@ export async function GET(req) {
     const beruResult = providerResults[3].status === 'fulfilled' ? providerResults[3].value : null;
     const desidubResult = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
     const trueMalTitle = providerResults[6].status === 'fulfilled' ? providerResults[6].value : null;
+    const jikanData = providerResults[7].status === 'fulfilled' ? providerResults[7].value : new Map();
 
     if (providerResults.some(r => r.status === 'rejected')) {
       providerResults.forEach((r, i) => {
@@ -978,7 +985,8 @@ export async function GET(req) {
           (typeof tmdb?.rating === "number" ? tmdb.rating : Number.parseFloat(tmdb?.rating)) ||
           0;
 
-        const isFiller = beruEntry?.isFiller ?? meta?.is_filler ?? zoroByNumber.get(num)?.isFiller ?? false;
+        const jikanEp = jikanData.get(num);
+        const isFiller = jikanEp?.filler ?? beruEntry?.isFiller ?? meta?.is_filler ?? zoroByNumber.get(num)?.isFiller ?? false;
         const airedAt = meta?.aired_at || tmdb?.airDate || tmdb?.aired_at || null;
 
         const servers = { hindi: [], eng: [], jap: [] };
