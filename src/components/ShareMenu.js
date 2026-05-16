@@ -1,12 +1,24 @@
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Share2, Link2, Send, Users, X, MessageSquare, CheckCircle2 } from 'lucide-react';
-import { firestoreService } from '@/lib/firestoreService';
-import { useAuth } from '@/components/providers/AuthContext';
-import { toast } from 'sonner';
-import Image from 'next/image';
-import BrandSpinner from '@/components/BrandSpinner';
+import React, { useState, useEffect, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Share2,
+  Link2,
+  Send,
+  Users,
+  X,
+  MessageSquare,
+  CheckCircle2,
+  MonitorSmartphone,
+  Facebook,
+  Twitter,
+  MessageCircle,
+} from "lucide-react";
+import { firestoreService } from "@/lib/firestoreService";
+import { useAuth } from "@/components/providers/AuthContext";
+import { toast } from "sonner";
+import Image from "next/image";
+import BrandSpinner from "@/components/BrandSpinner";
 
 const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
   const { user, userProfile } = useAuth();
@@ -14,7 +26,7 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState("");
   const [sharing, setSharing] = useState({});
-  const [activeTab, setActiveTab] = useState('in-app'); // 'in-app' or 'external'
+  const [activeTab, setActiveTab] = useState("in-app"); // 'in-app' or 'external'
 
   const fetchFriends = useCallback(async () => {
     setLoading(true);
@@ -23,36 +35,36 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
       const [following, referrals, followers] = await Promise.all([
         firestoreService.getFollowing(user.uid),
         firestoreService.getUserReferrals(user.uid),
-        firestoreService.getFollowers(user.uid)
+        firestoreService.getFollowers(user.uid),
       ]);
 
       // Merge all connections into a unique friends list
       // 1. People you follow (Friends)
       // 2. People you referred (Automatic Friends)
       // 3. People who follow you (Fans - we allow sharing with them too)
-      
+
       const mergedList = [...following];
-      
+
       // Add referrals if not already in list
-      referrals.forEach(ref => {
-        if (!mergedList.find(f => f.uid === (ref.uid || ref.id))) {
+      referrals.forEach((ref) => {
+        if (!mergedList.find((f) => f.uid === (ref.uid || ref.id))) {
           mergedList.push({
             uid: ref.uid || ref.id,
             username: ref.username,
-            avatarURL: ref.avatarURL
+            avatarURL: ref.avatarURL,
           });
         }
       });
 
       // Add followers if not already in list (Fans are also friends you can share with)
-      followers.forEach(fan => {
-        if (!mergedList.find(f => f.uid === fan.uid)) {
+      followers.forEach((fan) => {
+        if (!mergedList.find((f) => f.uid === fan.uid)) {
           mergedList.push(fan);
         }
       });
 
-      const friendsList = mergedList.filter(f => f && f.uid !== user.uid);
-      
+      const friendsList = mergedList.filter((f) => f && f.uid !== user.uid);
+
       setFriends(friendsList);
     } catch (error) {
       console.error("Error fetching friends:", error);
@@ -67,7 +79,7 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
     }
   }, [isOpen, user, fetchFriends]);
 
-    const handleInAppShare = async (friend) => {
+  const handleInAppShare = async (friend) => {
     if (!user) {
       toast.error("Please login to share");
       return;
@@ -78,55 +90,66 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
       return;
     }
 
-    setSharing(prev => ({ ...prev, [friend.uid]: true }));
+    setSharing((prev) => ({ ...prev, [friend.uid]: true }));
     try {
       const isEpisode = !!episodeData;
-      
+
       // Get host and type from URL if possible
       const urlParams = new URLSearchParams(window.location.search);
-      const host = urlParams.get('host') || 'zoro';
-      const type = urlParams.get('type') || 'sub';
+      const host = urlParams.get("host") || "zoro";
+      const type = urlParams.get("type") || "sub";
 
-        const shareData = {
-          type: isEpisode ? 'episode_recommendation' : 'anime_recommendation',
-          senderId: user.uid,
-          senderName: userProfile?.username || user.displayName || 'A friend',
-          senderAvatar: userProfile?.avatarURL || user.photoURL || null,
-          animeId: animeData.id,
-          animeTitle: animeData.title?.english || animeData.title?.romaji || animeData.title?.native || 'Unknown Anime',
-          animePoster: animeData.coverImage?.large || animeData.coverImage?.medium,
-          animeDescription: animeData.description?.replace(/<[^>]*>/g, '')?.substring(0, 150) || null,
-          animeRating: animeData.rating || animeData.averageScore || null,
-          animeGenres: animeData.genres?.slice(0, 3) || [],
-          note: note.trim(),
-          host: host,
-          subdub: type,
-          ...(isEpisode && {
-            episodeNumber: episodeData.epNum || null,
-            episodeId: episodeData.epId || null,
-            episodeTitle: episodeData.title || `Episode ${episodeData.epNum}` || null,
-            ...(episodeData.image && { episodeThumbnail: episodeData.image }),
-            ...(episodeData.description && { episodeDescription: episodeData.description.substring(0, 100) })
+      const shareData = {
+        type: isEpisode ? "episode_recommendation" : "anime_recommendation",
+        senderId: user.uid,
+        senderName: userProfile?.username || user.displayName || "A friend",
+        senderAvatar: userProfile?.avatarURL || user.photoURL || null,
+        animeId: animeData.id,
+        animeTitle:
+          animeData.title?.english ||
+          animeData.title?.romaji ||
+          animeData.title?.native ||
+          "Unknown Anime",
+        animePoster:
+          animeData.coverImage?.large || animeData.coverImage?.medium,
+        animeDescription:
+          animeData.description?.replace(/<[^>]*>/g, "")?.substring(0, 150) ||
+          null,
+        animeRating: animeData.rating || animeData.averageScore || null,
+        animeGenres: animeData.genres?.slice(0, 3) || [],
+        note: note.trim(),
+        host: host,
+        subdub: type,
+        ...(isEpisode && {
+          episodeNumber: episodeData.epNum || null,
+          episodeId: episodeData.epId || null,
+          episodeTitle:
+            episodeData.title || `Episode ${episodeData.epNum}` || null,
+          ...(episodeData.image && { episodeThumbnail: episodeData.image }),
+          ...(episodeData.description && {
+            episodeDescription: episodeData.description.substring(0, 100),
           }),
-          link: window.location.href,
-          timestamp: Date.now()
-        };
+        }),
+        link: window.location.href,
+        timestamp: Date.now(),
+      };
 
-        const senderDisplayName = userProfile?.username || user.displayName || 'A friend';
-        
-        await firestoreService.sendNotification(friend.uid, {
-          title: `${senderDisplayName} shared an ${isEpisode ? 'episode' : 'anime'} with you!`,
-          message: `${senderDisplayName} shared ${shareData.animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ''} with you`,
-          data: shareData,
-          type: 'share'
-        });
+      const senderDisplayName =
+        userProfile?.username || user.displayName || "A friend";
+
+      await firestoreService.sendNotification(friend.uid, {
+        title: `${senderDisplayName} shared an ${isEpisode ? "episode" : "anime"} with you!`,
+        message: `${senderDisplayName} shared ${shareData.animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ""} with you`,
+        data: shareData,
+        type: "share",
+      });
 
       toast.success(`Shared with ${friend.username}!`);
-      setSharing(prev => ({ ...prev, [friend.uid]: 'done' }));
+      setSharing((prev) => ({ ...prev, [friend.uid]: "done" }));
     } catch (error) {
       console.error("Error sharing:", error);
       toast.error("Failed to share");
-      setSharing(prev => ({ ...prev, [friend.uid]: false }));
+      setSharing((prev) => ({ ...prev, [friend.uid]: false }));
     }
   };
 
@@ -136,15 +159,21 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
       return;
     }
     const isEpisode = !!episodeData;
-    const animeTitle = animeData.title?.english || animeData.title?.romaji || animeData.title?.native || 'Anime';
-    const shareText = `Check out ${animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ''} on Aniflix!\n${window.location.href}`;
-    
+    const animeTitle =
+      animeData.title?.english ||
+      animeData.title?.romaji ||
+      animeData.title?.native ||
+      "Anime";
+    const shareText = `Check out ${animeTitle}${isEpisode ? ` Episode ${episodeData.epNum}` : ""} on Aniflix!\n${window.location.href}`;
+
     if (navigator.share) {
-      navigator.share({
-        title: 'Aniflix Anime',
-        text: shareText,
-        url: window.location.href,
-      }).catch(console.error);
+      navigator
+        .share({
+          title: "Aniflix Anime",
+          text: shareText,
+          url: window.location.href,
+        })
+        .catch(console.error);
     } else {
       navigator.clipboard.writeText(shareText);
       toast.success("Link copied to clipboard!");
@@ -162,109 +191,138 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
             onClick={onClose}
             className="absolute inset-0 bg-black/80 backdrop-blur-sm"
           />
-          
+
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="relative w-full max-w-md bg-[#141414] border border-white/10 rounded-2xl shadow-2xl overflow-hidden"
+            className="relative w-full max-w-md bg-black/40 backdrop-blur-2xl border border-white/10 rounded-[24px] shadow-[0_0_40px_rgba(0,0,0,0.5)] overflow-hidden"
           >
             {/* Header */}
             <div className="p-4 border-b border-white/5 flex justify-between items-center">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Share2 size={20} className="text-blue-400" />
-                Share {episodeData ? 'Episode' : 'Anime'}
+                Share {episodeData ? "Episode" : "Anime"}
               </h3>
-              <button onClick={onClose} className="text-white/50 hover:text-white transition-colors">
+              <button
+                onClick={onClose}
+                className="text-white/50 hover:text-white transition-colors"
+              >
                 <X size={20} />
               </button>
             </div>
 
             {/* Tabs */}
             <div className="flex border-b border-white/5">
-              <button 
-                onClick={() => setActiveTab('in-app')}
-                className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'in-app' ? 'text-blue-400 border-b-2 border-blue-400' : 'text-white/40 hover:text-white/60'}`}
+              <button
+                onClick={() => setActiveTab("in-app")}
+                className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === "in-app" ? "text-blue-400 border-b-2 border-blue-400" : "text-white/40 hover:text-white/60"}`}
               >
                 In-App Share
               </button>
-              <button 
-                onClick={() => setActiveTab('external')}
-                className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'external' ? 'text-blue-400 border-b-2 border-blue-400' : 'text-white/40 hover:text-white/60'}`}
+              <button
+                onClick={() => setActiveTab("external")}
+                className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === "external" ? "text-blue-400 border-b-2 border-blue-400" : "text-white/40 hover:text-white/60"}`}
               >
                 External Share
               </button>
             </div>
 
             <div className="p-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
-              {activeTab === 'in-app' ? (
+              {activeTab === "in-app" ? (
                 <div className="space-y-4">
                   {/* Note Input */}
                   <div className="space-y-2">
-                    <label className="text-xs text-white/40 uppercase font-bold tracking-wider">Add a short note</label>
-                    <textarea 
+                    <label className="text-xs text-white/40 uppercase font-bold tracking-wider">
+                      Add a short note
+                    </label>
+                    <textarea
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="Say something about this..."
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-blue-400/50 transition-colors resize-none h-20"
+                      className="w-full bg-white/5 border border-white/10 rounded-[18px] p-4 text-sm text-white placeholder-white/30 focus:outline-none focus:bg-white/10 transition-colors resize-none h-24 shadow-inner"
                     />
                   </div>
 
-                    {/* Friends List */}
-                    <div className="space-y-2">
-                      <label className="text-xs text-white/40 uppercase font-bold tracking-wider">Share with friends</label>
-                      {loading ? (
-                        <div className="flex justify-center py-8">
-                          <BrandSpinner size={24} />
-                        </div>
-                      ) : friends.length > 0 ? (
-                        <div className="space-y-2">
-                          {friends.map(friend => (
-                            <div key={friend.uid} className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors border border-transparent hover:border-white/5 group">
-                              <div className="flex items-center gap-3">
-                                <div className="relative w-10 h-10 rounded-full overflow-hidden bg-white/5 border border-white/10">
-                                  <Image 
-                                    src={friend.avatarURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${friend.uid}`}
-                                    alt={friend.username}
-                                    fill
-                                    className="object-cover"
-                                    unoptimized
-                                  />
-                                </div>
-                                <span className="text-sm font-medium text-white/90">{friend.username}</span>
+                  {/* Friends List */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-white/40 uppercase font-bold tracking-wider">
+                      Share with friends
+                    </label>
+                    {loading ? (
+                      <div className="flex justify-center py-8">
+                        <BrandSpinner size={24} />
+                      </div>
+                    ) : friends.length > 0 ? (
+                      <div className="space-y-2">
+                        {friends.map((friend) => (
+                          <div
+                            key={friend.uid}
+                            className="flex items-center justify-between p-2 rounded-xl hover:bg-white/5 transition-colors border border-transparent hover:border-white/5 group"
+                          >
+                            <div className="flex items-center gap-3">
+                              <div className="relative w-10 h-10 rounded-full overflow-hidden bg-white/5 border border-white/10">
+                                <Image
+                                  src={
+                                    friend.avatarURL ||
+                                    `https://api.dicebear.com/7.x/bottts/svg?seed=${friend.uid}`
+                                  }
+                                  alt={friend.username}
+                                  fill
+                                  className="object-cover"
+                                  unoptimized
+                                />
                               </div>
-                              
-                              <button 
-                                onClick={() => handleInAppShare(friend)}
-                                disabled={sharing[friend.uid] === 'done' || sharing[friend.uid] === true}
-                                className={`p-2 rounded-lg transition-all ${
-                                  sharing[friend.uid] === 'done' 
-                                    ? 'bg-green-500/20 text-green-400' 
-                                    : sharing[friend.uid] === true 
-                                      ? 'bg-blue-400/20 text-blue-400'
-                                      : 'bg-white/5 text-white/70 hover:bg-blue-400 hover:text-white group-hover:scale-105'
-                                }`}
-                              >
-                                {sharing[friend.uid] === 'done' ? <CheckCircle2 size={18} /> : <Send size={18} />}
-                              </button>
+                              <span className="text-sm font-medium text-white/90">
+                                {friend.username}
+                              </span>
                             </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="text-center py-8 space-y-2">
-                          <Users size={32} className="mx-auto text-white/10" />
-                          <p className="text-sm text-white/30">No friends yet. Add some from their profile!</p>
-                        </div>
-                      )}
-                    </div>
+
+                            <button
+                              onClick={() => handleInAppShare(friend)}
+                              disabled={
+                                sharing[friend.uid] === "done" ||
+                                sharing[friend.uid] === true
+                              }
+                              className={`p-2 rounded-lg transition-all ${
+                                sharing[friend.uid] === "done"
+                                  ? "bg-green-500/20 text-green-400"
+                                  : sharing[friend.uid] === true
+                                    ? "bg-blue-400/20 text-blue-400"
+                                    : "bg-white/5 text-white/70 hover:bg-blue-400 hover:text-white group-hover:scale-105"
+                              }`}
+                            >
+                              {sharing[friend.uid] === "done" ? (
+                                <CheckCircle2 size={18} />
+                              ) : (
+                                <Send size={18} />
+                              )}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 space-y-2">
+                        <Users size={32} className="mx-auto text-white/10" />
+                        <p className="text-sm text-white/30">
+                          No friends yet. Add some from their profile!
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-6 py-4">
-                  <div className="bg-white/5 rounded-2xl p-4 border border-white/5 flex items-center gap-4">
+                  <div className="bg-white/5 rounded-[20px] p-4 border border-white/10 flex items-center gap-4 shadow-inner backdrop-blur-md">
                     <div className="relative w-16 aspect-[2/3] rounded-lg overflow-hidden flex-shrink-0 shadow-lg">
-                      <Image 
-                        src={animeData.coverImage?.large || animeData.coverImage?.medium}
-                        alt={animeData.title?.english || animeData.title?.romaji}
+                      <Image
+                        src={
+                          animeData.coverImage?.large ||
+                          animeData.coverImage?.medium
+                        }
+                        alt={
+                          animeData.title?.english || animeData.title?.romaji
+                        }
                         fill
                         className="object-cover"
                       />
@@ -274,7 +332,9 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
                         {animeData.title?.english || animeData.title?.romaji}
                       </h4>
                       {episodeData && (
-                        <p className="text-xs text-blue-400 font-medium">Episode {episodeData.epNum}</p>
+                        <p className="text-xs text-blue-400 font-medium">
+                          Episode {episodeData.epNum}
+                        </p>
                       )}
                       <p className="text-[10px] text-white/40 mt-1 truncate">
                         {window.location.href}
@@ -282,32 +342,76 @@ const ShareMenu = ({ isOpen, onClose, animeData, episodeData = null }) => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3">
-                    <button 
+                  <div className="grid grid-cols-4 gap-3">
+                    <button
                       onClick={handleExternalShare}
-                      className="w-full py-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 flex items-center justify-center gap-3 text-white transition-all active:scale-[0.98]"
+                      className="flex flex-col items-center justify-center gap-2 p-3 bg-white/5 hover:bg-white/10 rounded-[18px] border border-white/5 text-white transition-all active:scale-[0.98] hover:shadow-[0_0_15px_rgba(255,255,255,0.1)]"
                     >
-                      <Share2 size={20} className="text-blue-400" />
-                      <span className="font-semibold">Share with System</span>
+                      <MonitorSmartphone size={24} className="text-blue-400" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                        System
+                      </span>
                     </button>
-                    
-                    <button 
+
+                    <a
+                      href={`https://twitter.com/intent/tweet?text=Check out ${animeData.title?.english || animeData.title?.romaji} on Aniflix!&url=${window.location.href}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center justify-center gap-2 p-3 bg-white/5 hover:bg-[#1DA1F2]/20 hover:border-[#1DA1F2]/50 rounded-[18px] border border-white/5 text-white transition-all active:scale-[0.98]"
+                    >
+                      <Twitter size={24} className="text-[#1DA1F2]" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                        Twitter
+                      </span>
+                    </a>
+
+                    <a
+                      href={`https://wa.me/?text=Check out ${animeData.title?.english || animeData.title?.romaji} on Aniflix! ${window.location.href}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center justify-center gap-2 p-3 bg-white/5 hover:bg-[#25D366]/20 hover:border-[#25D366]/50 rounded-[18px] border border-white/5 text-white transition-all active:scale-[0.98]"
+                    >
+                      <MessageCircle size={24} className="text-[#25D366]" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                        WhatsApp
+                      </span>
+                    </a>
+
+                    <a
+                      href={`https://www.facebook.com/sharer/sharer.php?u=${window.location.href}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center justify-center gap-2 p-3 bg-white/5 hover:bg-[#1877F2]/20 hover:border-[#1877F2]/50 rounded-[18px] border border-white/5 text-white transition-all active:scale-[0.98]"
+                    >
+                      <Facebook size={24} className="text-[#1877F2]" />
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                        Facebook
+                      </span>
+                    </a>
+                  </div>
+
+                  <div className="mt-4">
+                    <button
                       onClick={() => {
                         navigator.clipboard.writeText(window.location.href);
                         toast.success("Link copied!");
                       }}
-                      className="w-full py-4 bg-white/5 hover:bg-white/10 rounded-2xl border border-white/5 flex items-center justify-center gap-3 text-white transition-all active:scale-[0.98]"
+                      className="w-full py-4 bg-white/5 hover:bg-white/10 rounded-[20px] border border-white/10 flex items-center justify-center gap-3 text-white transition-all active:scale-[0.98] shadow-sm backdrop-blur-sm"
                     >
-                      <Link2 size={20} className="text-purple-400" />
-                      <span className="font-semibold">Copy Direct Link</span>
+                      <Link2 size={20} className="text-white/80" />
+                      <span className="font-semibold tracking-wide">
+                        Copy Direct Link
+                      </span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
-            
+
             <div className="p-4 bg-white/[0.02] border-t border-white/5 text-center">
-              <p className="text-[10px] text-white/20 uppercase font-bold tracking-widest">Powered by Aniflix Connect</p>
+              <p className="text-[10px] text-white/20 uppercase font-bold tracking-widest">
+                Powered by Aniflix Connect
+              </p>
             </div>
           </motion.div>
         </div>
