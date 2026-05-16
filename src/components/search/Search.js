@@ -15,6 +15,7 @@ import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider
 import { buildHindiLookupFromDataset, findHindiMatch, lookupHasHindi } from '@/lib/hindiAvailability';
 
 import { executeSearch, normalizeAniflixResults, resolveMalIdToAnilistId } from '@/lib/searchService';
+import VoiceSearch from './VoiceSearch';
 
 function Search() {
     const router = useRouter();
@@ -221,6 +222,16 @@ function Search() {
                                             }}
                                             autoComplete="off"
                                         />
+                                        <div className="absolute right-4 top-1/2 -translate-y-1/2 z-50">
+                                            <VoiceSearch
+                                                onResult={(text) => {
+                                                    if (focusInput.current) {
+                                                        focusInput.current.value = text;
+                                                    }
+                                                    setQuery(text);
+                                                }}
+                                            />
+                                        </div>
                                     </div>
 
                                     {/* Options Area */}

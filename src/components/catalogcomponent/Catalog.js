@@ -5,6 +5,7 @@ import { Accordion, AccordionItem, Select, SelectItem, RadioGroup, Radio, Input 
 import { seasonOptions, genreOptions, tagsOptions, formatOptions, yearOptions, sortbyOptions, airingOptions, moodOptions } from './options';
 import { Combobox, Transition } from '@headlessui/react'
 import Searchcard from './Searchcard';
+import VoiceSearch from '../search/VoiceSearch';
 
 function Catalog({ searchParams }) {
     const { year, season, format, genre, search, sortby, mood, dub } = searchParams;
@@ -139,6 +140,7 @@ function Catalog({ searchParams }) {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
                             </svg>
                             }
+                            endContent={<VoiceSearch onResult={(text) => setSearchvalue(text)} className="scale-90" />}
                         />
                     </div>
                     <button className='flex lg:hidden items-end cursor-default' onClick={toggleTopBottom}>
