@@ -1,8 +1,0 @@
-{
-  "projectId": "89afe45e-a68b-46db-93ad-4e5a7464fe39",
-  "createdAt": 1769951036257,
-  "startupCommands": [
-    "Set-Location \"C:\\Users\\mohap\\Desktop\\PROJECTS\\Arise\"; yarn install; npx next dev"
-  ],
-  "vercelProjectId": "prj_AoZFKm22lbHiMZck4qA6xMiEMT3m"
-}
