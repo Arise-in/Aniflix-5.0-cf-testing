@@ -37,7 +37,7 @@ export function EpisodeSkeleton({ count = 10 }) {
   const rows = SKELETON_ROWS.slice(0, count);
   return (
     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      {rows.map((row, i) => (
+      {(rows ?? []).map((row, i) => (
         <div
           key={i}
           style={{
@@ -155,7 +155,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       ? String(bundle.anime.anilist_id) === String(id)
       : false;
     if (!bundleMatch || !bundle?.anime?.episodes?.length) return null;
-    return bundle.anime.episodes.map((ep) => {
+    return (bundle?.anime?.episodes ?? []).map((ep) => {
       const num = Number.parseInt(ep?.ep_no, 10);
       const safeNum = Number.isFinite(num) ? num : ep?.ep_no;
       const preferredWatchType = resolveEpisodeWatchType(ep);

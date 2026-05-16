@@ -137,7 +137,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       ? String(bundle.anime.anilist_id) === String(id)
       : false;
     if (!bundleMatch || !bundle?.anime?.episodes?.length) return null;
-    return bundle.anime.episodes.map((ep) => {
+    return (bundle?.anime?.episodes ?? []).map((ep) => {
       const num = Number.parseInt(ep?.ep_no, 10);
       const safeNum = Number.isFinite(num) ? num : ep?.ep_no;
       return {

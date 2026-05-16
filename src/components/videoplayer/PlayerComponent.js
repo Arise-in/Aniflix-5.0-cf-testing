@@ -252,14 +252,14 @@ function normalizeAnimePahePrefetchPayload(json) {
         };
     };
     const groupedSources = [
-        ...(Array.isArray(json?.sources?.jap) ? json.sources.jap.map(s => normalizeSource(s, false)) : []),
-        ...(Array.isArray(json?.sources?.eng) ? json.sources.eng.map(s => normalizeSource(s, true)) : []),
+        ...(Array.isArray(json?.sources?.jap) ? (json?.sources?.jap ?? []).map(s => normalizeSource(s, false)) : []),
+        ...(Array.isArray(json?.sources?.eng) ? (json?.sources?.eng ?? []).map(s => normalizeSource(s, true)) : []),
     ];
     const groupedMp4Sources = [
-        ...(Array.isArray(json?.mp4?.jap) ? json.mp4.jap.map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, false)) : []),
-        ...(Array.isArray(json?.mp4?.eng) ? json.mp4.eng.map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, true)) : []),
+        ...(Array.isArray(json?.mp4?.jap) ? (json?.mp4?.jap ?? []).map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, false)) : []),
+        ...(Array.isArray(json?.mp4?.eng) ? (json?.mp4?.eng ?? []).map(s => normalizeSource({ ...s, mp4: s?.mp4 || null, download: s?.mp4 || null }, true)) : []),
     ];
-    const flatSources = Array.isArray(json?.allSources) ? json.allSources.map(s => normalizeSource(s, s?.isDub === true)) : [];
+    const flatSources = Array.isArray(json?.allSources) ? (json?.allSources ?? []).map(s => normalizeSource(s, s?.isDub === true)) : [];
     const normalizeDownload = (dl, forcedDub = null) => {
         const isDub = forcedDub === null ? dl?.isDub === true : forcedDub;
         const candidateUrl = dl?.mp4 || dl?.download || dl?.link || null;
@@ -277,10 +277,10 @@ function normalizeAnimePahePrefetchPayload(json) {
         };
     };
     const groupedDownloads = [
-        ...(Array.isArray(json?.downloads?.jap) ? json.downloads.jap.map(d => normalizeDownload(d, false)) : []),
-        ...(Array.isArray(json?.downloads?.eng) ? json.downloads.eng.map(d => normalizeDownload(d, true)) : []),
+        ...(Array.isArray(json?.downloads?.jap) ? (json?.downloads?.jap ?? []).map(d => normalizeDownload(d, false)) : []),
+        ...(Array.isArray(json?.downloads?.eng) ? (json?.downloads?.eng ?? []).map(d => normalizeDownload(d, true)) : []),
     ];
-    const flatDownloadsInput = Array.isArray(json?.downloads) ? json.downloads.map(d => normalizeDownload(d, d?.isDub === true)) : [];
+    const flatDownloadsInput = Array.isArray(json?.downloads) ? (json?.downloads ?? []).map(d => normalizeDownload(d, d?.isDub === true)) : [];
     const normalizedDownloads = flatDownloadsInput.length > 0 ? flatDownloadsInput : groupedDownloads;
     const flatDownloads = normalizedDownloads.length > 0
         ? normalizedDownloads.sort((a, b) => (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0))
@@ -305,7 +305,7 @@ function normalizeAnimePahePrefetchPayload(json) {
             return d !== 0 ? d : (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0);
         });
     const fallbackDownloads = flatDownloads.length > 0 ? flatDownloads :
-        allSources.filter(s => s?.download || s?.streamUrl).map(s => ({
+        (allSources ?? []).filter(s => s?.download || s?.streamUrl).map(s => ({
             isDub: s.isDub === true, resolution: s.resolution || null,
             fansub: s.fanSub || null, fanSub: s.fanSub || null,
             download: s.download || s.streamUrl || null, link: s.download || s.streamUrl || null,
@@ -1590,7 +1590,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             result.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
                             result.sources[0]?.url;
                         if (directUrl) {
-                            const directSubtitles = (result.subtitles || []).map(i => ({
+                            const directSubtitles = (result?.subtitles ?? []).map(i => ({
                                 src: i?.file || i?.url || i?.src,
                                 label: i?.label || i?.lang,
                                 kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
@@ -1712,7 +1712,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             if (zoroResult) {
                 const { url: zorUrl, response, category: usedCategory } = zoroResult;
                 const subtitlesArray = response.tracks || response.subtitles || [];
-                const reFormSubtitles = subtitlesArray.map(i => ({
+                const reFormSubtitles = (subtitlesArray ?? []).map(i => ({
                     src: i?.file || i?.url, label: i?.label || i?.lang,
                     kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
                     default: i?.default || (i?.lang === "English"),
@@ -1722,7 +1722,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 let skiptime = [];
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
                 if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
-                const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
+                const qualitySources = (response?.sources ?? []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
                 setSrc(zorUrl); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
@@ -1821,7 +1821,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             if (zoroResult) {
                 const { url, response, category: usedCategory } = zoroResult;
                 const subtitlesArray = response.tracks || response.subtitles || [];
-                const reFormSubtitles = subtitlesArray.map(i => ({
+                const reFormSubtitles = (subtitlesArray ?? []).map(i => ({
                     src: i?.file || i?.url, label: i?.label || i?.lang,
                     kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
                     default: i?.default || (i?.lang === "English"),
@@ -1833,7 +1833,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 if (response?.intro?.end > 0) skiptime.push({ startTime: response.intro.start, endTime: response.intro.end, text: 'Opening' });
                 if (response?.outro?.end > 0) skiptime.push({ startTime: response.outro.start, endTime: response.outro.end, text: 'Ending' });
 
-                const qualitySources = (response.sources || []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
+                const qualitySources = (response?.sources ?? []).filter(s => s?.url).map(s => ({ quality: s.quality || 'auto', url: s.url }));
 
                 setPlayerMode('zoro'); setSrc(url); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
@@ -1878,7 +1878,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         {showZoroQualityMenu && (
                             <div className="absolute top-full left-0 mt-1 min-w-[120px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)] z-30"
                                 style={{ background: 'rgba(10,10,14,0.95)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}>
-                                {zoroSources.map((s, i) => (
+                                {(zoroSources ?? []).map((s, i) => (
                                     <button key={`zq-${i}`} onClick={() => { setSrc(s.url); setShowZoroQualityMenu(false); }}
                                         className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
                                         <span>{s.quality}</span>
@@ -2005,7 +2005,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                 {animePaheSources.filter(s => !s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
-                                                        {animePaheSources.filter(s => !s.isDub).map((s, i) => (
+                                                        {(animePaheSources ?? []).filter(s => !s?.isDub).map((s, i) => (
                                                             <button key={`sub-${s.resolution}-${i}`}
                                                                 onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
                                                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
@@ -2022,7 +2022,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                 {animePaheSources.filter(s => s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
-                                                        {animePaheSources.filter(s => s.isDub).map((s, i) => (
+                                                        {(animePaheSources ?? []).filter(s => s?.isDub).map((s, i) => (
                                                             <button key={`dub-${s.resolution}-${i}`}
                                                                 onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
                                                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">

@@ -35,7 +35,8 @@ export function getPaheDomains() {
     ...parseDomainList(process.env.ANIMEPAHE_FALLBACK_DOMAINS),
   ].filter(Boolean);
 
-  return [...new Set([...configured, ...DEFAULT_PAHE_DOMAINS])];
+  const reorderedDefaults = ["https://animepahe.pw", ...DEFAULT_PAHE_DOMAINS];
+  return [...new Set([...configured, ...reorderedDefaults])];
 }
 
 function getPrimaryPaheDomain() {
@@ -66,9 +67,10 @@ function buildJsonHeaders(animeSession = null, userAgent = DEFAULT_USER_AGENT, c
 
 function buildHtmlHeaders(animeSession = null, userAgent = DEFAULT_USER_AGENT, cookie = null) {
   return {
-    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
     "Accept-Language": "en-US,en;q=0.9",
     Cookie: cookie || createDdosGuardCookie(),
+    DNT: "1",
     Referer: animeSession
       ? `${getPrimaryPaheDomain()}/anime/${animeSession}`
       : getPrimaryPaheDomain(),
@@ -81,11 +83,41 @@ async function fetchWithTimeout(url, init = {}, timeout = 10000) {
   const timer = setTimeout(() => controller.abort(), timeout);
 
   try {
-    return await fetch(url, {
+    let response = await fetch(url, {
       cache: "no-store",
       ...init,
       signal: controller.signal,
     });
+
+    if ((response.status === 403 || response.status === 429) && response.headers.has('set-cookie')) {
+      const rawCookies = response.headers.get('set-cookie');
+      let cookiesStr = '';
+      if (rawCookies) {
+        const cookieMatches = rawCookies.match(/__ddg[^=]+=[^;]+/g);
+        if (cookieMatches) {
+          cookiesStr = cookieMatches.join('; ');
+        }
+      }
+
+      const fakeDdg2 = createDdosGuardCookie();
+      const combinedCookies = `${cookiesStr ? cookiesStr + '; ' : ''}${fakeDdg2}`;
+
+      const newInit = {
+        ...init,
+        headers: {
+          ...init.headers,
+          Cookie: combinedCookies
+        }
+      };
+
+      response = await fetch(url, {
+        cache: "no-store",
+        ...newInit,
+        signal: controller.signal,
+      });
+    }
+
+    return response;
   } finally {
     clearTimeout(timer);
   }

@@ -642,13 +642,28 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
   if (lastPage > 1) {
     if (lastPage > MAX_ANIMEPAHE_PAGES) lastPage = MAX_ANIMEPAHE_PAGES;
 
-    const promises = [];
+    const activePromises = new Set();
+    const concurrencyLimit = 5;
+
     for (let p = 2; p <= lastPage; p++) {
-      promises.push(fetchReleasePage(animeSession, p).catch(() => null));
+      const promise = fetchReleasePage(animeSession, p)
+        .catch(() => null)
+        .then((data) => {
+          processPageData(data);
+        })
+        .finally(() => {
+          activePromises.delete(promise);
+        });
+
+      activePromises.add(promise);
+
+      if (activePromises.size >= concurrencyLimit) {
+        await Promise.race(activePromises);
+      }
     }
-    const remainingPagesData = await Promise.all(promises);
-    for (const data of remainingPagesData) {
-      processPageData(data);
+
+    if (activePromises.size > 0) {
+      await Promise.all(activePromises);
     }
   }
 
