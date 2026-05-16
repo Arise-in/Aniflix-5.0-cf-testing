@@ -6,10 +6,12 @@ import {
 } from "@/lib/pahe";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 
-const MAX_ANIMEPAHE_PAGES = Number.parseInt(
+const CONFIGURED_ANIMEPAHE_MAX_PAGES = Number.parseInt(
   process.env.ANIMEPAHE_MAX_PAGES || "30",
   10,
 );
+const DEFAULT_ANIMEPAHE_MAX_PAGES = 60;
+const HARD_ANIMEPAHE_MAX_PAGES = 120;
 const NON_EPISODIC_FORMATS = new Set(["MOVIE", "SPECIAL", "MUSIC"]);
 const animePaheOffsetCache = new Map();
 const animePaheMediaHintCache = new Map();
@@ -87,6 +89,20 @@ function titleScore(query, candidate) {
 function parseEpisodeNumber(value) {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function coerceBooleanFlag(value) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (value === 1) return true;
+    if (value === 0) return false;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "y"].includes(normalized)) return true;
+    if (["false", "0", "no", "n"].includes(normalized)) return false;
+  }
+  return null;
 }
 
 function extractOrdinalNumber(value) {
@@ -441,6 +457,7 @@ function mapReleaseEpisode(item) {
     img: item.snapshot || item.thumbnail || item.image || item.poster || null,
     episodeSession: item.session || item.episodeSession || null,
     audio: item.audio || null,
+    isFiller: coerceBooleanFlag(item.filler ?? item.isFiller),
   };
 }
 
@@ -617,7 +634,21 @@ export async function getAnimePaheSources(animeSession, episodeSession) {
   };
 }
 
-export async function fetchAnimePaheEpisodeList(animeSession) {
+function resolveAnimePahePageLimit(expectedEpisodes = null) {
+  const configured = Number.isFinite(CONFIGURED_ANIMEPAHE_MAX_PAGES)
+    ? CONFIGURED_ANIMEPAHE_MAX_PAGES
+    : 0;
+  const expectedPages = parseEpisodeNumber(expectedEpisodes)
+    ? Math.ceil(parseEpisodeNumber(expectedEpisodes) / 30)
+    : 0;
+
+  return Math.min(
+    HARD_ANIMEPAHE_MAX_PAGES,
+    Math.max(DEFAULT_ANIMEPAHE_MAX_PAGES, configured, expectedPages),
+  );
+}
+
+export async function fetchAnimePaheEpisodeList(animeSession, options = {}) {
   if (!animeSession) return [];
 
   const episodes = [];
@@ -640,11 +671,14 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
     parseEpisodeNumber(firstPageData?.paginationInfo?.lastPage) || 1;
 
   if (lastPage > 1) {
-    if (lastPage > MAX_ANIMEPAHE_PAGES) lastPage = MAX_ANIMEPAHE_PAGES;
+    const pageLimit = resolveAnimePahePageLimit(options.expectedEpisodes);
+    if (lastPage > pageLimit) lastPage = pageLimit;
 
     const promises = [];
     for (let p = 2; p <= lastPage; p++) {
-      promises.push(fetchReleasePage(animeSession, p).catch(() => null));
+      promises.push(
+        fetchReleasePage(animeSession, p, { timeout: 6500 }).catch(() => null),
+      );
     }
     const remainingPagesData = await Promise.all(promises);
     for (const data of remainingPagesData) {
@@ -664,7 +698,11 @@ export async function fetchAnimePaheEpisodeList(animeSession) {
     .sort((a, b) => a.number - b.number);
 }
 
-export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
+export async function fetchAnimePaheEpisodesByTitles(
+  titles,
+  anilistId = null,
+  options = {},
+) {
   const match = await findAnimePaheMatch(titles, anilistId);
   if (!match?.session) return null;
 
@@ -676,7 +714,15 @@ export async function fetchAnimePaheEpisodesByTitles(titles, anilistId = null) {
     mediaHints,
     anilistId,
   );
-  const episodes = await fetchAnimePaheEpisodeList(match.session);
+  const fallbackMalId = parseEpisodeNumber(options?.malId);
+  if (!ids.mal_id && fallbackMalId) {
+    ids.mal_id = fallbackMalId;
+    ids.myanimelist = String(fallbackMalId);
+  }
+
+  const episodes = await fetchAnimePaheEpisodeList(match.session, {
+    expectedEpisodes: match.episodes || mediaHints?.episodes,
+  });
   if (!episodes.length) return null;
 
   const hasSeasonInTitle = extractOrdinalNumber(match.title) !== null;

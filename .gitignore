@@ -80,3 +80,13 @@ graphify-out/cache/
 
 # Optional: if present
 .raw/
+
+# Junk and Artifacts
+.codex-logs/
+.codex/
+.orchids/
+.playwright-mcp/
+.rpmshare_bundle.js
+.rpmshare_player_chunk.js
+
+wrangler.toml.backup
