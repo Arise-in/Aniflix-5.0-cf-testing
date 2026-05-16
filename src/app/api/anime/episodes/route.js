@@ -12,6 +12,7 @@ import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
+import { isDefaultImage } from "@/utils/EpisodeFunctions";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
@@ -775,7 +776,7 @@ export async function GET(req) {
             includeEpisodeNumbers: anizipEpisodeNumbers,
             targetEpisodes: requestedEpisodeNumber ? [requestedEpisodeNumber] : [],
             expectedEpisodes: anizipEpisodeNumbers.length || null,
-            maxHydratePages: 1,
+            maxHydratePages: null,
           });
         },
       )
@@ -911,16 +912,34 @@ export async function GET(req) {
         "TMDB metadata fallback",
         () => fetchTMDBMetadataForRange(animeTitle, episodeNumbers, { episodes: episodeNumbers }),
       );
-    } else if (requestedEpisodeNumber && episodeNumbers.includes(requestedEpisodeNumber)) {
-      const requestedAniMeta = getAniZipMeta(anizipByNumber.get(requestedEpisodeNumber));
-      const requestedBeruThumb = nullableString(beruByNumber.get(requestedEpisodeNumber)?.[0]?.img);
-      if (!requestedBeruThumb && !nullableString(requestedAniMeta?.thumbnail)) {
+    } else {
+      const missingThumbnails = [];
+      const targetEpisodes = requestedEpisodeNumber ? [requestedEpisodeNumber] : episodeNumbers;
+      
+      for (const num of targetEpisodes) {
+        if (!episodeNumbers.includes(num)) continue;
+        const ani = anizipByNumber.get(num);
+        const aniMeta = getAniZipMeta(ani);
+        const beruThumb = nullableString(beruByNumber.get(num)?.[0]?.img);
+        const aniThumb = nullableString(aniMeta?.thumbnail);
+        
+        const thumbCandidate = beruThumb && !isDefaultImage(beruThumb) ? beruThumb : aniThumb;
+        
+        if (!thumbCandidate || isDefaultImage(thumbCandidate)) {
+           missingThumbnails.push({
+               number: num,
+               mapping: ani ? {
+                   season: ani.tmdb_season || ani.tvdb_season || ani.season || 1,
+                   episode: ani.tmdb_episode || ani.tvdb_episode || ani.episode || num
+               } : null
+           });
+        }
+      }
+
+      if (missingThumbnails.length > 0) {
         tmdbMeta = await withTiming(
-          "TMDB targeted thumbnail fallback",
-          () =>
-            fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], {
-              episodes: [requestedEpisodeNumber],
-            }),
+          `TMDB targeted thumbnail fallback (${missingThumbnails.length} missing)`,
+          () => fetchTMDBMetadataForRange(animeTitle, missingThumbnails, { episodes: missingThumbnails.map(m => m.number) }),
         );
       }
     }
@@ -943,8 +962,11 @@ export async function GET(req) {
         const animepaheThumb = nullableString(beruEntry?.img);
         const anizipThumb = nullableString(meta?.thumbnail);
         const graphifyTmdbThumb = nullableString(tmdb?.thumbnail);
-        const thumbnail =
-          animepaheThumb ?? anizipThumb ?? graphifyTmdbThumb ?? DEFAULT_EPISODE_THUMBNAIL;
+        
+        let thumbnail = animepaheThumb && !isDefaultImage(animepaheThumb) ? animepaheThumb : null;
+        if (!thumbnail) thumbnail = anizipThumb && !isDefaultImage(anizipThumb) ? anizipThumb : null;
+        if (!thumbnail) thumbnail = graphifyTmdbThumb && !isDefaultImage(graphifyTmdbThumb) ? graphifyTmdbThumb : null;
+        if (!thumbnail) thumbnail = DEFAULT_EPISODE_THUMBNAIL;
 
         const synopsis =
           meta?.synopsis ||

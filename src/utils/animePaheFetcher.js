@@ -681,7 +681,7 @@ export async function fetchAnimePaheEpisodeList(animeSession, options = {}) {
     : buildEpisodeNumberRange(options.expectedEpisodes);
   const directLookupNumbers = targetEpisodeNumbers.length
     ? targetEpisodeNumbers
-    : expectedEpisodeNumbers.slice(0, ANIMEPAHE_RELEASES_PER_PAGE);
+    : expectedEpisodeNumbers;
 
   const episodesByNumber = new Map();
 
