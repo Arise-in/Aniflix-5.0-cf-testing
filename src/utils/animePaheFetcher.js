@@ -10,6 +10,199 @@ const ANIMEPAHE_RELEASES_PER_PAGE = 30;
 const NON_EPISODIC_FORMATS = new Set(["MOVIE", "SPECIAL", "MUSIC"]);
 const animePaheOffsetCache = new Map();
 const animePaheMediaHintCache = new Map();
+const seasonalAnimeMap = new Map(); // Cache for seasonal structure
+
+/**
+ * Known anime that need special seasonal handling in AnimePahe
+ * Maps anime to their season structure since AnimePahe stores them continuously
+ */
+const SEASONAL_ANIME_DATABASE = new Map([
+  // Jujutsu Kaisen example
+  [9253, { // AniList ID for Jujutsu Kaisen
+    malId: 40748,
+    seasons: [
+      { season: 1, anilistId: 9253, episodes: 24, startEpisode: 1 },
+      { season: 2, anilistId: 111350, episodes: 23, startEpisode: 25 },
+      { season: 3, anilistId: 177881, episodes: 23, startEpisode: 48 },
+    ],
+    totalEpisodes: 70,
+    isContinuous: true, // Episodes in AnimePahe are continuous (1-70) not per-season
+  }],
+  // Add more anime as needed
+]);
+
+/**
+ * Intelligently detects if an anime follows a seasonal structure in AnimePahe
+ * Returns season mapping if detected, null otherwise
+ */
+async function detectSeasonalStructure(anilistId, title, episodeCount) {
+  // Check if already in our known database
+  if (SEASONAL_ANIME_DATABASE.has(anilistId)) {
+    return SEASONAL_ANIME_DATABASE.get(anilistId);
+  }
+
+  // Try to fetch AniList relations to detect seasonal pattern
+  try {
+    const media = await AnimeInfoAnilist(anilistId);
+    if (!media) return null;
+
+    const seasonalChain = [];
+    const visited = new Set();
+    
+    // Traverse the anime's relations to find all seasons
+    const traverse = async (currentId, direction = "both") => {
+      if (visited.has(currentId)) return;
+      visited.add(currentId);
+
+      try {
+        const data = await AnimeInfoAnilist(currentId);
+        if (!data || NON_EPISODIC_FORMATS.has(data.format)) return;
+
+        seasonalChain.push({
+          id: currentId,
+          title: data.title?.english || data.title?.romaji,
+          episodes: data.episodes || 12,
+          startDate: data.startDate?.year,
+          format: data.format,
+        });
+
+        // Find SEQUEL and PREQUEL relations
+        const edges = data.relations?.edges || [];
+        for (const edge of edges) {
+          const relType = edge.relationType?.toUpperCase();
+          
+          if ((direction === "both" || direction === "next") && relType === "SEQUEL") {
+            await traverse(edge.node?.id, "next");
+          }
+          if ((direction === "both" || direction === "prev") && relType === "PREQUEL") {
+            await traverse(edge.node?.id, "prev");
+          }
+        }
+      } catch {
+        return;
+      }
+    };
+
+    await traverse(anilistId);
+
+    // Check if this is a true seasonal chain (consecutive episodes)
+    if (seasonalChain.length >= 2) {
+      const isTrueSeasonal = seasonalChain.every((s) => 
+        s.format && !NON_EPISODIC_FORMATS.has(s.format)
+      );
+
+      if (isTrueSeasonal) {
+        // Sort by start date
+        seasonalChain.sort((a, b) => (a.startDate || 0) - (b.startDate || 0));
+
+        let offset = 0;
+        const seasons = seasonalChain.map((s, idx) => {
+          const seasonData = {
+            season: idx + 1,
+            anilistId: s.id,
+            episodes: s.episodes,
+            startEpisode: offset + 1,
+          };
+          offset += s.episodes;
+          return seasonData;
+        });
+
+        const structure = {
+          malId: media.idMal,
+          seasons,
+          totalEpisodes: offset,
+          isContinuous: true,
+          detected: true,
+          fetchedAt: new Date().toISOString(),
+        };
+
+        // Cache this for future use
+        SEASONAL_ANIME_DATABASE.set(anilistId, structure);
+        return structure;
+      }
+    }
+  } catch (err) {
+    console.warn(`[SeasonalDetection] Failed for ${anilistId}:`, err.message);
+  }
+
+  return null;
+}
+
+/**
+ * Maps an episode from AnimePahe continuous numbering to seasonal structure
+ * Example: JJK episode 25 in AnimePahe → Season 2, Episode 1
+ */
+function mapEpisodeToSeason(episodeNumber, seasonalStructure) {
+  if (!seasonalStructure || !seasonalStructure.seasons) {
+    return {
+      episodeNumber,
+      season: null,
+      seasonEpisode: null,
+    };
+  }
+
+  for (const seasonData of seasonalStructure.seasons) {
+    const seasonEnd = seasonData.startEpisode + seasonData.episodes - 1;
+    
+    if (episodeNumber >= seasonData.startEpisode && episodeNumber <= seasonEnd) {
+      const seasonEpisode = episodeNumber - seasonData.startEpisode + 1;
+      return {
+        episodeNumber,
+        season: seasonData.season,
+        seasonEpisode,
+        anilistId: seasonData.anilistId,
+        absoluteNumber: episodeNumber,
+      };
+    }
+  }
+
+  return {
+    episodeNumber,
+    season: null,
+    seasonEpisode: null,
+    absoluteNumber: episodeNumber,
+  };
+}
+
+/**
+ * Inverse mapping: converts season + episode to continuous AnimePahe episode number
+ * Example: Season 2, Episode 1 of JJK → Episode 25 in AnimePahe
+ */
+function mapSeasonToEpisode(season, episodeInSeason, seasonalStructure) {
+  if (!seasonalStructure || !seasonalStructure.seasons) {
+    return episodeInSeason;
+  }
+
+  const seasonData = seasonalStructure.seasons.find((s) => s.season === season);
+  if (!seasonData) return episodeInSeason;
+
+  return seasonData.startEpisode + episodeInSeason - 1;
+}
+
+/**
+ * Enhanced episode metadata merger that respects seasonal structure
+ */
+async function enhanceEpisodeWithSeasonalContext(episode, seasonalStructure) {
+  const enhanced = { ...episode };
+
+  if (seasonalStructure) {
+    const mapping = mapEpisodeToSeason(episode.number, seasonalStructure);
+    
+    enhanced.absoluteNumber = mapping.absoluteNumber;
+    enhanced.season = mapping.season;
+    enhanced.seasonEpisode = mapping.seasonEpisode;
+    enhanced.seasonAnilistId = mapping.anilistId;
+    
+    // Create display title that shows seasonal context
+    if (mapping.season && mapping.seasonEpisode) {
+      enhanced.displayTitle = `S${mapping.season}E${mapping.seasonEpisode}: ${episode.title || `Episode ${mapping.seasonEpisode}`}`;
+    }
+  }
+
+  return enhanced;
+}
+
+// ==================== ORIGINAL FUNCTIONS (KEPT FOR COMPATIBILITY) ====================
 
 function normalize(str) {
   return String(str || "")
@@ -451,7 +644,7 @@ async function getAnimePaheSeasonMap(startAnilistId) {
       offset: offset,
       episodes: season.episodes,
     };
-    offset += season.episodes > 0 ? season.episodes : 12; // Fallback to 12 if ongoing
+    offset += season.episodes > 0 ? season.episodes : 12;
     return current;
   });
 }
@@ -750,6 +943,10 @@ export async function fetchAnimePaheEpisodeList(animeSession, options = {}) {
     .sort((a, b) => a.number - b.number);
 }
 
+/**
+ * ENHANCED: Fetch episodes with seasonal structure detection
+ * This is the main function that intelligently maps AnimePahe episodes to seasonal structure
+ */
 export async function fetchAnimePaheEpisodesByTitles(
   titles,
   anilistId = null,
@@ -760,6 +957,28 @@ export async function fetchAnimePaheEpisodesByTitles(
 
   const mediaHints = await getAnimePaheMediaHints(anilistId, titles);
   const scrapedIds = await getPaheExternalIds(match.session).catch(() => null);
+  
+  // Detect seasonal structure
+  let seasonalStructure = null;
+  try {
+    seasonalStructure = await detectSeasonalStructure(
+      anilistId,
+      match.title,
+      match.episodes,
+    );
+    if (seasonalStructure) {
+      console.log(
+        `[AnimePahe] Detected seasonal structure for ${match.title}:`,
+        seasonalStructure,
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `[AnimePahe] Failed to detect seasonal structure:`,
+      err.message,
+    );
+  }
+
   const ids = buildResolvedAnimePaheIds(
     match,
     scrapedIds,
@@ -825,23 +1044,44 @@ export async function fetchAnimePaheEpisodesByTitles(
   const firstSeasonNumber = seasonEpisodes[0]?.number || 1;
   const shouldRenumber =
     seasonEpisodes.length > 0 && (effectiveOffset > 0 || firstSeasonNumber > 1);
-  const normalizedEpisodes = shouldRenumber
-    ? seasonEpisodes.map((episode, index) => ({
-        ...episode,
-        absoluteNumber: episode.number,
-        number: index + 1,
-      }))
-    : seasonEpisodes.map((episode) => ({
-        ...episode,
-        absoluteNumber: episode.number,
-      }));
+
+  // ENHANCED: Apply seasonal structure mapping
+  let normalizedEpisodes;
+  if (seasonalStructure && seasonalStructure.isContinuous) {
+    console.log(`[AnimePahe] Applying seasonal mapping for ${match.title}`);
+    normalizedEpisodes = await Promise.all(
+      seasonEpisodes.map(async (episode, index) => {
+        const enhanced = await enhanceEpisodeWithSeasonalContext(
+          episode,
+          seasonalStructure,
+        );
+        return {
+          ...enhanced,
+          absoluteNumber: episode.number,
+        };
+      }),
+    );
+  } else if (shouldRenumber) {
+    normalizedEpisodes = seasonEpisodes.map((episode, index) => ({
+      ...episode,
+      absoluteNumber: episode.number,
+      number: index + 1,
+    }));
+  } else {
+    normalizedEpisodes = seasonEpisodes.map((episode) => ({
+      ...episode,
+      absoluteNumber: episode.number,
+    }));
+  }
 
   return {
     match: {
       ...match,
       ids,
+      seasonalStructure, // Include seasonal info in result
     },
     ids,
+    seasonalStructure,
     seasonOffset:
       effectiveOffset > 0
         ? effectiveOffset
@@ -850,6 +1090,9 @@ export async function fetchAnimePaheEpisodesByTitles(
   };
 }
 
+/**
+ * Resolve a specific episode source with seasonal awareness
+ */
 export async function resolveAnimePaheSource(
   titles,
   episodeNumber,
@@ -858,11 +1101,34 @@ export async function resolveAnimePaheSource(
   const match = await findAnimePaheMatch(titles, anilistId);
   if (!match) return null;
 
-  const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(
-    episodeNumber,
-    anilistId,
-    match.title,
-  );
+  // Detect seasonal structure
+  let seasonalStructure = null;
+  try {
+    seasonalStructure = await detectSeasonalStructure(
+      anilistId,
+      match.title,
+      match.episodes,
+    );
+  } catch {
+    // Non-critical
+  }
+
+  // If seasonal structure exists, convert season/episode to absolute number
+  let animePaheEpisodeNumber = episodeNumber;
+  if (seasonalStructure && seasonalStructure.isContinuous) {
+    animePaheEpisodeNumber = mapSeasonToEpisode(
+      episodeNumber.season || 1,
+      episodeNumber.episode || episodeNumber,
+      seasonalStructure,
+    );
+  } else {
+    animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(
+      episodeNumber,
+      anilistId,
+      match.title,
+    );
+  }
+
   const episodeResult = await getAnimePaheEpisodeSession(
     match.session,
     animePaheEpisodeNumber,
@@ -880,5 +1146,15 @@ export async function resolveAnimePaheSource(
     animeSession: match.session,
     episodeSession: episodeResult.episodeSession,
     animeTitle: match.title,
+    seasonalStructure,
   };
 }
+
+// Export helper functions for external use
+export {
+  mapEpisodeToSeason,
+  mapSeasonToEpisode,
+  detectSeasonalStructure,
+  enhanceEpisodeWithSeasonalContext,
+  SEASONAL_ANIME_DATABASE,
+};

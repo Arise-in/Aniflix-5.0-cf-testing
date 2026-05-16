@@ -41,9 +41,13 @@ export default function VoiceSearch({ onResult, onStart, onEnd, className = "" }
                 };
 
                 recognitionRef.current.onerror = (event) => {
-                    console.error("Speech recognition error", event.error);
+                    console.error("Speech recognition error:", event.error);
                     if (event.error === 'not-allowed') {
-                        alert("Microphone access blocked. Please allow microphone access in your browser settings to use voice search.");
+                        alert("Microphone blocked! Even if allowed in site settings, this happens if:\n1. Windows Privacy Settings are blocking your browser from using the mic.\n2. You are using Brave or an alternate Chromium browser that disables Google's Speech API.\n3. Another app is exclusively using your mic.");
+                    } else if (event.error === 'audio-capture') {
+                        alert("No microphone was detected by your browser.");
+                    } else if (event.error === 'network') {
+                        alert("Network error: Speech recognition requires an active internet connection to process voice.");
                     }
                     setIsListening(false);
                     setIsWaitingPermission(false);

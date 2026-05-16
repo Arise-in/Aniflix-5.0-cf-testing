@@ -730,7 +730,8 @@ export async function GET(req) {
       }
     });
 
-    const bellionPromise = toggles.bellion
+    const isDevelopment = process.env.NODE_ENV === 'development';
+    const bellionPromise = (toggles.bellion && isDevelopment)
       ? withTiming("AnimeKai info", async () => {
           if (Date.now() > globalDeadline) return null;
           const result = await findAnimeKaiInfoByTitles(titleVariants, effectiveAnilistId);
