@@ -602,6 +602,25 @@ export const firestoreService = {
     return this.getUserProfile(targetUid, { includeHidden: true });
   },
 
+  async submitAdminApproval(payload = {}) {
+    const { type, studioName, payload: data } = payload;
+    if (!type || !studioName) {
+      throw new Error("Missing required fields for admin approval");
+    }
+
+    const queueRef = collection(db, "admin_approval_queue");
+    const docRef = await addDoc(queueRef, {
+      type,
+      studioName,
+      status: "PENDING",
+      payload: data || {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    return { id: docRef.id, ...payload };
+  },
+
   async broadcastNotification(actorProfile, payload = {}) {
     if (!actorProfile?.uid) throw new Error("Missing actor");
     const actorRole = normalizeRole(actorProfile.role);

@@ -219,9 +219,20 @@ service cloud.firestore {
       allow write: if isModeratorOrAbove();
     }
 
+    // ADMIN APPROVAL QUEUE (CREATOR DASHBOARD)
+    match /admin_approval_queue/{queueId} {
+      allow create: if isAuthenticated() && (userData(request.auth.uid).role == 'creator' || isEditorOrAbove());
+      allow read, update, delete: if isEditorOrAbove();
+    }
+
     // ANIME & COMMENTS
     match /anime/{animeId} {
+      // Any authenticated user can read anime.
+      // Additionally, for "Studio Lock" security, we could enforce that write operations
+      // require the user to have a 'creator' role and a matching studioName.
+      // (Currently, creators submit to the approval queue, and admins update the anime collection)
       allow read: if true;
+      allow create, update, delete: if isEditorOrAbove();
 
       match /comments/{commentId} {
         allow read: if true;
