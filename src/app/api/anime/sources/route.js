@@ -244,7 +244,11 @@ export async function GET(req) {
       );
     }
 
-    const cacheSuffix = parsedLinks.map((item) => item.episodeSession).join(",") || "nolink";
+    const cacheSuffix =
+      parsedLinks
+        .map((item) => item.episodeSession || item.episodeNumber)
+        .filter(Boolean)
+        .join(",") || "nolink";
     const cacheKey = `anime:sources:v9:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
     if (redis) {
@@ -288,6 +292,7 @@ export async function GET(req) {
       try {
         logSourceRoute(traceId, "log", "fetching episode payload", {
           episodeSession: item.episodeSession || null,
+          episodeNumber: item.episodeNumber || null,
           link: item.link || null,
         });
         const data = await fetchAnimePaheEpisodePayload(item.link);

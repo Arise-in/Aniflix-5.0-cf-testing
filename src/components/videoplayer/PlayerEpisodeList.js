@@ -415,7 +415,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       if (isAniflixOnly) return;
       // Background refresh only if RELEASING
       if (data?.status !== 'RELEASING') return;
-      if (hasRefreshedRef.current === id) return; // Prevent infinite loop of background refreshes
+      if (hasRefreshedRef.current === `${id}:${activeEpisodeNumber}`) return; // Prevent infinite loop of background refreshes
     }
 
     if (isAniflixOnly) {
@@ -446,7 +446,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       return;
     }
     const fetchepisodes = async () => {
-      hasRefreshedRef.current = id; // Mark as refreshing/refreshed
+      hasRefreshedRef.current = `${id}:${activeEpisodeNumber}`; // Mark as refreshing/refreshed
       try {
         const title = data?.title?.english || data?.title?.romaji || "";
         const bundle = await fetchEpisodeBundle({
@@ -454,6 +454,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
           animeTitle: title,
           titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
           malId: data?.idMal || null,
+          episodeNumber: activeEpisodeNumber,
         });
         if (bundle) {
           setBundle(id, bundle);
@@ -478,7 +479,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       }
     };
     fetchepisodes();
-  }, [id, data, storedAnimeId, storedEpisodes, setStoredEpisodes, setBundle, setSubtype, subtype]);
+  }, [id, data, activeEpisodeNumber, storedAnimeId, storedEpisodes, setStoredEpisodes, setBundle, setSubtype, subtype]);
 
   // ── Derive episodes shown based on langMode ───────────────────────────────
   useEffect(() => {
@@ -750,6 +751,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         animeTitle: title,
         titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
         malId: data?.idMal || null,
+        episodeNumber: activeEpisodeNumber,
         forceRefresh: true,
       });
       if (bundle) {

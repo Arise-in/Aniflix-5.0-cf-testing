@@ -143,6 +143,7 @@ export function PlayerComponentWithCache({
                 animeTitle: primaryTitle,
                 titles: dataTitles,
                 malId,
+                episodeNumber: propEpNum,
               });
               if (cancelled) return;
               if (bundle?.anime?.episodes?.length) {

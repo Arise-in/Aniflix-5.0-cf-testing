@@ -1,6 +1,6 @@
 const DEFAULT_PAHE_DOMAINS = [
   "https://animepahe.si",
-  "https://animepahe.com",
+  "https://animepahe.pw",
   "https://animepahe.org",
 ];
 
@@ -265,12 +265,53 @@ export async function fetchPaheReleasePage(
   };
 }
 
-export function buildPaheEpisodeLink(animeSession, episodeSession) {
-  if (!animeSession || !episodeSession) return null;
+const PAHE_RELEASES_PER_PAGE = 30;
+
+function parsePositiveInt(value) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function findReleaseEpisode(data, episodeNumber) {
+  const target = parsePositiveInt(episodeNumber);
+  if (!target || !Array.isArray(data?.data)) return null;
+
+  return (
+    data.data.find((item) => {
+      const primary = parsePositiveInt(item?.episode);
+      const secondary = parsePositiveInt(item?.episode2);
+      return primary === target || secondary === target;
+    }) || null
+  );
+}
+
+async function resolvePaheEpisodeSessionByNumber(animeSession, episodeNumber, options = {}) {
+  const target = parsePositiveInt(episodeNumber);
+  if (!animeSession || !target) return null;
+
+  const page = Math.max(1, Math.ceil(target / PAHE_RELEASES_PER_PAGE));
+  const candidates = [page, page - 1, page + 1]
+    .filter((value, index, arr) => value > 0 && arr.indexOf(value) === index);
+
+  for (const candidatePage of candidates) {
+    const data = await fetchPaheReleasePage(animeSession, candidatePage, {
+      timeout: 6500,
+      ...options,
+    });
+    const match = findReleaseEpisode(data, target);
+    if (match?.session) return match.session;
+  }
+
+  return null;
+}
+
+export function buildPaheEpisodeLink(animeSession, episodeSession, episodeNumber = null) {
+  if (!animeSession || (!episodeSession && !episodeNumber)) return null;
 
   const params = new URLSearchParams();
   params.set("session", String(animeSession));
-  params.set("ep", String(episodeSession));
+  if (episodeSession) params.set("ep", String(episodeSession));
+  if (episodeNumber) params.set("episode", String(episodeNumber));
   return `pahe://episode?${params.toString()}`;
 }
 
@@ -284,6 +325,7 @@ export function parsePaheEpisodeLink(value) {
     const url = new URL(raw);
     let animeSession = url.searchParams.get("session") || url.searchParams.get("id");
     let episodeSession = url.searchParams.get("ep") || url.searchParams.get("episodeId");
+    let episodeNumber = url.searchParams.get("episode") || url.searchParams.get("episodeNumber") || url.searchParams.get("number");
 
     if ((!animeSession || !episodeSession) && url.pathname) {
       const parts = url.pathname.split("/").filter(Boolean);
@@ -293,17 +335,21 @@ export function parsePaheEpisodeLink(value) {
       }
     }
 
-    if (!animeSession || !episodeSession) return null;
+    if (!animeSession || (!episodeSession && !episodeNumber)) return null;
 
     animeSession = decodeURIComponent(animeSession);
-    episodeSession = decodeURIComponent(episodeSession).split("?")[0].split("&")[0];
+    episodeSession = episodeSession
+      ? decodeURIComponent(episodeSession).split("?")[0].split("&")[0]
+      : null;
+    episodeNumber = parsePositiveInt(episodeNumber);
 
-    if (!animeSession || !episodeSession) return null;
+    if (!animeSession || (!episodeSession && !episodeNumber)) return null;
 
     return {
       animeSession,
       episodeSession,
-      link: buildPaheEpisodeLink(animeSession, episodeSession),
+      episodeNumber,
+      link: buildPaheEpisodeLink(animeSession, episodeSession, episodeNumber),
     };
   } catch {
     return null;
@@ -992,13 +1038,25 @@ export async function fetchPaheEpisodeDataByLink(link, options = {}) {
   const parsed = parsePaheEpisodeLink(link);
   if (!parsed) return null;
 
-  const data = await fetchPaheEpisodeData(parsed.animeSession, parsed.episodeSession, options);
+  const episodeSession =
+    parsed.episodeSession ||
+    (parsed.episodeNumber
+      ? await resolvePaheEpisodeSessionByNumber(
+          parsed.animeSession,
+          parsed.episodeNumber,
+          options,
+        )
+      : null);
+  if (!episodeSession) return null;
+
+  const data = await fetchPaheEpisodeData(parsed.animeSession, episodeSession, options);
   if (!data) return null;
 
   return {
     ...data,
     animeSession: parsed.animeSession,
-    episodeSession: parsed.episodeSession,
-    link: parsed.link,
+    episodeSession,
+    episodeNumber: parsed.episodeNumber || null,
+    link: buildPaheEpisodeLink(parsed.animeSession, episodeSession, parsed.episodeNumber),
   };
 }

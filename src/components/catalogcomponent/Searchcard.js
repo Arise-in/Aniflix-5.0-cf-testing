@@ -14,7 +14,8 @@ import { useThemeStore } from '@/utils/themeStore';
 import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
 import { fetchDirectSearchPage, isFallbackAniListCollection } from '@/lib/browserAnilist';
 import AnimeRouteLink from '@/components/AnimeRouteLink';
-import { searchAnime, normalizeSearchResults, normalizeAniflixResults } from '@/lib/searchService';
+import { executeSearch, normalizeAniflixResults, resolveMalIdToAnilistId } from '@/lib/searchService';
+import { useRouter } from 'next/navigation';
 
 function resolvePosterSrc(item, fallbackPoster) {
     if (typeof item?.poster === 'string' && item.poster.trim()) return item.poster.trim();
@@ -41,6 +42,7 @@ function filterContentList(list, hideAdult) {
 }
 
 function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, airingvalue, dubvalue }) {
+    const router = useRouter();
     const animetitle = useStore(useTitle, (state) => state.animetitle);
     const hideAdultContent = useStore(useSettings, (state) => state.settings?.hideAdultContent ?? false);
     const currentTheme = useThemeStore((state) => state.theme);
@@ -96,18 +98,35 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
 
                 // If we have a search query, use the combined search service
                 if (debouncedSearch) {
-                    const { fma, aniflix } = await searchAnime(debouncedSearch);
+                    const [primaryResults, aniflixResponse] = await Promise.all([
+                        executeSearch(debouncedSearch),
+                        fetch(`/api/aniflix/search?q=${encodeURIComponent(debouncedSearch)}`).then(r => r.ok ? r.json() : { results: [] })
+                    ]);
                     if (!isCurrentRequest()) return;
 
-                    const normalizedFma = normalizeSearchResults(fma, hindiLookup, debouncedSearch);
-                    const normalizedAniflix = normalizeAniflixResults(aniflix);
+                    const normalizedPrimary = primaryResults.map(item => {
+                        const match = findHindiMatch(hindiLookup, {
+                            id: item.anilistId,
+                            malId: item.malId,
+                            title: {
+                                romaji: item.jname || item.title,
+                                english: item.title,
+                            }
+                        });
+                        return {
+                            ...item,
+                            hindi: Boolean(match),
+                            aniflixAid: match?.aid ? Number(match.aid) : null
+                        };
+                    });
+                    const normalizedAniflix = normalizeAniflixResults(aniflixResponse?.results || []);
 
                     // Deduplicate and Merge
                     const seenAnilistIds = new Set();
                     const seenAids = new Set();
                     const merged = [];
 
-                    normalizedFma.forEach(item => {
+                    normalizedPrimary.forEach(item => {
                         if (item.anilistId) seenAnilistIds.add(String(item.anilistId));
                         if (item.aniflixAid) seenAids.add(String(item.aniflixAid));
                         merged.push(item);
@@ -212,7 +231,7 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                 )}
                 {!loading && (
                     searchdata?.map((item, index) => {
-                        const routeId = item.anilistId || (item.aniflixAid ? `a${item.aniflixAid}` : null);
+                        const routeId = item.id || item.anilistId || (item.aniflixAid ? `a${item.aniflixAid}` : null);
                         if (!routeId) return null;
 
                         const href = item.anilistId ? `/anime/info/${item.anilistId}` : `/a/${item.aniflixAid}`;
@@ -221,8 +240,20 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
                         const titleText = item.title;
                         const itemKey = `${routeId}-${index}`;
 
+                        const handleResultClick = async (e) => {
+                            if (!item.anilistId && item.source === 'jikan' && item.malId) {
+                                e.preventDefault();
+                                const resolvedId = await resolveMalIdToAnilistId(item.malId);
+                                if (resolvedId) {
+                                    router.push(`/anime/info/${resolvedId}`);
+                                } else {
+                                    console.error("Could not resolve Jikan MAL ID to AniList ID");
+                                }
+                            }
+                        };
+
                         return (
-                        <AnimeRouteLink href={href} anime={item} key={itemKey}>
+                        <AnimeRouteLink href={href || "#"} anime={item} key={itemKey} onClick={handleResultClick}>
                             <div className={styles.carditem}>
                                 <div className={styles.cardimgcontainer}>
                                     {isHindi && <HindiBadge variant="glass" className="bottom-4 right-2 tracking-wide" />}

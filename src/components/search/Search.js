@@ -14,7 +14,7 @@ import HindiBadge from '@/components/HindiBadge';
 import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider';
 import { buildHindiLookupFromDataset, findHindiMatch, lookupHasHindi } from '@/lib/hindiAvailability';
 
-import { searchAnime, normalizeSearchResults, normalizeAniflixResults } from '@/lib/searchService';
+import { executeSearch, normalizeAniflixResults, resolveMalIdToAnilistId } from '@/lib/searchService';
 
 function Search() {
     const router = useRouter();
@@ -41,21 +41,38 @@ function Search() {
 
         try {
             // Fetch from the combined search service (FMA + Aniflix)
-            const { fma, aniflix } = await searchAnime(queryValue);
+            const [primaryResults, aniflixResponse] = await Promise.all([
+                executeSearch(queryValue),
+                fetch(`/api/aniflix/search?q=${encodeURIComponent(queryValue)}`).then(r => r.ok ? r.json() : { results: [] })
+            ]);
             
             if (searchRequestRef.current !== requestId) return;
 
             // Normalize results
-            const normalizedFma = normalizeSearchResults(fma, hindiLookup, queryValue);
-            const normalizedAniflix = normalizeAniflixResults(aniflix);
+            const normalizedPrimary = primaryResults.map(item => {
+                const match = findHindiMatch(hindiLookup, {
+                    id: item.anilistId,
+                    malId: item.malId,
+                    title: {
+                        romaji: item.jname || item.title,
+                        english: item.title,
+                    }
+                });
+                return {
+                    ...item,
+                    hindi: Boolean(match),
+                    aniflixAid: match?.aid ? Number(match.aid) : null
+                };
+            });
+            const normalizedAniflix = normalizeAniflixResults(aniflixResponse?.results || []);
             
             // Deduplicate and Merge
             const seenAnilistIds = new Set();
             const seenAids = new Set();
             const merged = [];
 
-            // 1. Process FMA (AniList prioritized)
-            normalizedFma.forEach(item => {
+            // 1. Process Primary
+            normalizedPrimary.forEach(item => {
                 if (item.anilistId) seenAnilistIds.add(String(item.anilistId));
                 if (item.aniflixAid) seenAids.add(String(item.aniflixAid));
                 merged.push(item);
@@ -83,6 +100,20 @@ function Search() {
             }
         }
     }
+
+    const handleResultClick = async (e, item) => {
+        if (!item.anilistId && item.source === 'jikan' && item.malId) {
+            e.preventDefault();
+            setLoading(true);
+            const resolvedId = await resolveMalIdToAnilistId(item.malId);
+            useSearchbar.setState({ Isopen: false });
+            if (resolvedId) {
+                router.push(`/anime/info/${resolvedId}`);
+            }
+        } else {
+            useSearchbar.setState({ Isopen: false });
+        }
+    };
 
     useEffect(() => {
         const queryValue = String(debouncedSearch || '').trim();
@@ -225,7 +256,7 @@ function Search() {
                                                                      }`
                                                                  }>
                                                                  {isHindi && <HindiBadge variant="glass" className="bottom-2 right-4 tracking-[0.1em]" />}
-                                                                 <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="shrink-0">
+                                                                 <Link href={href || "#"} onClick={(e) => handleResultClick(e, item)} className="shrink-0">
                                                                  <div className="relative shrink-0 overflow-hidden rounded-md shadow-lg group-hover:scale-105 transition-transform">
                                                                      {poster ? (
                                                                          <Image
@@ -242,7 +273,7 @@ function Search() {
                                                                      )}
                                                                  </div>
                                                                  </Link>
-                                                                 <Link href={href} onClick={() => { useSearchbar.setState({ Isopen: false }) }} className="min-w-0 flex-1">
+                                                                 <Link href={href || "#"} onClick={(e) => handleResultClick(e, item)} className="min-w-0 flex-1">
                                                                      <div className="flex flex-col overflow-hidden min-w-0">
                                                                          <p className="font-bold text-white/90 truncate text-sm">
                                                                              {title}

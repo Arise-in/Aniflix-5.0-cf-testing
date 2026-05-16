@@ -32,30 +32,50 @@ function truncateForLog(value, max = 400) {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
-export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], malId = null, forceRefresh = false } = {}) {
+function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
+  const target = Number.parseInt(episodeNumber, 10);
+  if (!bundle || !Number.isFinite(target) || target <= 0) return false;
+
+  const episode = getBundleEpisode(bundle, target);
+  if (!episode) return true;
+  if (!episode?.animepahe_ids?.mal_id && !episode?.animepahe_mal_id) return true;
+  if (!Array.isArray(episode?.animepahe_links) || episode.animepahe_links.length === 0) return true;
+  return !episode.thumbnail;
+}
+
+export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], malId = null, episodeNumber = null, forceRefresh = false } = {}) {
   if (!anilistId || !animeTitle) return null;
   const cacheKey = String(anilistId);
+  const requestEpisodeNumber = Number.parseInt(episodeNumber, 10);
+  const requestKey =
+    Number.isFinite(requestEpisodeNumber) && requestEpisodeNumber > 0
+      ? `${cacheKey}:${requestEpisodeNumber}`
+      : cacheKey;
   const staleBundle = await getEpisodeBundleCache(cacheKey);
   const traceId = createTraceId(anilistId);
 
   if (!forceRefresh) {
-    if (staleBundle) return staleBundle;
+    if (staleBundle && !shouldRefreshBundleForEpisode(staleBundle, episodeNumber)) {
+      return staleBundle;
+    }
   }
 
-  if (inFlight.has(cacheKey)) {
-    return inFlight.get(cacheKey);
+  if (inFlight.has(requestKey)) {
+    return inFlight.get(requestKey);
   }
 
   const params = new URLSearchParams();
   params.set("anilistId", String(anilistId));
   params.set("animeTitle", animeTitle);
   if (malId) params.set("malId", String(malId));
+  if (episodeNumber) params.set("ep", String(episodeNumber));
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
 
   console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
     anilistId,
     animeTitle,
     malId,
+    episodeNumber,
     titleCount: titles.length,
     forceRefresh,
   });
@@ -107,10 +127,10 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
     return staleBundle;
   })()
     .finally(() => {
-      inFlight.delete(cacheKey);
+      inFlight.delete(requestKey);
     });
 
-  inFlight.set(cacheKey, promise);
+  inFlight.set(requestKey, promise);
   return promise;
 }
 

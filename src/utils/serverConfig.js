@@ -53,7 +53,7 @@ export function getAnimePaheKeys() {
         .filter(Boolean)
         .map((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`).replace(/\/$/, "")),
       "https://animepahe.si",
-      "https://animepahe.com",
+      "https://animepahe.pw",
       "https://animepahe.org",
     ]),
   );

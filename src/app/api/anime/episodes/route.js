@@ -10,6 +10,7 @@ import { DESIDUB_SERVER_NAMES, fetchDesiDubAnime, fetchMALTitle, getDesiDubEpiso
 import { findAnimeKaiInfoByTitles } from "@/utils/animeKaiFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
+import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
@@ -22,6 +23,7 @@ const ZORO_SEARCH_TIMEOUT = 2000;
 const ZORO_EPISODES_TIMEOUT = 3500;
 const MAX_ZORO_SEARCH_TITLES = 4;
 const MAX_FETCH_TIME_MS = 9000; // Cloudflare Pages has 10s limit
+const DEFAULT_EPISODE_THUMBNAIL = "/default-banner.svg";
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -124,6 +126,55 @@ function envBool(value, fallback = true) {
   if (["false", "0", "no", "off"].includes(v)) return false;
   if (["true", "1", "yes", "on"].includes(v)) return true;
   return fallback;
+}
+
+function parsePositiveInt(value) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function nullableString(value) {
+  const text = String(value || "").trim();
+  return text ? text : null;
+}
+
+function collectGraphifyTitles(media) {
+  const titles = new Set();
+  const push = (value) => {
+    const text = nullableString(value);
+    if (text) titles.add(text);
+  };
+
+  push(media?.title?.english);
+  push(media?.title?.romaji);
+  push(media?.title?.native);
+  push(media?.title?.userPreferred);
+  for (const synonym of media?.synonyms || []) push(synonym);
+
+  return [...titles];
+}
+
+async function resolveGraphifyIdentity(anilistId, traceId) {
+  const numericAnilistId = parsePositiveInt(anilistId);
+  if (!numericAnilistId) return null;
+
+  try {
+    const media = await AnimeInfoAnilist(numericAnilistId, { timeoutMs: 3000 });
+    if (!media) return null;
+
+    return {
+      anilistId: parsePositiveInt(media.id) || numericAnilistId,
+      malId: parsePositiveInt(media.idMal),
+      titles: collectGraphifyTitles(media),
+      tmdbThumb: media?.coverImage?.extraLarge || media?.coverImage?.large || null,
+    };
+  } catch (error) {
+    logRouteEvent(traceId, "warn", "Graphify identity resolution failed", {
+      anilistId: numericAnilistId,
+      error: serializeError(error),
+    });
+    return null;
+  }
 }
 
 function getServerToggles() {
@@ -257,8 +308,8 @@ function mapServerEntry(name, link, m3u8, extra = null) {
   };
 }
 
-function buildAnimePaheEpisodeLink(animeSession, episodeSession) {
-  return buildPaheEpisodeLink(animeSession, episodeSession);
+function buildAnimePaheEpisodeLink(animeSession, episodeSession, episodeNumber = null) {
+  return buildPaheEpisodeLink(animeSession, episodeSession, episodeNumber);
 }
 
 function isHttpUrl(value) {
@@ -302,11 +353,13 @@ function buildAnimePaheLinks(animeSession, entries) {
 
   for (const entry of entries) {
     const episodeSession = entry?.episodeSession || entry?.session || null;
-    if (!episodeSession || seen.has(episodeSession)) continue;
-    seen.add(episodeSession);
+    const episodeNumber = parsePositiveInt(entry?.absoluteNumber || entry?.number);
+    const dedupeKey = episodeSession || (episodeNumber ? `episode:${episodeNumber}` : null);
+    if (!dedupeKey || seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
 
     const episodeUrl =
-      buildAnimePaheEpisodeLink(animeSession, episodeSession) ||
+      buildAnimePaheEpisodeLink(animeSession, episodeSession, episodeNumber) ||
       (isHttpUrl(episodeSession) ? episodeSession : null);
     if (episodeUrl) links.push(episodeUrl);
   }
@@ -499,6 +552,11 @@ export async function GET(req) {
   let animeTitle = searchParams.get("animeTitle") || searchParams.get("title") || searchParams.get("name");
   const extraTitles = searchParams.getAll("titles[]");
   let malId = searchParams.get("malId") || searchParams.get("idMal") || searchParams.get("mal_id");
+  const requestedEpisodeNumber = parsePositiveInt(
+    searchParams.get("ep") ||
+      searchParams.get("episode") ||
+      searchParams.get("episodeNumber"),
+  );
 
   // Handle Aniflix ID (a{aid})
   const isAniflixInternal = anilistId && anilistId.startsWith('a') && !isNaN(anilistId.slice(1));
@@ -541,13 +599,25 @@ export async function GET(req) {
 
   logRouteEvent(traceId, "log", "start", {
     anilistId,
+    effectiveAnilistId,
     animeTitle,
     extraTitles: extraTitles.length,
     malId,
+    requestedEpisodeNumber,
   });
 
   try {
-    const cacheKey = `anime:bundle:v18:${anilistId}:${malId || "nomal"}`;
+    const graphifyIdentity = await withTiming("Graphify identity", () =>
+      resolveGraphifyIdentity(effectiveAnilistId, traceId),
+    );
+    if (!effectiveMalId && graphifyIdentity?.malId) {
+      effectiveMalId = graphifyIdentity.malId;
+    }
+    if (!malId && effectiveMalId) {
+      malId = effectiveMalId;
+    }
+
+    const cacheKey = `anime:bundle:v19:${effectiveAnilistId || anilistId}:${effectiveMalId || "nomal"}:ep:${requestedEpisodeNumber || "all"}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
@@ -579,7 +649,11 @@ export async function GET(req) {
     const toggles = getServerToggles();
     // (Previously disabled external providers here for Aniflix IDs, now removed to allow Eng/Jap content)
 
-    const titleVariants = buildTitleVariants([animeTitle, ...extraTitles]);
+    const titleVariants = buildTitleVariants([
+      animeTitle,
+      ...extraTitles,
+      ...(graphifyIdentity?.titles || []),
+    ]);
 
     const globalDeadline = Date.now() + MAX_FETCH_TIME_MS;
     
@@ -669,26 +743,43 @@ export async function GET(req) {
         })
       : Promise.resolve([]);
 
-    const beruPromise = toggles.beru
-      ? withTiming(
-        "AnimePahe episode list",
-        async () => {
-          if (Date.now() > globalDeadline) return null;
-          const numericAnilistId = Number.isFinite(Number(effectiveAnilistId)) ? Number(effectiveAnilistId) : null;
-          return fetchAnimePaheEpisodesByTitles(titleVariants, numericAnilistId);
-        },
-      )
-      : Promise.resolve(null);
-
     const anizipData = await anizipPromise;
-    const finalMalId = anizipData?.mappings?.mal_id || effectiveMalId;
-    if (finalMalId && !effectiveMalId) effectiveMalId = finalMalId;
+    const finalMalId =
+      parsePositiveInt(anizipData?.mappings?.mal_id) ||
+      parsePositiveInt(effectiveMalId) ||
+      graphifyIdentity?.malId ||
+      null;
+    if (finalMalId) effectiveMalId = finalMalId;
     const trueMalTitlePromise = finalMalId ? fetchMALTitle(finalMalId) : Promise.resolve(null);
     const malTitle = anizipData?.titles?.en || anizipData?.titles?.rj || null;
 
     if (malTitle && !titleVariants.includes(malTitle)) {
       titleVariants.unshift(malTitle);
     }
+
+    const anizipEpisodeNumbers = [
+      ...collectEpisodeNumbers(
+        anizipData?.episodes ? Object.values(anizipData.episodes) : [],
+        (e) => e?.number || e?.episode || e?.ep,
+      ),
+    ].sort((a, b) => a - b);
+
+    const beruPromise = toggles.beru
+      ? withTiming(
+        "AnimePahe episode list",
+        async () => {
+          if (Date.now() > globalDeadline) return null;
+          const numericAnilistId = Number.isFinite(Number(effectiveAnilistId)) ? Number(effectiveAnilistId) : null;
+          return fetchAnimePaheEpisodesByTitles(titleVariants, numericAnilistId, {
+            malId: finalMalId,
+            includeEpisodeNumbers: anizipEpisodeNumbers,
+            targetEpisodes: requestedEpisodeNumber ? [requestedEpisodeNumber] : [],
+            expectedEpisodes: anizipEpisodeNumbers.length || null,
+            maxHydratePages: 1,
+          });
+        },
+      )
+      : Promise.resolve(null);
 
     const desidubPromise = trueMalTitlePromise.then(async (trueMalTitle) => {
       const desidubTitles = [...titleVariants];
@@ -760,7 +851,24 @@ export async function GET(req) {
 
     const beruEpisodes = beruResult?.episodes || [];
     const beruAnimeSession = beruResult?.match?.session || null;
-    const beruIds = beruResult?.ids || beruResult?.match?.ids || null;
+    const rawBeruIds = beruResult?.ids || beruResult?.match?.ids || null;
+    const resolvedBeruMalId = parsePositiveInt(rawBeruIds?.mal_id) || finalMalId || null;
+    const beruIds = rawBeruIds || resolvedBeruMalId
+      ? {
+          ...(rawBeruIds || {}),
+          mal_id: resolvedBeruMalId,
+          myanimelist:
+            rawBeruIds?.myanimelist ||
+            (resolvedBeruMalId ? String(resolvedBeruMalId) : null),
+          anilist_id:
+            parsePositiveInt(rawBeruIds?.anilist_id) ||
+            parsePositiveInt(effectiveAnilistId) ||
+            null,
+          anilist:
+            rawBeruIds?.anilist ||
+            (parsePositiveInt(effectiveAnilistId) ? String(effectiveAnilistId) : null),
+        }
+      : null;
     const beruSeasonOffset = Number.isFinite(Number(beruResult?.seasonOffset))
       ? Number(beruResult.seasonOffset)
       : null;
@@ -788,6 +896,13 @@ export async function GET(req) {
 
     const episodeNumbers = [...numbers].sort((a, b) => a - b);
 
+    const anizipByNumber = new Map();
+    for (const ep of anizipEpisodes || []) {
+      const num = Number.parseInt(ep?.number || ep?.episode, 10);
+      if (!Number.isFinite(num)) continue;
+      anizipByNumber.set(num, ep);
+    }
+
     let tmdbMeta = {};
     let metaSource = "anizip";
     if (!anizipEpisodes || anizipEpisodes.length === 0) {
@@ -796,13 +911,18 @@ export async function GET(req) {
         "TMDB metadata fallback",
         () => fetchTMDBMetadataForRange(animeTitle, episodeNumbers, { episodes: episodeNumbers }),
       );
-    }
-
-    const anizipByNumber = new Map();
-    for (const ep of anizipEpisodes || []) {
-      const num = Number.parseInt(ep?.number || ep?.episode, 10);
-      if (!Number.isFinite(num)) continue;
-      anizipByNumber.set(num, ep);
+    } else if (requestedEpisodeNumber && episodeNumbers.includes(requestedEpisodeNumber)) {
+      const requestedAniMeta = getAniZipMeta(anizipByNumber.get(requestedEpisodeNumber));
+      const requestedBeruThumb = nullableString(beruByNumber.get(requestedEpisodeNumber)?.[0]?.img);
+      if (!requestedBeruThumb && !nullableString(requestedAniMeta?.thumbnail)) {
+        tmdbMeta = await withTiming(
+          "TMDB targeted thumbnail fallback",
+          () =>
+            fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], {
+              episodes: [requestedEpisodeNumber],
+            }),
+        );
+      }
     }
 
     const episodes = await Promise.all(episodeNumbers.map(async (num) => {
@@ -810,21 +930,21 @@ export async function GET(req) {
         const ani = anizipByNumber.get(num);
         const meta = ani ? getAniZipMeta(ani) : null;
         const tmdb = tmdbMeta?.[String(num)] || null;
+        const beruEntry = beruByNumber.get(num)?.[0] || null;
 
         const epTitle =
           meta?.ep_title ||
           tmdb?.title ||
           bellionByNumber.get(num)?.title ||
           zoroByNumber.get(num)?.title ||
-          beruByNumber.get(num)?.[0]?.title ||
+          beruEntry?.title ||
           `Episode ${num}`;
 
+        const animepaheThumb = nullableString(beruEntry?.img);
+        const anizipThumb = nullableString(meta?.thumbnail);
+        const graphifyTmdbThumb = nullableString(tmdb?.thumbnail);
         const thumbnail =
-          meta?.thumbnail ||
-          tmdb?.thumbnail ||
-          zoroByNumber.get(num)?.img ||
-          beruByNumber.get(num)?.[0]?.img ||
-          null;
+          animepaheThumb ?? anizipThumb ?? graphifyTmdbThumb ?? DEFAULT_EPISODE_THUMBNAIL;
 
         const synopsis =
           meta?.synopsis ||
@@ -836,7 +956,7 @@ export async function GET(req) {
           (typeof tmdb?.rating === "number" ? tmdb.rating : Number.parseFloat(tmdb?.rating)) ||
           0;
 
-        const isFiller = meta?.is_filler ?? zoroByNumber.get(num)?.isFiller ?? false;
+        const isFiller = beruEntry?.isFiller ?? meta?.is_filler ?? zoroByNumber.get(num)?.isFiller ?? false;
         const airedAt = meta?.aired_at || tmdb?.airDate || tmdb?.aired_at || null;
 
         const servers = { hindi: [], eng: [], jap: [] };

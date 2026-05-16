@@ -128,7 +128,7 @@ The current source of truth for AnimePahe is the local library at `src/lib/pahe/
 ### AnimePahe
 
 - Uses the local `pahe` library only.
-- Fallback domains come from `ANIMEPAHE_DOMAINS` plus built-in defaults such as `animepahe.si`, `animepahe.com`, and `animepahe.org`.
+- Fallback domains come from `ANIMEPAHE_DOMAINS` plus built-in defaults such as `animepahe.si`, `animepahe.pw`, and `animepahe.org`.
 
 ## Cache Model
 
