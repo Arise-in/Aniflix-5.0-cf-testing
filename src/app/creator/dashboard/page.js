@@ -395,6 +395,35 @@ export default function CreatorDashboardPage() {
                         )}
                       </div>
 
+                      <div className="rounded-[16px] bg-red-500/10 border border-red-500/20 p-4 text-sm text-white/80">
+                        <h4 className="mb-2 font-bold text-red-400">
+                          Upload Terms & Conditions
+                        </h4>
+                        <ul className="list-inside list-disc space-y-1 text-xs">
+                          <li>
+                            The episode will be checked by admins before being
+                            published.
+                          </li>
+                          <li>
+                            If an official dub is available, your fan-dub will
+                            not be accepted.
+                          </li>
+                          <li>
+                            Videos must not contain hardcoded advertisements or
+                            watermarks.
+                          </li>
+                          <li>Ensure the video quality is at least 720p.</li>
+                          <li>
+                            Provide a publicly accessible Google Drive link.
+                          </li>
+                        </ul>
+                        <p className="mt-3 font-semibold text-yellow-400">
+                          ⚠️ Important: Rename your GDrive file to include the
+                          episode number (e.g., "01" or "01 - Naruto") before
+                          uploading!
+                        </p>
+                      </div>
+
                       <form
                         onSubmit={handleSubmitEpisode}
                         className="space-y-4 rounded-[20px] bg-white/[0.04] p-5"
