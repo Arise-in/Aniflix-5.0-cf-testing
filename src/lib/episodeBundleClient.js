@@ -39,7 +39,7 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   const traceId = createTraceId(anilistId);
 
   if (!forceRefresh) {
-    if (staleBundle) return staleBundle;
+    if (staleBundle) return staleBundle ?? { anime: { episodes: [] } };
   }
 
   if (inFlight.has(cacheKey)) {
@@ -83,7 +83,7 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
             await new Promise(r => setTimeout(r, 300));
             continue;
           }
-          return staleBundle;
+          return staleBundle ?? { anime: { episodes: [] } };
         }
 
         const json = await res.json();
@@ -94,17 +94,17 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
         if (json) {
           await cacheEpisodeBundle(cacheKey, json);
         }
-        return json || staleBundle;
+        return json ?? staleBundle ?? { anime: { episodes: [] } };
       } catch (error) {
         console.error(`[EpisodeBundleClient][${traceId}] network error attempt ${attempt}`, serializeError(error));
         if (attempt === 1) {
           await new Promise(r => setTimeout(r, 300));
           continue;
         }
-        return staleBundle;
+        return staleBundle ?? { anime: { episodes: [] } };
       }
     }
-    return staleBundle;
+    return staleBundle ?? { anime: { episodes: [] } };
   })()
     .finally(() => {
       inFlight.delete(cacheKey);
@@ -169,7 +169,7 @@ function normalizeEpisodeForUI(bundleEpisode) {
 export function buildLegacyEpisodeProviders(bundle) {
   if (!bundle?.anime?.episodes) return { providers: [], episodes: [] };
 
-  const episodes = bundle.anime.episodes;
+  const episodes = bundle?.anime?.episodes ?? [];
   const zoroSub = [];
   const zoroDub = [];
   const hindiByServer = {};

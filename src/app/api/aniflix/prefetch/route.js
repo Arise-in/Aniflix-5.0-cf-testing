@@ -180,7 +180,7 @@ export async function GET(req) {
     match: {
       aid: match.aid,
       name: match.name,
-      servers: match.servers,
+      servers: match.servers ?? {},
     },
     results,
     availableServers,

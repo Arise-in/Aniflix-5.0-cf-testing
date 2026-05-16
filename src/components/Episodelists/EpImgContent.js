@@ -342,7 +342,7 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
       ref={containerRef}
     >
       <div style={{ height: items.length * itemHeight, position: 'relative', width: '100%' }}>
-        {visibleItems.map((episode, index) => {
+        {visibleItems?.map((episode, index) => {
           const absoluteIndex = startIndex + index;
           const isWatched = parseInt(progress) >= episode.number;
           const isActive = progress >= 0 && episode.number === parseInt(epnum);

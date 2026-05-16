@@ -1069,8 +1069,8 @@ export async function GET(req) {
         mal_id: (effectiveMalId !== null && effectiveMalId !== undefined) ? (Number.isFinite(Number(effectiveMalId)) ? Number(effectiveMalId) : effectiveMalId) : null,
         anime_name: animeTitle,
         malslug: malToDesidubSlug(bestTitle),
-        episode_count: normalizedEpisodes.length,
-        episodes: normalizedEpisodes,
+        episode_count: normalizedEpisodes?.length ?? 0,
+        episodes: normalizedEpisodes ?? [],
       },
     };
 

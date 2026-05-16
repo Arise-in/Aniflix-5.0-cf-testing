@@ -27,7 +27,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {epdata.map((episode) => {
+      {epdata?.map((episode) => {
         const isActive = episode.number === parseInt(epnum)
         const thumb = episode?.img || episode?.image || fallback
         const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype)

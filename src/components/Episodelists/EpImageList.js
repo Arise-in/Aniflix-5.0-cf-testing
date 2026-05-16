@@ -120,7 +120,7 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
       onWheel={handleWheel}
       className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto "
     >
-      {epdata.map((episode) => {
+      {epdata?.map((episode) => {
         const isWatched = parseInt(progress) >= episode.number;
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased = nextEp ? episode.number < nextEp : true;
