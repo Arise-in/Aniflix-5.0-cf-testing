@@ -1216,13 +1216,13 @@ function mapHistoryForModel(history = []) {
     }));
 }
 
-function buildCloudflarePrompt({ prompt, history, context, responseLanguage }) {
+function buildCloudflarePrompt({ prompt, history, context, responseLanguage, personaId }) {
   const historyText = mapHistoryForModel(history)
     .map((entry) => `${entry.role === "assistant" ? assistantBrand.name : "User"}: ${entry.content}`)
     .join("\n\n");
 
   return [
-    buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user" }),
+    buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user", personaId }),
     `Context JSON:\n${JSON.stringify(context, null, 2)}`,
     historyText ? `Conversation so far:\n${historyText}` : null,
     `Latest user request:\n${prompt || "Help me with anime discovery and Aniflix guidance."}`,
@@ -1270,7 +1270,7 @@ function extractModelText(payload) {
   return text || null;
 }
 
-async function generateWorkersAiReply({ prompt, history, context, responseLanguage, aiBinding }) {
+async function generateWorkersAiReply({ prompt, history, context, responseLanguage, aiBinding, personaId }) {
   if (!aiBinding || typeof aiBinding.run !== "function") return null;
 
   try {
@@ -1280,6 +1280,7 @@ async function generateWorkersAiReply({ prompt, history, context, responseLangua
         history,
         context,
         responseLanguage,
+        personaId,
       }),
     });
 
@@ -1298,7 +1299,7 @@ async function generateWorkersAiReply({ prompt, history, context, responseLangua
   }
 }
 
-async function generateOpenAiReply({ prompt, history, context, responseLanguage }) {
+async function generateOpenAiReply({ prompt, history, context, responseLanguage, personaId }) {
   if (!process.env.OPENAI_API_KEY) return null;
 
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -1314,7 +1315,7 @@ async function generateOpenAiReply({ prompt, history, context, responseLanguage 
       messages: [
         {
           role: "system",
-          content: buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user" }),
+          content: buildAssistantSystemPrompt({ responseLanguage: responseLanguage?.label || "same as user", personaId }),
         },
         ...mapHistoryForModel(history),
         {
@@ -1345,13 +1346,14 @@ async function generateOpenAiReply({ prompt, history, context, responseLanguage 
   };
 }
 
-async function generateModelReply({ prompt, history, context, responseLanguage, aiBinding }) {
+async function orchestrateLLMResponse({ prompt, history, context, responseLanguage, aiBinding, personaId }) {
   const workersAiReply = await generateWorkersAiReply({
     prompt,
     history,
     context,
     responseLanguage,
     aiBinding,
+    personaId,
   });
   if (workersAiReply) return workersAiReply;
 
@@ -1360,6 +1362,7 @@ async function generateModelReply({ prompt, history, context, responseLanguage, 
     history,
     context,
     responseLanguage,
+    personaId,
   });
 }
 
@@ -1388,6 +1391,7 @@ export async function runAssistantRequest({
   liveContext = null,
   conversationMemory = "",
   userPreferences = [],
+  personaId = "oracle",
   requester = null,
   userLibrary = null,
 }) {
@@ -1491,6 +1495,7 @@ export async function runAssistantRequest({
     context,
     responseLanguage,
     aiBinding,
+    personaId,
   });
 
   const reply =

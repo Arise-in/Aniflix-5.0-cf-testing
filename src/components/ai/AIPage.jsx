@@ -11,6 +11,7 @@ import { useSpeechSupport } from "./useSpeechSupport";
 import ChatInput from "./ChatInput";
 import MessageThread from "./MessageThread";
 import SettingsPanel from "./SettingsPanel";
+import { useRouter } from "next/navigation";
 import { preParseIntent } from "@/lib/ai/skills/intentParser";
 import { findByAnilistId, findByName } from "@/lib/ai/skills/aniflixSearch";
 import {
@@ -307,8 +308,10 @@ export default function AIPage() {
   const [historyItems, setHistoryItems] = useState([]);
   const [historySearch, setHistorySearch] = useState("");
   const [currentSessionId, setCurrentSessionId] = useState(null);
+  const [personaId, setPersonaId] = useState("oracle");
   const [sentenceIndex, setSentenceIndex] = useState(0);
   const messagesRef = useRef(messages);
+  const router = useRouter();
   const isGoogleUser = hasGoogleProvider(user);
   const canUseSense = Boolean(user && isGoogleUser);
   const hasConversation = hasStarted || messages.length > 0 || isLoading;
@@ -344,6 +347,18 @@ export default function AIPage() {
   useEffect(() => {
     setHistoryItems(getBuffer().slice().reverse());
   }, [messages.length]);
+
+  useEffect(() => {
+    const savedPersona = localStorage.getItem("aniflix_sense_persona");
+    if (savedPersona) {
+      setPersonaId(savedPersona);
+    }
+  }, []);
+
+  const handlePersonaChange = (newPersonaId) => {
+    setPersonaId(newPersonaId);
+    localStorage.setItem("aniflix_sense_persona", newPersonaId);
+  };
 
   useEffect(() => {
     if (authLoading || showAuthGate || hasConversation) return undefined;
@@ -540,6 +555,7 @@ export default function AIPage() {
         formData.append("liveContext", JSON.stringify(liveContext));
         formData.append("conversationMemory", conversationMemory);
         formData.append("userPreferences", JSON.stringify(userPreferences));
+        formData.append("personaId", personaId);
         if (imageFile) {
           formData.append("image", imageFile);
         }
@@ -567,31 +583,44 @@ export default function AIPage() {
           results = await Promise.all(fallbackSeeds.slice(0, 8).map((item) => hydrateResultItem(item, animeData, prefetched)));
         }
 
-        const normalized = {
-          content: json?.reply || "No response returned.",
-          isStreaming: true,
-          ...(json?.sceneMatch
-            ? {
-                sceneResult: mapServerSceneResult(json.sceneMatch, json.cards),
-              }
-            : results.length
-              ? {
-                  results,
-                }
-              : {}),
-        };
+        const replyText = json?.reply || "No response returned.";
+        const navMatch = replyText.match(/\[NAVIGATE:(.+?)\]/);
 
-        updateAssistant(assistantId, {
-          ...normalized,
-          isThinking: false,
-        });
+        if (navMatch) {
+          const target = navMatch[1];
+          router.push(target);
+          updateAssistant(assistantId, {
+            content: `Navigating to ${target}...`,
+            isThinking: false,
+            isStreaming: false,
+          });
+        } else {
+          const normalized = {
+            content: replyText,
+            isStreaming: true,
+            ...(json?.sceneMatch
+              ? {
+                  sceneResult: mapServerSceneResult(json.sceneMatch, json.cards),
+                }
+              : results.length
+                ? {
+                    results,
+                  }
+                : {}),
+          };
+
+          updateAssistant(assistantId, {
+            ...normalized,
+            isThinking: false,
+          });
+
+          if (isTtsEnabled() && normalized?.content) {
+            speak(normalized.content);
+          }
+        }
 
         setImageUrl("");
         setImageFile(null);
-
-        if (isTtsEnabled() && normalized?.content) {
-          speak(normalized.content);
-        }
 
         // Auto-save the current thread to session history after every response
         // This ensures the current session is always reflected in the history drawer
@@ -619,7 +648,7 @@ export default function AIPage() {
         setIsLoading(false);
       }
     },
-    [animeData, canUseSense, gatherLiveContext, hasStarted, imageFile, imageUrl, isLoading, prompt, setPhase, speak, updateAssistant, user],
+    [animeData, canUseSense, gatherLiveContext, hasStarted, imageFile, imageUrl, isLoading, prompt, setPhase, speak, updateAssistant, user, personaId, router],
   );
 
   return (
@@ -655,6 +684,8 @@ export default function AIPage() {
           onClose={() => setIsSettingsOpen(false)}
           onClearConversation={handleClearConversation}
           ttsSupported={ttsSupported}
+          personaId={personaId}
+          onPersonaChange={handlePersonaChange}
         />
 
         <AnimatePresence>

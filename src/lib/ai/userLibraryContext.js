@@ -186,6 +186,26 @@ function findStatusItems(statusDocs, status) {
 }
 
 export async function getUserLibraryContext({ idToken, uid, requester = null }) {
+  if ((!idToken || !uid) && process.env.NODE_ENV === "development") {
+    // Local dev context injection fallback when auth fails
+    return {
+      userId: "local-dev",
+      userName: "Dev User",
+      stats: {
+        watching: 2,
+        planned: 5,
+        completed: 100,
+        dropped: 0,
+      },
+      topGenres: ["Action", "Fantasy", "Shounen"],
+      recentlyWatched: [
+        { name: "Solo Leveling", episodes: 12 },
+        { name: "Jujutsu Kaisen", episodes: 47 }
+      ],
+      favorites: ["Naruto", "Attack on Titan", "One Piece"]
+    };
+  }
+
   if (!idToken || !uid) return null;
 
   try {

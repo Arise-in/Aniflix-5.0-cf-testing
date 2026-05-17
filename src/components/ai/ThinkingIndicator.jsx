@@ -25,7 +25,7 @@ export default function ThinkingIndicator({ phase = "thinking" }) {
   return (
     <div className={`${styles.thinkingPanel} ${styles.thinkingShimmer}`}>
       <div className={styles.thinkingRow}>
-        <span className={styles.senseThinkingWrap} aria-hidden="true">
+        <span className={`${styles.senseThinkingWrap} animate-pulse shadow-[0_0_15px_rgba(232,0,45,0.4)] ring-2 ring-red-500/20`} aria-hidden="true">
           <SenseIcon className={styles.senseThinkingMark} />
         </span>
         <div className={styles.thinkingIdentity}>

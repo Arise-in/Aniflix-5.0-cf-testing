@@ -1,5 +1,5 @@
 .page {
-  --sense-accent-rgb: var(--primary-color, 232 0 45);
+  --sense-accent-rgb: 232 0 45;
   --sense-accent: rgb(var(--sense-accent-rgb));
   --sense-accent-foreground: hsl(var(--nextui-primary-foreground, 0 0% 100%));
   --sense-background: hsl(var(--nextui-background, 0 0% 4%));

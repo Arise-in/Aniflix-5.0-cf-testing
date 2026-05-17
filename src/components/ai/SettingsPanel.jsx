@@ -4,20 +4,26 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
 import styles from "./AIPage.module.css";
+import { personas } from "@/lib/ai/personas";
 
-export default function SettingsPanel({ isOpen, onClose, onClearConversation, ttsSupported = true }) {
+export default function SettingsPanel({ isOpen, onClose, onClearConversation, ttsSupported = true, personaId, onPersonaChange }) {
   const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [localPersonaId, setLocalPersonaId] = useState("oracle");
 
   useEffect(() => {
     if (typeof window === "undefined" || !isOpen) return;
     setTtsEnabled(
       localStorage.getItem("aniflix_tts") === "true" || localStorage.getItem("aniflix_tts_enabled") === "true",
     );
-  }, [isOpen]);
+    setLocalPersonaId(personaId || "oracle");
+  }, [isOpen, personaId]);
 
   const handleSave = () => {
     localStorage.setItem("aniflix_tts", String(ttsEnabled));
     localStorage.setItem("aniflix_tts_enabled", String(ttsEnabled));
+    if (onPersonaChange) {
+      onPersonaChange(localPersonaId);
+    }
     onClose();
   };
 
@@ -57,6 +63,26 @@ export default function SettingsPanel({ isOpen, onClose, onClearConversation, tt
               </div>
 
                 <div className="space-y-5">
+                <div className={`${styles.shellSurface} rounded-[1.15rem] p-4`}>
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">AI Persona</p>
+                      <p className={`${styles.drawerHint} text-xs`}>
+                        Select the character or guide you want to chat with.
+                      </p>
+                    </div>
+                    <select
+                      className="w-full bg-[#1a1a1f] text-white text-sm rounded-lg px-3 py-2 border border-white/10 focus:outline-none focus:border-[rgb(232,0,45)]"
+                      value={localPersonaId}
+                      onChange={(e) => setLocalPersonaId(e.target.value)}
+                    >
+                      {personas.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 <div className={`${styles.shellSurface} rounded-[1.15rem] p-4`}>
                   <div className="space-y-1">
                     <p className="text-sm font-medium">Google access only</p>
