@@ -28,15 +28,19 @@ export function AniflixProvider({ children }) {
     }
 
     if (isFetchingData && fetchPromise) {
-      fetchPromise.then(() => {
-        setData(globalAniflixData);
-        setIsLoading(false);
-      }).catch((e) => setError(e));
+      fetchPromise
+        .then(() => {
+          setData(globalAniflixData);
+          setIsLoading(false);
+        })
+        .catch((e) => setError(e));
       return;
     }
 
     isFetchingData = true;
-    fetchPromise = fetch("https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt")
+    fetchPromise = fetch(
+      "https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt",
+    )
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch ADATA");
         return res.text();

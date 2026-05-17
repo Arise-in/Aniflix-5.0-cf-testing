@@ -106,10 +106,18 @@ export function preParseIntent(message) {
     return { intent: "SEASON_QUERY", confidence: 0.8, genres: [] };
   }
 
-  const matchedGenres = GENRE_KEYWORDS.filter((keyword) => lower.includes(keyword));
-  
+  const matchedGenres = GENRE_KEYWORDS.filter((keyword) =>
+    lower.includes(keyword),
+  );
+
   // Specific Mood Mapping to provide better search results
-  if (lower.includes("emotional") || lower.includes("cry") || lower.includes("sad") || lower.includes("depressing") || lower.includes("make it hurt")) {
+  if (
+    lower.includes("emotional") ||
+    lower.includes("cry") ||
+    lower.includes("sad") ||
+    lower.includes("depressing") ||
+    lower.includes("make it hurt")
+  ) {
     if (!matchedGenres.includes("drama")) matchedGenres.push("drama");
   } else if (lower.includes("laugh") || lower.includes("funny")) {
     if (!matchedGenres.includes("comedy")) matchedGenres.push("comedy");

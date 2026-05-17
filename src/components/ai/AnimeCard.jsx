@@ -14,9 +14,19 @@ function buildInfoHref(anime, anilistData) {
   return null;
 }
 
-export default function AnimeCard({ anime, anilistData, reason, flavorText, size = "normal" }) {
+export default function AnimeCard({
+  anime,
+  anilistData,
+  reason,
+  flavorText,
+  size = "normal",
+}) {
   const [imgError, setImgError] = useState(false);
-  const title = anilistData?.title?.english || anilistData?.title?.romaji || anime?.name || "Unknown anime";
+  const title =
+    anilistData?.title?.english ||
+    anilistData?.title?.romaji ||
+    anime?.name ||
+    "Unknown anime";
   const posterList = useMemo(
     () =>
       String(anime?.poster || "")
@@ -28,12 +38,23 @@ export default function AnimeCard({ anime, anilistData, reason, flavorText, size
   const primaryImage =
     !imgError && posterList[0]
       ? posterList[0]
-      : anilistData?.coverImage?.extraLarge || anilistData?.coverImage?.large || anilistData?.coverImage?.medium || "";
+      : anilistData?.coverImage?.extraLarge ||
+        anilistData?.coverImage?.large ||
+        anilistData?.coverImage?.medium ||
+        "";
   const meta = [
-    anilistData?.averageScore ? `${(anilistData.averageScore / 10).toFixed(1)} / 10` : anime?.imdb_rating,
+    anilistData?.averageScore
+      ? `${(anilistData.averageScore / 10).toFixed(1)} / 10`
+      : anime?.imdb_rating,
     anime?.status || anilistData?.status || anilistData?.format,
   ].filter(Boolean);
-  const genres = (anilistData?.genres || String(anime?.genre || "").split(",").map((entry) => entry.trim()).filter(Boolean)).slice(0, 3);
+  const genres = (
+    anilistData?.genres ||
+    String(anime?.genre || "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  ).slice(0, 3);
   const href = buildInfoHref(anime, anilistData);
   const sources = [
     anilistData?.id || anime?.anilist_id ? "AniList" : null,
@@ -42,13 +63,19 @@ export default function AnimeCard({ anime, anilistData, reason, flavorText, size
   const summary = (() => {
     const raw = String(reason || "").trim();
     if (!raw || /anilist|aniflix/i.test(raw) || raw === flavorText) {
-      return anime?.synopsis || anilistData?.description || "A strong match worth opening next.";
+      return (
+        anime?.synopsis ||
+        anilistData?.description ||
+        "A strong match worth opening next."
+      );
     }
     return raw;
   })();
 
   return (
-    <article className={`${styles.posterCard} ${styles.shellSurface} ${size === "spotlight" ? styles.posterSpotlight : ""}`}>
+    <article
+      className={`${styles.posterCard} ${styles.shellSurface} ${size === "spotlight" ? styles.posterSpotlight : ""}`}
+    >
       {primaryImage ? (
         <div className={styles.posterMedia}>
           <Image

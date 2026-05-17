@@ -45,7 +45,8 @@ export default function MessageThread({ messages }) {
     const element = threadRef.current;
     if (!element) return;
 
-    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const distanceFromBottom =
+      element.scrollHeight - element.scrollTop - element.clientHeight;
     const nearBottom = distanceFromBottom <= 56;
 
     setShowScrollButton(!nearBottom);
@@ -72,14 +73,17 @@ export default function MessageThread({ messages }) {
             {messages.map((message) => (
               <motion.div
                 key={message.id}
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
+                exit={{ opacity: 0, y: 10 }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 className={styles.messageFade}
               >
                 {message.role === "user" ? (
-                  <UserMessage content={message.content} imageUrl={message.imageUrl} />
+                  <UserMessage
+                    content={message.content}
+                    imageUrl={message.imageUrl}
+                  />
                 ) : (
                   <AIMessage message={message} />
                 )}
@@ -90,8 +94,14 @@ export default function MessageThread({ messages }) {
         </div>
       </div>
 
-      <div className={`${styles.scrollControl} ${showScrollButton ? styles.scrollControlVisible : ""}`}>
-        <button type="button" className={styles.scrollButton} onClick={() => scrollToBottom("smooth")}>
+      <div
+        className={`${styles.scrollControl} ${showScrollButton ? styles.scrollControlVisible : ""}`}
+      >
+        <button
+          type="button"
+          className={styles.scrollButton}
+          onClick={() => scrollToBottom("smooth")}
+        >
           <span className={styles.scrollButtonLabel}>Latest</span>
           <ArrowDown size={15} />
         </button>

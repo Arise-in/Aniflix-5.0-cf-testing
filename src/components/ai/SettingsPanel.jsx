@@ -3,21 +3,33 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
+import { aiPersonas, defaultPersonaId } from "@/lib/ai/personas";
 import styles from "./AIPage.module.css";
 
-export default function SettingsPanel({ isOpen, onClose, onClearConversation, ttsSupported = true }) {
+export default function SettingsPanel({
+  isOpen,
+  onClose,
+  onClearConversation,
+  ttsSupported = true,
+}) {
   const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [selectedPersona, setSelectedPersona] = useState(defaultPersonaId);
 
   useEffect(() => {
     if (typeof window === "undefined" || !isOpen) return;
     setTtsEnabled(
-      localStorage.getItem("aniflix_tts") === "true" || localStorage.getItem("aniflix_tts_enabled") === "true",
+      localStorage.getItem("aniflix_tts") === "true" ||
+        localStorage.getItem("aniflix_tts_enabled") === "true",
+    );
+    setSelectedPersona(
+      localStorage.getItem("aniflix_ai_persona") || defaultPersonaId,
     );
   }, [isOpen]);
 
   const handleSave = () => {
     localStorage.setItem("aniflix_tts", String(ttsEnabled));
     localStorage.setItem("aniflix_tts_enabled", String(ttsEnabled));
+    localStorage.setItem("aniflix_ai_persona", selectedPersona);
     onClose();
   };
 
@@ -48,21 +60,54 @@ export default function SettingsPanel({ isOpen, onClose, onClearConversation, tt
                     Sense Settings
                   </h2>
                   <p className={`${styles.drawerHint} text-sm`}>
-                    Memory stays local, the shell stays untouched, and only the AI layer reads your key.
+                    Memory stays local, the shell stays untouched, and only the
+                    AI layer reads your key.
                   </p>
                 </div>
-                <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close settings">
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={onClose}
+                  aria-label="Close settings"
+                >
                   <X size={18} />
                 </button>
               </div>
 
-                <div className="space-y-5">
+              <div className="space-y-5">
                 <div className={`${styles.shellSurface} rounded-[1.15rem] p-4`}>
                   <div className="space-y-1">
                     <p className="text-sm font-medium">Google access only</p>
                     <p className={`${styles.drawerHint} text-xs`}>
-                      Sense now runs through the app server for signed-in Google users. Email sessions do not unlock this room.
+                      Sense now runs through the app server for signed-in Google
+                      users. Email sessions do not unlock this room.
                     </p>
+                  </div>
+                </div>
+
+                <div className={`${styles.shellSurface} rounded-[1.15rem] p-4`}>
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">AI Persona</p>
+                      <p className={`${styles.drawerHint} text-xs`}>
+                        Choose who you want to talk to.
+                      </p>
+                    </div>
+                    <select
+                      className="w-full rounded-xl bg-black/40 border border-primary/20 p-2.5 text-sm text-white/90 outline-none focus:border-primary/50 transition-colors"
+                      value={selectedPersona}
+                      onChange={(e) => setSelectedPersona(e.target.value)}
+                    >
+                      {aiPersonas.map((persona) => (
+                        <option
+                          key={persona.id}
+                          value={persona.id}
+                          className="bg-[#0f0f13] text-white"
+                        >
+                          {persona.avatar} {persona.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -71,16 +116,22 @@ export default function SettingsPanel({ isOpen, onClose, onClearConversation, tt
                     <div className="space-y-1">
                       <p className="text-sm font-medium">Auto-speak replies</p>
                       <p className={`${styles.drawerHint} text-xs`}>
-                        {ttsSupported ? "Read the assistant out loud after each answer." : "Speech synthesis is not available in this browser."}
+                        {ttsSupported
+                          ? "Read the assistant out loud after each answer."
+                          : "Speech synthesis is not available in this browser."}
                       </p>
                     </div>
                     <button
                       type="button"
                       className={`${styles.toggleTrack} ${ttsEnabled ? styles.toggleTrackActive : ""}`}
-                      onClick={() => ttsSupported && setTtsEnabled((current) => !current)}
+                      onClick={() =>
+                        ttsSupported && setTtsEnabled((current) => !current)
+                      }
                       aria-label="Toggle auto-speak"
                     >
-                      <span className={`${styles.toggleKnob} ${ttsEnabled ? styles.toggleKnobActive : ""}`} />
+                      <span
+                        className={`${styles.toggleKnob} ${ttsEnabled ? styles.toggleKnobActive : ""}`}
+                      />
                     </button>
                   </div>
                 </div>
@@ -89,7 +140,8 @@ export default function SettingsPanel({ isOpen, onClose, onClearConversation, tt
                   <div className="space-y-1">
                     <p className="text-sm font-medium">Conversation memory</p>
                     <p className={`${styles.drawerHint} text-xs`}>
-                      The last 40 exchanges live in local storage. The most recent 6 are injected as live context.
+                      The last 40 exchanges live in local storage. The most
+                      recent 6 are injected as live context.
                     </p>
                   </div>
                 </div>
@@ -110,7 +162,11 @@ export default function SettingsPanel({ isOpen, onClose, onClearConversation, tt
                   </button>
                 ) : null}
                 <div className={styles.drawerFooter}>
-                  <button type="button" className={`${styles.sendButton} ${styles.fullWidthButton}`} onClick={handleSave}>
+                  <button
+                    type="button"
+                    className={`${styles.sendButton} ${styles.fullWidthButton}`}
+                    onClick={handleSave}
+                  >
                     Save Preferences
                   </button>
                 </div>

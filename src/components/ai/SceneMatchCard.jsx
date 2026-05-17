@@ -23,10 +23,21 @@ export default function SceneMatchCard({
   videoUrl,
   isSecondary = false,
 }) {
-  const title = anilistData?.title?.english || anilistData?.title?.romaji || anime?.name || "Unknown anime";
-  const image = anilistData?.coverImage?.extraLarge || anilistData?.coverImage?.large || anilistData?.coverImage?.medium || "";
+  const title =
+    anilistData?.title?.english ||
+    anilistData?.title?.romaji ||
+    anime?.name ||
+    "Unknown anime";
+  const image =
+    anilistData?.coverImage?.extraLarge ||
+    anilistData?.coverImage?.large ||
+    anilistData?.coverImage?.medium ||
+    "";
   const href = buildInfoHref(anime, anilistData);
-  const confidence = similarity != null ? `${Math.round(Number(similarity) * 100)}% match` : null;
+  const confidence =
+    similarity != null
+      ? `${Math.round(Number(similarity) * 100)}% match`
+      : null;
   const sources = [
     anilistData?.id || anime?.anilist_id ? "AniList" : null,
     anime?.aid ? "Aniflix" : null,
@@ -37,7 +48,14 @@ export default function SceneMatchCard({
       <article className={`${styles.posterCard} ${styles.shellSurface}`}>
         {image ? (
           <div className={styles.posterMedia}>
-            <Image src={image} alt={title} width={320} height={480} className={styles.posterImage} loading="lazy" />
+            <Image
+              src={image}
+              alt={title}
+              width={320}
+              height={480}
+              className={styles.posterImage}
+              loading="lazy"
+            />
           </div>
         ) : null}
         <div className={styles.posterBody}>
@@ -49,8 +67,12 @@ export default function SceneMatchCard({
               <SourceBadge sources={sources} />
             </div>
             <div className={styles.statusRow}>
-              {episode ? <span className={styles.statusPill}>Ep {episode}</span> : null}
-              {confidence ? <span className={styles.statusPill}>{confidence}</span> : null}
+              {episode ? (
+                <span className={styles.statusPill}>Ep {episode}</span>
+              ) : null}
+              {confidence ? (
+                <span className={styles.statusPill}>{confidence}</span>
+              ) : null}
             </div>
           </div>
           {href ? (
@@ -79,7 +101,14 @@ export default function SceneMatchCard({
             className={styles.posterImage}
           />
         ) : image ? (
-          <Image src={image} alt={title} width={320} height={480} className={styles.posterImage} loading="lazy" />
+          <Image
+            src={image}
+            alt={title}
+            width={320}
+            height={480}
+            className={styles.posterImage}
+            loading="lazy"
+          />
         ) : null}
       </div>
       <div className={styles.posterBody}>
@@ -103,9 +132,15 @@ export default function SceneMatchCard({
                 {timestamp}
               </span>
             ) : null}
-            {confidence ? <span className={styles.statusPill}>{confidence}</span> : null}
+            {confidence ? (
+              <span className={styles.statusPill}>{confidence}</span>
+            ) : null}
           </div>
-          <p className={styles.posterReason}>{flavorText || anime?.synopsis || "The scene match is strong enough to open the title and confirm the moment."}</p>
+          <p className={styles.posterReason}>
+            {flavorText ||
+              anime?.synopsis ||
+              "The scene match is strong enough to open the title and confirm the moment."}
+          </p>
         </div>
         {href ? (
           <div className={styles.posterFooter}>

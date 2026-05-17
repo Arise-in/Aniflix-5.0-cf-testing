@@ -1,10 +1,13 @@
-const FIRESTORE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "arise-crew";
+const FIRESTORE_PROJECT_ID =
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "arise-crew";
 const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/(default)/documents`;
 const MAX_SAMPLE_ITEMS = 6;
 const MAX_COLLECTION_ITEMS = 18;
 
 function buildFirestorePath(segments) {
-  return segments.map((segment) => encodeURIComponent(String(segment))).join("/");
+  return segments
+    .map((segment) => encodeURIComponent(String(segment)))
+    .join("/");
 }
 
 function parseFirestoreValue(value) {
@@ -27,7 +30,10 @@ function parseFirestoreValue(value) {
   if ("mapValue" in value) {
     const fields = value.mapValue?.fields || {};
     return Object.fromEntries(
-      Object.entries(fields).map(([key, entry]) => [key, parseFirestoreValue(entry)]),
+      Object.entries(fields).map(([key, entry]) => [
+        key,
+        parseFirestoreValue(entry),
+      ]),
     );
   }
 
@@ -41,7 +47,10 @@ function parseFirestoreDocument(document) {
   return {
     id: String(document.name).split("/").pop() || "",
     ...Object.fromEntries(
-      Object.entries(fields).map(([key, value]) => [key, parseFirestoreValue(value)]),
+      Object.entries(fields).map(([key, value]) => [
+        key,
+        parseFirestoreValue(value),
+      ]),
     ),
   };
 }
@@ -61,7 +70,9 @@ async function fetchFirestoreJson(path, idToken, searchParams = "") {
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.error?.message || "Could not read user library context.");
+    throw new Error(
+      payload?.error?.message || "Could not read user library context.",
+    );
   }
 
   return response.json();
@@ -74,7 +85,11 @@ async function fetchDocument(path, idToken) {
 
 async function fetchCollection(path, idToken, pageSize = MAX_COLLECTION_ITEMS) {
   const json = await fetchFirestoreJson(path, idToken, `pageSize=${pageSize}`);
-  return Array.isArray(json?.documents) ? json.documents.map((entry) => parseFirestoreDocument(entry)).filter(Boolean) : [];
+  return Array.isArray(json?.documents)
+    ? json.documents
+        .map((entry) => parseFirestoreDocument(entry))
+        .filter(Boolean)
+    : [];
 }
 
 function extractTitle(entry) {
@@ -93,7 +108,12 @@ function extractTitle(entry) {
 
 function extractGenres(entry) {
   const nestedAnime = entry?.animeData || entry?.media || {};
-  const directGenres = entry?.genres || entry?.genre || nestedAnime?.genres || nestedAnime?.genre || [];
+  const directGenres =
+    entry?.genres ||
+    entry?.genre ||
+    nestedAnime?.genres ||
+    nestedAnime?.genre ||
+    [];
   if (!Array.isArray(directGenres)) return [];
   return directGenres
     .map((genre) => String(genre || "").trim())
@@ -102,7 +122,13 @@ function extractGenres(entry) {
 
 function extractFormat(entry) {
   const nestedAnime = entry?.animeData || entry?.media || {};
-  return entry?.format || entry?.type || nestedAnime?.format || nestedAnime?.type || null;
+  return (
+    entry?.format ||
+    entry?.type ||
+    nestedAnime?.format ||
+    nestedAnime?.type ||
+    null
+  );
 }
 
 function extractImage(entry) {
@@ -165,15 +191,13 @@ function sliceSamples(items) {
 function collectTopGenres(groups) {
   const frequency = new Map();
 
-  groups
-    .flat()
-    .forEach((entry) => {
-      extractGenres(entry).forEach((genre) => {
-        const key = String(genre || "").trim();
-        if (!key) return;
-        frequency.set(key, (frequency.get(key) || 0) + 1);
-      });
+  groups.flat().forEach((entry) => {
+    extractGenres(entry).forEach((genre) => {
+      const key = String(genre || "").trim();
+      if (!key) return;
+      frequency.set(key, (frequency.get(key) || 0) + 1);
     });
+  });
 
   return [...frequency.entries()]
     .sort((left, right) => right[1] - left[1])
@@ -182,20 +206,38 @@ function collectTopGenres(groups) {
 }
 
 function findStatusItems(statusDocs, status) {
-  return statusDocs.filter((entry) => String(entry?.status || "").toLowerCase() === status);
+  return statusDocs.filter(
+    (entry) => String(entry?.status || "").toLowerCase() === status,
+  );
 }
 
-export async function getUserLibraryContext({ idToken, uid, requester = null }) {
+export async function getUserLibraryContext({
+  idToken,
+  uid,
+  requester = null,
+}) {
   if (!idToken || !uid) return null;
 
   try {
     const userPath = buildFirestorePath(["users", uid]);
-    const [profile, animeStatusDocs, watchlistDocs, favoritesDocs, watchHistoryDocs] = await Promise.all([
+    const [
+      profile,
+      animeStatusDocs,
+      watchlistDocs,
+      favoritesDocs,
+      watchHistoryDocs,
+    ] = await Promise.all([
       fetchDocument(userPath, idToken),
-      fetchCollection(buildFirestorePath(["users", uid, "animeStatus"]), idToken),
+      fetchCollection(
+        buildFirestorePath(["users", uid, "animeStatus"]),
+        idToken,
+      ),
       fetchCollection(buildFirestorePath(["users", uid, "watchlist"]), idToken),
       fetchCollection(buildFirestorePath(["users", uid, "favorites"]), idToken),
-      fetchCollection(buildFirestorePath(["users", uid, "watchHistory"]), idToken),
+      fetchCollection(
+        buildFirestorePath(["users", uid, "watchHistory"]),
+        idToken,
+      ),
     ]);
 
     const watching = findStatusItems(animeStatusDocs, "watching");

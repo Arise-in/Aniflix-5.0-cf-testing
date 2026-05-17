@@ -16,8 +16,10 @@ export async function searchTraceMoeFile(file) {
 }
 
 export async function searchTraceMoeUrl(url) {
-  const response = await fetch(`https://api.trace.moe/search?url=${encodeURIComponent(url)}`);
-  
+  const response = await fetch(
+    `https://api.trace.moe/search?url=${encodeURIComponent(url)}`,
+  );
+
   if (!response.ok) {
     throw new Error(`trace.moe API failed with status ${response.status}`);
   }
