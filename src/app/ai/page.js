@@ -7,7 +7,7 @@ export const runtime = "edge";
 const AIPage = dynamic(() => import("@/components/ai/AIPage"), {
   ssr: false,
   loading: () => (
-    <div className="min-h-screen bg-[#0a0a0d] flex items-center justify-center">
+    <div className="min-h-screen bg-[#050000] flex items-center justify-center">
       <div className="w-12 h-12 border-4 border-white/5 border-t-white/40 rounded-full animate-spin" />
     </div>
   )

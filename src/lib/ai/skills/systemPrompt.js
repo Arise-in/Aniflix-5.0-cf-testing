@@ -112,11 +112,16 @@ ABSOLUTE FORMAT RULE
 - Casual chat must be markdown only.
 `;
 
-export function buildSystemPrompt({ conversationMemory = "", userPreferences = [] } = {}) {
+export function buildSystemPrompt({
+  conversationMemory = "",
+  userPreferences = [],
+} = {}) {
   const sections = [BASE_SYSTEM_PROMPT.trim()];
 
   if (conversationMemory) {
-    sections.push(`CONVERSATION_MEMORY\n${conversationMemory}\nEND_CONVERSATION_MEMORY`);
+    sections.push(
+      `CONVERSATION_MEMORY\n${conversationMemory}\nEND_CONVERSATION_MEMORY`,
+    );
   }
 
   if (Array.isArray(userPreferences) && userPreferences.length > 0) {

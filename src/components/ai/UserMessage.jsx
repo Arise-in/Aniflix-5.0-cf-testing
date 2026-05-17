@@ -8,9 +8,15 @@ export default function UserMessage({ content, imageUrl }) {
     <div className="flex justify-end">
       <div className="flex max-w-[88%] flex-col items-end gap-2 md:max-w-[72%]">
         {imageUrl ? (
-          <div className={`${styles.shellSurface} overflow-hidden rounded-[1.2rem]`}>
+          <div
+            className={`${styles.shellSurface} overflow-hidden rounded-[1.2rem]`}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imageUrl} alt="User attachment" className="h-[180px] w-[180px] object-cover md:h-[220px] md:w-[220px]" />
+            <img
+              src={imageUrl}
+              alt="User attachment"
+              className="h-[180px] w-[180px] object-cover md:h-[220px] md:w-[220px]"
+            />
           </div>
         ) : null}
         {content ? (

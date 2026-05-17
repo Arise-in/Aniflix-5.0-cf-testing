@@ -1,5 +1,9 @@
 import { buildSystemPrompt } from "./systemPrompt";
-import { getBuffer, getRecentContext, getUserPreferences } from "@/skills/responseBuffer";
+import {
+  getBuffer,
+  getRecentContext,
+  getUserPreferences,
+} from "@/skills/responseBuffer";
 
 function toInjectedBlock(label, value) {
   if (!value) return null;
@@ -8,8 +12,14 @@ function toInjectedBlock(label, value) {
   return `[${label}]\n${text}\n[END_${label}]`;
 }
 
-export async function generateGeminiContent(apiKey, messages, contextData = null, liveContext = null) {
-  if (!apiKey) throw new Error("Missing Gemini API Key. Please add it in Settings.");
+export async function generateGeminiContent(
+  apiKey,
+  messages,
+  contextData = null,
+  liveContext = null,
+) {
+  if (!apiKey)
+    throw new Error("Missing Gemini API Key. Please add it in Settings.");
 
   const geminiHistory = messages.map((message) => ({
     role: message.role === "assistant" ? "model" : "user",

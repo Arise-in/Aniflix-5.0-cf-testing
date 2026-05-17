@@ -13,7 +13,9 @@ function compactAnimeItem(anime) {
     name: anime.name,
     jname: anime.jname,
     genre: anime.genre,
-    synopsis: anime.synopsis ? `${String(anime.synopsis).slice(0, 180)}...` : "",
+    synopsis: anime.synopsis
+      ? `${String(anime.synopsis).slice(0, 180)}...`
+      : "",
     imdb_rating: anime.imdb_rating,
     studio: anime.studio,
     status: anime.status,
@@ -39,15 +41,25 @@ export function getCatalogContext(catalog, genres = [], query = "") {
 
   const scored = filtered
     .map((anime) => {
-      const blob = normalize(`${anime.name} ${anime.jname} ${anime.genre} ${anime.synopsis}`);
+      const blob = normalize(
+        `${anime.name} ${anime.jname} ${anime.genre} ${anime.synopsis}`,
+      );
       let score = 0;
 
       keywords.forEach((keyword) => {
         if (blob.includes(keyword)) score += 1;
       });
 
-      if (normalize(anime.name) && normalize(query).includes(normalize(anime.name))) score += 5;
-      if (normalize(anime.jname) && normalize(query).includes(normalize(anime.jname))) score += 5;
+      if (
+        normalize(anime.name) &&
+        normalize(query).includes(normalize(anime.name))
+      )
+        score += 5;
+      if (
+        normalize(anime.jname) &&
+        normalize(query).includes(normalize(anime.jname))
+      )
+        score += 5;
 
       return { anime, score };
     })

@@ -76,7 +76,9 @@ export async function fetchAniListById(anilistId) {
 
   if (typeof window !== "undefined") {
     try {
-      const response = await fetch(`/api/anime/info?id=${encodeURIComponent(String(anilistId))}`);
+      const response = await fetch(
+        `/api/anime/info?id=${encodeURIComponent(String(anilistId))}`,
+      );
       if (!response.ok) return null;
       const json = await response.json();
       return json?.data || null;
@@ -86,7 +88,9 @@ export async function fetchAniListById(anilistId) {
     }
   }
 
-  const json = await aniListRequest(MEDIA_QUERY, { id: parseInt(anilistId, 10) });
+  const json = await aniListRequest(MEDIA_QUERY, {
+    id: parseInt(anilistId, 10),
+  });
   return json?.data?.Media || null;
 }
 
@@ -96,7 +100,9 @@ export async function searchAniListByTitle(title) {
 
   if (typeof window !== "undefined") {
     try {
-      const response = await fetch(`/api/anime/search?q=${encodeURIComponent(query)}`);
+      const response = await fetch(
+        `/api/anime/search?q=${encodeURIComponent(query)}`,
+      );
       if (!response.ok) return null;
       const json = await response.json();
       return json?.media?.[0] || null;
@@ -111,7 +117,9 @@ export async function searchAniListByTitle(title) {
 }
 
 export async function fetchMultipleAniList(ids) {
-  const uniqueIds = [...new Set((ids || []).map((id) => Number(id)).filter(Boolean))];
+  const uniqueIds = [
+    ...new Set((ids || []).map((id) => Number(id)).filter(Boolean)),
+  ];
   const results = new Map();
 
   await Promise.all(
@@ -141,7 +149,10 @@ export function detectDubSources(anilistData) {
   }
 
   const sources = anilistData.externalLinks
-    .filter((link) => link.type === "STREAMING" && STREAMING_PLATFORMS.includes(link.site))
+    .filter(
+      (link) =>
+        link.type === "STREAMING" && STREAMING_PLATFORMS.includes(link.site),
+    )
     .map((link) => link.site);
 
   return {

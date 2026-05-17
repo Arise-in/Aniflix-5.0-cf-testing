@@ -34,7 +34,9 @@ function chooseVoice(voices, languageCode) {
   }
 
   for (const hint of hints) {
-    const partial = voices.find((voice) => voice.lang?.toLowerCase().startsWith(hint.toLowerCase().slice(0, 2)));
+    const partial = voices.find((voice) =>
+      voice.lang?.toLowerCase().startsWith(hint.toLowerCase().slice(0, 2)),
+    );
     if (partial) return partial;
   }
 
@@ -57,7 +59,8 @@ export function useSpeechSupport({ onTranscript }) {
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
 
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const Recognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
     const canSpeak = "speechSynthesis" in window;
 
     setSpeechSupported(Boolean(Recognition));
@@ -77,7 +80,10 @@ export function useSpeechSupport({ onTranscript }) {
           .trim();
 
         if (transcript && onTranscriptRef.current) {
-          onTranscriptRef.current(transcript, event.results[event.results.length - 1]?.isFinal === true);
+          onTranscriptRef.current(
+            transcript,
+            event.results[event.results.length - 1]?.isFinal === true,
+          );
         }
       };
 
