@@ -19,6 +19,7 @@ import {
   Trash2,
   Upload,
   Users,
+  LayoutDashboard,
 } from 'lucide-react';
 import { buildWatchUrl } from '@/utils/watchUrl';
 import { firestoreService } from '@/lib/firestoreService';
@@ -648,10 +649,21 @@ export default function CreatorStudioPanel({
           </div>
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-3 lg:min-w-[380px]">
-          <StatTile label="Releases" value={creatorContent.length} accent />
-          <StatTile label="Crew" value={crewMembers.length} />
-          <StatTile label="Mode" value={canManageStudio ? 'Studio admin' : 'Read only'} />
+        <div className="flex flex-col gap-3 lg:items-end">
+          {canManageStudio && (
+            <Link
+              href={`/creator/dashboard${targetProfile.uid !== userProfile?.uid ? `?uid=${targetProfile.uid}` : ''}`}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-red-500 px-6 py-2.5 text-sm font-bold text-white shadow-[0_4px_14px_rgba(239,68,68,0.4)] transition-all hover:scale-[1.02] hover:bg-red-400 sm:w-auto"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Creator Dashboard
+            </Link>
+          )}
+          <div className="grid w-full gap-2.5 sm:grid-cols-3 lg:min-w-[380px]">
+            <StatTile label="Releases" value={creatorContent.length} accent />
+            <StatTile label="Crew" value={crewMembers.length} />
+            <StatTile label="Mode" value={canManageStudio ? 'Studio admin' : 'Read only'} />
+          </div>
         </div>
       </div>
 

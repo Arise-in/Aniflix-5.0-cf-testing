@@ -43,6 +43,7 @@ import { useAuthModal } from "@/components/AuthModal";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { getRolePermissions } from "@/lib/rbac";
 import { BRAND_TILE_ICON_SRC } from "@/lib/themeBrand";
 import { useHomeLayoutEditor } from "@/lib/store";
@@ -68,6 +69,7 @@ function Navbarcomponent() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationType, setNotificationType] = useState("none"); // 'none' | 'friend_request' | 'recommendation' | 'mixed'
   const notificationRef = useRef(null);
+  const isFirstLoadNotificationsRef = useRef(true);
   const desktopMenuRef = useRef(null);
   const openHomeLayout = useHomeLayoutEditor((state) => state.open);
   const showHomeMinimalChrome = false;
@@ -123,34 +125,63 @@ function Navbarcomponent() {
     if (!user) {
       setUnreadCount(0);
       setNotificationType("none");
+      isFirstLoadNotificationsRef.current = true;
       return;
     }
 
-    const q = query(
+    const personalQ = query(
       collection(db, "users", user.uid, "notifications"),
       where("read", "==", false),
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const notifications = snapshot.docs.map((doc) => doc.data());
-      setUnreadCount(notifications.length);
+    let unsubscribeQueue = () => {};
+    let activeQueueDocs = [];
+    let activePersonalDocs = [];
 
-      if (notifications.length === 0) {
+    const updateAllNotifications = (personalDocs, queueDocs) => {
+      const virtualAlerts = (userProfile?.role === "admin" || userProfile?.role === "super_admin")
+        ? queueDocs.map((docSnap) => {
+            const data = docSnap.data();
+            const title = data.type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
+            const message = data.type === "NEW_ANIME"
+              ? `Studio "${data.studioName}" requested to add a new anime: "${data.payload?.title || 'Unknown'}".`
+              : `Studio "${data.studioName}" submitted Ep ${data.payload?.episodeNumber || '?'} for "${data.payload?.animeName || 'Unknown'}".`;
+            return {
+              id: `admin_pending_${docSnap.id}`,
+              type: "admin_alert",
+              title,
+              message,
+              read: false,
+              createdAt: data.createdAt,
+              data: {
+                requestId: docSnap.id,
+                requestType: data.type,
+                studioName: data.studioName,
+                senderAvatar: data.studioAvatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(data.studioName)}&backgroundColor=7000ff&fontFamily=monospace&bold=true`,
+                link: "/creator/dashboard"
+              }
+            };
+          })
+        : [];
+
+      const merged = [...personalDocs, ...virtualAlerts];
+      setUnreadCount(merged.length);
+
+      if (merged.length === 0) {
         setNotificationType("none");
       } else {
-        const hasFriendRequest = notifications.some(
-          (n) => n.type === "friend_request",
-        );
-        const hasRecommendation = notifications.some(
+        const hasFriendRequest = merged.some((n) => n.type === "friend_request");
+        const hasRecommendation = merged.some(
           (n) =>
             n.type === "recommendation" ||
             n.type === "anime_recommendation" ||
             n.type === "video_recommendation" ||
             n.type === "episode_recommendation" ||
-            n.type === "share",
+            n.type === "share"
         );
+        const hasAdminAlert = merged.some((n) => n.type === "admin_alert");
 
-        if (hasFriendRequest && hasRecommendation) {
+        if (hasAdminAlert || (hasFriendRequest && hasRecommendation)) {
           setNotificationType("mixed");
         } else if (hasFriendRequest) {
           setNotificationType("friend_request");
@@ -160,10 +191,99 @@ function Navbarcomponent() {
           setNotificationType("other");
         }
       }
+    };
+
+    const unsubscribePersonal = onSnapshot(personalQ, (snapshot) => {
+      activePersonalDocs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+      if (!isFirstLoadNotificationsRef.current && snapshot.docChanges().length > 0) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const notif = change.doc.data();
+            if (notif.type !== "admin_alert") {
+              toast.info(notif.message || "New activity notification received!");
+            }
+          }
+        });
+      }
+
+      updateAllNotifications(activePersonalDocs, activeQueueDocs);
     });
 
-    return () => unsubscribe();
-  }, [user]);
+    if (userProfile?.role === "admin" || userProfile?.role === "super_admin") {
+      const queueQ = query(
+        collection(db, "admin_approval_queue"),
+        where("status", "==", "PENDING")
+      );
+
+      unsubscribeQueue = onSnapshot(queueQ, (snapshot) => {
+        activeQueueDocs = snapshot.docs;
+
+        if (!isFirstLoadNotificationsRef.current && snapshot.docChanges().length > 0) {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === "added") {
+              const data = change.doc.data();
+              const title = data.type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
+              const message = data.type === "NEW_ANIME"
+                ? `Studio "${data.studioName}" requested to add a new anime: "${data.payload?.title || 'Unknown'}".`
+                : `Studio "${data.studioName}" submitted Ep ${data.payload?.episodeNumber || '?'} for "${data.payload?.animeName || 'Unknown'}".`;
+
+              toast.custom((t) => (
+                <div className="flex w-[350px] sm:w-[400px] gap-3.5 rounded-[24px] bg-[#0c0c0c]/95 border border-red-500/25 p-5 shadow-2xl backdrop-blur-xl">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
+                    <svg className="h-5 w-5 animate-bounce text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                    </svg>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-black text-white tracking-wider uppercase">{title}</p>
+                    <p className="mt-1 text-xs text-white/60 leading-relaxed font-medium">{message}</p>
+                    <div className="mt-4 flex gap-2">
+                      <button
+                        onClick={() => {
+                          toast.dismiss(t);
+                          router.push("/creator/dashboard");
+                        }}
+                        className="rounded-xl bg-red-600 px-3.5 py-2 text-[10px] font-extrabold text-white hover:bg-red-500 transition shadow-lg shadow-red-500/10"
+                      >
+                        Review Submission
+                      </button>
+                      <button
+                        onClick={() => toast.dismiss(t)}
+                        className="rounded-xl bg-white/5 border border-white/5 px-3 py-2 text-[10px] font-extrabold text-white/50 hover:bg-white/10 hover:text-white transition"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ), { duration: 10000 });
+
+              import("@/lib/browserNotifications").then(({ showSystemNotification }) => {
+                showSystemNotification({
+                  title,
+                  body: message,
+                  data: { link: "/creator/dashboard" }
+                });
+              }).catch((e) => console.warn(e));
+            }
+          });
+        }
+
+        updateAllNotifications(activePersonalDocs, activeQueueDocs);
+      });
+    }
+
+    const timer = setTimeout(() => {
+      isFirstLoadNotificationsRef.current = false;
+    }, 1500);
+
+    return () => {
+      unsubscribePersonal();
+      unsubscribeQueue();
+      clearTimeout(timer);
+    };
+  }, [user, userProfile]);
 
   const getRingColor = () => {
     switch (notificationType) {
@@ -663,6 +783,7 @@ function Navbarcomponent() {
         {showNotifications && (
           <NotificationPanel
             user={user}
+            userProfile={userProfile}
             onClose={() => setShowNotifications(false)}
             notificationType={notificationType}
           />

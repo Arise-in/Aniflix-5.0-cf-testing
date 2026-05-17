@@ -603,7 +603,7 @@ export const firestoreService = {
   },
 
   async submitAdminApproval(payload = {}) {
-    const { type, studioName, payload: data } = payload;
+    const { type, studioName, studioAvatar, payload: data } = payload;
     if (!type || !studioName) {
       throw new Error("Missing required fields for admin approval");
     }
@@ -612,13 +612,84 @@ export const firestoreService = {
     const docRef = await addDoc(queueRef, {
       type,
       studioName,
+      studioAvatar: studioAvatar || null,
       status: "PENDING",
       payload: data || {},
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
+    // Send instant notification to all Admins/Super Admins
+    try {
+      const usersRef = collection(db, "users");
+      const usersSnap = await getDocs(usersRef);
+      const admins = usersSnap.docs.filter(doc => {
+        const r = doc.data().role;
+        return r === "admin" || r === "super_admin";
+      });
+      
+      const title = type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
+      const message = type === "NEW_ANIME"
+        ? `Studio "${studioName}" requested to add a new anime: "${data.title || 'Unknown'}".`
+        : `Studio "${studioName}" submitted Ep ${data.episodeNumber || '?'} for "${data.animeName || 'Unknown'}".`;
+
+      const notificationPromises = admins.map((adminDoc) => {
+        const notifRef = collection(db, "users", adminDoc.id, "notifications");
+        return addDoc(notifRef, {
+          type: "admin_alert",
+          title,
+          message,
+          read: false,
+          createdAt: serverTimestamp(),
+          data: {
+            requestId: docRef.id,
+            requestType: type,
+            studioName,
+            link: "/creator/dashboard"
+          }
+        });
+      });
+      await Promise.all(notificationPromises);
+    } catch (err) {
+      console.error("[submitAdminApproval] Failed to dispatch admin notifications:", err);
+    }
+
     return { id: docRef.id, ...payload };
+  },
+
+  async clearApprovalHistory() {
+    const queueRef = collection(db, "admin_approval_queue");
+    const approvalsSnap = await getDocs(queueRef);
+    const historyDocs = approvalsSnap.docs.filter(docSnap => {
+      const data = docSnap.data();
+      return data.status === "APPROVED" || data.status === "REJECTED";
+    });
+    
+    if (historyDocs.length === 0) return true;
+    
+    const batch = writeBatch(db);
+    historyDocs.forEach((docSnap) => {
+      batch.delete(docSnap.ref);
+    });
+    await batch.commit();
+    return true;
+  },
+
+  async getPendingApprovals() {
+    const queueRef = collection(db, "admin_approval_queue");
+    const q = query(queueRef, where("status", "==", "PENDING"), orderBy("createdAt", "desc"));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+  },
+
+  async updateApprovalStatus(requestId, status) {
+    if (!requestId || !status) throw new Error("Missing required fields");
+    const docRef = doc(db, "admin_approval_queue", requestId);
+    await updateDoc(docRef, {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+    return true;
   },
 
   async broadcastNotification(actorProfile, payload = {}) {

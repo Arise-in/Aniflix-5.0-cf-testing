@@ -41,6 +41,7 @@ export const ANIFLIX_SERVER_CONFIGS = {
 const CNAME_ALIAS_MAP = {
   igris: "Filemoon",
   filemoon: "Filemoon",
+  byse: "Filemoon",
   tusk: "RpmShare",
   rpmshare: "RpmShare",
   rpmdshare: "RpmShare",

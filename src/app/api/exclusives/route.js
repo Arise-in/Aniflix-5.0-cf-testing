@@ -65,7 +65,17 @@ function studioMatch(record, filterStudio) {
     studioValues.push(String(record.studio));
   }
 
+  // Also check cname just in case
+  if (record?.cname && normalizeKey(record.cname) === needle) {
+    return true;
+  }
+
   return studioValues.some((studio) => normalizeKey(studio) === needle);
+}
+
+function cidMatch(record, filterCid) {
+  if (!filterCid) return false;
+  return String(record?.cid || '').trim() === String(filterCid).trim();
 }
 
 function releaseTimestamp(record) {
@@ -96,6 +106,8 @@ function mapRecord(record) {
     imdb_votes: toNumber(record?.imdb_votes),
     studio: record?.studio || '',
     anilist_id: record?.anilist_id || null,
+    cid: record?.cid || null,
+    cname: record?.cname || null,
   };
 }
 
@@ -108,6 +120,7 @@ export async function GET(req) {
   const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
   const filterRaw = searchParams.get('filter') || 'producers:Aniflix';
   const studioParam = searchParams.get('studio') || '';
+  const cidParam = searchParams.get('cid') || '';
   const sort = (searchParams.get('sort') || 'imdb_rating').toLowerCase();
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
@@ -117,13 +130,17 @@ export async function GET(req) {
     producerFilter = filterRaw.slice('producers:'.length).trim() || 'aniflix';
   } else if (filterRaw.toLowerCase().startsWith('studio:')) {
     studioFilter = filterRaw.slice('studio:'.length).trim() || studioFilter;
+  } else if (filterRaw.toLowerCase().startsWith('cid:')) {
+    // optional filter support
   }
 
   try {
     const data = await getAniflixData();
     const exclusives = filterContentList(data.filter((record) => {
-      if (studioFilter) return studioMatch(record, studioFilter);
-      return producerMatch(record, producerFilter);
+      if (cidParam && cidMatch(record, cidParam)) return true;
+      if (studioFilter && studioMatch(record, studioFilter)) return true;
+      if (!cidParam && !studioFilter) return producerMatch(record, producerFilter);
+      return false;
     }), hideAdultContent);
 
     exclusives.sort((a, b) => {

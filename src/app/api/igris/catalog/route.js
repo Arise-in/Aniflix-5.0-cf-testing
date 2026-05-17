@@ -1,20 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAniflixDataById } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
-import { auth } from "@/auth";
 
 export const runtime = "edge";
 
 export async function GET(request) {
   try {
-    const session = await auth();
-    if (!session || !session.user) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 },
-      );
-    }
-
     const searchParams = request.nextUrl.searchParams;
     const animeId = searchParams.get("animeId");
 
@@ -34,44 +25,48 @@ export async function GET(request) {
       );
     }
 
-    // Server-Side Studio Lock Enforcement
-    // Ensure the requested anime is actually owned by the authenticated user's studio
-    const userStudio = String(
-      session.user.studioName || session.user.name || session.user.username || "",
-    ).trim();
+    let rawCid = searchParams.get("cid") || data.cid || null;
+    let rawCname = searchParams.get("cname") || data.cname || "";
+    
+    let cid = null;
+    let cname = "Filemoon";
 
-    if (data.studio !== userStudio) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Forbidden: You do not have permission to access this anime catalog",
-        },
-        { status: 403 },
-      );
+    if (rawCname && rawCid) {
+      const cnames = rawCname.split(",").map(s => s.trim().toLowerCase());
+      const cids = rawCid.split(",").map(s => s.trim());
+      
+      const filemoonIdx = cnames.findIndex(name => name === "filemoon" || name === "igris" || name === "byse");
+      if (filemoonIdx !== -1 && cids[filemoonIdx]) {
+        cid = cids[filemoonIdx];
+        cname = "Filemoon";
+      } else if (cids[0]) {
+        // fallback to first if not found, but explicitly filemoon requested
+        cid = cids[0];
+      }
     }
 
-    const episodesRes = await fetchAniflixEpisodes(animeId);
-
-    // Filter to only show Igris/Filemoon episodes
-    const igrisEpisodes = [];
-    if (episodesRes && episodesRes.episodes) {
-      for (const ep of episodesRes.episodes) {
-        if (ep.sources) {
-          const igrisSource = ep.sources.find(
-            (s) =>
-              s.server === "Igris" ||
-              s.server === "Filemoon" ||
-              s.server === "filemoon",
-          );
-          if (igrisSource) {
-            igrisEpisodes.push({
-              episodeNumber: ep.number,
-              title: ep.title,
-              file_code:
-                igrisSource.file_code || igrisSource.id || igrisSource.url,
-            });
-          }
+    if (!cid && data.servers) {
+      const aliases = ["Filemoon", "Igris", "Byse", "filemoon", "igris", "byse"];
+      const keys = Object.keys(data.servers);
+      for (const alias of aliases) {
+        const key = keys.find((k) => k.toLowerCase() === alias.toLowerCase());
+        if (key && data.servers[key]) {
+          cid = data.servers[key];
+          cname = key;
+          break;
         }
+      }
+    }
+
+    let igrisEpisodes = [];
+    if (cid) {
+      const episodesRes = await fetchAniflixEpisodes(cname, cid);
+      if (Array.isArray(episodesRes)) {
+        igrisEpisodes = episodesRes.map((ep) => ({
+          episodeNumber: ep.episodeNumber,
+          title: ep.title,
+          file_code: ep.file_code,
+        }));
       }
     }
 

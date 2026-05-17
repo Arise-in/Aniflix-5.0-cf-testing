@@ -1,6 +1,8 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import { firestoreService } from '@/lib/firestoreService';
+import { db } from '@/lib/firebase';
+import { collection, query, orderBy, limit, onSnapshot, where } from 'firebase/firestore';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,7 +13,16 @@ import { buildWatchUrl, normalizeWatchType } from '@/utils/watchUrl';
 import BrandSpinner from '@/components/BrandSpinner';
 import styles from '../../styles/Notificationpanel.module.css';
 
-export default function NotificationPanel({ user, onClose, notificationType }) {
+const safeToDate = (val) => {
+  if (!val) return new Date();
+  if (typeof val.toDate === 'function') return val.toDate();
+  if (val instanceof Date) return val;
+  if (val.seconds) return new Date(val.seconds * 1000);
+  const parsed = new Date(val);
+  return isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
+export default function NotificationPanel({ user, userProfile, onClose, notificationType }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
@@ -27,20 +38,86 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
   }, []);
 
   useEffect(() => {
-    const fetchNotifications = async () => {
-      if (!user) return;
-      try {
-        const data = await firestoreService.getNotifications(user.uid, 20);
-        setNotifications(data);
-      } catch (error) {
-        console.error("Error fetching notifications:", error);
-      } finally {
-        setLoading(false);
-      }
+    if (!user) return;
+
+    setLoading(true);
+
+    const personalRef = collection(db, "users", user.uid, "notifications");
+    const personalQ = query(personalRef, orderBy("createdAt", "desc"), limit(20));
+
+    let unsubscribeQueue = () => {};
+    let activeQueueDocs = [];
+    let activePersonalDocs = [];
+
+    const mergeAndSet = (personal, queue) => {
+      const virtualAlerts = (userProfile?.role === "admin" || userProfile?.role === "super_admin")
+        ? queue.map((docSnap) => {
+            const data = docSnap.data();
+            const title = data.type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
+            const message = data.type === "NEW_ANIME"
+              ? `Studio "${data.studioName}" requested to add a new anime: "${data.payload?.title || 'Unknown'}".`
+              : `Studio "${data.studioName}" submitted Ep ${data.payload?.episodeNumber || '?'} for "${data.payload?.animeName || 'Unknown'}".`;
+
+            const createdVal = data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt)) : new Date();
+
+            return {
+              id: `admin_pending_${docSnap.id}`,
+              type: "admin_alert",
+              title,
+              message,
+              read: false,
+              createdAt: createdVal,
+              data: {
+                requestId: docSnap.id,
+                requestType: data.type,
+                studioName: data.studioName,
+                senderAvatar: data.studioAvatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(data.studioName)}&backgroundColor=7000ff&fontFamily=monospace&bold=true`,
+                link: "/creator/dashboard"
+              }
+            };
+          })
+        : [];
+
+      const merged = [...personal, ...virtualAlerts];
+      merged.sort((a, b) => {
+        const dateA = a.createdAt?.toDate ? a.createdAt.toDate() : new Date(a.createdAt);
+        const dateB = b.createdAt?.toDate ? b.createdAt.toDate() : new Date(b.createdAt);
+        return dateB - dateA;
+      });
+
+      setNotifications(merged);
+      setLoading(false);
     };
 
-    fetchNotifications();
-  }, [user]);
+    const unsubscribePersonal = onSnapshot(personalQ, (snapshot) => {
+      activePersonalDocs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      mergeAndSet(activePersonalDocs, activeQueueDocs);
+    }, (error) => {
+      console.error("Error listening to personal notifications:", error);
+    });
+
+    if (userProfile?.role === "admin" || userProfile?.role === "super_admin") {
+      const queueQ = query(
+        collection(db, "admin_approval_queue"),
+        where("status", "==", "PENDING")
+      );
+
+      unsubscribeQueue = onSnapshot(queueQ, (snapshot) => {
+        activeQueueDocs = snapshot.docs;
+        mergeAndSet(activePersonalDocs, activeQueueDocs);
+      }, (error) => {
+        console.error("Error listening to admin approval queue:", error);
+      });
+    }
+
+    return () => {
+      unsubscribePersonal();
+      unsubscribeQueue();
+    };
+  }, [user, userProfile]);
 
   const handleAccept = async (e, notification) => {
     e.preventDefault();
@@ -136,6 +213,14 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
 
   const getNotificationIcon = (type) => {
     switch (type) {
+      case 'admin_alert':
+        return (
+          <div className="w-6 h-6 rounded-full bg-red-500/20 flex items-center justify-center">
+            <svg className="w-3.5 h-3.5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+        );
       case 'friend_request':
         return (
           <div className="w-6 h-6 rounded-full bg-green-500/20 flex items-center justify-center">
@@ -282,22 +367,29 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
                 >
                   <div className="flex gap-3">
                     <div className="relative shrink-0">
-                      <Image
-                        src={notification.data?.senderAvatar || notification.fromAvatarURL || '/default-avatar.svg'}
-                        alt="Avatar"
-                        width={40}
-                        height={40}
-                        className="rounded-xl bg-white/5 object-cover"
-                        unoptimized
-                      />
+                      {notification.data?.senderAvatar || notification.fromAvatarURL ? (
+                        <img
+                          src={notification.data.senderAvatar || notification.fromAvatarURL}
+                          alt="Avatar"
+                          className="w-10 h-10 rounded-xl bg-white/5 object-cover"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#7000ff] to-[#00d2ff] flex items-center justify-center font-black text-white uppercase text-xs tracking-wider shadow-md border border-white/10 shrink-0">
+                          {notification.data?.studioName ? notification.data.studioName.substring(0, 2) : "AN"}
+                        </div>
+                      )}
                       <div className="absolute -bottom-1 -right-1">
                         {getNotificationIcon(notification.type)}
                       </div>
                     </div>
                     
                     <div className="flex-1 min-w-0">
-                      {(notification.type === 'share' || notification.type === 'anime_recommendation' || notification.type === 'episode_recommendation') && notification.data?.senderName && (
-                        <p className="text-xs font-semibold text-white mb-0.5">{notification.data.senderName}</p>
+                      {notification.title ? (
+                        <p className="text-xs font-bold text-white mb-0.5">{notification.title}</p>
+                      ) : (
+                        (notification.type === 'share' || notification.type === 'anime_recommendation' || notification.type === 'episode_recommendation') && notification.data?.senderName && (
+                          <p className="text-xs font-semibold text-white mb-0.5">{notification.data.senderName}</p>
+                        )
                       )}
                       <p className="text-xs text-gray-200 leading-relaxed">
                         {notification.type === 'share' || notification.type === 'anime_recommendation' || notification.type === 'episode_recommendation' 
@@ -375,7 +467,7 @@ export default function NotificationPanel({ user, onClose, notificationType }) {
 
                       <div className="flex items-center gap-2 mt-2">
                         <p className="text-[10px] text-gray-500">
-                          {notification.createdAt ? formatDistanceToNow(notification.createdAt.toDate(), { addSuffix: true }) : 'Just now'}
+                          {notification.createdAt ? formatDistanceToNow(safeToDate(notification.createdAt), { addSuffix: true }) : 'Just now'}
                         </p>
                         {!notification.read && (
                           <span className={`w-1.5 h-1.5 rounded-full ${

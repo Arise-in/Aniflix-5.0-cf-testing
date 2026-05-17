@@ -6,7 +6,7 @@ import { firestoreService } from '@/lib/firestoreService';
 import { getAssignableRoles, getRolePermissions, hasAtLeastRole, normalizeRole, ROLE_LABELS } from '@/lib/rbac';
 import { RoleBadge } from './RoleBadge';
 import { toast } from 'sonner';
-import { Send, Search, ShieldAlert } from 'lucide-react';
+import { Send, Search, ShieldAlert, CheckCircle, XCircle, Clock } from 'lucide-react';
 import Image from 'next/image';
 import BrandSpinner from '@/components/BrandSpinner';
 
@@ -32,6 +32,10 @@ export default function AdminDashboard() {
   const [broadcastDelivery, setBroadcastDelivery] = useState({ inApp: true, push: false });
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
+  const [approvals, setApprovals] = useState([]);
+  const [loadingApprovals, setLoadingApprovals] = useState(true);
+  const [processingApproval, setProcessingApproval] = useState(null);
+
   useEffect(() => {
     const loadUsers = async () => {
       if (!userProfile?.uid) return;
@@ -51,8 +55,36 @@ export default function AdminDashboard() {
 
     if (!loading) {
       loadUsers();
+      if (hasAtLeastRole(userProfile?.role, 'admin')) {
+        loadApprovals();
+      }
     }
   }, [loading, userProfile?.uid, userProfile?.role]);
+
+  const loadApprovals = async () => {
+    setLoadingApprovals(true);
+    try {
+      const list = await firestoreService.getPendingApprovals();
+      setApprovals(list);
+    } catch (error) {
+      toast.error('Failed to load pending approvals');
+    } finally {
+      setLoadingApprovals(false);
+    }
+  };
+
+  const handleProcessApproval = async (id, status) => {
+    setProcessingApproval(id);
+    try {
+      await firestoreService.updateApprovalStatus(id, status);
+      setApprovals(prev => prev.filter(req => req.id !== id));
+      toast.success(`Request marked as ${status}`);
+    } catch (err) {
+      toast.error('Failed to process request');
+    } finally {
+      setProcessingApproval(null);
+    }
+  };
 
   const visibleUsers = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -383,6 +415,75 @@ export default function AdminDashboard() {
               Send broadcast
             </button>
           </form>
+        )}
+
+        {hasAtLeastRole(userProfile?.role, 'admin') && (
+          <div className="rounded-[28px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-2xl lg:p-6">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-white">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-white">Pending Requests</h2>
+                <p className="text-sm text-white/45">Creator upload and anime approvals.</p>
+              </div>
+            </div>
+
+            {loadingApprovals ? (
+              <div className="flex justify-center py-8">
+                <BrandSpinner size={24} />
+              </div>
+            ) : approvals.length > 0 ? (
+              <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
+                {approvals.map((req) => (
+                  <div key={req.id} className="rounded-2xl bg-black/30 p-4 border border-white/5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className={`inline-block px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider mb-2 ${req.type === 'NEW_ANIME' ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300'}`}>
+                          {req.type === 'NEW_ANIME' ? 'New Anime' : 'New Episode'}
+                        </span>
+                        <p className="text-sm font-bold text-white mb-1">Studio: <span className="text-red-400">{req.studioName}</span></p>
+                        
+                        {req.type === 'NEW_ANIME' ? (
+                          <div className="text-sm text-white/70">
+                            <p>Title: {req.payload?.title}</p>
+                            <p>AniList ID: {req.payload?.anilistId}</p>
+                          </div>
+                        ) : (
+                          <div className="text-sm text-white/70">
+                            <p className="truncate">Anime: {req.payload?.animeName} (ID: {req.payload?.animeId})</p>
+                            <p>Ep {req.payload?.episodeNumber}: {req.payload?.episodeTitle}</p>
+                            <p className="truncate mt-1 text-xs text-blue-400"><a href={req.payload?.gDriveLink} target="_blank" rel="noopener noreferrer">G-Drive Link</a></p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 flex gap-2">
+                      <button
+                        onClick={() => handleProcessApproval(req.id, 'APPROVED')}
+                        disabled={processingApproval === req.id}
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition disabled:opacity-50"
+                      >
+                        <CheckCircle className="h-4 w-4" /> Approve
+                      </button>
+                      <button
+                        onClick={() => handleProcessApproval(req.id, 'REJECTED')}
+                        disabled={processingApproval === req.id}
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition disabled:opacity-50"
+                      >
+                        <XCircle className="h-4 w-4" /> Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center text-white/40">
+                No pending approvals.
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

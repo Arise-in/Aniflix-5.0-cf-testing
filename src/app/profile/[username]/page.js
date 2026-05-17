@@ -436,7 +436,13 @@ export default function UserProfilePage() {
 
       try {
         const params = new URLSearchParams({
-          studio: studioName,
+          cid: targetProfile?.uid || "",
+          studio: String(
+            targetProfile?.studioName ||
+              targetProfile?.username ||
+              targetProfile?.name ||
+              "",
+          ).trim(),
           limit: "24",
           sort: "release_date",
         });
