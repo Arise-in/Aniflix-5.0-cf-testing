@@ -1750,6 +1750,30 @@ export const firestoreService = {
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   },
 
+  async getGlobalBroadcasts(limitCount = 50) {
+    const globalRef = collection(db, "notifications");
+    const q = query(
+      globalRef,
+      orderBy("createdAt", "desc"),
+      limit(limitCount)
+    );
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        type: 'broadcast',
+        isGlobal: true,
+        title: data.title || "Announcement",
+        message: data.message || "",
+        fromUsername: "Staff",
+        read: false,
+        createdAt: data.createdAt,
+        ...data,
+      };
+    });
+  },
+
   subscribeToNotifications(uid, callback, limitCount = 20) {
     if (!uid || typeof callback !== "function") return () => {};
 
