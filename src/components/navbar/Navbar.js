@@ -68,6 +68,7 @@ function Navbarcomponent() {
   const { scrollY } = useScroll();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationType, setNotificationType] = useState("none"); // 'none' | 'friend_request' | 'recommendation' | 'mixed'
+  const [adminReadTrigger, setAdminReadTrigger] = useState(0);
   const notificationRef = useRef(null);
   const isFirstLoadNotificationsRef = useRef(true);
   const desktopMenuRef = useRef(null);
@@ -139,8 +140,15 @@ function Navbarcomponent() {
     let activePersonalDocs = [];
 
     const updateAllNotifications = (personalDocs, queueDocs) => {
+      let readRequests = [];
+      try {
+        readRequests = JSON.parse(localStorage.getItem(`read_admin_requests_${user.uid}`) || "[]");
+      } catch (e) {
+        console.error(e);
+      }
+
       const virtualAlerts = (userProfile?.role === "admin" || userProfile?.role === "super_admin")
-        ? queueDocs.map((docSnap) => {
+        ? queueDocs.filter(docSnap => !readRequests.includes(docSnap.id)).map((docSnap) => {
             const data = docSnap.data();
             const title = data.type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
             const message = data.type === "NEW_ANIME"
@@ -283,7 +291,7 @@ function Navbarcomponent() {
       unsubscribeQueue();
       clearTimeout(timer);
     };
-  }, [user, userProfile]);
+  }, [user, userProfile, adminReadTrigger]);
 
   const getRingColor = () => {
     switch (notificationType) {
@@ -523,6 +531,24 @@ function Navbarcomponent() {
 
           {!showHomeMinimalChrome && user && (
             <EconomyStatusPill compact className="inline-flex" />
+          )}
+
+          {!showHomeMinimalChrome && user && (userProfile?.role === "creator" || userProfile?.role === "admin" || userProfile?.role === "super_admin") && (
+            <button
+              onClick={() => {
+                if (pathname === "/creator/dashboard") {
+                  window.dispatchEvent(new CustomEvent('open-creator-add-modal'));
+                } else {
+                  router.push("/creator/dashboard?add=true");
+                }
+              }}
+              title="Add Content"
+              className="flex items-center justify-center !w-[28px] !h-[28px] rounded-full !bg-red-500 hover:!bg-red-600 font-bold text-white transition hover:shadow-[0_0_15px_rgba(239,68,68,0.4)] cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
           )}
 
           {!showHomeMinimalChrome && user && (
@@ -786,6 +812,7 @@ function Navbarcomponent() {
             userProfile={userProfile}
             onClose={() => setShowNotifications(false)}
             notificationType={notificationType}
+            onUpdateReadRequests={() => setAdminReadTrigger(prev => prev + 1)}
           />
         )}
       </AnimatePresence>

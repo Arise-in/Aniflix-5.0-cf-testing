@@ -22,7 +22,7 @@ const safeToDate = (val) => {
   return isNaN(parsed.getTime()) ? new Date() : parsed;
 };
 
-export default function NotificationPanel({ user, userProfile, onClose, notificationType }) {
+export default function NotificationPanel({ user, userProfile, onClose, notificationType, onUpdateReadRequests }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
@@ -50,8 +50,15 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
     let activePersonalDocs = [];
 
     const mergeAndSet = (personal, queue) => {
+      let readRequests = [];
+      try {
+        readRequests = JSON.parse(localStorage.getItem(`read_admin_requests_${user.uid}`) || "[]");
+      } catch (e) {
+        console.error(e);
+      }
+
       const virtualAlerts = (userProfile?.role === "admin" || userProfile?.role === "super_admin")
-        ? queue.map((docSnap) => {
+        ? queue.filter(docSnap => !readRequests.includes(docSnap.id)).map((docSnap) => {
             const data = docSnap.data();
             const title = data.type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
             const message = data.type === "NEW_ANIME"
@@ -147,8 +154,21 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
 
   const handleMarkAsRead = async (notificationId) => {
     try {
-      await firestoreService.deleteNotification(user.uid, notificationId);
-      setNotifications(prev => prev.filter(n => n.id !== notificationId));
+      if (typeof notificationId === 'string' && notificationId.startsWith("admin_pending_")) {
+        const requestId = notificationId.replace("admin_pending_", "");
+        try {
+          const currentRead = JSON.parse(localStorage.getItem(`read_admin_requests_${user.uid}`) || "[]");
+          const updatedRead = Array.from(new Set([...currentRead, requestId]));
+          localStorage.setItem(`read_admin_requests_${user.uid}`, JSON.stringify(updatedRead));
+        } catch (e) {
+          console.error(e);
+        }
+        setNotifications(prev => prev.filter(n => n.id !== notificationId));
+        if (onUpdateReadRequests) onUpdateReadRequests();
+      } else {
+        await firestoreService.deleteNotification(user.uid, notificationId);
+        setNotifications(prev => prev.filter(n => n.id !== notificationId));
+      }
     } catch (error) {
       console.error("Error marking as read:", error);
     }
@@ -156,14 +176,30 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
 
   const handleMarkAllAsRead = async () => {
     try {
-      const unreadNotifications = notifications.filter(n => !n.read);
-      const unreadIds = unreadNotifications.map(n => n.id);
+      const personalUnread = notifications.filter(n => !n.read && n.type !== "admin_alert");
+      const unreadIds = personalUnread.map(n => n.id);
 
       if (unreadIds.length > 0) {
         await firestoreService.batchDeleteNotifications(user.uid, unreadIds);
       }
 
-      setNotifications(prev => prev.filter(n => n.read));
+      // Clear virtual admin alerts by storing them in localStorage
+      if (userProfile?.role === "admin" || userProfile?.role === "super_admin") {
+        const adminAlerts = notifications.filter(n => n.type === "admin_alert");
+        const adminRequestIds = adminAlerts.map(n => n.data?.requestId).filter(Boolean);
+        if (adminRequestIds.length > 0) {
+          try {
+            const currentRead = JSON.parse(localStorage.getItem(`read_admin_requests_${user.uid}`) || "[]");
+            const updatedRead = Array.from(new Set([...currentRead, ...adminRequestIds]));
+            localStorage.setItem(`read_admin_requests_${user.uid}`, JSON.stringify(updatedRead));
+          } catch (e) {
+            console.error(e);
+          }
+        }
+      }
+
+      setNotifications([]);
+      if (onUpdateReadRequests) onUpdateReadRequests();
       toast.success("All notifications marked as read");
     } catch (error) {
       toast.error("Failed to mark all as read");
@@ -177,8 +213,21 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
       return;
     }
 
-    if (data?.link) {
+    if (notification.type === "admin_alert" && data?.requestId) {
+      try {
+        const currentRead = JSON.parse(localStorage.getItem(`read_admin_requests_${user.uid}`) || "[]");
+        const updatedRead = Array.from(new Set([...currentRead, data.requestId]));
+        localStorage.setItem(`read_admin_requests_${user.uid}`, JSON.stringify(updatedRead));
+      } catch (e) {
+        console.error(e);
+      }
+      setNotifications(prev => prev.filter(n => n.id !== notification.id));
+      if (onUpdateReadRequests) onUpdateReadRequests();
+    } else {
       handleMarkAsRead(notification.id);
+    }
+
+    if (data?.link) {
       onClose();
       router.push(data.link);
       return;

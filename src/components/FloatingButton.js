@@ -333,15 +333,35 @@ function FloatingButton() {
                         <span className="text-[9px] mt-0.5">Home</span>
                     </motion.button>
 
-                    <motion.button
-                        onClick={goSchedule}
-                        className="flex flex-col items-center justify-center text-white/75 hover:text-white transition-colors"
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.95 }}
-                    >
-                        <ScheduleIcon className="w-[16px] h-[16px]" />
-                        <span className="text-[9px] mt-0.5">Schedule</span>
-                    </motion.button>
+                    {userProfile?.role === "creator" || userProfile?.role === "admin" || userProfile?.role === "super_admin" ? (
+                        <motion.button
+                            onClick={() => {
+                                if (pathname === "/creator/dashboard") {
+                                    window.dispatchEvent(new CustomEvent('open-creator-add-modal'));
+                                } else {
+                                    router.push("/creator/dashboard?add=true");
+                                }
+                            }}
+                            className="flex flex-col items-center justify-center text-white/75 hover:text-white transition-colors"
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.95 }}
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-[16px] h-[16px] text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span className="text-[9px] mt-0.5 text-red-400 font-medium">Add</span>
+                        </motion.button>
+                    ) : (
+                        <motion.button
+                            onClick={goSchedule}
+                            className="flex flex-col items-center justify-center text-white/75 hover:text-white transition-colors"
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.95 }}
+                        >
+                            <ScheduleIcon className="w-[16px] h-[16px]" />
+                            <span className="text-[9px] mt-0.5">Schedule</span>
+                        </motion.button>
+                    )}
 
                     <motion.button
                         onClick={() => setIsQuickMenuOpen(v => !v)}

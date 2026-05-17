@@ -72,6 +72,25 @@ function CreatorDashboardContent() {
   const [submittingNewAnime, setSubmittingNewAnime] = useState(false);
   const [pendingAnimeIds, setPendingAnimeIds] = useState(new Set());
 
+  useEffect(() => {
+    const handleOpenModal = () => {
+      setIsAddModalOpen(true);
+    };
+    window.addEventListener('open-creator-add-modal', handleOpenModal);
+
+    if (searchParams.get("add") === "true") {
+      setIsAddModalOpen(true);
+      // Clean up the URL parameter without page reload
+      const url = new URL(window.location.href);
+      url.searchParams.delete("add");
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+
+    return () => {
+      window.removeEventListener('open-creator-add-modal', handleOpenModal);
+    };
+  }, [searchParams]);
+
   const effectiveProfile = targetProfile || userProfile;
   const studioName = resolveStudioName(effectiveProfile);
   const loading = authLoading || fetchingTarget;
@@ -809,7 +828,7 @@ function CreatorDashboardContent() {
             <BrandSpinner size={32} />
           </div>
         ) : studioAnime.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-3 sm:gap-4 md:gap-5 grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
             {studioAnime.map((anime) => (
               <div
                 key={anime.id}
@@ -818,9 +837,9 @@ function CreatorDashboardContent() {
                   setAddTab("existing");
                   handleSelectExisting(anime);
                 }}
-                className="group relative overflow-hidden rounded-[20px] bg-white/[0.04] transition hover:bg-white/[0.08] cursor-pointer hover:shadow-[0_0_30px_rgba(239,68,68,0.1)] hover:border-white/10 border border-transparent"
+                className="group relative overflow-hidden rounded-xl sm:rounded-[20px] bg-white/[0.04] transition hover:bg-white/[0.08] cursor-pointer hover:shadow-[0_0_30px_rgba(239,68,68,0.1)] hover:border-white/10 border border-transparent"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-black/40">
+                <div className="relative aspect-[2/3] w-full overflow-hidden bg-black/40">
                   <Image
                     src={
                       (Array.isArray(anime.poster) ? anime.poster[0] : anime.poster) || "/default-banner.svg"
@@ -830,9 +849,9 @@ function CreatorDashboardContent() {
                     className="object-cover transition duration-300 group-hover:scale-105"
                     unoptimized
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                  <div className="absolute bottom-0 left-0 w-full p-4">
-                    <h3 className="line-clamp-2 text-sm font-bold text-white">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+                  <div className="absolute bottom-0 left-0 w-full p-1.5 sm:p-3">
+                    <h3 className="line-clamp-2 text-[9px] sm:text-xs font-black text-white leading-tight">
                       {anime.name}
                     </h3>
                   </div>
