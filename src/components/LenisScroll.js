@@ -26,15 +26,14 @@ export default function LenisScroll() {
       if (cancelled) return;
 
       lenis = new Lenis({
-        duration: 0.4 * motionDurationFactor,
-        easing: (t) => t * (2 - t),
-        direction: "horizontal",
-        gestureDirection: "horizontal",
-        smooth: true,
-        mouseMultiplier: 1.5,
-        smoothTouch: true,
-        touchMultiplier: 2.5,
-        infinite: false,
+        duration: 1.2,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        direction: 'horizontal',
+        gestureDirection: 'horizontal',
+        smoothWheel: true,
+        lerp: 0.1,
+        smoothTouch: false,
+        syncTouch: false,
       });
 
       const raf = (time) => {
