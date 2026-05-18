@@ -30,7 +30,6 @@
     ),
     linear-gradient(180deg, rgb(12 0 0 / 0.98) 0%, rgb(5 0 0 / 1) 100%);
   overflow: hidden;
-  isolation: isolate;
 }
 
 .bloomOne,
@@ -40,6 +39,11 @@
   pointer-events: none;
   filter: blur(110px);
   opacity: 0.72;
+  transition: opacity 0.22s ease-out;
+}
+
+.bloomHidden {
+  opacity: 0 !important;
 }
 
 .bloomOne {
@@ -1250,7 +1254,7 @@
 .drawerBackdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 999;
   background: color-mix(in srgb, var(--sense-background) 56%, transparent);
   backdrop-filter: blur(10px);
 }
@@ -1260,7 +1264,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 41;
+  z-index: 1000;
   width: min(28rem, 92vw);
   padding: 1.35rem;
   background: color-mix(in srgb, var(--sense-surface) 40%, transparent);
@@ -1269,6 +1273,25 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 30px 70px color-mix(in srgb, var(--sense-background) 72%, transparent);
+}
+
+.scrollableContent {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.scrollableContent::-webkit-scrollbar {
+  width: 3px;
+}
+
+.scrollableContent::-webkit-scrollbar-thumb {
+  background: rgb(var(--sense-accent-rgb) / 0.24);
+  border-radius: 999px;
+}
+
+.scrollableContent::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .drawerHeader {

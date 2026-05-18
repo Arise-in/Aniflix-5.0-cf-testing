@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 import { aiPersonas, defaultPersonaId } from "@/lib/ai/personas";
 import styles from "./AIPage.module.css";
 
@@ -11,6 +12,8 @@ export default function SettingsPanel({
   onClose,
   onClearConversation,
   ttsSupported = true,
+  onPersonaChange,
+  signInWithGoogle,
 }) {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [selectedPersona, setSelectedPersona] = useState(defaultPersonaId);
@@ -30,6 +33,9 @@ export default function SettingsPanel({
     localStorage.setItem("aniflix_tts", String(ttsEnabled));
     localStorage.setItem("aniflix_tts_enabled", String(ttsEnabled));
     localStorage.setItem("aniflix_ai_persona", selectedPersona);
+    if (typeof onPersonaChange === "function") {
+      onPersonaChange(selectedPersona);
+    }
     onClose();
   };
 
@@ -74,14 +80,32 @@ export default function SettingsPanel({
                 </button>
               </div>
 
-              <div className="space-y-5">
+              <div className={`${styles.scrollableContent} space-y-5 py-1`}>
                 <div className={`${styles.shellSurface} rounded-[1.15rem] p-4`}>
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium">Google access only</p>
-                    <p className={`${styles.drawerHint} text-xs`}>
-                      Sense now runs through the app server for signed-in Google
-                      users. Email sessions do not unlock this room.
-                    </p>
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium">Google access only</p>
+                      <p className={`${styles.drawerHint} text-xs`}>
+                        Sense now runs through the app server for signed-in Google
+                        users. Email sessions do not unlock this room.
+                      </p>
+                    </div>
+                    {typeof signInWithGoogle === "function" ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await signInWithGoogle();
+                            toast.success("Google access token successfully refreshed!");
+                          } catch (err) {
+                            toast.error("Failed to refresh: " + err.message);
+                          }
+                        }}
+                        className="w-full rounded-xl bg-[#e8002d]/10 border border-[#e8002d]/20 hover:bg-[#e8002d]/20 p-2.5 text-xs text-white/90 font-semibold outline-none transition-colors"
+                      >
+                        Refresh Google Access Token
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 

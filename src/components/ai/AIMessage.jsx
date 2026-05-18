@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { SenseIcon } from "@/lib/SvgIcons";
+import { getPersonaName, getPersonaAvatar } from "@/lib/ai/personas";
 import MarkdownRenderer from "./MarkdownRenderer";
 import ThinkingIndicator from "./ThinkingIndicator";
 import ResultsRenderer from "./ResultsRenderer";
@@ -13,6 +14,11 @@ export default function AIMessage({ message }) {
   const router = useRouter();
   const [displayedText, setDisplayedText] = useState("");
   const [textDone, setTextDone] = useState(false);
+
+  const personaId = message.personaId || "aniflix-oracle";
+  const personaName = getPersonaName(personaId);
+  const personaAvatar = getPersonaAvatar(personaId);
+  const isDefaultOracle = personaId === "aniflix-oracle";
 
   const hasStructuredResults =
     Boolean(message.results?.length) ||
@@ -89,11 +95,15 @@ export default function AIMessage({ message }) {
               <span
                 className={`absolute inset-0 rounded-full bg-primary/40 blur-sm ${!textDone ? "animate-pulse" : ""}`}
               />
-              <SenseIcon
-                className={`h-3.5 w-3.5 relative z-10 text-primary ${!textDone ? "animate-pulse" : ""}`}
-              />
+              {isDefaultOracle ? (
+                <SenseIcon
+                  className={`h-3.5 w-3.5 relative z-10 text-primary ${!textDone ? "animate-pulse" : ""}`}
+                />
+              ) : (
+                <span className="relative z-10 text-xs select-none">{personaAvatar}</span>
+              )}
             </span>
-            <span>Aniflix Sense</span>
+            <span>{personaName}</span>
           </div>
           <div className={styles.responseState}>
             <Sparkles size={12} />

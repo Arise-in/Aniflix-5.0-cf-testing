@@ -32,6 +32,7 @@ export async function POST(request) {
   try {
     const authorization = request.headers.get("authorization") || "";
     const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+    const googleAccessToken = request.headers.get("x-google-access-token") || "";
     let authState = await verifyFirebaseGoogleIdToken(idToken);
 
     if (!authState.ok && process.env.NODE_ENV === "development") {
@@ -113,6 +114,7 @@ export async function POST(request) {
       requester: authState.user,
       userLibrary,
       personaId,
+      googleAccessToken,
     });
 
     return NextResponse.json(result, {

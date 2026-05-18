@@ -8,7 +8,7 @@ import {
   signInWithRedirect,
   getRedirectResult,
   signOut as firebaseSignOut,
-  updateProfile,
+  updateProfile, GoogleAuthProvider,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp, updateDoc, runTransaction } from 'firebase/firestore';
 import { auth, authReady, db, firebaseEnvStatus, googleProvider } from '@/lib/firebase';
@@ -186,6 +186,17 @@ export function useAuth() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const [googleAccessToken, setGoogleAccessTokenState] = useState(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('arise:auth:googleAccessToken');
+      if (stored) {
+        setGoogleAccessTokenState(stored);
+      }
+    }
+  }, []);
+
   const [accountStatus, setAccountStatus] = useState({ blocked: false, reason: null });
   const [loading, setLoading] = useState(true);
   const [initializing, setInitializing] = useState(true);
@@ -478,6 +489,11 @@ export function AuthProvider({ children }) {
         // Handle Redirect Results
         const result = await getRedirectResult(auth).catch(() => null);
         if (result?.user && !cancelled) {
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          if (credential?.accessToken) {
+            localStorage.setItem('arise:auth:googleAccessToken', credential.accessToken);
+            setGoogleAccessTokenState(credential.accessToken);
+          }
           const referralCode = localStorage.getItem('pendingReferralCode');
           await handleGooglePostSignIn(result.user, referralCode);
           localStorage.removeItem('pendingReferralCode');
@@ -626,6 +642,11 @@ export function AuthProvider({ children }) {
       }
 
       const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        localStorage.setItem('arise:auth:googleAccessToken', credential.accessToken);
+        setGoogleAccessTokenState(credential.accessToken);
+      }
       return await handleGooglePostSignIn(result.user, referralCode);
     } catch (error) {
       if (shouldFallbackToRedirect(error) || isMobileOrSafari()) {
@@ -649,9 +670,11 @@ export function AuthProvider({ children }) {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('arise:auth:user');
         localStorage.removeItem('arise:auth:profile');
+        localStorage.removeItem('arise:auth:googleAccessToken');
         sessionStorage.removeItem('toastShown');
         sessionStorage.removeItem('pendingGoogleRedirect');
       }
+      setGoogleAccessTokenState(null);
       setAccountStatus({ blocked: false, reason: null });
       useEconomyStore.getState().resetWatchSession();
       useEconomyStore.getState().setWallet(readGuestWallet());
@@ -704,6 +727,7 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     userProfile,
+    googleAccessToken,
     accountStatus,
     permissions: userProfile?.permissions || {},
     loading: initializing || loading,

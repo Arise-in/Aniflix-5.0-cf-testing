@@ -53,6 +53,7 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 googleProvider.addScope('email');
 googleProvider.addScope('profile');
+googleProvider.addScope('https://www.googleapis.com/auth/generative-language.retriever');
 
 export const authReady = (async () => {
   if (typeof window === 'undefined') return;

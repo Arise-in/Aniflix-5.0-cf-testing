@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
@@ -19,6 +20,7 @@ import { useSpeechSupport } from "./useSpeechSupport";
 import ChatInput from "./ChatInput";
 import MessageThread from "./MessageThread";
 import SettingsPanel from "./SettingsPanel";
+import { defaultPersonaId, getPersonaAvatar, getPersonaName } from "@/lib/ai/personas";
 import { preParseIntent } from "@/lib/ai/skills/intentParser";
 import { findByAnilistId, findByName } from "@/lib/ai/skills/aniflixSearch";
 import {
@@ -363,8 +365,23 @@ async function hydrateResultItem(seed, catalog, prefetchedMap = new Map()) {
 
 export default function AIPage() {
   const { animeData, isLoading: isCatalogLoading } = useAniflixData();
-  const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
+  const { user, loading: authLoading, signInWithGoogle, signOut, googleAccessToken } = useAuth();
   const [messages, setMessages] = useState([]);
+  const [activePersonaId, setActivePersonaId] = useState(defaultPersonaId);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    if (typeof window !== "undefined") {
+      setActivePersonaId(
+        localStorage.getItem("aniflix_ai_persona") || defaultPersonaId,
+      );
+    }
+  }, []);
+
+  const handlePersonaChange = useCallback((newPersonaId) => {
+    setActivePersonaId(newPersonaId);
+  }, []);
   const [prompt, setPrompt] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [imageUrl, setImageUrl] = useState("");
@@ -573,6 +590,7 @@ export default function AIPage() {
           role: "user",
           content: visibleUserContent,
           imageUrl: previewUrl || undefined,
+          personaId: activePersonaId,
         },
         {
           id: assistantId,
@@ -580,6 +598,7 @@ export default function AIPage() {
           content: "",
           isThinking: true,
           thinkingPhase: "thinking",
+          personaId: activePersonaId,
         },
       ]);
 
@@ -617,8 +636,7 @@ export default function AIPage() {
         const conversationMemory = getRecentContext();
         const userPreferences = getUserPreferences();
         const formData = new FormData();
-        const personaId =
-          localStorage.getItem("aniflix_ai_persona") || "aniflix-oracle";
+        const personaId = activePersonaId;
         formData.append("prompt", finalPrompt);
         formData.append("sceneSearch", String(hasAttachment));
         formData.append("imageUrl", trimmedImageUrl);
@@ -636,6 +654,7 @@ export default function AIPage() {
           method: "POST",
           headers: {
             Authorization: `Bearer ${idToken}`,
+            ...(googleAccessToken ? { "X-Google-Access-Token": googleAccessToken } : {}),
           },
           body: formData,
         });
@@ -721,8 +740,10 @@ export default function AIPage() {
       }
     },
     [
+      activePersonaId,
       animeData,
       canUseSense,
+      currentSessionId,
       gatherLiveContext,
       hasStarted,
       imageFile,
@@ -736,14 +757,16 @@ export default function AIPage() {
     ],
   );
 
+  const isDrawerOpen = isSettingsOpen || isHistoryOpen;
+
   return (
     <div className={styles.page} data-lenis-prevent>
-      <div className={styles.bloomOne} />
-      <div className={styles.bloomTwo} />
+      <div className={`${styles.bloomOne} ${isDrawerOpen ? styles.bloomHidden : ""}`} />
+      <div className={`${styles.bloomTwo} ${isDrawerOpen ? styles.bloomHidden : ""}`} />
       {!hasConversation && <ParallaxBackground />}
 
       <div className="relative z-10 grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
-        {hasConversation && (
+        {hasConversation && !isHistoryOpen && !isSettingsOpen && (
           <div className="absolute right-4 top-3 z-50 flex items-center gap-1.5 md:right-6 md:top-5">
             <button
               type="button"
@@ -764,127 +787,135 @@ export default function AIPage() {
           </div>
         )}
 
-        <SettingsPanel
-          isOpen={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          onClearConversation={handleClearConversation}
-          ttsSupported={ttsSupported}
-        />
+        {mounted && typeof document !== "undefined" && createPortal(
+          <SettingsPanel
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            onClearConversation={handleClearConversation}
+            ttsSupported={ttsSupported}
+            onPersonaChange={handlePersonaChange}
+            signInWithGoogle={signInWithGoogle}
+          />,
+          document.body
+        )}
 
-        <AnimatePresence>
-          {isHistoryOpen ? (
-            <>
-              <motion.button
-                type="button"
-                aria-label="Close history"
-                className={styles.drawerBackdrop}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setIsHistoryOpen(false)}
-              />
-              <motion.aside
-                className={`${styles.drawerPanel} ${styles.historyPanel}`}
-                initial={{ opacity: 0, x: 24 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 24 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <div className={styles.drawerHeader}>
-                  <div>
-                    <p className={styles.sectionTitle}>Recent chats</p>
-                    <p className={styles.drawerHint}>
-                      Pick up an older cue or reuse a prompt.
-                    </p>
+        {mounted && typeof document !== "undefined" && createPortal(
+          <AnimatePresence>
+            {isHistoryOpen ? (
+              <>
+                <motion.button
+                  type="button"
+                  aria-label="Close history"
+                  className={styles.drawerBackdrop}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setIsHistoryOpen(false)}
+                />
+                <motion.aside
+                  className={`${styles.drawerPanel} ${styles.historyPanel}`}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 24 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <div className={styles.drawerHeader}>
+                    <div>
+                      <p className={styles.sectionTitle}>Recent chats</p>
+                      <p className={styles.drawerHint}>
+                        Pick up an older cue or reuse a prompt.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.iconButton}
+                      aria-label="Close history"
+                      onClick={() => setIsHistoryOpen(false)}
+                    >
+                      <X size={18} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-label="Close history"
-                    onClick={() => setIsHistoryOpen(false)}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
 
-                <div className="mt-4">
-                  <div className={styles.drawerField}>
-                    <input
-                      type="text"
-                      className={styles.drawerInput}
-                      placeholder="Search recent cues..."
-                      value={historySearch}
-                      onChange={(e) => setHistorySearch(e.target.value)}
-                    />
+                  <div className="mt-4">
+                    <div className={styles.drawerField}>
+                      <input
+                        type="text"
+                        className={styles.drawerInput}
+                        placeholder="Search recent cues..."
+                        value={historySearch}
+                        onChange={(e) => setHistorySearch(e.target.value)}
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className={styles.historyList}>
-                  {(() => {
-                    const filtered = historyItems.filter((entry) => {
-                      const query = historySearch.toLowerCase();
-                      return (
-                        entry.subject?.toLowerCase().includes(query) ||
-                        entry.messages?.some((m) =>
-                          m.content?.toLowerCase().includes(query),
-                        )
-                      );
-                    });
-
-                    if (filtered.length) {
-                      return filtered.map((entry) => {
+                  <div className={styles.historyList}>
+                    {(() => {
+                      const filtered = historyItems.filter((entry) => {
+                        const query = historySearch.toLowerCase();
                         return (
-                          <button
-                            key={entry.id || `${entry.ts}-${entry.subject}`}
-                            type="button"
-                            className={styles.historyItem}
-                            onClick={() => {
-                              setMessages(entry.messages || []);
-                              setCurrentSessionId(entry.id);
-                              setHasStarted(true);
-                              setIsHistoryOpen(false);
-                            }}
-                          >
-                            <div className={styles.historyItemHead}>
-                              <span className={styles.historyItemLabel}>
-                                Thread Subject
-                              </span>
-                              <span className={styles.historyStamp}>
-                                {formatHistoryStamp(entry.ts)}
-                              </span>
-                            </div>
-                            <p className={styles.historyPrompt}>
-                              {entry.subject}
-                            </p>
-                            <p className={styles.historySnippet}>
-                              {(entry.messages || []).length} messages in this
-                              vibe.
-                            </p>
-                          </button>
+                          entry.subject?.toLowerCase().includes(query) ||
+                          entry.messages?.some((m) =>
+                            m.content?.toLowerCase().includes(query),
+                          )
                         );
                       });
-                    }
 
-                    return (
-                      <div className={styles.historyEmpty}>
-                        <p className={styles.sectionTitle}>
-                          {historySearch
-                            ? "No matches found"
-                            : "No saved chats yet"}
-                        </p>
-                        <p className={styles.drawerHint}>
-                          {historySearch
-                            ? "Try another keyword or vibe."
-                            : "Once Sense answers, your recent conversations will show up here."}
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </motion.aside>
-            </>
-          ) : null}
-        </AnimatePresence>
+                      if (filtered.length) {
+                        return filtered.map((entry) => {
+                          return (
+                            <button
+                              key={entry.id || `${entry.ts}-${entry.subject}`}
+                              type="button"
+                              className={styles.historyItem}
+                              onClick={() => {
+                                setMessages(entry.messages || []);
+                                setCurrentSessionId(entry.id);
+                                setHasStarted(true);
+                                setIsHistoryOpen(false);
+                              }}
+                            >
+                              <div className={styles.historyItemHead}>
+                                <span className={styles.historyItemLabel}>
+                                  Thread Subject
+                                </span>
+                                <span className={styles.historyStamp}>
+                                  {formatHistoryStamp(entry.ts)}
+                                </span>
+                              </div>
+                              <p className={styles.historyPrompt}>
+                                {entry.subject}
+                              </p>
+                              <p className={styles.historySnippet}>
+                                {(entry.messages || []).length} messages in this
+                                vibe.
+                              </p>
+                            </button>
+                          );
+                        });
+                      }
+
+                      return (
+                        <div className={styles.historyEmpty}>
+                          <p className={styles.sectionTitle}>
+                            {historySearch
+                              ? "No matches found"
+                              : "No saved chats yet"}
+                          </p>
+                          <p className={styles.drawerHint}>
+                            {historySearch
+                              ? "Try another keyword or vibe."
+                              : "Once Sense answers, your recent conversations will show up here."}
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </motion.aside>
+              </>
+            ) : null}
+          </AnimatePresence>,
+          document.body
+        )}
 
         {authLoading ? (
           <div className="flex min-h-0 items-center px-4 py-6 md:px-6 md:py-8">
@@ -1008,9 +1039,15 @@ export default function AIPage() {
                             <SenseIcon className={styles.routeIcon} />
                           </motion.span>
                           <div className={styles.routeCopy}>
-                            <p className={styles.routeEyebrow}>Aniflix Sense</p>
+                            <p className={styles.routeEyebrow}>
+                              {activePersonaId === "aniflix-oracle"
+                                ? "Aniflix Sense"
+                                : `${getPersonaAvatar(activePersonaId)} ${getPersonaName(activePersonaId)}`}
+                            </p>
                             <p className={styles.routeTagline}>
-                              Your anime universe, decoded.
+                              {activePersonaId === "aniflix-oracle"
+                                ? "Your anime universe, decoded."
+                                : "Active Character Companion"}
                             </p>
                           </div>
                         </motion.div>

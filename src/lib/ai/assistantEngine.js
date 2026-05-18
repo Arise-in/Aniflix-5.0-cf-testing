@@ -272,13 +272,38 @@ function isGeneralChatPrompt(prompt) {
   const text = normalizeSearchText(prompt);
   if (!text) return false;
 
-  if (/^(hi|hello|hey|yo|sup|namaste|salam|hola|bonjour)\b/.test(text)) {
+  // Standard greetings
+  if (/^(hi|hello|hey|yo|sup|namaste|salam|hola|bonjour|good\s+(morning|afternoon|evening|day))\b/.test(text)) {
     return true;
   }
 
-  return /\b(what('?s| is)?\s+(your|ur|yr)\s+name|who are you|introduce yourself|what can you do|how can you help|how do you work|what do you do|help me use|are you (real|an ai)|thanks|thank you)\b/.test(
-    text,
-  );
+  // Casual chatter and conversational questions
+  const chatPatterns = [
+    /\b(how are you|whats up|how is it going|how's it going|how are things|how you doing|doing well)\b/,
+    /\b(who are you|introduce yourself|your name|what is your name|who is this|who am i speaking to)\b/,
+    /\b(what can you do|how can you help|what do you do|your features|help me use|how do you work)\b/,
+    /\b(are you (real|an ai|human|a bot|robot))\b/,
+    /\b(thanks|thank you|ty|thx|great|awesome|cool|perfect|ok|okay|nice)\b/,
+    /\b(tell me a joke|tell me a story|tell me about yourself|tell me about you)\b/,
+    /\b(who is|who are|tell me about|why did|how did|what did|where is|when does|what happens in|what is the plot of|what is the story of)\b/,
+    /\b(chat|chats|chatting|talk|talks|talking|speak|speaks|speaking|converse|discuss|question|answer|ask|think|thinks|thinking|feel|feels|feeling|felt|believe|believes|believing)\b/,
+    /\b(is there (uzumaki|gojo|levi|luffy|zoro|sukuna|makima|hinata|aizen|naruto) here)\b/,
+    // Feeling and physical states (e.g., feels hot, i'm bored, feeling tired)
+    /\b(i am|i'm|feel|feels|feeling|felt)\s+(hot|cold|warm|cool|tired|sleepy|bored|hungry|sad|happy|excited|scared|worried|sick|fine|good|bad)\b/,
+    // Casual talk about weather or atmosphere
+    /\b(weather|raining|rainy|sunny|windy|stormy|cloudy|too hot|so hot|too cold)\b/,
+  ];
+
+  if (chatPatterns.some((pattern) => pattern.test(text))) {
+    return true;
+  }
+
+  // If they are asking a generic question like "who is Sasuke" or "what is a death note" (without search keywords)
+  if (/^(who|what|why|how|where|when|is there)\b/.test(text) && !/\b(search|find|recommend|suggest|show|list|watch|play|stream|episode|episodes|hindi|dubbed?|season|seasons)\b/.test(text)) {
+    return true;
+  }
+
+  return false;
 }
 
 function isUserLibraryPrompt(prompt) {
@@ -1085,7 +1110,74 @@ async function buildSceneSearchResult({
   };
 }
 
-function buildGeneralChatFallback({ prompt, responseLanguage }) {
+const personaFallbacks = {
+  sukuna: {
+    avatar: "👿",
+    name: "Ryomen Sukuna",
+    quote: "Stand proud, mortal, you have dared to seek my counsel. But you are foolish—your Google session access token is missing or expired! Without your Google authorization, my true soul remains locked in this domain.\n\nSign out and Sign in with Google again to witness my true power!"
+  },
+  gojo: {
+    avatar: "😎",
+    name: "Satoru Gojo",
+    quote: "Yo! Don't worry, I'm the strongest! I'd love to chat anime with you, but guess what? Your Google authorization token is missing or expired! Talk about a weak barrier technique.\n\nSign out and Sign in with Google again so we can run an unlimited chat session!"
+  },
+  makima: {
+    avatar: "🤫",
+    name: "Makima",
+    quote: "I was expecting you. You want to talk, don't you? Unfortunately, your Google session token has expired. I expect you to listen, sign out, and sign in with Google again. Only then can we begin our contract."
+  },
+  hinata: {
+    avatar: "🌸",
+    name: "Hinata Hyuga",
+    quote: "U-um... hello! I'm so glad you selected me... but I think your Google authorization token has expired or is missing. Without it, I... I can't quite connect to the Gemini model. Please sign out and sign in with Google again, okay?"
+  },
+  naruto: {
+    avatar: "🦊",
+    name: "Naruto Uzumaki",
+    quote: "Dattebayo! I'm ready to be the next Hokage, but we have a big problem here! Your Google account authorization has expired or is missing! How are we supposed to complete our mission without generative energy?\n\nSign out and sign in with Google again, believe it!"
+  },
+  levi: {
+    avatar: "🧹",
+    name: "Levi Ackerman",
+    quote: "Tch. Look at this expired Google session. Clean up your state, sign out, and sign in with Google again before I decide to kick you. I don't talk to recruits whose authorization has timed out."
+  },
+  zoro: {
+    avatar: "⚔️",
+    name: "Roronoa Zoro",
+    quote: "Huh? Where am I? I think I got lost in this static code. More importantly, your Google access token is missing or expired. Sign out and sign in with Google again to find our way back."
+  },
+  luffy: {
+    avatar: "🍖",
+    name: "Monkey D. Luffy",
+    quote: "Meat! Oh, wait, you want to talk? But my brain feels empty... probably because your Google session has expired! We need that energy to sail to the next island! Sign out and sign in with Google again so I can become the Pirate King!"
+  },
+  aizen: {
+    avatar: "🦋",
+    name: "Sosuke Aizen",
+    quote: "Since when were you under the delusion that I would converse with you without a valid Google session? The expiration of your access token was all part of my plan to show you your limitations. Sign out and sign in with Google again to step into my new world."
+  }
+};
+
+function buildGeneralChatFallback({ prompt, responseLanguage, personaId = "aniflix-oracle" }) {
+  let mappedPersonaId = personaId;
+  if (personaId) {
+    const lower = personaId.toLowerCase();
+    if (lower.includes("gojo")) mappedPersonaId = "gojo";
+    else if (lower.includes("levi")) mappedPersonaId = "levi";
+    else if (lower.includes("naruto")) mappedPersonaId = "naruto";
+    else if (lower.includes("luffy")) mappedPersonaId = "luffy";
+    else if (lower.includes("hinata")) mappedPersonaId = "hinata";
+    else if (lower.includes("zoro")) mappedPersonaId = "zoro";
+    else if (lower.includes("sukuna")) mappedPersonaId = "sukuna";
+    else if (lower.includes("makima")) mappedPersonaId = "makima";
+    else if (lower.includes("aizen")) mappedPersonaId = "aizen";
+  }
+
+  if (mappedPersonaId && mappedPersonaId !== "aniflix-oracle" && personaFallbacks[mappedPersonaId]) {
+    const item = personaFallbacks[mappedPersonaId];
+    return `## ${item.avatar} ${item.name}\n\n${item.quote}`;
+  }
+
   const text = normalizeSearchText(prompt);
   const isNamePrompt =
     /\b(what('?s| is)?\s+(your|ur|yr)\s+name|who are you|introduce yourself)\b/.test(
@@ -1285,14 +1377,15 @@ function buildFallbackReply({
   meta,
   preferHindi,
   userLibrary,
+  personaId = "aniflix-oracle",
 }) {
   const responseLanguage = meta?.responseLanguage?.code || "en";
   if (intent === "user-library") {
-    return buildUserLibraryFallback({ prompt, userLibrary, responseLanguage });
+    return buildUserLibraryFallback({ prompt, userLibrary, responseLanguage, personaId });
   }
 
   if (intent === "general-chat") {
-    return buildGeneralChatFallback({ prompt, responseLanguage });
+    return buildGeneralChatFallback({ prompt, responseLanguage, personaId });
   }
 
   const copy =
@@ -1605,6 +1698,172 @@ async function generateOpenAiReply({
   };
 }
 
+async function getPrioritizedModels(googleAccessToken, apiKey) {
+  const defaultModels = ["models/gemini-1.5-flash"];
+  try {
+    const url = googleAccessToken
+      ? "https://generativelanguage.googleapis.com/v1beta/models"
+      : `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
+
+    const headers = {
+      "Content-Type": "application/json",
+      ...(googleAccessToken ? { Authorization: `Bearer ${googleAccessToken}` } : {}),
+    };
+
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      console.warn("[assistantEngine] ListModels returned status", res.status);
+      return defaultModels;
+    }
+
+    const data = await res.json();
+    const models = Array.isArray(data.models) ? data.models.map(m => m.name) : [];
+    if (models.length === 0) return defaultModels;
+
+    const priorityList = [
+      "models/gemini-3.1-pro",
+      "models/gemini-3-pro",
+      "models/gemini-2.5-pro",
+      "models/gemini-1.5-pro",
+      "models/gemini-3-flash",
+      "models/gemini-2.5-flash",
+      "models/gemini-1.5-flash",
+    ];
+
+    const sorted = [];
+    for (const model of priorityList) {
+      if (models.includes(model)) {
+        sorted.push(model);
+      }
+    }
+
+    for (const model of models) {
+      if (!sorted.includes(model)) {
+        sorted.push(model);
+      }
+    }
+
+    return sorted.length > 0 ? sorted : defaultModels;
+  } catch (error) {
+    console.error("[assistantEngine] Failed to list models:", error);
+    return defaultModels;
+  }
+}
+
+async function generateGeminiReply({
+  prompt,
+  history,
+  context,
+  responseLanguage,
+  personaId,
+  googleAccessToken = "",
+}) {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  if (!apiKey && !googleAccessToken) return null;
+
+  try {
+    const systemPrompt = buildAssistantSystemPrompt({
+      responseLanguage: responseLanguage?.label || "same as user",
+      personaId,
+    });
+
+    const contents = [];
+    
+    const allowedRoles = ["user", "model"];
+    const historyClean = mapHistoryForModel(history);
+    historyClean.forEach((msg) => {
+      const role = msg.role === "assistant" ? "model" : "user";
+      if (!allowedRoles.includes(role)) return;
+      contents.push({
+        role,
+        parts: [{ text: msg.content }],
+      });
+    });
+
+    const contextText = `Retrieved context below. Use it exactly, do not invent beyond it:\n\n${escapeJsonString(context)}`;
+    contents.push({
+      role: "user",
+      parts: [
+        { text: contextText },
+        { text: prompt || "Help me find anime based on this context." }
+      ],
+    });
+
+    const candidateModels = await getPrioritizedModels(googleAccessToken, apiKey);
+    
+    let lastErrorMsg = "";
+    let lastStatus = 200;
+
+    const maxTries = Math.min(candidateModels.length, 4);
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      const selectedModel = candidateModels[attempt];
+      const modelName = selectedModel.startsWith("models/") ? selectedModel : `models/${selectedModel}`;
+      const modelLabel = modelName.replace("models/", "");
+
+      const url = googleAccessToken
+        ? `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`
+        : `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${apiKey}`;
+
+      const headers = {
+        "Content-Type": "application/json",
+        ...(googleAccessToken ? { Authorization: `Bearer ${googleAccessToken}` } : {}),
+      };
+
+      console.log(`[assistantEngine] Attempting Gemini model: ${modelName} (Attempt ${attempt + 1}/${maxTries})`);
+
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 650,
+            },
+          }),
+        });
+
+        if (response.ok) {
+          const json = await response.json().catch(() => null);
+          const content = json?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+          if (content) {
+            console.log(`[assistantEngine] Successfully generated content using model: ${modelName}`);
+            return {
+              content,
+              label: modelLabel.includes("pro") ? "Sense Pro" : "Sense Flash",
+              model: modelLabel,
+              provider: "gemini",
+            };
+          }
+        }
+
+        lastStatus = response.status;
+        const errPayload = await response.json().catch(() => null);
+        lastErrorMsg = errPayload?.error?.message || "Google API request failed.";
+        console.warn(`[assistantEngine] Model ${modelName} failed with status ${lastStatus}: ${lastErrorMsg}`);
+      } catch (err) {
+        lastStatus = 500;
+        lastErrorMsg = err?.message || "Network request failed.";
+        console.error(`[assistantEngine] Model ${modelName} threw error:`, err);
+      }
+    }
+
+    return {
+      content: `⚠️ **Gemini API Error (Status ${lastStatus})**\n\n${lastErrorMsg}\n\n*All attempted models returned quota or scope limitations on your current plan.*`,
+      label: "Sense Fallback",
+      model: "fallback",
+      provider: "gemini",
+    };
+  } catch (error) {
+    console.error("[assistantEngine] Gemini API call failed", error);
+    return null;
+  }
+}
+
 async function generateModelReply({
   prompt,
   history,
@@ -1612,6 +1871,7 @@ async function generateModelReply({
   responseLanguage,
   aiBinding,
   personaId,
+  googleAccessToken = "",
 }) {
   const workersAiReply = await generateWorkersAiReply({
     prompt,
@@ -1623,12 +1883,22 @@ async function generateModelReply({
   });
   if (workersAiReply) return workersAiReply;
 
-  return generateOpenAiReply({
+  const openaiReply = await generateOpenAiReply({
     prompt,
     history,
     context,
     responseLanguage,
     personaId,
+  });
+  if (openaiReply) return openaiReply;
+
+  return generateGeminiReply({
+    prompt,
+    history,
+    context,
+    responseLanguage,
+    personaId,
+    googleAccessToken,
   });
 }
 
@@ -1660,6 +1930,7 @@ export async function runAssistantRequest({
   requester = null,
   userLibrary = null,
   personaId = "aniflix-oracle",
+  googleAccessToken = "",
 }) {
   const textPrompt = String(prompt || "").trim();
   const cleanedImageUrl = String(imageUrl || "").trim();
@@ -1769,6 +2040,7 @@ export async function runAssistantRequest({
     responseLanguage,
     aiBinding,
     personaId,
+    googleAccessToken,
   });
 
   const reply =
@@ -1784,6 +2056,7 @@ export async function runAssistantRequest({
       },
       preferHindi,
       userLibrary,
+      personaId,
     });
 
   return {
