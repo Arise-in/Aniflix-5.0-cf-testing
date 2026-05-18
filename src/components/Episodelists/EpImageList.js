@@ -2,6 +2,7 @@ import React, { useState, memo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildWatchUrl } from '@/utils/watchUrl'
+import { VirtuosoGrid } from 'react-virtuoso'
 
 function formatEpisodeRating(rating) {
   const parsed = Number.parseFloat(rating);
@@ -47,6 +48,7 @@ const EpisodeCard = memo(function EpisodeCard({ episode, data, defaultProvider, 
           height={200}
           alt={episode?.title}
           className="bg-[#0d0d0d] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
+          sizes="(max-width: 768px) 50vw, 20vw"
           quality={100}
           onError={() => {
             if (imgSrc !== fallbackSrc) {
@@ -115,12 +117,27 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
   if (!epdata) return null;
   
   return (
-    <div 
-      ref={containerRef}
-      onWheel={handleWheel}
-      className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4 !max-h-[22.2rem] md:max-h-[26rem] lg:max-h-[29rem] xl:!max-h-[28.8rem] max-2xl:max-h-[40rem] overflow-y-auto "
-    >
-      {epdata.map((episode) => {
+    <VirtuosoGrid
+      style={{ height: '400px' }}
+      useWindowScroll
+      data={epdata}
+      components={{
+        List: React.forwardRef(function VirtuosoGridList({ style, children, ...props }, ref) {
+          return (
+            <div
+              ref={ref}
+              {...props}
+              style={style}
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4"
+              onWheel={handleWheel}
+            >
+              {children}
+            </div>
+          );
+        }),
+        Item: ({ children, ...props }) => <div {...props}>{children}</div>
+      }}
+      itemContent={(index, episode) => {
         const isWatched = parseInt(progress) >= episode.number;
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased = nextEp ? episode.number < nextEp : true;
@@ -136,8 +153,8 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
             onEpisodeSelect={onEpisodeSelect}
           />
         );
-      })}
-    </div>
+      }}
+    />
   )
 }
 

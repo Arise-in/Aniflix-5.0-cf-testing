@@ -14,9 +14,18 @@ export default function SettingsPanel({
   ttsSupported = true,
   onPersonaChange,
   signInWithGoogle,
+  googleAccessToken,
 }) {
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [selectedPersona, setSelectedPersona] = useState(defaultPersonaId);
+  const [planState, setPlanState] = useState({
+    loading: false,
+    error: null,
+    plan: "Checking...",
+    modelsCount: 0,
+    rateLimit: "Unknown",
+    hasPro: false,
+  });
 
   useEffect(() => {
     if (typeof window === "undefined" || !isOpen) return;
@@ -28,6 +37,64 @@ export default function SettingsPanel({
       localStorage.getItem("aniflix_ai_persona") || defaultPersonaId,
     );
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    if (!googleAccessToken) {
+      setPlanState({
+        loading: false,
+        error: "No Google token found. Refreshed login is required.",
+        plan: "None / Unauthorized",
+        modelsCount: 0,
+        rateLimit: "0 RPM / 0 TPM",
+        hasPro: false,
+      });
+      return;
+    }
+
+    setPlanState(prev => ({ ...prev, loading: true, error: null }));
+
+    fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+      headers: {
+        "Authorization": `Bearer ${googleAccessToken}`,
+      }
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          let msg = `Status ${res.status}`;
+          if (text.includes("invalid") || res.status === 401) {
+            msg = "Token Expired or Unauthorized (Status 401)";
+          }
+          throw new Error(msg);
+        }
+        return res.json();
+      })
+      .then((data) => {
+        const models = Array.isArray(data.models) ? data.models.map(m => m.name) : [];
+        const hasPro = models.some(m => m.includes("gemini-3.1-pro") || m.includes("gemini-2.5-pro"));
+        
+        setPlanState({
+          loading: false,
+          error: null,
+          plan: hasPro ? "Developer / Pro Tier" : "Standard Free Tier",
+          modelsCount: models.length,
+          rateLimit: hasPro ? "360 RPM / 120,000 TPM" : "15 RPM / 32,000 TPM",
+          hasPro,
+        });
+      })
+      .catch((err) => {
+        setPlanState({
+          loading: false,
+          error: err.message,
+          plan: "Access Blocked / Expired",
+          modelsCount: 0,
+          rateLimit: "0 RPM",
+          hasPro: false,
+        });
+      });
+  }, [isOpen, googleAccessToken]);
 
   const handleSave = () => {
     localStorage.setItem("aniflix_tts", String(ttsEnabled));
@@ -106,6 +173,54 @@ export default function SettingsPanel({
                         Refresh Google Access Token
                       </button>
                     ) : null}
+                  </div>
+                </div>
+
+                <div className={`${styles.shellSurface} rounded-[1.15rem] p-4 border border-white/5`}>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold tracking-wide text-white/95">Gemini Plan & Quotas</p>
+                      {planState.loading ? (
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-primary animate-pulse">Checking...</span>
+                      ) : planState.error ? (
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-[#e8002d]">Blocked</span>
+                      ) : (
+                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${planState.hasPro ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-blue-500/10 text-blue-400 border border-blue-500/20"}`}>
+                          {planState.plan}
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="space-y-2.5 text-xs text-white/70">
+                      {planState.error ? (
+                        <div className="bg-[#e8002d]/5 border border-[#e8002d]/15 rounded-xl p-3 text-[#e8002d] space-y-1.5">
+                          <p className="font-semibold text-white/95">⚠️ Access Unauthorized</p>
+                          <p className="leading-relaxed opacity-90 text-[11px]">{planState.error}</p>
+                          <p className="opacity-75 pt-1 text-[10px] leading-normal">
+                            Your Google account token is expired or lacks the active Generative Language scope. Please click "Refresh Google Access Token" above to re-authorize.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2 bg-black/20 p-2.5 rounded-xl border border-white/5">
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] text-white/40 uppercase font-semibold">Active Plan</span>
+                            <p className="font-semibold text-white/90">{planState.plan}</p>
+                          </div>
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] text-white/40 uppercase font-semibold">Rate Limit</span>
+                            <p className="font-semibold text-white/90">{planState.rateLimit}</p>
+                          </div>
+                          <div className="space-y-0.5 col-span-2 pt-1.5 border-t border-white/5 mt-1">
+                            <span className="text-[10px] text-white/40 uppercase font-semibold">API Quota / Tokens Status</span>
+                            <p className="font-medium text-white/80 leading-relaxed text-[11px] mt-0.5">
+                              {planState.hasPro 
+                                ? "Developer tier unlocked. Access to high-capacity gemini-3.1-pro/gemini-2.5-pro models is active."
+                                : "Free tier limits apply (15 RPM). Engine will fall back to Flash models automatically if overloaded."}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 

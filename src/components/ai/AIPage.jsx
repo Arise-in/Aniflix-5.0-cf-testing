@@ -91,7 +91,6 @@ const HERO_SENTENCES = [
 const STICKY_FRAMES = [
   "https://images.alphacoders.com/605/605592.webp",
   "https://images.alphacoders.com/132/1327170.png",
-  "https://images.alphacoders.com/131/1310183.png",
 ];
 
 const ParallaxBackground = () => {
@@ -104,8 +103,8 @@ const ParallaxBackground = () => {
           style={{
             width: "30vw",
             height: "40vh",
-            left: i === 0 ? "-5%" : i === 1 ? "75%" : "35%",
-            top: i === 0 ? "10%" : i === 1 ? "45%" : "-15%",
+            left: i === 0 ? "-5%" : "75%",
+            top: i === 0 ? "10%" : "45%",
             filter: "blur(40px)",
           }}
           animate={{
@@ -767,7 +766,7 @@ export default function AIPage() {
 
       <div className="relative z-10 grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
         {hasConversation && !isHistoryOpen && !isSettingsOpen && (
-          <div className="absolute right-4 top-3 z-50 flex items-center gap-1.5 md:right-6 md:top-5">
+          <div className={styles.floatingActions}>
             <button
               type="button"
               onClick={() => setIsHistoryOpen(true)}
@@ -795,6 +794,7 @@ export default function AIPage() {
             ttsSupported={ttsSupported}
             onPersonaChange={handlePersonaChange}
             signInWithGoogle={signInWithGoogle}
+            googleAccessToken={googleAccessToken}
           />,
           document.body
         )}

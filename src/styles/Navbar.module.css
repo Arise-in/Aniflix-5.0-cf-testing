@@ -132,7 +132,7 @@
 .desktopMenuBackdrop {
     position: fixed;
     inset: 0;
-    z-index: 55;
+    z-index: 990;
     border: 0;
     background: rgba(0, 0, 0, 0.292);
 }
@@ -144,7 +144,7 @@
     bottom: 0;
     width: min(340px, 32vw);
     min-width: 280px;
-    z-index: 60;
+    z-index: 995;
     overflow: hidden;
     background: rgba(8, 8, 10, 0.4);
     display: flex;
@@ -422,11 +422,13 @@
     }
 
     .desktopMenuTrigger {
-        display: none;
+        display: inline-flex;
     }
 
     .desktopMenuPanel {
-        display: none;
+        display: flex;
+        width: 280px;
+        min-width: unset;
     }
 
     .navItemsContainer {

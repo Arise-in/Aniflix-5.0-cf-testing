@@ -3,6 +3,7 @@ import React, { useRef, useEffect, useState, memo } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { buildWatchUrl } from '@/utils/watchUrl'
+import { VirtuosoGrid } from 'react-virtuoso'
 
 function formatEpisodeRating(rating) {
   const parsed = Number.parseFloat(rating);
@@ -25,9 +26,30 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
 
   const fallback = data?.bannerImage || data?.coverImage?.extraLarge
 
+  const initialTopMostItemIndex = Math.max(0, epdata.findIndex(ep => ep.number === parseInt(epnum)));
+
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-      {epdata.map((episode) => {
+    <VirtuosoGrid
+      style={{ height: '400px' }} // Give it a fixed height for virtual scrolling if it scrolls inside itself, or useWindowScroll
+      useWindowScroll
+      data={epdata}
+      initialTopMostItemIndex={initialTopMostItemIndex}
+      components={{
+        List: React.forwardRef(function VirtuosoGridList({ style, children, ...props }, ref) {
+          return (
+            <div
+              ref={ref}
+              {...props}
+              style={style}
+              className="grid grid-cols-2 sm:grid-cols-3 gap-2"
+            >
+              {children}
+            </div>
+          );
+        }),
+        Item: ({ children, ...props }) => <div {...props}>{children}</div>
+      }}
+      itemContent={(index, episode) => {
         const isActive = episode.number === parseInt(epnum)
         const thumb = episode?.img || episode?.image || fallback
         const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype)
@@ -113,8 +135,8 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
             </div>
           </Link>
         )
-      })}
-    </div>
+      }}
+    />
   )
 }
 
@@ -126,7 +148,7 @@ function EpGridThumb({ src, alt }) {
       alt={alt}
       fill
       className="object-cover"
-      sizes="(max-width: 640px) 50vw, 33vw"
+      sizes="(max-width: 768px) 50vw, 20vw"
       onError={() => setImgSrc('/placeholder.png')}
     />
   )
