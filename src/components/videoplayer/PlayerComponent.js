@@ -1545,25 +1545,51 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         const desiJson = await desiRes.json();
                         
                         if (desiJson?.success && desiJson.url) {
-                            setPlayerMode('aniflix');
-                            setAniflixEmbedUrl(desiJson.url);
-                            setAniflixServerName(serverName);
-                            setCurrentSubdub('hindi');
-                            setIsPlayerReady(true);
-                            useNowPlaying.setState({
-                                nowPlaying: {
-                                    epId: epId || null,
-                                    provider: srvAlias,
-                                    epNum: epNum || null,
-                                    subtype: 'hindi',
-                                    src: null,
-                                    isAniflix: true,
-                                    desidubServers: desiJson.allServers
-                                }
-                            });
-                            saveIframeHistory(srvAlias);
-                            setLoading(false);
-                            return;
+                            if (desiJson.extractionType === 'native') {
+                                setPlayerMode('zoro');
+                                setSrc(desiJson.url);
+                                setSubtitles([]);
+                                setThumbnails([]);
+                                setSkipTimes([]);
+                                setCurrentSubdub('hindi');
+                                setCloudioMode(true);
+                                useNowPlaying.setState({
+                                    nowPlaying: {
+                                        epId: epId || null,
+                                        provider: srvAlias,
+                                        epNum: epNum || null,
+                                        subtype: 'hindi',
+                                        src: desiJson.url,
+                                        isAniflix: false,
+                                        download: null,
+                                        skiptimes: [],
+                                        desidubServers: desiJson.allServers
+                                    }
+                                });
+                                saveIframeHistory(srvAlias);
+                                setLoading(false);
+                                return;
+                            } else {
+                                setPlayerMode('aniflix');
+                                setAniflixEmbedUrl(desiJson.url);
+                                setAniflixServerName(serverName);
+                                setCurrentSubdub('hindi');
+                                setIsPlayerReady(true);
+                                useNowPlaying.setState({
+                                    nowPlaying: {
+                                        epId: epId || null,
+                                        provider: srvAlias,
+                                        epNum: epNum || null,
+                                        subtype: 'hindi',
+                                        src: null,
+                                        isAniflix: true,
+                                        desidubServers: desiJson.allServers
+                                    }
+                                });
+                                saveIframeHistory(srvAlias);
+                                setLoading(false);
+                                return;
+                            }
                         }
                     }
 

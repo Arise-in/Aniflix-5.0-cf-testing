@@ -46,13 +46,34 @@ export async function GET(req) {
 
     const selected = servers[serverIndex];
 
+    // Attempt native extraction first
+    let finalUrl = selected.url;
+    let isM3U8 = selected.isM3U8 || false;
+    let streamHeaders = null;
+    let extractionType = "embed";
+
+    try {
+      const { ExtractorFactory } = await import("@/utils/extractors/ExtractorFactory");
+      const extracted = await ExtractorFactory.extract(selected.name, selected.url);
+      if (extracted && extracted.streamUrl) {
+        finalUrl = extracted.streamUrl;
+        isM3U8 = extracted.isM3U8;
+        streamHeaders = extracted.headers || null;
+        extractionType = "native";
+      }
+    } catch (e) {
+      console.error(`[api/desidub/source] Extraction failed for ${selected.name}:`, e);
+    }
+
     return NextResponse.json({
       success: true,
       did,
       server: selected.name,
       serverIndex,
-      url: selected.url,
-      isM3U8: selected.isM3U8 || false,
+      url: finalUrl,
+      isM3U8,
+      extractionType,
+      streamHeaders,
       allServers: servers.map(s => ({ name: s.name, index: s.index }))
     }, {
       headers: {
