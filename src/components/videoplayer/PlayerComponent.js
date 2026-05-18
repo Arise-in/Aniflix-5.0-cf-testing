@@ -1545,25 +1545,56 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         const desiJson = await desiRes.json();
                         
                         if (desiJson?.success && desiJson.url) {
-                            setPlayerMode('aniflix');
-                            setAniflixEmbedUrl(desiJson.url);
-                            setAniflixServerName(serverName);
-                            setCurrentSubdub('hindi');
-                            setIsPlayerReady(true);
-                            useNowPlaying.setState({
-                                nowPlaying: {
-                                    epId: epId || null,
-                                    provider: srvAlias,
-                                    epNum: epNum || null,
-                                    subtype: 'hindi',
-                                    src: null,
-                                    isAniflix: true,
-                                    desidubServers: desiJson.allServers
-                                }
-                            });
-                            saveIframeHistory(srvAlias);
-                            setLoading(false);
-                            return;
+                            if (desiJson.extractionType === 'native') {
+                                const refererParam = desiJson.streamHeaders?.Referer
+                                    ? `&referer=${encodeURIComponent(desiJson.streamHeaders.Referer)}`
+                                    : '';
+                                const proxyUrl = `/api/proxy/hls?url=${encodeURIComponent(desiJson.url)}${refererParam}`;
+
+                                setPlayerMode('zoro');
+                                setSrc(proxyUrl);
+                                setSubtitles([]);
+                                setThumbnails([]);
+                                setSkipTimes([]);
+                                setCurrentSubdub('hindi');
+                                setCloudioMode(true);
+                                useNowPlaying.setState({
+                                    nowPlaying: {
+                                        epId: epId || null,
+                                        provider: srvAlias,
+                                        epNum: epNum || null,
+                                        subtype: 'hindi',
+                                        src: proxyUrl,
+                                        isAniflix: false,
+                                        download: null,
+                                        skiptimes: [],
+                                        desidubServers: desiJson.allServers
+                                    }
+                                });
+                                saveIframeHistory(srvAlias);
+                                setLoading(false);
+                                return;
+                            } else {
+                                setPlayerMode('aniflix');
+                                setAniflixEmbedUrl(desiJson.url);
+                                setAniflixServerName(serverName);
+                                setCurrentSubdub('hindi');
+                                setIsPlayerReady(true);
+                                useNowPlaying.setState({
+                                    nowPlaying: {
+                                        epId: epId || null,
+                                        provider: srvAlias,
+                                        epNum: epNum || null,
+                                        subtype: 'hindi',
+                                        src: null,
+                                        isAniflix: true,
+                                        desidubServers: desiJson.allServers
+                                    }
+                                });
+                                saveIframeHistory(srvAlias);
+                                setLoading(false);
+                                return;
+                            }
                         }
                     }
 

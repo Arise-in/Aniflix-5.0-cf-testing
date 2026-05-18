@@ -23,10 +23,19 @@ export async function GET(req) {
   }
 
   try {
-    const servers = await fetchDesiDubServers(did);
+    let servers = await fetchDesiDubServers(did);
     if (!Array.isArray(servers) || servers.length === 0) {
       return NextResponse.json({ error: "No servers found for this DID", did }, { status: 404 });
     }
+
+    // Force Vmoly to Priority 1 (index 0) if it exists
+    servers = [...servers].sort((a, b) => {
+      const isAVmoly = a.name.toLowerCase() === 'vmoly';
+      const isBVmoly = b.name.toLowerCase() === 'vmoly';
+      if (isAVmoly && !isBVmoly) return -1;
+      if (!isAVmoly && isBVmoly) return 1;
+      return a.index - b.index;
+    });
 
     // Resolve server index
     let serverIndex = -1;
@@ -46,13 +55,34 @@ export async function GET(req) {
 
     const selected = servers[serverIndex];
 
+    // Attempt native extraction first
+    let finalUrl = selected.url;
+    let isM3U8 = selected.isM3U8 || false;
+    let streamHeaders = null;
+    let extractionType = "embed";
+
+    try {
+      const { ExtractorFactory } = await import("@/utils/extractors/ExtractorFactory");
+      const extracted = await ExtractorFactory.extract(selected.name, selected.url);
+      if (extracted && extracted.streamUrl) {
+        finalUrl = extracted.streamUrl;
+        isM3U8 = extracted.isM3U8;
+        streamHeaders = extracted.headers || null;
+        extractionType = "native";
+      }
+    } catch (e) {
+      console.error(`[api/desidub/source] Extraction failed for ${selected.name}:`, e);
+    }
+
     return NextResponse.json({
       success: true,
       did,
       server: selected.name,
       serverIndex,
-      url: selected.url,
-      isM3U8: selected.isM3U8 || false,
+      url: finalUrl,
+      isM3U8,
+      extractionType,
+      streamHeaders,
       allServers: servers.map(s => ({ name: s.name, index: s.index }))
     }, {
       headers: {
