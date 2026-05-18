@@ -13,6 +13,7 @@ import { useStore } from 'zustand';
 import HindiBadge from '@/components/HindiBadge';
 import { useHindiLookup } from '@/components/providers/HindiAvailabilityProvider';
 import { buildHindiLookupFromDataset, findHindiMatch, lookupHasHindi } from '@/lib/hindiAvailability';
+import { Virtuoso } from 'react-virtuoso';
 
 import { executeSearch, normalizeAniflixResults, resolveMalIdToAnilistId } from '@/lib/searchService';
 import VoiceSearch from './VoiceSearch';
@@ -25,7 +26,7 @@ function Search() {
     const [query, setQuery] = useState("");
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
-    const debouncedSearch = UseDebounce(query, 400);
+    const debouncedSearch = UseDebounce(query, 300);
     const { lookup: hindiLookup } = useHindiLookup();
 
     let focusInput = useRef(null);
@@ -276,6 +277,7 @@ function Search() {
                                                                              width={52}
                                                                              height={72}
                                                                              className="rounded-md object-cover"
+                                                                             sizes="(max-width: 768px) 52px, 52px"
                                                                              unoptimized // API posters might be external
                                                                              referrerPolicy="no-referrer"
                                                                          />
