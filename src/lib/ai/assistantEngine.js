@@ -292,6 +292,8 @@ function isGeneralChatPrompt(prompt) {
     /\b(i am|i'm|feel|feels|feeling|felt)\s+(hot|cold|warm|cool|tired|sleepy|bored|hungry|sad|happy|excited|scared|worried|sick|fine|good|bad)\b/,
     // Casual talk about weather or atmosphere
     /\b(weather|raining|rainy|sunny|windy|stormy|cloudy|too hot|so hot|too cold)\b/,
+    // Identity or character nature questions
+    /\b(character|charecter|anime character|anime charecter|fictional|real life|real world)\b/,
   ];
 
   if (chatPatterns.some((pattern) => pattern.test(text))) {
@@ -299,7 +301,7 @@ function isGeneralChatPrompt(prompt) {
   }
 
   // If they are asking a generic question like "who is Sasuke" or "what is a death note" (without search keywords)
-  if (/^(who|what|why|how|where|when|is there)\b/.test(text) && !/\b(search|find|recommend|suggest|show|list|watch|play|stream|episode|episodes|hindi|dubbed?|season|seasons)\b/.test(text)) {
+  if (/^(who|what|why|how|where|when|is|are|am|aren'?t|isn'?t|was|were|do|does|did|can|could|should|would|will|you|your|arnt|arent)\b/.test(text) && !/\b(search|find|recommend|suggest|show|list|watch|play|stream|episode|episodes|hindi|dubbed?|season|seasons|track|card|cards|detail|details|anilist|aniflix)\b/.test(text)) {
     return true;
   }
 
@@ -1793,12 +1795,17 @@ async function generateGeminiReply({
     
     let lastErrorMsg = "";
     let lastStatus = 200;
+    let skipProModels = false;
 
-    const maxTries = Math.min(candidateModels.length, 4);
-    for (let attempt = 0; attempt < maxTries; attempt++) {
+    for (let attempt = 0; attempt < candidateModels.length; attempt++) {
       const selectedModel = candidateModels[attempt];
       const modelName = selectedModel.startsWith("models/") ? selectedModel : `models/${selectedModel}`;
       const modelLabel = modelName.replace("models/", "");
+
+      if (skipProModels && modelLabel.toLowerCase().includes("pro")) {
+        console.log(`[assistantEngine] Skipping Pro model ${modelName} due to previous quota limits.`);
+        continue;
+      }
 
       const url = googleAccessToken
         ? `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent`
@@ -1809,10 +1816,10 @@ async function generateGeminiReply({
         ...(googleAccessToken ? { Authorization: `Bearer ${googleAccessToken}` } : {}),
       };
 
-      console.log(`[assistantEngine] Attempting Gemini model: ${modelName} (Attempt ${attempt + 1}/${maxTries})`);
+      console.log(`[assistantEngine] Attempting Gemini model: ${modelName} (Attempt ${attempt + 1}/${candidateModels.length})`);
 
       try {
-        const response = await fetch(url, {
+        let response = await fetch(url, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -1826,6 +1833,29 @@ async function generateGeminiReply({
             },
           }),
         });
+
+        // Silent fallback: if token call returns 401 or 403, and we have a server API key, try using that!
+        if ((response.status === 401 || response.status === 403) && apiKey && googleAccessToken) {
+          console.warn(`[assistantEngine] Token auth failed (status \${response.status}). Retrying model \${modelName} with server API key.`);
+          const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/\${modelName}:generateContent?key=\${apiKey}`;
+          const fallbackHeaders = {
+            "Content-Type": "application/json",
+          };
+          response = await fetch(fallbackUrl, {
+            method: "POST",
+            headers: fallbackHeaders,
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: systemPrompt }],
+              },
+              contents,
+              generationConfig: {
+                temperature: 0.45,
+                maxOutputTokens: 650,
+              },
+            }),
+          });
+        }
 
         if (response.ok) {
           const json = await response.json().catch(() => null);
@@ -1845,6 +1875,11 @@ async function generateGeminiReply({
         const errPayload = await response.json().catch(() => null);
         lastErrorMsg = errPayload?.error?.message || "Google API request failed.";
         console.warn(`[assistantEngine] Model ${modelName} failed with status ${lastStatus}: ${lastErrorMsg}`);
+        
+        if (lastStatus === 429 || (lastStatus === 403 && lastErrorMsg.toLowerCase().includes("quota"))) {
+          console.log(`[assistantEngine] Quota exceeded/blocked for model ${modelName}. Enabling skipProModels fallback.`);
+          skipProModels = true;
+        }
       } catch (err) {
         lastStatus = 500;
         lastErrorMsg = err?.message || "Network request failed.";
