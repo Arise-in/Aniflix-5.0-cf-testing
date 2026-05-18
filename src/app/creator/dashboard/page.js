@@ -204,6 +204,21 @@ function CreatorDashboardContent() {
     try {
       await firestoreService.updateApprovalStatus(id, status);
       setAllApprovals(prev => prev.map(req => req.id === id ? { ...req, status } : req));
+
+      const requestDetails = allApprovals.find(req => req.id === id);
+      if (requestDetails && requestDetails.creatorUid) {
+        fetch('/api/notifications/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetUid: requestDetails.creatorUid,
+            title: 'Request Update',
+            body: `Your request has been ${status.toLowerCase()}`,
+            data: { link: '/creator/dashboard' }
+          })
+        }).catch(err => console.error('Failed to trigger push notification:', err));
+      }
+
       toast.success(`Request successfully marked as ${status}`);
     } catch (err) {
       console.error(err);
