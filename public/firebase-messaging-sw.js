@@ -30,8 +30,8 @@ function buildNotificationOptions(payload) {
     title: notification.title || data.title || 'Aniflix',
     options: {
       body: notification.body || data.body || data.message || 'You have a new notification.',
-      icon: notification.icon || data.icon || '/favicon.ico',
-      badge: '/favicon.ico',
+      icon: notification.icon || data.icon || '/aniflix.svg',
+      badge: '/aniflix.svg',
       tag: data.tag || undefined,
       data: {
         link: data.link || '/user/notifications',
