@@ -23,10 +23,19 @@ export async function GET(req) {
   }
 
   try {
-    const servers = await fetchDesiDubServers(did);
+    let servers = await fetchDesiDubServers(did);
     if (!Array.isArray(servers) || servers.length === 0) {
       return NextResponse.json({ error: "No servers found for this DID", did }, { status: 404 });
     }
+
+    // Force Vmoly to Priority 1 (index 0) if it exists
+    servers = [...servers].sort((a, b) => {
+      const isAVmoly = a.name.toLowerCase() === 'vmoly';
+      const isBVmoly = b.name.toLowerCase() === 'vmoly';
+      if (isAVmoly && !isBVmoly) return -1;
+      if (!isAVmoly && isBVmoly) return 1;
+      return a.index - b.index;
+    });
 
     // Resolve server index
     let serverIndex = -1;

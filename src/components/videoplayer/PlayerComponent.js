@@ -1546,8 +1546,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         
                         if (desiJson?.success && desiJson.url) {
                             if (desiJson.extractionType === 'native') {
+                                const refererParam = desiJson.streamHeaders?.Referer
+                                    ? `&referer=${encodeURIComponent(desiJson.streamHeaders.Referer)}`
+                                    : '';
+                                const proxyUrl = `/api/proxy/hls?url=${encodeURIComponent(desiJson.url)}${refererParam}`;
+
                                 setPlayerMode('zoro');
-                                setSrc(desiJson.url);
+                                setSrc(proxyUrl);
                                 setSubtitles([]);
                                 setThumbnails([]);
                                 setSkipTimes([]);
@@ -1559,7 +1564,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         provider: srvAlias,
                                         epNum: epNum || null,
                                         subtype: 'hindi',
-                                        src: desiJson.url,
+                                        src: proxyUrl,
                                         isAniflix: false,
                                         download: null,
                                         skiptimes: [],

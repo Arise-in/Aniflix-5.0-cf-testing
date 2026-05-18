@@ -1,9 +1,11 @@
 import { VmolyExtractor } from './VmolyExtractor';
+import { JimaExtractor } from './JimaExtractor';
 
 export class ExtractorFactory {
   static async extract(serverName, url) {
     const serverMap = {
-      'vmoly': new VmolyExtractor('Vmoly')
+      'vmoly': new VmolyExtractor('Vmoly'),
+      'jima': new JimaExtractor('Jima')
     };
 
     const extractor = serverMap[serverName.toLowerCase()];
