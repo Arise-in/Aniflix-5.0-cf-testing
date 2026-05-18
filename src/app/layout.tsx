@@ -165,7 +165,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   <Suspense fallback={null}>
                     <Navbarcomponent />
                   </Suspense>
-                  <main className="relative z-[1]" style={{ minHeight: 'calc(100vh - 70px)' }}>
+                  <main className="relative" style={{ minHeight: 'calc(100vh - 70px)' }}>
                     {children}
                   </main>
                   <Suspense fallback={null}>
