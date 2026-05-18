@@ -89,11 +89,19 @@ export default function NotificationPermissionPrompt() {
       setPermission(result.permission);
 
       if (result.permission === 'granted') {
-        await updatePreferences({
+        const updateData = {
           push: true,
           browserPermission: result.permission,
-          ...(result.token ? { fcmToken: result.token } : {}),
-        });
+        };
+
+        if (result.token) {
+          const currentTokens = Array.isArray(userProfile?.fcmTokens) ? userProfile.fcmTokens : [];
+          if (!currentTokens.includes(result.token)) {
+            updateData.fcmTokens = [...currentTokens, result.token];
+          }
+        }
+
+        await updatePreferences(updateData);
         toast.success('Notifications enabled for friend shares and requests');
         dismiss();
         return;

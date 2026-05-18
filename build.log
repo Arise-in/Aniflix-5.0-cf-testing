@@ -1,0 +1,460 @@
+yarn run v1.22.22
+$ next build && npx @cloudflare/next-on-pages@latest
+  ▲ Next.js 14.2.13
+
+   Creating an optimized production build ...
+ ✓ (pwa) Compiling for server...
+ ✓ (pwa) Compiling for server...
+ ✓ (pwa) Compiling for client (static)...
+ ○ (pwa) Service worker: /app/public/sw.js
+ ○ (pwa)   URL: /sw.js
+ ○ (pwa)   Scope: /
+ ⚠ Compiled with warnings
+
+./node_modules/keyv/src/index.js
+Critical dependency: the request of a dependency is an expression
+
+Import trace for requested module:
+./node_modules/keyv/src/index.js
+./node_modules/cacheable-request/src/index.js
+./node_modules/got/dist/source/core/index.js
+./node_modules/got/dist/source/create.js
+./node_modules/got/dist/source/index.js
+./node_modules/ably/build/ably-node.js
+./src/lib/animeStatsEdge.js
+./src/lib/firestoreService.js
+./src/app/creator/dashboard/page.js
+
+   Skipping validation of types
+   Linting ...
+
+./src/components/Episodelists/EpImgContent.js
+155:11  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/components/Episodesection.js
+286:6  Warning: React Hook useEffect has missing dependencies: 'data?._aniflixData?.anilist_id', 'data?._aniflixData?.mal_id', 'data?._aniflixData?.poster', 'data?.coverImage?.extraLarge', 'data?.episodes', 'data?.idMal', 'defaultProvider', 'setBundle', 'setStoredEpisodes', and 'subtype'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/FloatingButton.js
+40:8  Warning: React Hook useEffect has a missing dependency: 'SHEET_HEIGHT'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/ai/AIMessage.jsx
+71:6  Warning: React Hook useEffect has a missing dependency: 'router'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/ai/AIPage.jsx
+122:11  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+742:5  Warning: React Hook useCallback has a missing dependency: 'googleAccessToken'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/catalogcomponent/Searchcard.js
+208:31  Warning: The ref value 'requestSeqRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'requestSeqRef.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+211:8  Warning: React Hook useEffect has a missing dependency: 'animetitle'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/economy/EconomyWidgets.js
+19:5  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/components/navbar/Navbar.js
+294:6  Warning: React Hook useEffect has a missing dependency: 'router'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/navbar/NotificationPanel.js
+420:25  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/components/providers/TransitionClearSignal.js
+25:6  Warning: React Hook useEffect has missing dependencies: 'clearTransition' and 'isTransitioning'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/search/Search.js
+138:34  Warning: The ref value 'searchRequestRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'searchRequestRef.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+141:8  Warning: React Hook useEffect has a missing dependency: 'performSearch'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/settingscomponent/Notifications.js
+73:8  Warning: React Hook useEffect has a missing dependency: 'fetchFirebaseNotifications'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/videoplayer/PlayerComponent.js
+1201:8  Warning: React Hook useEffect has a missing dependency: 'setDubLanguage'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/videoplayer/PlayerComponentWithCache.js
+174:6  Warning: React Hook useEffect has a missing dependency: 'propEpNum'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/components/videoplayer/VidstackPlayer/player.js
+472:6  Warning: React Hook useEffect has missing dependencies: 'UpdateVideoProgress', 'animetitle', 'currentep?.image', 'currentep?.img', 'currentep?.number', 'dataInfo?._aniflixData?.isAdult', 'dataInfo?.bannerImage', 'dataInfo?.coverImage?.extraLarge', 'dataInfo?.genres', 'dataInfo?.id', 'dataInfo?.isAdult', 'dataInfo?.title', 'epId', 'epNum', 'id', 'nextep?.episodeId', 'nextep?.id', 'nextep?.number', 'provider', 'safeEpisodeTitle', 'session?.user?.email', 'session?.user?.name', and 'subtype'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/lib/ai/assistantSkills.js
+2477:1  Warning: Assign object to a variable before exporting as module default  import/no-anonymous-default-export
+
+./src/lib/ai/personas/index.js
+2829:1  Warning: Assign object to a variable before exporting as module default  import/no-anonymous-default-export
+
+./src/lib/partialRender.js
+246:6  Warning: React Hook useEffect has missing dependencies: 'epNum', 'initialEpNum', 'loadAnimeInfo', 'loadEpisodeData', and 'router'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+./src/lib/swrCache.js
+258:6  Warning: React Hook useEffect has a missing dependency: 'options'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+284:6  Warning: React Hook useCallback has missing dependencies: 'options.category' and 'options.ttl'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/basic-features/eslint#disabling-rules
+   Collecting page data ...
+ ⚠ Using edge runtime on a page currently disables static generation for that page
+   Generating static pages (0/17) ...
+   Generating static pages (4/17)
+   Generating static pages (8/17)
+   Generating static pages (12/17)
+ ✓ Generating static pages (17/17)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ƒ /                                    18.8 kB         178 kB
+├ ○ /_not-found                          156 B          91.4 kB
+├ ƒ /a/[aid]                             221 B           465 kB
+├ ○ /admin                               8.25 kB         304 kB
+├ ○ /admin/feedback                      843 B          92.1 kB
+├ ƒ /ai                                  51.9 kB         397 kB
+├ ƒ /anime/catalog/[[...options]]        28.7 kB         259 kB
+├ ƒ /anime/info/[...infoid]              221 B           465 kB
+├ ○ /anime/popular                       156 B          91.4 kB
+├ ƒ /anime/watch/[[...watchid]]          501 kB          985 kB
+├ ƒ /api/ai                              0 B                0 B
+├ ƒ /api/aniflix/episodes                0 B                0 B
+├ ƒ /api/aniflix/info                    0 B                0 B
+├ ƒ /api/aniflix/latest                  0 B                0 B
+├ ƒ /api/aniflix/match                   0 B                0 B
+├ ƒ /api/aniflix/new                     0 B                0 B
+├ ƒ /api/aniflix/prefetch                0 B                0 B
+├ ƒ /api/aniflix/related                 0 B                0 B
+├ ƒ /api/aniflix/search                  0 B                0 B
+├ ƒ /api/anilist/import-list             0 B                0 B
+├ ƒ /api/anilist/proxy                   0 B                0 B
+├ ƒ /api/anilist/recently-added          0 B                0 B
+├ ƒ /api/anilist/upcoming                0 B                0 B
+├ ƒ /api/anime/episodes                  0 B                0 B
+├ ƒ /api/anime/info                      0 B                0 B
+├ ƒ /api/anime/logo                      0 B                0 B
+├ ƒ /api/anime/recommendations           0 B                0 B
+├ ƒ /api/anime/search                    0 B                0 B
+├ ƒ /api/anime/sources                   0 B                0 B
+├ ƒ /api/anime/stats                     0 B                0 B
+├ ƒ /api/animepahe/prefetch              0 B                0 B
+├ ƒ /api/aniskip                         0 B                0 B
+├ ƒ /api/auth/[...nextauth]              0 B                0 B
+├ ƒ /api/beru/player-frame               0 B                0 B
+├ ƒ /api/desidub/source                  0 B                0 B
+├ ƒ /api/download                        0 B                0 B
+├ ƒ /api/economy/shorten                 0 B                0 B
+├ ƒ /api/economy/verify                  0 B                0 B
+├ ƒ /api/exclusives                      0 B                0 B
+├ ƒ /api/hlsproxy                        0 B                0 B
+├ ƒ /api/home/section                    0 B                0 B
+├ ƒ /api/igris/catalog                   0 B                0 B
+├ ƒ /api/imgproxy                        0 B                0 B
+├ ƒ /api/mal/import-list                 0 B                0 B
+├ ƒ /api/notifications/send              0 B                0 B
+├ ƒ /api/player/frame                    0 B                0 B
+├ ƒ /api/recently-updated                0 B                0 B
+├ ƒ /api/schedule                        0 B                0 B
+├ ƒ /api/uploads/image                   0 B                0 B
+├ ƒ /api/watch-bundle                    0 B                0 B
+├ ○ /auth/error                          4.01 kB         112 kB
+├ ƒ /auth/login                          9.28 kB         358 kB
+├ ○ /creator/dashboard                   14.4 kB         319 kB
+├ ○ /dmca                                302 B          98.6 kB
+├ ○ /economy                             6.92 kB         357 kB
+├ ○ /economy/bridge                      3.13 kB         353 kB
+├ ○ /profile                             1.42 kB         288 kB
+├ ƒ /profile/[username]                  32.4 kB         506 kB
+├ ○ /robots.txt                          0 B                0 B
+├ ○ /schedule                            6.72 kB         117 kB
+├ ○ /settings                            37.4 kB         383 kB
+├ ƒ /sitemap.xml                         0 B                0 B
+├ ○ /user/anilist                        346 B          91.6 kB
+├ ƒ /user/notifications                  2.15 kB         288 kB
+└ ○ /user/profile                        1.4 kB          287 kB
++ First Load JS shared by all            91.3 kB
+  ├ chunks/6433-69cd4e92a1d3e850.js      34 kB
+  ├ chunks/fd9d1056-33198863df68974b.js  53.6 kB
+  └ other shared chunks (total)          3.66 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+npm warn Unknown env config "version-commit-hooks". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "version-tag-prefix". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "version-git-message". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "argv". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn Unknown env config "version-git-tag". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+⚡️ @cloudflare/next-on-pages CLI v.1.13.16
+⚡️ Detected Package Manager: yarn (1.22.22)
+⚡️ Preparing project...
+⚡️ Project is ready
+⚡️ Building project...
+▲  WARNING! Build not running on Vercel. System environment variables will not be available.
+▲
+▲  WARNING: You should not upload the `.next` directory.
+▲  Installing dependencies...
+▲  [1/4] Resolving packages...
+▲  success Already up-to-date.
+▲  Detected Next.js version: 14.2.13
+▲  Running "yarn run build"
+▲  $ next build
+▲  ▲ Next.js 14.2.13
+▲
+▲  Creating an optimized production build ...
+▲  ✓ (pwa) Compiling for server...
+▲  ✓ (pwa) Compiling for server...
+▲  ✓ (pwa) Compiling for client (static)...
+▲  ○ (pwa) Service worker: /app/public/sw.js
+▲  ○ (pwa)   URL: /sw.js
+▲  ○ (pwa)   Scope: /
+▲  ⚠ Compiled with warnings
+▲
+▲  ./node_modules/keyv/src/index.js
+▲  Critical dependency: the request of a dependency is an expression
+▲
+▲  Import trace for requested module:
+▲  ./node_modules/keyv/src/index.js
+▲  ./node_modules/cacheable-request/src/index.js
+▲  ./node_modules/got/dist/source/core/index.js
+▲  ./node_modules/got/dist/source/create.js
+▲  ./node_modules/got/dist/source/index.js
+▲  ./node_modules/ably/build/ably-node.js
+▲  ./src/lib/animeStatsEdge.js
+▲  ./src/lib/firestoreService.js
+▲  ./src/app/creator/dashboard/page.js
+▲
+▲  Skipping validation of types
+▲  Linting ...
+▲  ./src/components/Episodelists/EpImgContent.js
+▲  155:11  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+▲
+▲  ./src/components/Episodesection.js
+▲  286:6  Warning: React Hook useEffect has missing dependencies: 'data?._aniflixData?.anilist_id', 'data?._aniflixData?.mal_id', 'data?._aniflixData?.poster', 'data?.coverImage?.extraLarge', 'data?.episodes', 'data?.idMal', 'defaultProvider', 'setBundle', 'setStoredEpisodes', and 'subtype'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/FloatingButton.js
+▲  40:8  Warning: React Hook useEffect has a missing dependency: 'SHEET_HEIGHT'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/ai/AIMessage.jsx
+▲  71:6  Warning: React Hook useEffect has a missing dependency: 'router'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/ai/AIPage.jsx
+▲  122:11  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+▲  742:5  Warning: React Hook useCallback has a missing dependency: 'googleAccessToken'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/catalogcomponent/Searchcard.js
+▲  208:31  Warning: The ref value 'requestSeqRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'requestSeqRef.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+▲  211:8  Warning: React Hook useEffect has a missing dependency: 'animetitle'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/economy/EconomyWidgets.js
+▲  19:5  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+▲
+▲  ./src/components/navbar/Navbar.js
+▲  294:6  Warning: React Hook useEffect has a missing dependency: 'router'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/navbar/NotificationPanel.js
+▲  420:25  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+▲
+▲  ./src/components/providers/TransitionClearSignal.js
+▲  25:6  Warning: React Hook useEffect has missing dependencies: 'clearTransition' and 'isTransitioning'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/search/Search.js
+▲  138:34  Warning: The ref value 'searchRequestRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'searchRequestRef.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+▲  141:8  Warning: React Hook useEffect has a missing dependency: 'performSearch'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/settingscomponent/Notifications.js
+▲  73:8  Warning: React Hook useEffect has a missing dependency: 'fetchFirebaseNotifications'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/videoplayer/PlayerComponent.js
+▲  1201:8  Warning: React Hook useEffect has a missing dependency: 'setDubLanguage'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/videoplayer/PlayerComponentWithCache.js
+▲  174:6  Warning: React Hook useEffect has a missing dependency: 'propEpNum'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/components/videoplayer/VidstackPlayer/player.js
+▲  472:6  Warning: React Hook useEffect has missing dependencies: 'UpdateVideoProgress', 'animetitle', 'currentep?.image', 'currentep?.img', 'currentep?.number', 'dataInfo?._aniflixData?.isAdult', 'dataInfo?.bannerImage', 'dataInfo?.coverImage?.extraLarge', 'dataInfo?.genres', 'dataInfo?.id', 'dataInfo?.isAdult', 'dataInfo?.title', 'epId', 'epNum', 'id', 'nextep?.episodeId', 'nextep?.id', 'nextep?.number', 'provider', 'safeEpisodeTitle', 'session?.user?.email', 'session?.user?.name', and 'subtype'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/lib/ai/assistantSkills.js
+▲  2477:1  Warning: Assign object to a variable before exporting as module default  import/no-anonymous-default-export
+▲
+▲  ./src/lib/ai/personas/index.js
+▲  2829:1  Warning: Assign object to a variable before exporting as module default  import/no-anonymous-default-export
+▲
+▲  ./src/lib/partialRender.js
+▲  246:6  Warning: React Hook useEffect has missing dependencies: 'epNum', 'initialEpNum', 'loadAnimeInfo', 'loadEpisodeData', and 'router'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  ./src/lib/swrCache.js
+▲  258:6  Warning: React Hook useEffect has a missing dependency: 'options'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+▲  284:6  Warning: React Hook useCallback has missing dependencies: 'options.category' and 'options.ttl'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+▲
+▲  info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/basic-features/eslint#disabling-rules
+▲  Collecting page data ...
+▲  ⚠ Using edge runtime on a page currently disables static generation for that page
+▲  Generating static pages (0/17) ...
+▲  Generating static pages (4/17)
+▲  Generating static pages (8/17)
+▲  Generating static pages (12/17)
+▲  ✓ Generating static pages (17/17)
+▲  Finalizing page optimization ...
+▲  Collecting build traces ...
+▲
+▲  Route (app)                              Size     First Load JS
+▲  ┌ ƒ /                                    18.8 kB         178 kB
+▲  ├ ○ /_not-found                          156 B          91.4 kB
+▲  ├ ƒ /a/[aid]                             221 B           465 kB
+▲  ├ ○ /admin                               8.25 kB         304 kB
+▲  ├ ○ /admin/feedback                      843 B          92.1 kB
+▲  ├ ƒ /ai                                  51.9 kB         397 kB
+▲  ├ ƒ /anime/catalog/[[...options]]        28.7 kB         259 kB
+▲  ├ ƒ /anime/info/[...infoid]              221 B           465 kB
+▲  ├ ○ /anime/popular                       156 B          91.4 kB
+▲  ├ ƒ /anime/watch/[[...watchid]]          501 kB          985 kB
+▲  ├ ƒ /api/ai                              0 B                0 B
+▲  ├ ƒ /api/aniflix/episodes                0 B                0 B
+▲  ├ ƒ /api/aniflix/info                    0 B                0 B
+▲  ├ ƒ /api/aniflix/latest                  0 B                0 B
+▲  ├ ƒ /api/aniflix/match                   0 B                0 B
+▲  ├ ƒ /api/aniflix/new                     0 B                0 B
+▲  ├ ƒ /api/aniflix/prefetch                0 B                0 B
+▲  ├ ƒ /api/aniflix/related                 0 B                0 B
+▲  ├ ƒ /api/aniflix/search                  0 B                0 B
+▲  ├ ƒ /api/anilist/import-list             0 B                0 B
+▲  ├ ƒ /api/anilist/proxy                   0 B                0 B
+▲  ├ ƒ /api/anilist/recently-added          0 B                0 B
+▲  ├ ƒ /api/anilist/upcoming                0 B                0 B
+▲  ├ ƒ /api/anime/episodes                  0 B                0 B
+▲  ├ ƒ /api/anime/info                      0 B                0 B
+▲  ├ ƒ /api/anime/logo                      0 B                0 B
+▲  ├ ƒ /api/anime/recommendations           0 B                0 B
+▲  ├ ƒ /api/anime/search                    0 B                0 B
+▲  ├ ƒ /api/anime/sources                   0 B                0 B
+▲  ├ ƒ /api/anime/stats                     0 B                0 B
+▲  ├ ƒ /api/animepahe/prefetch              0 B                0 B
+▲  ├ ƒ /api/aniskip                         0 B                0 B
+▲  ├ ƒ /api/auth/[...nextauth]              0 B                0 B
+▲  ├ ƒ /api/beru/player-frame               0 B                0 B
+▲  ├ ƒ /api/desidub/source                  0 B                0 B
+▲  ├ ƒ /api/download                        0 B                0 B
+▲  ├ ƒ /api/economy/shorten                 0 B                0 B
+▲  ├ ƒ /api/economy/verify                  0 B                0 B
+▲  ├ ƒ /api/exclusives                      0 B                0 B
+▲  ├ ƒ /api/hlsproxy                        0 B                0 B
+▲  ├ ƒ /api/home/section                    0 B                0 B
+▲  ├ ƒ /api/igris/catalog                   0 B                0 B
+▲  ├ ƒ /api/imgproxy                        0 B                0 B
+▲  ├ ƒ /api/mal/import-list                 0 B                0 B
+▲  ├ ƒ /api/notifications/send              0 B                0 B
+▲  ├ ƒ /api/player/frame                    0 B                0 B
+▲  ├ ƒ /api/recently-updated                0 B                0 B
+▲  ├ ƒ /api/schedule                        0 B                0 B
+▲  ├ ƒ /api/uploads/image                   0 B                0 B
+▲  ├ ƒ /api/watch-bundle                    0 B                0 B
+▲  ├ ○ /auth/error                          4.01 kB         112 kB
+▲  ├ ƒ /auth/login                          9.28 kB         358 kB
+▲  ├ ○ /creator/dashboard                   14.4 kB         319 kB
+▲  ├ ○ /dmca                                302 B          98.6 kB
+▲  ├ ○ /economy                             6.92 kB         357 kB
+▲  ├ ○ /economy/bridge                      3.13 kB         353 kB
+▲  ├ ○ /profile                             1.42 kB         288 kB
+▲  ├ ƒ /profile/[username]                  32.4 kB         506 kB
+▲  ├ ○ /robots.txt                          0 B                0 B
+▲  ├ ○ /schedule                            6.72 kB         117 kB
+▲  ├ ○ /settings                            37.4 kB         383 kB
+▲  ├ ƒ /sitemap.xml                         0 B                0 B
+▲  ├ ○ /user/anilist                        346 B          91.6 kB
+▲  ├ ƒ /user/notifications                  2.15 kB         288 kB
+▲  └ ○ /user/profile                        1.4 kB          287 kB
+▲  + First Load JS shared by all            91.3 kB
+▲  ├ chunks/6433-69cd4e92a1d3e850.js      34 kB
+▲  ├ chunks/fd9d1056-33198863df68974b.js  53.6 kB
+▲  └ other shared chunks (total)          3.66 kB
+▲  ○  (Static)   prerendered as static content
+▲  ƒ  (Dynamic)  server-rendered on demand
+▲  Traced Next.js server files in: 98.651ms
+▲  Created all serverless functions in: 1.761s
+▲  Collected static files (public/, static/, .next/static): 34.831ms
+▲  Build Completed in .vercel/output [57s]
+⚡️ Completed `yarn exec vercel -- build`.
+
+⚡️ Build Summary (@cloudflare/next-on-pages v1.13.16)
+⚡️
+⚡️ Edge Function Routes (50)
+⚡️   ┌ /
+⚡️   ├ /a/[aid]
+⚡️   ├ /ai
+⚡️   ├ /anime/catalog/[[...options]]
+⚡️   ├ /anime/info/[...infoid]
+⚡️   ├ /anime/watch/[[...watchid]]
+⚡️   ├ /api/ai
+⚡️   ├ /api/aniflix/episodes
+⚡️   ├ /api/aniflix/info
+⚡️   ├ /api/aniflix/latest
+⚡️   ├ /api/aniflix/match
+⚡️   ├ /api/aniflix/new
+⚡️   ├ /api/aniflix/prefetch
+⚡️   ├ /api/aniflix/related
+⚡️   ├ /api/aniflix/search
+⚡️   ├ /api/anilist/import-list
+⚡️   ├ /api/anilist/proxy
+⚡️   ├ /api/anilist/recently-added
+⚡️   ├ /api/anilist/upcoming
+⚡️   ├ /api/anime/episodes
+⚡️   ├ /api/anime/info
+⚡️   ├ /api/anime/logo
+⚡️   ├ /api/anime/recommendations
+⚡️   ├ /api/anime/search
+⚡️   ├ /api/anime/sources
+⚡️   ├ /api/anime/stats
+⚡️   ├ /api/animepahe/prefetch
+⚡️   ├ /api/aniskip
+⚡️   ├ /api/auth/[...nextauth]
+⚡️   ├ /api/beru/player-frame
+⚡️   ├ /api/desidub/source
+⚡️   ├ /api/download
+⚡️   ├ /api/economy/shorten
+⚡️   ├ /api/economy/verify
+⚡️   ├ /api/exclusives
+⚡️   ├ /api/hlsproxy
+⚡️   ├ /api/home/section
+⚡️   ├ /api/igris/catalog
+⚡️   ├ /api/imgproxy
+⚡️   ├ /api/mal/import-list
+⚡️   ├ /api/notifications/send
+⚡️   ├ /api/player/frame
+⚡️   ├ /api/recently-updated
+⚡️   ├ /api/schedule
+⚡️   ├ /api/uploads/image
+⚡️   ├ /api/watch-bundle
+⚡️   ├ /auth/login
+⚡️   ├ /profile/[username]
+⚡️   ├ /sitemap.xml
+⚡️   └ /user/notifications
+⚡️
+⚡️ Prerendered Routes (27)
+⚡️   ┌ /admin
+⚡️   ├ /admin.rsc
+⚡️   ├ /admin/feedback
+⚡️   ├ /admin/feedback.rsc
+⚡️   ├ /anime/popular
+⚡️   ├ /anime/popular.rsc
+⚡️   ├ /auth/error
+⚡️   ├ /auth/error.rsc
+⚡️   ├ /creator/dashboard
+⚡️   ├ /creator/dashboard.rsc
+⚡️   ├ /dmca
+⚡️   ├ /dmca.rsc
+⚡️   ├ /economy
+⚡️   ├ /economy.rsc
+⚡️   ├ /economy/bridge
+⚡️   ├ /economy/bridge.rsc
+⚡️   ├ /profile
+⚡️   ├ /profile.rsc
+⚡️   ├ /robots.txt
+⚡️   └ ... 8 more
+⚡️
+⚡️ Other Static Assets (304)
+⚡️   ┌ /_app.rsc.json
+⚡️   ├ /_document.rsc.json
+⚡️   ├ /_error.rsc.json
+⚡️   ├ /404.html
+⚡️   └ ... 300 more
+
+⚡️ Build log saved to '.vercel/output/static/_worker.js/nop-build-log.json'
+⚡️ Generated '.vercel/output/static/_worker.js/index.js'.
+⚡️ Build completed in 23.42s
+Done in 141.36s.
