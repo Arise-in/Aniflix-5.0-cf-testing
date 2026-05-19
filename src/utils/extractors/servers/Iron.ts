@@ -1,5 +1,5 @@
-import { BaseExtractor } from "../BaseExtractor";
-import { ExtractorResult } from "../types";
+import { BaseExtractor } from "./BaseExtractor";
+import { ExtractorResult } from "./types";
 
 export class IronExtractor extends BaseExtractor {
   async extract(url: string): Promise<ExtractorResult> {

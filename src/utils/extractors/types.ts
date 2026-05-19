@@ -9,4 +9,6 @@ export interface ExtractorResult {
   spritesheet: string | null;
   skipIntro: { start: number; end: number } | null;
   skipOutro: { start: number; end: number } | null;
+  thumbnails?: any;
+  duration?: number;
 }
