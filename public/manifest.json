@@ -3,7 +3,6 @@
   "name": "Aniflix",
   "short_name": "Aniflix",
   "description": "Watch Anime Online for free without ads on Aniflix",
-  "display": "standalone",
   "icons": [
     {
       "src": "windows/SmallTile.scale-100.png",

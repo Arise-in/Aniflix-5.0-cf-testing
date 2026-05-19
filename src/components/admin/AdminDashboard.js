@@ -78,21 +78,6 @@ export default function AdminDashboard() {
     try {
       await firestoreService.updateApprovalStatus(id, status);
       setApprovals(prev => prev.filter(req => req.id !== id));
-
-      const requestDetails = approvals.find(req => req.id === id);
-      if (requestDetails && requestDetails.creatorUid) {
-        fetch('/api/notifications/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            targetUid: requestDetails.creatorUid,
-            title: 'Request Update',
-            body: `Your request has been ${status.toLowerCase()}`,
-            data: { link: '/creator/dashboard' }
-          })
-        }).catch(err => console.error('Failed to trigger push notification:', err));
-      }
-
       toast.success(`Request marked as ${status}`);
     } catch (err) {
       toast.error('Failed to process request');

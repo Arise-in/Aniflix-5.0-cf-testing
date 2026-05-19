@@ -90,6 +90,3 @@ graphify-out/cache/
 .rpmshare_player_chunk.js
 
 wrangler.toml.backup
-logs/
-tests/
-test_*.js
