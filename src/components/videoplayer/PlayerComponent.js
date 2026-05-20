@@ -520,7 +520,7 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
-function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed, directStreamData }) {
     const { user, userProfile } = useAuth();
     const [, UpdateVideoProgress] = useVideoProgressSave();
     const watchSession = useEconomyStore(s => s.watchSession);
@@ -1337,6 +1337,42 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
+            // ── Phase 3: Direct Stream Intercept (Animetsu Protocol) ──
+            // Short-circuit the network layer if direct stream data was provided
+            if (directStreamData && directStreamData.results && String(directStreamData.match?.aid) === String(id)) {
+                // Determine best server
+                const targetServer = routeServerHint || directStreamData.firstAvailable;
+                const result = directStreamData.results[targetServer];
+
+                if (result && result.available && result.embedUrl) {
+                    const fetchKeyDirect = `direct::${id}::${epNum}::${targetServer}`;
+                    if (lastFetchKeyRef.current === fetchKeyDirect) return;
+                    lastFetchKeyRef.current = fetchKeyDirect;
+
+                    const srvAlias = result.serverName;
+
+                    // Immediately execute state setters
+                    setPlayerMode('aniflix');
+                    setAniflixEmbedUrl(result.embedUrl);
+                    setAniflixServerName(srvAlias);
+                    setCurrentSubdub(routeTypeParam); // fallback type
+                    setIsPlayerReady(true);
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            epId: resolvedEpId || null,
+                            provider: srvAlias,
+                            epNum: epNum || null,
+                            subtype: routeTypeParam,
+                            src: null,
+                            isAniflix: true
+                        }
+                    });
+                    saveIframeHistory(srvAlias);
+                    setLoading(false);
+                    return; // Abort rest of function
+                }
+            }
+
             // ── Stable fetch key — excludes anything SET inside this fn ──
             const fetchKey = [
                 id, epNum, routeTypeParam,

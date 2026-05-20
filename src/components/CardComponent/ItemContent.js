@@ -12,6 +12,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useThemeStore } from '@/utils/themeStore';
 import { createBrandedMediaPlaceholder } from '@/lib/themeBrand';
 import BrandSpinner from '@/components/BrandSpinner';
+import { usePlaybackCache } from '@/lib/store';
+import { useRouter } from 'next/navigation';
+import Hls from 'hls.js';
 
 let youtubeApiPromise;
 const YT_MAIN_HOST = 'https://www.youtube.com';
@@ -74,12 +77,21 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
     const [isScrubbing, setIsScrubbing] = useState(false);
     const [fallbackMode, setFallbackMode] = useState(false);
 
+    // Animetsu Protocol: Inline Hover Playback
+    const [directStreamUrl, setDirectStreamUrl] = useState(null);
+    const [isHoverPlaying, setIsHoverPlaying] = useState(false);
+    const miniPlayerRef = useRef(null);
+    const hlsRef = useRef(null);
+
     const playerRef = useRef(null);
     const mountRef = useRef(null);
     const progressTimerRef = useRef(null);
     const progressTrackRef = useRef(null);
     const timerRef = useRef(null);
     const cardRef = useRef(null);
+    const setPrefetchCache = usePlaybackCache(state => state.setPrefetchCache);
+    const router = useRouter();
+    const [hoverHash, setHoverHash] = useState(null);
 
     const handleWatchlistToggle = async (e) => {
         e.preventDefault();
@@ -217,21 +229,116 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
         timerRef.current = setTimeout(() => {
             setShouldShowTrailer(true);
         }, 400);
+
+        // Animetsu Protocol: Instant hover prefetch
+        if (!hoverHash && anime?.id) {
+            const hash = Array.from(crypto.getRandomValues(new Uint8Array(8)))
+              .map(b => b.toString(16).padStart(2, '0'))
+              .join('');
+
+            setHoverHash(hash);
+
+            const epNum = anime?.currentEpisode || anime?.episodes || 1;
+            const titlesQuery = [
+                anime?.title?.english,
+                anime?.title?.romaji,
+                anime?.title?.native,
+                anime?.name
+            ].filter(Boolean).map(t => `titles[]=${encodeURIComponent(t)}`).join('&');
+
+            // Prefetch stream data
+            fetch(`/api/aniflix/prefetch?aid=${anime.id}&anilistId=${anime.id}&ep=${epNum}&${titlesQuery}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (data) {
+                        const targetServer = data.firstAvailable || 'beru';
+                        setPrefetchCache(hash, {
+                            animeId: anime.id,
+                            ep: epNum,
+                            prefetchData: data,
+                            timestamp: Date.now(),
+                            audio: isHindi ? 'hindi' : 'sub', // fallback assumption
+                            server: targetServer
+                        });
+
+                        // Phase 6: Set direct stream URL to mount mini player
+                        if (data.results && data.results[targetServer] && data.results[targetServer].embedUrl) {
+                            const embedUrl = data.results[targetServer].embedUrl;
+
+                            if (embedUrl.includes('.m3u8')) {
+                                setDirectStreamUrl(embedUrl);
+                            } else {
+                                // Hit our Extractor API
+                                fetch(`/api/extract?server=${targetServer}&url=${encodeURIComponent(embedUrl)}`)
+                                    .then(res => res.ok ? res.json() : null)
+                                    .then(extData => {
+                                        if (extData && extData.streamUrl) {
+                                            setDirectStreamUrl(extData.streamUrl);
+                                        }
+                                    }).catch(console.error);
+                            }
+                        }
+                    }
+                })
+                .catch(err => console.error('Prefetch hover failed', err));
+        }
     };
 
     const handleMouseLeave = () => {
         setIsHovered(false);
         setShouldShowTrailer(false);
         setShowVideo(false);
+        setDirectStreamUrl(null);
+        setIsHoverPlaying(false);
+        if (hlsRef.current) {
+            hlsRef.current.destroy();
+            hlsRef.current = null;
+        }
         if (timerRef.current) {
             clearTimeout(timerRef.current);
         }
     };
 
+    // Handle mini player mounting for Phase 6
+    useEffect(() => {
+        if (!isHovered || !directStreamUrl || !miniPlayerRef.current) return;
+
+        const video = miniPlayerRef.current;
+        let hls = null;
+
+        if (Hls.isSupported() && directStreamUrl.includes('.m3u8')) {
+            hls = new Hls({
+                startLevel: 0, // Auto-start at lowest quality for faster background load
+                capLevelToPlayerSize: true, // Optimise for small card size
+                autoStartLoad: true
+            });
+            hlsRef.current = hls;
+            hls.loadSource(directStreamUrl);
+            hls.attachMedia(video);
+            hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                video.play().then(() => setIsHoverPlaying(true)).catch(() => {});
+            });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            // Safari native HLS support
+            video.src = directStreamUrl;
+            video.addEventListener('loadedmetadata', () => {
+                video.play().then(() => setIsHoverPlaying(true)).catch(() => {});
+            });
+        }
+
+        return () => {
+            if (hls) hls.destroy();
+            hlsRef.current = null;
+        };
+    }, [isHovered, directStreamUrl]);
+
     useEffect(() => {
         return () => {
             if (timerRef.current) clearTimeout(timerRef.current);
             stopProgressTimer();
+            if (hlsRef.current) {
+                hlsRef.current.destroy();
+            }
             if (playerRef.current && typeof playerRef.current.destroy === 'function') {
                 playerRef.current.destroy();
             }
@@ -417,8 +524,16 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
             className={`${styles.carditem} ${landscape ? styles.landscape : ''} group relative`}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onTouchStart={handleMouseEnter}
             whileHover={{ y: -5, transition: { duration: 0.2 } }}
             whileTap={{ scale: 0.97 }}
+            onClick={(e) => {
+                if (hoverHash && cardid === 'Recent Episodes') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    router.push(`/anime/watch/direct/${hoverHash}`);
+                }
+            }}
         >
             <div className={`${styles.cardimgcontainer}`}>
                 {isHindi && (
@@ -473,9 +588,23 @@ function ItemContent({ anime, cardid, landscape, isHindi }) {
                     onLoad={(e) => e.target.classList.remove('opacity-0')}
                 />
 
+                {/* Mini Player for Phase 6 */}
+                {!landscape && isHovered && directStreamUrl && (
+                    <div className="absolute inset-0 z-[2] overflow-hidden bg-black transition-opacity duration-500 rounded-xl" style={{ opacity: isHoverPlaying ? 1 : 0 }}>
+                        <video
+                            ref={miniPlayerRef}
+                            className="w-full h-full object-cover pointer-events-none"
+                            muted
+                            autoPlay
+                            playsInline
+                            loop
+                        />
+                    </div>
+                )}
+
                 {/* Futuristic Hover Overlay */}
                 {!landscape && (
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-3 pointer-events-none">
+                    <div className="absolute inset-0 z-[3] bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-col justify-end p-3 pointer-events-none">
                         <div className="flex items-center gap-2 mb-1">
                             <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
                                 <svg className="w-3 h-3 text-white fill-current" viewBox="0 0 24 24">

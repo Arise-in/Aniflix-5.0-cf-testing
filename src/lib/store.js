@@ -299,6 +299,19 @@ export const useServerAvailability = create(
 );
 
 // Global episode store to share data between Info and Watch pages
+export const usePlaybackCache = create((set, get) => ({
+    cache: {},
+    setPrefetchCache: (hash, data) => set((state) => ({
+        cache: { ...state.cache, [hash]: data }
+    })),
+    getPrefetchCache: (hash) => get().cache[hash] || null,
+    removePrefetchCache: (hash) => set((state) => {
+        const newCache = { ...state.cache };
+        delete newCache[hash];
+        return { cache: newCache };
+    })
+}));
+
 export const useEpisodeStore = create(
     (set) => ({
         animeId: null,

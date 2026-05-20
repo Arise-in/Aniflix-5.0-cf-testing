@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import Image from 'next/image';
 import { useStore } from 'zustand';
-import { useTitle } from '@/lib/store';
+import { useTitle, usePlaybackCache } from '@/lib/store';
 import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
+import { useRouter } from 'next/navigation';
 import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
@@ -918,6 +919,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const [nextPage, setNextPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const setPrefetchCache = usePlaybackCache(state => state.setPrefetchCache);
+  const router = useRouter();
+  const hoverHashesRef = useRef({});
   const [loadError, setLoadError] = useState('');
   const [pageSize, setPageSize] = useState(DEFAULT_RECENT_PAGE_SIZE);
 
@@ -1321,12 +1325,48 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     longPressedIdRef.current = null;
   };
 
-  const startHoverPreview = (previewId) => {
+  const startHoverPreview = (previewId, item) => {
     if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = setTimeout(() => {
       setActivePreviewId(previewId);
       hoverTimerRef.current = null;
     }, 240);
+
+    // Animetsu Protocol: Instant hover prefetch
+    if (!hoverHashesRef.current[previewId] && item?.animeId) {
+        const hash = Array.from(crypto.getRandomValues(new Uint8Array(8)))
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+
+        hoverHashesRef.current[previewId] = hash;
+
+        const epNum = item.currentEpisode || 1;
+        const titlesQuery = [
+            item.displayTitle,
+            item.title?.english,
+            item.title?.romaji,
+            item.title?.native,
+            item.name
+        ].filter(Boolean).map(t => `titles[]=${encodeURIComponent(t)}`).join('&');
+
+        const isHindi = hindiSet.has(String(item.animeId));
+
+        fetch(`/api/aniflix/prefetch?aid=${item.animeId}&anilistId=${item.animeId}&ep=${epNum}&${titlesQuery}`)
+            .then(res => res.ok ? res.json() : null)
+            .then(data => {
+                if (data) {
+                    setPrefetchCache(hash, {
+                        animeId: item.animeId,
+                        ep: epNum,
+                        prefetchData: data,
+                        timestamp: Date.now(),
+                        audio: isHindi ? 'hindi' : 'sub', // fallback assumption
+                        server: data.firstAvailable || 'beru'
+                    });
+                }
+            })
+            .catch(err => console.error('Prefetch hover failed', err));
+    }
   };
 
   const clearHoverPreview = (previewId) => {
@@ -1361,9 +1401,12 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           >
             <div
               className={styles.tile}
-              onMouseEnter={() => startHoverPreview(item.previewId)}
+              onMouseEnter={() => startHoverPreview(item.previewId, item)}
               onMouseLeave={() => clearHoverPreview(item.previewId)}
-              onTouchStart={() => startHoldPreview(item.previewId)}
+              onTouchStart={() => {
+                startHoldPreview(item.previewId);
+                startHoverPreview(item.previewId, item);
+              }}
               onTouchMove={clearHold}
               onTouchEnd={clearHold}
               onTouchCancel={clearHold}
@@ -1391,11 +1434,11 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                   />
                 ) : (
                   <Link
-                    href={item.watchUrl}
+                      href={hoverHashesRef.current[item.previewId] ? `/anime/watch/direct/${hoverHashesRef.current[item.previewId]}` : item.watchUrl}
                     className={styles.mediaLink}
                     aria-label={`Watch ${item.displayTitle} episode ${item.currentEpisode}`}
                     onClick={(e) => {
-                      preventLongPressNavigation(e, item.previewId);
+                        if (preventLongPressNavigation(e, item.previewId)) return;
                     }}
                   />
                 )}
@@ -1418,10 +1461,10 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
                     <span className={styles.titleLink}>{item.displayTitle}</span>
                   ) : (
                     <Link
-                      href={item.watchUrl}
+                      href={hoverHashesRef.current[item.previewId] ? `/anime/watch/direct/${hoverHashesRef.current[item.previewId]}` : item.watchUrl}
                       className={styles.titleLink}
                       onClick={(e) => {
-                        preventLongPressNavigation(e, item.previewId);
+                        if (preventLongPressNavigation(e, item.previewId)) return;
                       }}
                     >
                       {item.displayTitle}
