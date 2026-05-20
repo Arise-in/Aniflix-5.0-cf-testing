@@ -16,6 +16,7 @@ import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
 import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
 import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
+import { ExtractorFactory } from "@/utils/extractors/ExtractorFactory";
 import {
   buildProtectedFrameUrl,
   buildProtectedMediaUrl,
@@ -125,8 +126,18 @@ async function getDesiDubSource(did, preferredServer = null) {
   const servers = await fetchDesiDubServers(did);
   if (!Array.isArray(servers) || servers.length === 0) return null;
 
-  const selected =
-    serverIndex >= 0 ? servers[serverIndex] || null : servers[0] || null;
+  let selected = null;
+  if (preferredServer) {
+    selected = servers.find(
+      s => s.name.toLowerCase() === String(preferredServer).toLowerCase() ||
+           (String(preferredServer).toLowerCase() === "vmoly" && s.name.toLowerCase() === "vidmoly") ||
+           (String(preferredServer).toLowerCase() === "vidmoly" && s.name.toLowerCase() === "vmoly")
+    );
+  }
+
+  if (!selected) {
+    selected = serverIndex >= 0 ? servers[serverIndex] || null : servers[0] || null;
+  }
 
   if (!selected?.url) {
     console.error(
@@ -140,6 +151,102 @@ async function getDesiDubSource(did, preferredServer = null) {
     selected.url.includes("<iframe") || selected.url.includes("<IFRAME")
       ? selected.url.match(/src=['"]([^'"]+)['"]/i)?.[1] || selected.url
       : selected.url;
+
+  // Try direct stream extraction if an extractor exists for the server
+  const canonicalName = resolveAniflixServerConfig(preferredServer || selected.name || "DesiDub")?.name || preferredServer || selected.name || "DesiDub";
+  const extractor = ExtractorFactory.getExtractor(canonicalName);
+  if (extractor && embedUrl) {
+    try {
+      console.log(`[DesiDub-Direct] Extracting for ${canonicalName}: ${embedUrl}`);
+      
+      let extracted = null;
+      try {
+        const apiHost = getAppHost();
+        const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
+        const extractorUrl = `${apiHost}/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(canonicalName)}`;
+        console.log(`[DesiDub-Direct] Fetching from API: ${extractorUrl}`);
+        const apiRes = await fetch(extractorUrl, {
+          headers: {
+            "x-aniflix-secret": secret,
+          },
+          next: { revalidate: 600 }
+        });
+        if (apiRes.ok) {
+          const resJson = await apiRes.json();
+          if (resJson && resJson.success) {
+            extracted = resJson;
+          }
+        }
+      } catch (apiErr) {
+        console.error(`[DesiDub-Direct] API fetch failed, falling back to direct extraction:`, apiErr);
+      }
+
+      if (!extracted) {
+        extracted = await extractor.extract(embedUrl);
+      }
+
+      if (extracted && extracted.streamUrl) {
+        const playlistReferer = extracted.headers?.Referer || extracted.headers?.referer || embedUrl || null;
+        const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer);
+        
+        const sources = [{
+          file: protectedUrl,
+          url: protectedUrl,
+          link: protectedUrl,
+          streamUrl: protectedUrl,
+          directUrl: extracted.streamUrl,
+          rawUrl: extracted.streamUrl,
+          referer: playlistReferer,
+          embed: embedUrl,
+          serverLink: embedUrl,
+          directDownload: null,
+          resolution: "auto",
+          quality: "auto",
+          type: extracted.isM3U8 ? "hls" : "auto",
+          isM3U8: extracted.isM3U8,
+          isDub: true,
+        }];
+
+        const subtitles = await Promise.all(
+          (extracted.subtitles || []).map(async (s) => {
+            const proxiedUrl = s.url
+              ? await buildProtectedMediaUrl(s.url, playlistReferer)
+              : null;
+            return {
+              url: proxiedUrl || s.url,
+              file: proxiedUrl || s.url,
+              label: s.lang || s.label || "English",
+              kind: "captions",
+              default: s.default || false,
+            };
+          })
+        );
+
+        const payload = {
+          type: "aniflix-direct",
+          sources,
+          subtitles,
+          spritesheet: extracted.spritesheet
+            ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer)
+            : null,
+          skipTimes: {
+            intro: extracted.skipIntro || null,
+            outro: extracted.skipOutro || null,
+          },
+          serverName: preferredServer || selected.name || "DesiDub",
+          embedUrl: embedUrl,
+          streamProvider: "desidub",
+          desidubServers: servers,
+        };
+
+        console.log(`[DesiDub-Direct] Successfully extracted direct stream for ${canonicalName}`);
+        setCachedSource(cacheKey, "hindi", "default", payload);
+        return payload;
+      }
+    } catch (err) {
+      console.error(`[DesiDub-Direct] Failed to extract source for ${canonicalName}:`, err);
+    }
+  }
 
   const payload = {
     type: "aniflix",
@@ -600,6 +707,120 @@ export async function getAniflixSource(
           continue;
         }
 
+        // Try direct stream extraction if an extractor exists for the server
+        const extractor = ExtractorFactory.getExtractor(canonicalName);
+        if (extractor && embedUrl) {
+          try {
+            logSourceDebug("getAniflixSource.extracting", {
+              canonicalName,
+              embedUrl,
+            });
+            
+            let extracted = null;
+            try {
+              const apiHost = getAppHost();
+              const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
+              const extractorUrl = `${apiHost}/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(canonicalName)}`;
+              console.log(`[Aniflix-Direct] Fetching from API: ${extractorUrl}`);
+              const apiRes = await fetch(extractorUrl, {
+                headers: {
+                  "x-aniflix-secret": secret,
+                },
+                next: { revalidate: 600 }
+              });
+              if (apiRes.ok) {
+                const resJson = await apiRes.json();
+                if (resJson && resJson.success) {
+                  extracted = resJson;
+                }
+              }
+            } catch (apiErr) {
+              console.error(`[Aniflix-Direct] API fetch failed, falling back to direct extraction:`, apiErr);
+            }
+
+            if (!extracted) {
+              extracted = await extractor.extract(embedUrl);
+            }
+
+            if (extracted && extracted.streamUrl) {
+              const playlistReferer = extracted.headers?.Referer || extracted.headers?.referer || embedUrl || null;
+              const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer);
+              
+              const sources = [{
+                file: protectedUrl,
+                url: protectedUrl,
+                link: protectedUrl,
+                streamUrl: protectedUrl,
+                directUrl: extracted.streamUrl,
+                rawUrl: extracted.streamUrl,
+                referer: playlistReferer,
+                embed: embedUrl,
+                serverLink: embedUrl,
+                directDownload: null,
+                resolution: "auto",
+                quality: "auto",
+                type: extracted.isM3U8 ? "hls" : "auto",
+                isM3U8: extracted.isM3U8,
+                isDub: true,
+              }];
+
+              const subtitles = await Promise.all(
+                (extracted.subtitles || []).map(async (s) => {
+                  const proxiedUrl = s.url
+                    ? await buildProtectedMediaUrl(s.url, playlistReferer)
+                    : null;
+                  return {
+                    file: proxiedUrl,
+                    url: proxiedUrl,
+                    directUrl: s.url || null,
+                    label: s.lang || "Unknown",
+                    kind: "captions",
+                  };
+                })
+              );
+
+              logSourceDebug("getAniflixSource.extractorResolved", {
+                episodeNumber,
+                serverName: canonicalName,
+                streamUrl: extracted.streamUrl,
+              });
+
+              return {
+                type: "aniflix-direct",
+                serverName: canonicalName,
+                sources,
+                subtitles: subtitles.filter((track) => track?.file || track?.url),
+                thumbnails: extracted.spritesheet
+                  ? [
+                      {
+                        kind: "thumbnails",
+                        file: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer),
+                        url: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer),
+                        directUrl: extracted.spritesheet,
+                        label: "Thumbnails",
+                      },
+                    ]
+                  : [],
+                thumbnail: extracted.spritesheet
+                  ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer)
+                  : null,
+                poster: null,
+                downloads: [],
+                skipTimes: {
+                  intro: extracted.skipIntro || null,
+                  outro: extracted.skipOutro || null,
+                },
+              };
+            }
+          } catch (extErr) {
+            console.error(
+              `[AniflixSource] Extractor failed for ${canonicalName} ep${episodeNumber}:`,
+              extErr.message,
+            );
+            // Graceful fallback: continue and let it resolve as iframe embed
+          }
+        }
+
         logSourceDebug("getAniflixSource.iframeResolved", {
           episodeNumber,
           serverName: canonicalName,
@@ -974,8 +1195,10 @@ export async function resolveSource({
     // fallthrough to Zoro
   }
 
-  // ── B. Hindi path: user wants Hindi dub (Aniflix servers) ─────────────────
-  if (isHindi && !isZoroServer && !isAnimePaheServer) {
+  const isAniflixServer = resolveAniflixServerConfig(server) !== null || isDesiDubServerName(server);
+
+  // ── B. Hindi/Aniflix path: user wants Hindi dub or Aniflix servers ─────────
+  if ((isHindi || isAniflixServer) && !isZoroServer && !isAnimePaheServer) {
     if (preferredDesiDubDid || isDesiDubServerName(server)) {
       const desidubResult = await getDesiDubSource(preferredDesiDubDid, server);
       if (desidubResult) return desidubResult;
@@ -987,7 +1210,7 @@ export async function resolveSource({
       server,
     );
     if (result) {
-      logSourceDebug("resolveSource.hindiResolved", {
+      logSourceDebug("resolveSource.aniflixResolved", {
         episodeNumber,
         server,
         resultType: result.type,
@@ -997,29 +1220,31 @@ export async function resolveSource({
     }
 
     // Aniflix fallback order: Igris -> Tank -> Tusk
-    const fallbackServers = ["Filemoon", "Cloudio", "RpmShare"].filter(
-      (s) => s !== server,
-    );
-    for (const fb of fallbackServers) {
-      const fbResult = await getAniflixSource(
-        aniflixContext,
-        episodeNumber,
-        fb,
+    if (isHindi) {
+      const fallbackServers = ["Filemoon", "Cloudio", "RpmShare"].filter(
+        (s) => s !== server,
       );
-      if (fbResult) {
-        logSourceDebug("resolveSource.hindiFallbackResolved", {
+      for (const fb of fallbackServers) {
+        const fbResult = await getAniflixSource(
+          aniflixContext,
           episodeNumber,
-          requestedServer: server,
-          fallbackServer: fb,
-          resultType: fbResult.type,
-        });
-        return fbResult;
+          fb,
+        );
+        if (fbResult) {
+          logSourceDebug("resolveSource.hindiFallbackResolved", {
+            episodeNumber,
+            requestedServer: server,
+            fallbackServer: fb,
+            resultType: fbResult.type,
+          });
+          return fbResult;
+        }
       }
     }
 
     // Hindi completely failed — fall through to Zoro sub
     console.warn(
-      `[Source] Hindi exhausted ep${episodeNumber}, trying Zoro sub`,
+      `[Source] Aniflix/Hindi exhausted ep${episodeNumber}, trying Zoro sub`,
     );
   }
 

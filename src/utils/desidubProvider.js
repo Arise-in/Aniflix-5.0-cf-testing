@@ -281,6 +281,20 @@ function extractUrlFromEmbed(input) {
   return match ? match[1] : text;
 }
 
+function normalizeServerUrl(url, serverName) {
+  if (!url) return url;
+  try {
+    const parsed = new URL(url);
+    if (String(serverName || "").toLowerCase() === "vmoly" && parsed.hostname === "vidmoly.to") {
+      parsed.hostname = "vidmoly.biz";
+      return parsed.toString();
+    }
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 export async function fetchDesiDubServers(did) {
   const normalizedDid = String(did || "").trim().replace(/^\/+|\/+$/g, "");
   if (!normalizedDid) return null;
@@ -293,16 +307,35 @@ export async function fetchDesiDubServers(did) {
   const servers = Array.isArray(payload?.data?.servers) ? payload.data.servers : (Array.isArray(payload?.sources) ? payload.sources : []);
   
   const normalized = servers
-    .map((srv, index) => ({
-      index,
-      server: srv?.server || index + 1,
-      name: srv?.name || srv?.quality || DESIDUB_SERVER_NAMES[index] || `DesiDub ${index + 1}`,
-      url: extractUrlFromEmbed(srv?.url || null),
-      isM3U8: srv?.isM3U8 || false,
-    }))
+    .map((srv, index) => {
+      let rawName = srv?.name || srv?.quality || DESIDUB_SERVER_NAMES[index] || `DesiDub ${index + 1}`;
+      const lower = String(rawName).trim().toLowerCase();
+      if (lower === "vidmoly" || lower === "vmoly") {
+        rawName = "Vmoly";
+      }
+      return {
+        index,
+        server: srv?.server || index + 1,
+        name: rawName,
+        url: normalizeServerUrl(extractUrlFromEmbed(srv?.url || null), rawName),
+        isM3U8: srv?.isM3U8 || false,
+      };
+    })
     .filter((server) => server.url);
 
-  return cacheSet(serverCache, cacheKey, normalized, DESIDUB_SERVER_CACHE_TTL_MS);
+  // Sort Vmoly to the first position if it exists in the list
+  const sorted = [...normalized].sort((a, b) => {
+    if (a.name === "Vmoly" && b.name !== "Vmoly") return -1;
+    if (b.name === "Vmoly" && a.name !== "Vmoly") return 1;
+    return 0;
+  });
+
+  const finalServers = sorted.map((srv, idx) => ({
+    ...srv,
+    index: idx,
+  }));
+
+  return cacheSet(serverCache, cacheKey, finalServers, DESIDUB_SERVER_CACHE_TTL_MS);
 }
 
 export function getDesiDubEpisodeByNumber(desidubAnime, episodeNumber) {

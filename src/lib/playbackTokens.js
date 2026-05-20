@@ -125,7 +125,7 @@ export async function buildProtectedFrameUrl(targetUrl, ttlSeconds = 900) {
 export async function buildProtectedMediaUrl(
   targetUrl,
   referer = null,
-  ttlSeconds = 1800,
+  ttlSeconds = 14400,
 ) {
   const token = await createSignedPlaybackToken(
     "media",

@@ -50,16 +50,21 @@ function buildAmbientSourceUrl(source) {
 
 function ensureAmbientLayer(anchorNode) {
   if (typeof document === "undefined") return null;
+  if (!anchorNode) return null;
 
-  let layer = document.getElementById("global-player-ambient-layer");
+  if (window.getComputedStyle(anchorNode).position === "static") {
+    anchorNode.style.position = "relative";
+  }
+
+  let layer = anchorNode.querySelector(":scope > [data-player-ambient-layer='true']");
   if (!layer) {
     layer = document.createElement("div");
-    layer.id = "global-player-ambient-layer";
-    document.body.appendChild(layer);
+    layer.setAttribute("data-player-ambient-layer", "true");
+    anchorNode.prepend(layer);
   }
 
   Object.assign(layer.style, {
-    position: "fixed",
+    position: "absolute",
     inset: "0px",
     overflow: "visible",
     pointerEvents: "none",
@@ -68,7 +73,6 @@ function ensureAmbientLayer(anchorNode) {
 
   return {
     target: layer,
-    offsetRect: { left: 0, top: 0 },
   };
 }
 
@@ -260,13 +264,13 @@ export default function JwAmbientCanvas({
         : Math.max(anchorRect.height * 1.24, window.innerHeight * 0.48);
 
       setPortalStyle({
-        position: "fixed",
-        left: anchorRect.left + anchorRect.width / 2,
-        top: anchorRect.top + anchorRect.height / 2,
+        position: "absolute",
+        left: anchorRect.width / 2,
+        top: anchorRect.height / 2,
         width,
         height,
         transform: "translate(-50%, -50%)",
-        zIndex: 1,
+        zIndex: 0,
       });
     };
 

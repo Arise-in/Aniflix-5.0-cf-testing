@@ -28,23 +28,33 @@ export async function GET(req) {
       return NextResponse.json({ error: "No servers found for this DID", did }, { status: 404 });
     }
 
-    // Resolve server index
-    let serverIndex = -1;
-    if (!isNaN(serverParam)) {
-      serverIndex = parseInt(serverParam, 10);
-    } else {
-      // Case-insensitive lookup
-      serverIndex = DESIDUB_SERVER_NAMES.findIndex(
-        name => name.toLowerCase() === serverParam.toLowerCase()
+    // Resolve server using case-insensitive name matching in the actual servers list
+    let selected = null;
+    if (serverParam) {
+      selected = servers.find(
+        s => s.name.toLowerCase() === serverParam.toLowerCase() ||
+             (serverParam.toLowerCase() === "vmoly" && s.name.toLowerCase() === "vidmoly") ||
+             (serverParam.toLowerCase() === "vidmoly" && s.name.toLowerCase() === "vmoly")
       );
     }
 
-    // Default to first server if not found or invalid
-    if (serverIndex < 0 || serverIndex >= servers.length) {
-      serverIndex = 0;
+    let serverIndex = -1;
+    if (selected) {
+      serverIndex = selected.index;
+    } else {
+      // Fallback: if not found, use index if number, or use DESIDUB_SERVER_NAMES index lookup
+      if (!isNaN(serverParam)) {
+        serverIndex = parseInt(serverParam, 10);
+      } else {
+        serverIndex = DESIDUB_SERVER_NAMES.findIndex(
+          name => name.toLowerCase() === serverParam.toLowerCase()
+        );
+      }
+      if (serverIndex < 0 || serverIndex >= servers.length) {
+        serverIndex = 0;
+      }
+      selected = servers[serverIndex];
     }
-
-    const selected = servers[serverIndex];
 
     return NextResponse.json({
       success: true,

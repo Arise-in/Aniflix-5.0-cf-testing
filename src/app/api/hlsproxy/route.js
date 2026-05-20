@@ -52,6 +52,22 @@ function isAllowed(hostname) {
   if (/^[\w-]+\.code29wave\.site$/i.test(hostname)) return true;
   if (/^[\w-]*\d[\w-]*\.site$/i.test(hostname)) return true;
   if (/^[\w-]+\.[\w-]*\d[\w-]*\.site$/i.test(hostname)) return true;
+  
+  // Vidmoly / Vmeas cloud CDN hosts
+  if (/^[\w.-]+\.vmeas\.cloud$/i.test(hostname)) return true;
+  if (/^[\w.-]+\.vidmoly\.(me|biz|to|com|net|org)$/i.test(hostname)) return true;
+  
+  // Megaplay / Buzz / Iron hosts
+  if (hostname === 'megaplay.buzz') return true;
+  if (/^[\w-]+\.megaplay\.buzz$/i.test(hostname)) return true;
+  if (/streamzone/i.test(hostname)) return true;
+  if (/lostproject\.club/i.test(hostname)) return true;
+  
+  // SprintCDN hosts (Igris edge nodes) - multiple CDN variants
+  if (/^edge\d+-[\w-]+-sprintcdn\.[\w-]+\.com$/i.test(hostname)) return true;
+  if (/^[\w.-]*sprintcdn[\w.-]*\.[a-z0-9-]+\.com$/i.test(hostname)) return true;
+  if (/^[\w.-]+\.(r66nv9ed|owphbf24)\.com$/i.test(hostname)) return true;
+  
   return false;
 }
 

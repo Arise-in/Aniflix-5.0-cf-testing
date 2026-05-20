@@ -854,15 +854,15 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   });
   useEffect(() => {
     const activeObj = servers.find((s) => s.name === activeServer);
-    if (activeObj?.language === "hindi") {
-      setCategory("hindi");
-      return;
-    }
-    if (activeLanguage === "sub") {
-      setCategory("sub");
-    } else {
-      setCategory("eng");
-    }
+    const nextCategory =
+      activeObj?.language === "hindi"
+        ? "hindi"
+        : activeLanguage === "sub"
+          ? "sub"
+          : "eng";
+    setCategory((current) =>
+      current === nextCategory ? current : nextCategory,
+    );
   }, [activeLanguage, activeServer, servers]);
   const ref = useRef(null);
   useEffect(() => {
@@ -1108,15 +1108,15 @@ function MobileServerToast({
 
   useEffect(() => {
     const activeObj = servers.find((s) => s.name === activeServer);
-    if (activeObj?.language === "hindi") {
-      setCategory("hindi");
-      return;
-    }
-    if (activeLanguage === "sub") {
-      setCategory("sub");
-    } else {
-      setCategory("eng");
-    }
+    const nextCategory =
+      activeObj?.language === "hindi"
+        ? "hindi"
+        : activeLanguage === "sub"
+          ? "sub"
+          : "eng";
+    setCategory((current) =>
+      current === nextCategory ? current : nextCategory,
+    );
   }, [activeLanguage, activeServer, servers]);
 
   const ref = useRef(null);

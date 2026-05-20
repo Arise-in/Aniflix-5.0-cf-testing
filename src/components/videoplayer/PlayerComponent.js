@@ -371,6 +371,97 @@ function getBufferedEmbed(animeId, epNum, serverName, track = null) {
     return entry.embedUrl || null;
 }
 
+function normalizeDirectTrack(track) {
+    return track === 'dub' || track === 'hindi' ? 'dub' : 'sub';
+}
+
+function buildDirectPlaybackPayload({
+    payload,
+    serverLabel,
+    track = 'sub',
+    fallbackDownload = null,
+}) {
+    const directUrl =
+        payload?.proxiedStreamUrl ||
+        payload?.streamUrl ||
+        payload?.url ||
+        null;
+    if (!directUrl) return null;
+
+    const isDub = normalizeDirectTrack(track) === 'dub';
+    const subtitles = Array.isArray(payload?.subtitles)
+        ? payload.subtitles.map((item) => ({
+            src: item?.url || item?.file || item?.src || null,
+            file: item?.url || item?.file || item?.src || null,
+            url: item?.url || item?.file || item?.src || null,
+            label: item?.label || item?.lang || 'Subtitle',
+            kind: item?.kind === 'thumbnails' ? 'thumbnails' : 'subtitles',
+            default: item?.default === true,
+            srcLang: item?.srcLang || item?.srclang || item?.lang || null,
+            srclang: item?.srcLang || item?.srclang || item?.lang || null,
+        })).filter((item) => item?.src || item?.file || item?.url)
+        : [];
+
+    const thumbnails = [];
+    if (payload?.spritesheet) {
+        thumbnails.push({
+            src: payload.spritesheet,
+            file: payload.spritesheet,
+            url: payload.spritesheet,
+            label: 'Thumbnails',
+            kind: 'thumbnails',
+        });
+    }
+
+    const skipTimes = [];
+    const intro = payload?.skipTimes?.intro || payload?.skipIntro || null;
+    const outro = payload?.skipTimes?.outro || payload?.skipOutro || null;
+
+    if (intro && Number(intro.end) > Number(intro.start)) {
+        skipTimes.push({
+            startTime: Number(intro.start) || 0,
+            endTime: Number(intro.end) || 0,
+            text: 'Opening',
+        });
+    }
+    if (outro && Number(outro.end) > Number(outro.start)) {
+        skipTimes.push({
+            startTime: Number(outro.start) || 0,
+            endTime: Number(outro.end) || 0,
+            text: 'Ending',
+        });
+    }
+
+    const source = {
+        streamUrl: directUrl,
+        download: fallbackDownload || directUrl,
+        link: fallbackDownload || directUrl,
+        mp4: payload?.isM3U8 ? null : directUrl,
+        resolution: payload?.resolution || 'auto',
+        quality: payload?.quality || payload?.resolution || 'auto',
+        type: payload?.isM3U8 ? 'hls' : 'auto',
+        isM3U8: payload?.isM3U8 === true,
+        isDub,
+        serverLabel,
+    };
+
+    return {
+        sources: [source],
+        downloads: [{
+            ...source,
+            download: fallbackDownload || directUrl,
+            link: fallbackDownload || directUrl,
+        }],
+        subtitles: subtitles.filter((item) => item.kind !== 'thumbnails'),
+        thumbnails: [
+            ...thumbnails,
+            ...subtitles.filter((item) => item.kind === 'thumbnails'),
+        ],
+        skiptimes: skipTimes,
+        streamUrl: directUrl,
+    };
+}
+
 function buildAnimePaheBufferEntry(normalized) {
     if (!normalized?.available || (!normalized.embed && normalized.allSources.length === 0)) {
         return { available: false, checkedAt: Date.now() };
@@ -642,6 +733,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [showQualityMenu, setShowQualityMenu] = useState(false);
     const [animePaheDownloads, setAnimePaheDownloads] = useState([]);
     const [animePaheIds, setAnimePaheIds] = useState(null);
+    const [directSources, setDirectSources] = useState([]);
+    const [directDownloads, setDirectDownloads] = useState([]);
+    const [directServerLabel, setDirectServerLabel] = useState(null);
     const [zoroDownloadUrl, setZoroDownloadUrl] = useState(null);
     const [zoroSources, setZoroSources] = useState([]);
     const [showZoroQualityMenu, setShowZoroQualityMenu] = useState(false);
@@ -665,6 +759,49 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [prefetchDone, setPrefetchDone] = useState(false);
     const [aniflixMatch, setAniflixMatch] = useState(null);
 
+    const activateDirectPlayback = useCallback((payload, serverLabel, subtype) => {
+        if (!payload?.sources?.length) return false;
+
+        setPlayerMode('direct');
+        setSrc(null);
+        setAniflixEmbedUrl(null);
+        setAnimePaheEmbedUrl(null);
+        setCloudioMode(false);
+        setDirectSources(payload.sources || []);
+        setDirectDownloads(payload.downloads || []);
+        setDirectServerLabel(serverLabel || null);
+        setSubtitles(payload.subtitles || []);
+        setThumbnails(payload.thumbnails || []);
+        setSkipTimes(payload.skiptimes || []);
+        setCurrentSubdub((current) => (current === subtype ? current : subtype));
+        setIsPlayerReady(true);
+        return true;
+    }, []);
+
+    const loadExtractorBackedDirectSource = useCallback(async ({
+        embedUrl,
+        serverName,
+        subtype,
+        fallbackDownload = null,
+    }) => {
+        if (!embedUrl || !serverName) return null;
+
+        const response = await fetch(
+            `/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(serverName)}`,
+        );
+        if (!response.ok) return null;
+
+        const json = await response.json();
+        if (!json?.success) return null;
+
+        return buildDirectPlaybackPayload({
+            payload: json,
+            serverLabel: serverName,
+            track: subtype,
+            fallbackDownload,
+        });
+    }, []);
+
     // ── Refs (never trigger re-renders) ──
     const bufferTimerRef = useRef(null);
     const prefetchKeyRef = useRef(null);
@@ -680,6 +817,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const lastZoroKeyRef = useRef(null);
     const failedFallbackRef = useRef(new Set());
     const serverAvailabilityRef = useRef({});
+    const lastDirectLoadRef = useRef(null);
 
     // ── Keep avail ref in sync WITHOUT re-triggering effects ──
     useEffect(() => { serverAvailabilityRef.current = serverAvailability; }, [serverAvailability]);
@@ -775,9 +913,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     const loadingMessage = playerMode === 'aniflix'
         ? (isHindiServerName(serverName) ? `Loading ${serverName}...` : 'Loading English Player...')
-        : playerMode === 'animepahe'
-            ? 'Loading Beru...'
-            : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
+        : playerMode === 'direct'
+            ? `Loading ${directServerLabel || aniflixServerDisplayName}...`
+            : playerMode === 'animepahe'
+                ? 'Loading Beru...'
+                : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
 
     const titles = useMemo(() => {
         if (!data) return [];
@@ -789,6 +929,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const overlayLoading =
         loading ||
         (playerMode === 'zoro' && !src) ||
+        (playerMode === 'direct' && directSources.length === 0) ||
         (playerMode === 'animepahe' && !animePaheHasDirectSource && !animePaheEmbedUrl);
 
     // ── animePaheMalId: read only from stable sources, NOT from animePaheIds state ──
@@ -869,6 +1010,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         zoroRetryRef.current = 0;
         zoroRetryInFlightRef.current = false;
         lastZoroKeyRef.current = null;
+        lastDirectLoadRef.current = null;
         failedFallbackRef.current.clear();
     }, [id, epNum, resolvedEpId]);
 
@@ -1190,15 +1332,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     useEffect(() => {
         if (!isRouteForCurrentAnime) return;
-        if (routeTypeParam !== currentSubdub) {
-            setCurrentSubdub(routeTypeParam);
-            if (routeTypeParam === 'hindi') {
-                setDubLanguage('sub'); 
-            } else {
-                setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
-            }
+        const nextTrack = normalizeWatchType(routeTypeParam || 'sub');
+        if (nextTrack !== currentSubdub) {
+            setCurrentSubdub((current) => (current === nextTrack ? current : nextTrack));
         }
-    }, [routeTypeParam, currentSubdub, isRouteForCurrentAnime, id]);
+        if (nextTrack === 'hindi') {
+            setDubLanguage('hindi');
+        } else {
+            setDubLanguage(nextTrack === 'dub' ? 'english' : 'sub');
+        }
+    }, [routeTypeParam, currentSubdub, isRouteForCurrentAnime, id, setDubLanguage]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Bundle-based availability seeding (fast path — no network fetch)
@@ -1496,9 +1639,48 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const activeSrv = allServers.find(s => s.name === serverName);
                 const srvAlias = activeSrv?.alias || serverName || 'Bellion';
                 const track = currentSubdub || 'sub';
+                const directLoadKey = `${id}:${epNum}:${serverName}:${track}`;
+                const prefersExtractorPlayback = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse'].includes(serverName);
+
+                if (
+                    playerMode === 'direct' &&
+                    prefersExtractorPlayback &&
+                    directSources.length > 0 &&
+                    lastDirectLoadRef.current === directLoadKey
+                ) {
+                    setLoading(false);
+                    return;
+                }
 
                 const buffered = getBufferedEmbed(id, epNum, serverName, track);
                 if (buffered) {
+                    if (prefersExtractorPlayback) {
+                        try {
+                            const directPayload = await loadExtractorBackedDirectSource({
+                                embedUrl: buffered,
+                                serverName,
+                                subtype: track,
+                            });
+                            if (directPayload && activateDirectPlayback(directPayload, srvAlias, track)) {
+                                useNowPlaying.setState({
+                                    nowPlaying: {
+                                        epId: epId || null,
+                                        provider: srvAlias,
+                                        epNum: epNum || null,
+                                        subtype: track,
+                                        src: directPayload.streamUrl,
+                                        isAniflix: false,
+                                        download: directPayload.downloads?.[0]?.download || null,
+                                        skiptimes: directPayload.skiptimes || [],
+                                    },
+                                });
+                                lastDirectLoadRef.current = directLoadKey;
+                                saveIframeHistory(srvAlias); setLoading(false); return;
+                            }
+                        } catch (error) {
+                            console.error(`[PlayerComponent] Extractor prefetch failed for ${serverName}:`, error);
+                        }
+                    }
                     setAniflixEmbedUrl(buffered); setAniflixServerName(serverName);
                     setIsPlayerReady(true);
                     useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: track, src: null, isAniflix: true } });
@@ -1511,6 +1693,33 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     if (json?.match) { aniflixMatchRef.current = json.match; setAniflixMatch(json.match); }
                     const nowBuffered = getBufferedEmbed(id, epNum, serverName, track);
                     if (nowBuffered) {
+                        if (prefersExtractorPlayback) {
+                            try {
+                                const directPayload = await loadExtractorBackedDirectSource({
+                                    embedUrl: nowBuffered,
+                                    serverName,
+                                    subtype: track,
+                                });
+                                if (directPayload && activateDirectPlayback(directPayload, srvAlias, track)) {
+                                    useNowPlaying.setState({
+                                        nowPlaying: {
+                                            epId: epId || null,
+                                            provider: srvAlias,
+                                            epNum: epNum || null,
+                                            subtype: track,
+                                            src: directPayload.streamUrl,
+                                            isAniflix: false,
+                                            download: directPayload.downloads?.[0]?.download || null,
+                                            skiptimes: directPayload.skiptimes || [],
+                                        },
+                                    });
+                                    lastDirectLoadRef.current = directLoadKey;
+                                    saveIframeHistory(srvAlias); setLoading(false); return;
+                                }
+                            } catch (error) {
+                                console.error(`[PlayerComponent] Buffered extractor fallback failed for ${serverName}:`, error);
+                            }
+                        }
                         setAniflixEmbedUrl(nowBuffered); setAniflixServerName(serverName);
                         setIsPlayerReady(true);
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: track, src: null, isAniflix: true } });
@@ -1545,6 +1754,53 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         const desiJson = await desiRes.json();
                         
                         if (desiJson?.success && desiJson.url) {
+                            const directReadyServer = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse'].includes(serverName);
+                            if (desiJson.isM3U8 || directReadyServer) {
+                                let directPayload = null;
+
+                                if (desiJson.isM3U8) {
+                                    directPayload = buildDirectPlaybackPayload({
+                                        payload: {
+                                            streamUrl: desiJson.url,
+                                            proxiedStreamUrl: desiJson.url,
+                                            isM3U8: true,
+                                            subtitles: [],
+                                            skipTimes: null,
+                                        },
+                                        serverLabel: srvAlias,
+                                        track,
+                                        fallbackDownload: desiJson.url,
+                                    });
+                                } else {
+                                    directPayload = await loadExtractorBackedDirectSource({
+                                        embedUrl: desiJson.url,
+                                        serverName,
+                                        subtype: track,
+                                        fallbackDownload: desiJson.url,
+                                    });
+                                }
+
+                                if (directPayload && activateDirectPlayback(directPayload, srvAlias, track)) {
+                                    useNowPlaying.setState({
+                                        nowPlaying: {
+                                            epId: epId || null,
+                                            provider: srvAlias,
+                                            epNum: epNum || null,
+                                            subtype: track,
+                                            src: directPayload.streamUrl,
+                                            isAniflix: false,
+                                            download: directPayload.downloads?.[0]?.download || desiJson.url,
+                                            skiptimes: directPayload.skiptimes || [],
+                                            desidubServers: desiJson.allServers,
+                                        }
+                                    });
+                                    lastDirectLoadRef.current = directLoadKey;
+                                    saveIframeHistory(srvAlias);
+                                    setLoading(false);
+                                    return;
+                                }
+                            }
+
                             setPlayerMode('aniflix');
                             setAniflixEmbedUrl(desiJson.url);
                             setAniflixServerName(serverName);
@@ -1584,63 +1840,90 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
                     if (result?.type === 'aniflix-direct' && Array.isArray(result?.sources) && result.sources.length > 0) {
-                        const directUrl =
-                            result.sources.find(i => i.quality === "default" || i.quality === "auto")?.url ||
-                            result.sources.find(i => i.quality === "1080p")?.url ||
-                            result.sources.find(i => i.type === "hls" || i.isM3U8)?.url ||
-                            result.sources[0]?.url;
-                        if (directUrl) {
-                            const directSubtitles = (result.subtitles || []).map(i => ({
-                                src: i?.file || i?.url || i?.src,
-                                label: i?.label || i?.lang,
-                                kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
-                                default: i?.default || (i?.lang === "English"),
-                                srcLang: i?.srcLang || i?.srclang || null,
-                                srclang: i?.srcLang || i?.srclang || null,
+                        const directSubtitles = (result.subtitles || []).map(i => ({
+                            src: i?.file || i?.url || i?.src,
+                            file: i?.file || i?.url || i?.src,
+                            url: i?.file || i?.url || i?.src,
+                            label: i?.label || i?.lang,
+                            kind: i?.kind === "thumbnails" ? "thumbnails" : "subtitles",
+                            default: i?.default || (i?.lang === "English"),
+                            srcLang: i?.srcLang || i?.srclang || null,
+                            srclang: i?.srcLang || i?.srclang || null,
+                        })).filter((entry) => entry?.src || entry?.file || entry?.url);
+                        const directThumbnails = [
+                            ...directSubtitles.filter((entry) => entry.kind === 'thumbnails'),
+                            ...(Array.isArray(result.thumbnails)
+                                ? result.thumbnails.map((thumb) => typeof thumb === 'string'
+                                    ? { src: thumb, file: thumb, url: thumb, label: 'Thumbnails', kind: 'thumbnails' }
+                                    : {
+                                        src: thumb?.file || thumb?.url || thumb?.src,
+                                        file: thumb?.file || thumb?.url || thumb?.src,
+                                        url: thumb?.file || thumb?.url || thumb?.src,
+                                        label: thumb?.label || 'Thumbnails',
+                                        kind: 'thumbnails',
+                                    })
+                                : []),
+                        ].filter((entry) => entry?.src || entry?.file || entry?.url);
+                        const qualitySources = result.sources
+                            .filter((source) => source?.url || source?.streamUrl)
+                            .map((source) => ({
+                                streamUrl: source.streamUrl || source.url,
+                                download: source.directDownload || source.download || source.streamUrl || source.url,
+                                link: source.directDownload || source.download || source.streamUrl || source.url,
+                                resolution: source.quality || source.resolution || 'auto',
+                                quality: source.quality || source.resolution || 'auto',
+                                type: source.type || (source.isM3U8 ? 'hls' : 'auto'),
+                                isM3U8: source.isM3U8 === true,
+                                isDub: normalizeDirectTrack(track) === 'dub',
                             }));
-                            const directThumbnails = [
-                                ...directSubtitles.filter(s => s.kind === 'thumbnails'),
-                                ...(Array.isArray(result.thumbnails)
-                                    ? result.thumbnails.map((thumb) => typeof thumb === 'string'
-                                        ? { src: thumb, file: thumb, url: thumb, label: 'Thumbnails', kind: 'thumbnails' }
-                                        : {
-                                            src: thumb?.file || thumb?.url || thumb?.src,
-                                            file: thumb?.file || thumb?.url || thumb?.src,
-                                            url: thumb?.file || thumb?.url || thumb?.src,
-                                            label: thumb?.label || 'Thumbnails',
-                                            kind: 'thumbnails',
-                                        })
-                                    : []),
-                            ].filter(t => t?.src || t?.file || t?.url);
-                            const qualitySources = result.sources
-                                .filter(s => s?.url)
-                                .map(s => ({ quality: s.quality || s.resolution || 'auto', url: s.url }));
-                            const directDownload =
-                                result?.downloads?.[0]?.url ||
-                                result?.downloads?.[0]?.download ||
-                                null;
+                        const directDownload =
+                            result?.downloads?.[0]?.url ||
+                            result?.downloads?.[0]?.download ||
+                            qualitySources[0]?.download ||
+                            null;
+                        const directSkips = [];
+                        if (result?.skipTimes?.intro?.end > 0) {
+                            directSkips.push({
+                                startTime: Number(result.skipTimes.intro.start) || 0,
+                                endTime: Number(result.skipTimes.intro.end) || 0,
+                                text: 'Opening',
+                            });
+                        }
+                        if (result?.skipTimes?.outro?.end > 0) {
+                            directSkips.push({
+                                startTime: Number(result.skipTimes.outro.start) || 0,
+                                endTime: Number(result.skipTimes.outro.end) || 0,
+                                text: 'Ending',
+                            });
+                        }
 
-                            setPlayerMode('zoro');
-                            setSrc(directUrl);
-                            setSubtitles(directSubtitles.filter(s => s.kind !== 'thumbnails'));
-                            setThumbnails(directThumbnails);
-                            setSkipTimes([]);
-                            setZoroDownloadUrl(directDownload);
-                            setZoroSources(qualitySources);
-                            setCurrentSubdub('hindi');
-                            setCloudioMode(false);
+                        const didActivate = activateDirectPlayback({
+                            sources: qualitySources,
+                            downloads: qualitySources.map((source) => ({
+                                ...source,
+                                download: source.download || directDownload,
+                                link: source.link || directDownload,
+                            })),
+                            subtitles: directSubtitles.filter((entry) => entry.kind !== 'thumbnails'),
+                            thumbnails: directThumbnails,
+                            skiptimes: directSkips,
+                            streamUrl: qualitySources[0]?.streamUrl || null,
+                        }, srvAlias, track);
+
+                        if (didActivate) {
                             useNowPlaying.setState({
                                 nowPlaying: {
                                     epId: epId || null,
                                     provider: srvAlias,
                                     epNum: epNum || null,
-                                    subtype: 'hindi',
-                                    src: directUrl,
+                                    subtype: track,
+                                    src: qualitySources[0]?.streamUrl || null,
                                     isAniflix: false,
                                     download: directDownload,
-                                    skiptimes: [],
+                                    skiptimes: directSkips,
                                 },
                             });
+                            lastDirectLoadRef.current = directLoadKey;
                             saveIframeHistory(srvAlias); setLoading(false); return;
                         }
                     }
@@ -1913,7 +2196,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // ─────────────────────────────────────────────────────────────────────────
     const shouldBlockControlledPlayback = Boolean(
         watchSession.blocked && watchSession.controlled &&
-        ((playerMode === 'zoro' && src) || (playerMode === 'animepahe' && animePaheHasDirectSource))
+        (
+            (playerMode === 'zoro' && src) ||
+            (playerMode === 'direct' && directSources.length > 0) ||
+            (playerMode === 'animepahe' && animePaheHasDirectSource)
+        )
     );
 
     if (shouldBlockControlledPlayback) {
@@ -1973,6 +2260,32 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 skiptimes={skiptimes || []} onTrackChange={syncAnimePaheTrack}
                                 onReady={() => setIsPlayerReady(true)} onEnded={handleBeruEpisodeComplete}
                                 onPlaybackError={() => setError(true)} />
+                        </div>
+                    )}
+
+                    {!error && playerMode === 'direct' && !loading && directSources.length > 0 && (
+                        <div className="h-full w-full relative overflow-visible rounded-[8px]">
+                            <BeruPlayer
+                                variant={settings?.playerUI || 'vidstack'}
+                                id={id}
+                                dataInfo={data}
+                                title={currentEpisodeTitle || `Episode ${epNum}`}
+                                poster={thumbnail}
+                                groupedEp={groupedEp}
+                                session={session}
+                                savedep={savedep}
+                                track={normalizeDirectTrack(currentSubdub)}
+                                sources={directSources}
+                                downloads={directDownloads}
+                                subtitles={subtitles || []}
+                                thumbnails={thumbnails}
+                                skiptimes={skiptimes || []}
+                                serverLabel={directServerLabel || aniflixServerDisplayName}
+                                preferNativePlayback
+                                onReady={() => setIsPlayerReady(true)}
+                                onEnded={handleBeruEpisodeComplete}
+                                onPlaybackError={() => setError(true)}
+                            />
                         </div>
                     )}
 

@@ -481,6 +481,7 @@ function JwPlayerS1({
   subtitles,
   thumbnails,
   skiptimes,
+  serverLabel,
   onTrackChange,
   onReady,
   onEnded,
@@ -880,7 +881,7 @@ function JwPlayerS1({
   return (
     <div
       ref={shellRef}
-      className="relative h-full w-full overflow-visible rounded-[8px]"
+      className="relative isolate h-full w-full overflow-visible rounded-[8px]"
       onMouseMove={revealControls}
       onTouchStart={revealControls}
     >
@@ -911,6 +912,7 @@ function JwPlayerS1({
             setMenuOpen((open) => !open);
           }}
           currentResolution={currentSource?.resolution || null}
+          serverLabel={serverLabel}
         />
       </div>
 
@@ -958,6 +960,7 @@ function S2Player({
   downloads,
   subtitles,
   skiptimes,
+  serverLabel,
   onTrackChange,
   onReady,
   onEnded,
@@ -1153,7 +1156,7 @@ function S2Player({
   };
 
   return (
-    <div ref={shellRef} className="relative h-full w-full overflow-visible rounded-[8px]">
+    <div ref={shellRef} className="relative isolate h-full w-full overflow-visible rounded-[8px]">
       {Boolean(settings?.ambilight) ? (
         <VisualEngine
           pR={shellRef}
@@ -1211,6 +1214,7 @@ function S2Player({
         onTrackChange={onTrackChange}
         onToggleMenu={() => setMenuOpen((open) => !open)}
         currentResolution={currentSource?.resolution || null}
+        serverLabel={serverLabel}
         compact
       />
 
@@ -1379,6 +1383,7 @@ function VidstackSurface({
   subtitles,
   thumbnails,
   skiptimes,
+  serverLabel,
   onTrackChange,
   onReady,
   onPlaybackError,
@@ -1435,7 +1440,7 @@ function VidstackSurface({
   }, [currentSource?.type, directUrl]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
+    <div className="relative isolate h-full w-full overflow-hidden rounded-[8px] bg-black">
       <SurfaceHeader
         track={track}
         hasSub={hasSub}
@@ -1443,6 +1448,7 @@ function VidstackSurface({
         onTrackChange={onTrackChange}
         onToggleMenu={() => setMenuOpen((open) => !open)}
         currentResolution={currentResolution}
+        serverLabel={serverLabel}
         compact
       />
 
@@ -1497,6 +1503,8 @@ export default function BeruPlayer({
   subtitles = [],
   thumbnails = null,
   skiptimes = [],
+  serverLabel = "Beru",
+  preferNativePlayback = false,
   onTrackChange,
   onReady,
   onEnded,
@@ -1517,6 +1525,7 @@ export default function BeruPlayer({
         subtitles={subtitles}
         thumbnails={thumbnails}
         skiptimes={skiptimes}
+        serverLabel={serverLabel}
         onTrackChange={onTrackChange}
         onReady={onReady}
         onEnded={onEnded}
@@ -1525,7 +1534,7 @@ export default function BeruPlayer({
     );
   }
 
-  if (variant === "jwplayer-s1") {
+  if (variant === "jwplayer-s1" && !preferNativePlayback) {
     return (
       <BeruFramePlayer
         variant="s1"
@@ -1535,6 +1544,7 @@ export default function BeruPlayer({
         sources={sources}
         downloads={downloads}
         skiptimes={skiptimes}
+        serverLabel={serverLabel}
         onTrackChange={onTrackChange}
         onReady={onReady}
         onEnded={onEnded}
@@ -1549,6 +1559,7 @@ export default function BeruPlayer({
             subtitles={subtitles}
             thumbnails={thumbnails}
             skiptimes={skiptimes}
+            serverLabel={serverLabel}
             onTrackChange={onTrackChange}
             onReady={onReady}
             onEnded={onEnded}
@@ -1560,6 +1571,24 @@ export default function BeruPlayer({
   }
 
   if (variant === "jwplayer-s2") {
+    if (preferNativePlayback) {
+      return (
+        <S2Player
+          title={title}
+          poster={poster}
+          track={track}
+          sources={sources}
+          downloads={downloads}
+          subtitles={subtitles}
+          skiptimes={skiptimes}
+          serverLabel={serverLabel}
+          onTrackChange={onTrackChange}
+          onReady={onReady}
+          onEnded={onEnded}
+          onPlaybackError={onPlaybackError}
+        />
+      );
+    }
     return (
       <BeruFramePlayer
         variant="s2"
@@ -1569,6 +1598,7 @@ export default function BeruPlayer({
         sources={sources}
         downloads={downloads}
         skiptimes={skiptimes}
+        serverLabel={serverLabel}
         onTrackChange={onTrackChange}
         onReady={onReady}
         onEnded={onEnded}
@@ -1582,6 +1612,7 @@ export default function BeruPlayer({
             downloads={downloads}
             subtitles={subtitles}
             skiptimes={skiptimes}
+            serverLabel={serverLabel}
             onTrackChange={onTrackChange}
             onReady={onReady}
             onEnded={onEnded}
@@ -1608,6 +1639,7 @@ export default function BeruPlayer({
         subtitles={subtitles}
         thumbnails={thumbnails}
         skiptimes={skiptimes}
+        serverLabel={serverLabel}
         onTrackChange={onTrackChange}
         onReady={onReady}
         onPlaybackError={onPlaybackError}
@@ -1625,6 +1657,7 @@ export default function BeruPlayer({
       subtitles={subtitles}
       thumbnails={thumbnails}
       skiptimes={skiptimes}
+      serverLabel={serverLabel}
       onTrackChange={onTrackChange}
       onReady={onReady}
       onEnded={onEnded}

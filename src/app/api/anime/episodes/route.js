@@ -20,12 +20,14 @@ import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 const CACHE_TTL = 60 * 30; // 30 minutes
 const ANIZIP_TTL = 60 * 60 * 24; // 24h
-const ZORO_TIMEOUT = 4500;
-const ZORO_SEARCH_TIMEOUT = 2000;
-const ZORO_EPISODES_TIMEOUT = 3500;
+const ANIZIP_CACHE_TTL = 60 * 60 * 6; // 6 hours for anizip data
+const ZORO_TIMEOUT = 3500; // Reduced from 4500
+const ZORO_SEARCH_TIMEOUT = 1500; // Reduced from 2000
+const ZORO_EPISODES_TIMEOUT = 3000; // Reduced from 3500
 const MAX_ZORO_SEARCH_TITLES = 4;
-const MAX_FETCH_TIME_MS = 9000; // Cloudflare Pages has 10s limit
+const MAX_FETCH_TIME_MS = 8000; // Reduced from 9000 (leaving 2s buffer for response)
 const DEFAULT_EPISODE_THUMBNAIL = "/default-banner.svg";
+const ANIFLIX_FETCH_TIMEOUT = 2000; // Add timeout for Aniflix fetches
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -687,37 +689,38 @@ export async function GET(req) {
 
       const serverPromises = [];
       const remainingTime = globalDeadline - Date.now();
+      const fetchTimeout = Math.min(remainingTime - 500, 1800); // Aggressive timeout
       
-      if (toggles.igris && igrisFolder?.cid && remainingTime > 1500) {
+      if (toggles.igris && igrisFolder?.cid && remainingTime > 1200) {
         serverPromises.push(
           withTiming("Aniflix Filemoon episodes", () => 
             Promise.race([
               fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), fetchTimeout))
             ]).catch(() => []).then((eps) => {
               aniflixEpisodesByServer.Filemoon = eps || [];
             }),
           ),
         );
       }
-      if (toggles.tusk && tuskFolder?.cid && remainingTime > 1500) {
+      if (toggles.tusk && tuskFolder?.cid && remainingTime > 1200) {
         serverPromises.push(
           withTiming("Aniflix RpmShare episodes", () => 
             Promise.race([
               fetchAniflixEpisodes(tuskFolder.cname, tuskFolder.cid),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), fetchTimeout))
             ]).catch(() => []).then((eps) => {
               aniflixEpisodesByServer.RpmShare = eps || [];
             }),
           ),
         );
       }
-      if (toggles.tank && tankFolder?.cid && remainingTime > 1500) {
+      if (toggles.tank && tankFolder?.cid && remainingTime > 1200) {
         serverPromises.push(
           withTiming("Aniflix Cloudio episodes", () => 
             Promise.race([
               fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), Math.min(remainingTime - 500, 2500)))
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), fetchTimeout))
             ]).catch(() => []).then((eps) => {
               aniflixEpisodesByServer.Cloudio = eps || [];
             }),
@@ -915,40 +918,30 @@ export async function GET(req) {
     let tmdbMeta = {};
     let metaSource = "anizip";
     if (!anizipEpisodes || anizipEpisodes.length === 0) {
-      metaSource = "tmdb";
-      tmdbMeta = await withTiming(
-        "TMDB metadata fallback",
-        () => fetchTMDBMetadataForRange(animeTitle, episodeNumbers, { episodes: episodeNumbers }),
-      );
+      // Only fetch TMDB if AniZip has no data
+      if (Date.now() < globalDeadline - 1500 && requestedEpisodeNumber) {
+        metaSource = "tmdb";
+        tmdbMeta = await withTiming(
+          "TMDB metadata fallback",
+          () => fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], { episodes: [requestedEpisodeNumber] }),
+        );
+      }
     } else {
-      const missingThumbnails = [];
-      const targetEpisodes = requestedEpisodeNumber ? [requestedEpisodeNumber] : episodeNumbers;
-      
-      for (const num of targetEpisodes) {
-        if (!episodeNumbers.includes(num)) continue;
-        const ani = anizipByNumber.get(num);
+      // Only fetch missing thumbnails for requested episode
+      if (requestedEpisodeNumber && Date.now() < globalDeadline - 1000) {
+        const ani = anizipByNumber.get(requestedEpisodeNumber);
         const aniMeta = getAniZipMeta(ani);
-        const beruThumb = nullableString(beruByNumber.get(num)?.[0]?.img);
+        const beruThumb = nullableString(beruByNumber.get(requestedEpisodeNumber)?.[0]?.img);
         const aniThumb = nullableString(aniMeta?.thumbnail);
         
         const thumbCandidate = beruThumb && !isDefaultImage(beruThumb) ? beruThumb : aniThumb;
         
         if (!thumbCandidate || isDefaultImage(thumbCandidate)) {
-           missingThumbnails.push({
-               number: num,
-               mapping: ani ? {
-                   season: ani.tmdb_season || ani.tvdb_season || ani.season || 1,
-                   episode: ani.tmdb_episode || ani.tvdb_episode || ani.episode || num
-               } : null
-           });
+           tmdbMeta = await withTiming(
+             "TMDB targeted thumbnail fallback",
+             () => fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], { episodes: [requestedEpisodeNumber] }),
+           );
         }
-      }
-
-      if (missingThumbnails.length > 0) {
-        tmdbMeta = await withTiming(
-          `TMDB targeted thumbnail fallback (${missingThumbnails.length} missing)`,
-          () => fetchTMDBMetadataForRange(animeTitle, missingThumbnails, { episodes: missingThumbnails.map(m => m.number) }),
-        );
       }
     }
 
@@ -1017,11 +1010,12 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.Filemoon);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("Filemoon", ep.embedUrl, false, {
-                stream_provider: "aniflix",
+              mapServerEntry("Filemoon", ep.embedUrl, true, {
+                stream_provider: "igris",
                 is_embed: true,
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
+                prefetch_api: `/api/igris/prefetch?url=${encodeURIComponent(ep.embedUrl)}`,
               }),
             );
             rawHindiDownloads.push({ embedUrl: ep.embedUrl });
@@ -1031,7 +1025,7 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.Cloudio);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("Cloudio", ep.embedUrl, false, {
+              mapServerEntry("Cloudio", ep.embedUrl, true, {
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),
@@ -1043,7 +1037,7 @@ export async function GET(req) {
           const ep = findAniflixEpisode(aniflixEpisodesByServer.RpmShare);
           if (ep?.embedUrl) {
             servers.hindi.push(
-              mapServerEntry("RpmShare", ep.embedUrl, false, {
+              mapServerEntry("RpmShare", ep.embedUrl, true, {
                 file_code: ep.file_code || null,
                 raw_link: ep.embedUrl || null,
               }),
@@ -1055,18 +1049,41 @@ export async function GET(req) {
         const desidubEpisode = getDesiDubEpisodeByNumber(desidubResult, num);
 
         if (desidubEpisode?.did) {
-          DESIDUB_SERVER_NAMES.forEach((name, index) => {
-            const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
-            servers.hindi.push(
-              mapServerEntry(name, null, false, {
-                stream_provider: "desidub",
-                lazy: true,
-                did: desidubEpisode.did,
-                desidub_server_index: index,
-                raw_link: apiLink,
-              })
-            );
-          });
+          let actualServers = null;
+          try {
+            actualServers = await fetchDesiDubServers(desidubEpisode.did);
+          } catch (err) {
+            console.error(`[Episodes-API] Error fetching actual servers for ${desidubEpisode.did}:`, err);
+          }
+
+          if (Array.isArray(actualServers) && actualServers.length > 0) {
+            actualServers.forEach((srv) => {
+              const name = srv.name;
+              const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
+              servers.hindi.push(
+                mapServerEntry(name, null, false, {
+                  stream_provider: "desidub",
+                  lazy: true,
+                  did: desidubEpisode.did,
+                  desidub_server_index: srv.index,
+                  raw_link: apiLink,
+                })
+              );
+            });
+          } else {
+            DESIDUB_SERVER_NAMES.forEach((name, index) => {
+              const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
+              servers.hindi.push(
+                mapServerEntry(name, null, false, {
+                  stream_provider: "desidub",
+                  lazy: true,
+                  did: desidubEpisode.did,
+                  desidub_server_index: index,
+                  raw_link: apiLink,
+                })
+              );
+            });
+          }
         }
 
         const bellion = bellionByNumber.get(num);
@@ -1161,6 +1178,20 @@ export async function GET(req) {
           available_in_servers: availableCount,
           servers,
           downloads,
+          // Subtitle information - fetch via prefetch APIs for details
+          subtitles: {
+            available: true,
+            method: "fetch_via_prefetch_api",
+            note: "Call the prefetch_api endpoint in each server entry to get subtitle details",
+          },
+          // API endpoints for direct streaming
+          api: {
+            igris: servers.jap.find(s => s.stream_provider === "igris" || s.server_name === "Igris")?.prefetch_api || null,
+            iron: servers.jap.find(s => s.stream_provider === "iron" || s.server_name === "Iron")?.prefetch_api || null,
+            vmoly: servers.jap.find(s => s.stream_provider === "vmoly" || s.server_name === "Vmoly")?.prefetch_api || null,
+            animepahe: protectedAnimePaheLinks[0] ? `/api/animepahe/prefetch?episodeUrl=${encodeURIComponent(protectedAnimePaheLinks[0])}` : null,
+            anikoto: servers.jap.find(s => s.server_name === "Anikoto")?.link ? `/api/iron/prefetch?url=${encodeURIComponent(servers.jap.find(s => s.server_name === "Anikoto").link)}` : null,
+          },
           animepahe_links: protectedAnimePaheLinks,
           animepahe_ids: beruIds,
           animepahe_mal_id: beruIds?.mal_id || null,

@@ -1,0 +1,83 @@
+/**
+ * GET /api/vmoly/prefetch?url=<embedUrl>
+ *
+ * Extracts Vmoly stream data (m3u8 sources, subtitles, spritesheet, skip times).
+ * The returned `src` is already routed through /api/hlsproxy so it works
+ * in the browser without CORS issues.
+ */
+
+import { NextResponse } from 'next/server';
+import { VmolyExtractor } from '@/utils/extractors/servers/Vmoly';
+import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurity';
+import { buildProtectedMediaUrl } from '@/lib/playbackTokens';
+
+export const runtime = 'edge';
+
+export async function GET(req) {
+  if (!isAuthorizedRequest(req)) {
+    return blockedInspectionResponse();
+  }
+
+  const { searchParams } = new URL(req.url);
+  const embedUrl = searchParams.get('url');
+
+  if (!embedUrl) {
+    return NextResponse.json({ error: 'Missing url parameter' }, { status: 400 });
+  }
+
+  try {
+    const extractor = new VmolyExtractor();
+    const extracted = await extractor.extract(embedUrl);
+
+    if (!extracted || !extracted.streamUrl) {
+      return NextResponse.json(
+        { error: 'Failed to extract stream from Vmoly' },
+        { status: 500 }
+      );
+    }
+
+    // Build protected stream URL
+    const referer = extracted.headers?.Referer || embedUrl;
+    const proxiedStreamUrl = await buildProtectedMediaUrl(extracted.streamUrl, referer);
+
+    // Build protected subtitle URLs
+    const proxiedSubtitles = await Promise.all(
+      (extracted.subtitles || []).map(async (s) => ({
+        url: s.url ? await buildProtectedMediaUrl(s.url, referer) : null,
+        lang: s.lang || s.label || 'Unknown',
+        label: s.lang || s.label || 'Unknown',
+      }))
+    );
+
+    return NextResponse.json(
+      {
+        success: true,
+        server: 'Vmoly',
+        embedUrl,
+        streamUrl: extracted.streamUrl,
+        proxiedStreamUrl,
+        isM3U8: extracted.isM3U8 !== false,
+        subtitles: proxiedSubtitles,
+        headers: extracted.headers || { Referer: referer },
+        spritesheet: extracted.spritesheet || null,
+        skipTimes: {
+          intro: extracted.skipIntro || null,
+          outro: extracted.skipOutro || null,
+        },
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+      }
+    );
+  } catch (error) {
+    console.error('[vmoly/prefetch] Extraction failed:', error);
+    return NextResponse.json(
+      {
+        error: 'Extraction failed',
+        message: error.message || String(error),
+      },
+      { status: 500 }
+    );
+  }
+}

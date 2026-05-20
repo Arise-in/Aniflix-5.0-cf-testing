@@ -25,6 +25,7 @@ const SERVER_SLUG_TO_NAME = {
   "desidub-3": "DesiDub 3",
   "desidub-4": "DesiDub 4",
   vmoly: "Vmoly",
+  vidmoly: "Vmoly",
   mirror: "Mirror",
 
   kamish: "Kamish",
@@ -64,6 +65,7 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   "dd-3": "dd-3",
   "dd-4": "dd-4",
   vmoly: "vmoly",
+  vidmoly: "vmoly",
   mirror: "mirror",
 
   kamish: "kamish",

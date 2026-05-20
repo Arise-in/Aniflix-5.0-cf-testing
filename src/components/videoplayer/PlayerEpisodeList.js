@@ -72,6 +72,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     setDubLanguage: setDubLanguageStore,
     manualHindiServer: rawManualHindiServer,
     setManualHindiServer: setManualHindiServerStore,
+    clearManualHindiServer: clearManualHindiServerStore,
   } = useServerConfig();
   const setWatchRoute = useWatchRoute((state) => state.setRoute);
   const { navigate } = useClientRouter();
@@ -98,6 +99,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const setManualHindiServer = useCallback((nextServerName) => {
     setManualHindiServerStore(nextServerName, id);
   }, [id, setManualHindiServerStore]);
+  const clearManualHindiServer = useCallback(() => {
+    clearManualHindiServerStore();
+  }, [clearManualHindiServerStore]);
   const selectedServer = isScopedToCurrentAnime ? rawSelectedServer : null;
   const manualHindiServer = isScopedToCurrentAnime ? rawManualHindiServer : null;
   const activeEpisodeNumber = Number.parseInt(
@@ -252,8 +256,8 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   useEffect(() => {
     if (isAniflixOnlyInit || langMode === LANG_DUB_HI) return;
     if (availableServers.some((server) => server.name === activeUIServer)) return;
-    setActiveUIServer(preferredEnglishServer);
-  }, [activeUIServer, availableServers, isAniflixOnlyInit, langMode, preferredEnglishServer]);
+    setActiveUIServerSafely(preferredEnglishServer);
+  }, [activeUIServer, availableServers, isAniflixOnlyInit, langMode, preferredEnglishServer, setActiveUIServerSafely]);
   useEffect(() => {
     if (!selectedServer?.type) return;
     if (selectedServer.type === 'animepahe' && !availableServers.some((server) => server.type === 'animepahe')) {
@@ -314,15 +318,23 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       : preferredEnglishServer;
 
     if (isAniflixOnlyInit) {
-      setLangModeSafely(LANG_DUB_HI);
-      setActiveUIServerSafely(preferredHindi);
+      if (langMode !== LANG_DUB_HI) {
+        setLangModeSafely(LANG_DUB_HI);
+      }
+      if (activeUIServer !== preferredHindi) {
+        setActiveUIServerSafely(preferredHindi);
+      }
       return;
     }
 
     if (watchRouteType === 'hindi') {
       const targetHindiServer = preferredHindi || 'Filemoon';
-      setLangModeSafely(LANG_DUB_HI);
-      setActiveUIServerSafely(targetHindiServer);
+      if (langMode !== LANG_DUB_HI) {
+        setLangModeSafely(LANG_DUB_HI);
+      }
+      if (activeUIServer !== targetHindiServer) {
+        setActiveUIServerSafely(targetHindiServer);
+      }
       if (routeHindi && normalizeServerName(routeHindi) !== normalizedManualHindi) {
         setManualHindiServer(targetHindiServer);
       }
@@ -330,15 +342,25 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     }
 
     if (watchRouteType === 'dub') {
-      setLangModeSafely(LANG_DUB_EN);
-      setActiveUIServerSafely(preferredEnglish);
+      if (langMode !== LANG_DUB_EN) {
+        setLangModeSafely(LANG_DUB_EN);
+      }
+      if (activeUIServer !== preferredEnglish) {
+        setActiveUIServerSafely(preferredEnglish);
+      }
       return;
     }
 
-    setLangModeSafely(LANG_SUB);
-    setActiveUIServerSafely(preferredEnglish);
+    if (langMode !== LANG_SUB) {
+      setLangModeSafely(LANG_SUB);
+    }
+    if (activeUIServer !== preferredEnglish) {
+      setActiveUIServerSafely(preferredEnglish);
+    }
   }, [
+    activeUIServer,
     isRouteForCurrentAnime,
+    langMode,
     watchRouteType,
     watchRouteServer,
     isAniflixOnlyInit,
@@ -543,21 +565,31 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     const shouldNavigate = options.navigate !== false;
     if (!currentEpisodes?.length) return;
     const resolvedServer = resolveRouteServerSelection(nextType, nextServer ?? activeUIServer);
+    const currentRouteServer = normalizeServerName(watchRouteServer) || watchRouteServer || null;
+    const normalizedNextType = normalizeWatchType(nextType) || 'sub';
+    const routeAlreadySynced =
+      isRouteForCurrentAnime &&
+      String(watchRouteEpNum || activeEpisodeNumber) === String(activeEpisodeNumber) &&
+      (watchRouteEpId ?? null) === null &&
+      watchRouteType === normalizedNextType &&
+      currentRouteServer === resolvedServer;
     const targetUrl = buildWatchUrl({
       animeId: id,
       episodeNumber: activeEpisodeNumber,
-      type: nextType,
+      type: normalizedNextType,
       server: resolvedServer,
     });
 
-    setWatchRoute({
-      animeId: id,
-      epNum: String(activeEpisodeNumber),
-      epId: null,
-      type: nextType,
-      server: resolvedServer,
-      availableServers: getAvailableRouteServers(nextType),
-    });
+    if (!routeAlreadySynced) {
+      setWatchRoute({
+        animeId: id,
+        epNum: String(activeEpisodeNumber),
+        epId: null,
+        type: normalizedNextType,
+        server: resolvedServer,
+        availableServers: getAvailableRouteServers(normalizedNextType),
+      });
+    }
 
     if (typeof window !== 'undefined') {
       const currentUrl = `${window.location.pathname}${window.location.search}`;
@@ -565,7 +597,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
         navigate(targetUrl, { shallow: true });
       }
     }
-  }, [activeEpisodeNumber, activeUIServer, currentEpisodes, id, navigate, setWatchRoute, resolveRouteServerSelection, getAvailableRouteServers]);
+  }, [activeEpisodeNumber, activeUIServer, currentEpisodes, getAvailableRouteServers, id, isRouteForCurrentAnime, navigate, resolveRouteServerSelection, setWatchRoute, watchRouteEpId, watchRouteEpNum, watchRouteServer, watchRouteType]);
 
   // Keep watch route in sync if an external control picked a specific server.
   useEffect(() => {
@@ -585,11 +617,11 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
     if (selectedServer?.type === 'animepahe') {
       if (activeUIServer !== ENGLISH_SECONDARY_SERVER) {
-        setActiveUIServer(ENGLISH_SECONDARY_SERVER);
+        setActiveUIServerSafely(ENGLISH_SECONDARY_SERVER);
       }
       return;
     }
-  }, [activeUIServer, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServer, syncWatchRoute, watchRouteServer, watchRouteType]);
+  }, [activeUIServer, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServerSafely, syncWatchRoute, watchRouteServer, watchRouteType]);
 
   useEffect(() => {
     if (typeof router.prefetch !== 'function') return;
@@ -657,69 +689,74 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
 
   // ── Server / language selection handlers ─────────────────────────────────
   const handleLangSelect = useCallback((mode) => {
-    setLangMode(mode);
+    setLangModeSafely(mode);
     setDubExpanded(false);
 
     if (mode === LANG_SUB) {
       setSubtype('sub');
       setDubLanguage('sub');
-      setActiveUIServer(preferredEnglishServer);
+      setActiveUIServerSafely(preferredEnglishServer);
       setSelectedServer(null); // auto preferred English server
+      clearManualHindiServer();
       syncWatchRoute('sub', preferredEnglishServer);
     } else if (mode === LANG_DUB_EN) {
       setSubtype('dub');
       setDubLanguage('english');
-      setActiveUIServer(preferredEnglishServer);
+      setActiveUIServerSafely(preferredEnglishServer);
       setSelectedServer(null);
+      clearManualHindiServer();
       syncWatchRoute('dub', preferredEnglishServer);
     } else if (mode === LANG_DUB_HI) {
       setSubtype('dub');
       setDubLanguage('hindi');
       const preferredHindi = getPreferredHindiServer(activeUIServer);
-      setActiveUIServer(preferredHindi);
+      setActiveUIServerSafely(preferredHindi);
       setSelectedServer({ name: preferredHindi, type: 'aniflix' });
       setManualHindiServer(preferredHindi);
       syncWatchRoute('hindi', preferredHindi);
     }
     setProviderChanged(true);
-  }, [activeUIServer, preferredEnglishServer, setDubLanguage, setSelectedServer, setSubtype, syncWatchRoute, getPreferredHindiServer, setManualHindiServer]);
+  }, [activeUIServer, clearManualHindiServer, getPreferredHindiServer, preferredEnglishServer, setActiveUIServerSafely, setDubLanguage, setLangModeSafely, setSelectedServer, setSubtype, syncWatchRoute, setManualHindiServer]);
 
   const handleServerSelect = useCallback((serverName) => {
     const server = UI_SERVERS.find((s) => s.name === serverName);
     if (!server) return;
 
-    setActiveUIServer(serverName);
+    setActiveUIServerSafely(serverName);
 
     if (server.type === 'zoro') {
       // Bellion should default to English dub; the player can fall back to sub if needed.
       const nextLang = LANG_DUB_EN;
-      setLangMode(nextLang);
+      setLangModeSafely(nextLang);
       setSubtype('dub');
       setDubLanguage('english');
       setSelectedServer(null); // random key selection
+      clearManualHindiServer();
       toast.info('Switched to Bellion');
       syncWatchRoute('dub', ENGLISH_PRIMARY_SERVER);
     } else if (server.type === 'animepahe') {
       const nextLang = langMode === LANG_SUB ? LANG_SUB : LANG_DUB_EN;
-      setLangMode(nextLang);
+      setLangModeSafely(nextLang);
       setSubtype(nextLang === LANG_SUB ? 'sub' : 'dub');
       setDubLanguage(nextLang === LANG_SUB ? 'sub' : 'english');
       setSelectedServer({ name: ENGLISH_SECONDARY_SERVER, type: 'animepahe' });
+      clearManualHindiServer();
       toast.info('Switched to Beru');
       syncWatchRoute(nextLang === LANG_SUB ? 'sub' : 'dub', ENGLISH_SECONDARY_SERVER);
     } else {
       // Aniflix server
       if (server.language === 'english') {
         const nextLang = langMode === LANG_SUB ? LANG_SUB : LANG_DUB_EN;
-        setLangMode(nextLang);
+        setLangModeSafely(nextLang);
         setSubtype(nextLang === LANG_SUB ? 'sub' : 'dub');
         setDubLanguage(nextLang === LANG_SUB ? 'sub' : 'english');
         setSelectedServer({ name: serverName, type: 'aniflix' });
+        clearManualHindiServer();
         toast.info(`Switched to ${serverName}`);
         syncWatchRoute(nextLang === LANG_SUB ? 'sub' : 'dub', serverName);
       } else {
         if (langMode !== LANG_DUB_HI) {
-          setLangMode(LANG_DUB_HI);
+          setLangModeSafely(LANG_DUB_HI);
           setSubtype('dub');
         }
         setDubLanguage('hindi');
@@ -730,7 +767,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       }
     }
     setProviderChanged(true);
-  }, [langMode, setDubLanguage, setSelectedServer, setSubtype, syncWatchRoute, setManualHindiServer]);
+  }, [clearManualHindiServer, langMode, setActiveUIServerSafely, setDubLanguage, setLangModeSafely, setSelectedServer, setSubtype, syncWatchRoute, setManualHindiServer]);
 
   const handleOptionClick = (option) => {
     setEplistType(option);
