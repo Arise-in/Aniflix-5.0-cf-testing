@@ -161,7 +161,7 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
   const serverDescriptions = {
     Filemoon: 'Hindi dub, Fast',
     RpmShare: 'Hindi dub, Multi quality',
-    Anikai: 'Bellion · Soft sub, Multi quality',
+    Reanime: 'Bellion · Soft sub, Multi quality',
     Pahe: 'Hard sub, Fast, Multi quality',
     Zaza: 'Hard sub',
     Kite: 'Soft sub, Multi quality',
@@ -237,7 +237,7 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
   const serverDescriptions = {
     Filemoon: 'Hindi dub, Fast',
     RpmShare: 'Hindi dub, Multi quality',
-    Anikai: 'Bellion · Soft sub, Multi quality',
+    Reanime: 'Bellion · Soft sub, Multi quality',
   };
 
   const allServers = [
@@ -405,7 +405,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   }, [data?.id, setSelectedServer]);
 
   const routeServerCanonical = normalizeServerName(watchRouteServer) || watchRouteServer || null;
-  const activeServerName = selectedServer?.name || routeServerCanonical || 'Anikai';
+  const activeServerName = selectedServer?.name || routeServerCanonical || 'Reanime';
   const COLLAPSE_LIMIT = 300;
   const needsToggle = description.length > COLLAPSE_LIMIT;
 

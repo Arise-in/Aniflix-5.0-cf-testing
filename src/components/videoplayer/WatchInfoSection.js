@@ -831,7 +831,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
       "AnimePahe",
-      "Anikai",
+      "Reanime",
       "Vmoly",
       "Mirror",
 
@@ -898,7 +898,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     Filemoon: "Hindi · Fast CDN",
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
-    Anikai: "Bellion · English dub / sub",
+    Reanime: "Bellion · English dub / sub",
     AnimePahe: "English · High speed",
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
@@ -1086,7 +1086,7 @@ function MobileServerToast({
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
       "AnimePahe",
-      "Anikai",
+      "Reanime",
       "Vmoly",
       "Mirror",
 
@@ -1148,7 +1148,7 @@ function MobileServerToast({
     Filemoon: "Hindi · Fast CDN",
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
-    Anikai: "Bellion · English dub / sub",
+    Reanime: "Bellion · English dub / sub",
     AnimePahe: "English · High speed",
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
@@ -2120,10 +2120,9 @@ export default function WatchInfoSection({
           return false;
         }
 
-        if (s.type === "zoro") {
+        if (s.type === "zoro" || s.type === "reanime") {
           return (
-            serverAvailability.Anikai === true ||
-            serverAvailability.animekai === true ||
+            serverAvailability.Reanime === true ||
             serverAvailability.Zoro === true
           );
         }

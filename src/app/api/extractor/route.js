@@ -11,6 +11,9 @@ export const dynamic = "force-dynamic";
  */
 function detectServer(url) {
   const lowercase = String(url || "").toLowerCase();
+  if (lowercase.includes("reanime") || lowercase.includes("flixcloud")) {
+    return "reanime";
+  }
   if (lowercase.includes("vidmoly") || lowercase.includes("vmoly")) {
     return "vmoly";
   }
@@ -104,7 +107,7 @@ export async function GET(req) {
       {
         error:
           "Could not auto-detect server for this URL. Please provide a supported URL or specify the 'server' parameter explicitly.",
-        supportedServers: ["vmoly", "iron", "filemoon", "cloudio", "mirror"],
+        supportedServers: ["reanime", "vmoly", "iron", "filemoon", "cloudio", "mirror"],
       },
       { status: 400 }
     );

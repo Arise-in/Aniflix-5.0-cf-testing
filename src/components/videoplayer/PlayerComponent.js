@@ -1449,6 +1449,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         const p1 = Promise.resolve(seedResult.animePaheSeed || null);
         const p2 = seedResult.seededAniflix ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
 
+        // Fetching AnimePahe, Aniflix, and resolving Bellion sources concurrently
         Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
             if (prefetchKeyRef.current !== key) return;
             if (aniflixJson?.match) { aniflixMatchRef.current = aniflixJson.match; setAniflixMatch(aniflixJson.match); }
@@ -2032,9 +2033,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 } catch { return null; }
             };
 
-            let zoroResult = await tryZoro(typeParam === 'dub' ? 'dub' : 'sub');
-            if (!zoroResult && typeParam === 'dub') zoroResult = await tryZoro('sub');
-            if (!zoroResult) zoroResult = await tryZoro(typeParam === 'dub' ? 'sub' : 'dub');
+            let [zoroResultPrimary, zoroResultSub, zoroResultDub] = await Promise.all([
+                tryZoro(typeParam === 'dub' ? 'dub' : 'sub'),
+                typeParam === 'dub' ? tryZoro('sub') : Promise.resolve(null),
+                typeParam !== 'dub' ? tryZoro('dub') : Promise.resolve(null),
+            ]);
+
+            let zoroResult = zoroResultPrimary || zoroResultSub || zoroResultDub;
 
             if (zoroResult) {
                 const { url: zorUrl, response, category: usedCategory } = zoroResult;
@@ -2142,8 +2147,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 return { url, response, category };
             };
 
-            let zoroResult = await tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub');
-            if (!zoroResult && currentSubdub === 'dub') zoroResult = await tryZoro('sub');
+            let [zoroResultPrimary, zoroResultSub] = await Promise.all([
+                tryZoro(currentSubdub === 'dub' ? 'dub' : 'sub'),
+                currentSubdub === 'dub' ? tryZoro('sub') : Promise.resolve(null),
+            ]);
+
+            let zoroResult = zoroResultPrimary || zoroResultSub;
 
             if (zoroResult) {
                 const { url, response, category: usedCategory } = zoroResult;
@@ -2281,7 +2290,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             <Player dataInfo={data} id={id} groupedEp={groupedEp} session={session} savedep={savedep}
                                 src={src} ambientSrc={src} subtitles={subtitles} thumbnails={thumbnails} skiptimes={skiptimes}
                                 poster={thumbnail} onReady={() => setIsPlayerReady(true)} onPlaybackError={handleZoroPlaybackError}
-                                crossOrigin={null} referrerPolicy="no-referrer" />
+                                crossOrigin="anonymous" referrerPolicy="no-referrer" />
                             {BellionOverlay}
                             {cloudioMode && !loading && (
                                 <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"

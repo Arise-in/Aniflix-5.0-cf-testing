@@ -41,7 +41,7 @@ import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchTy
  */
 
 // UI server definitions
-const ENGLISH_PRIMARY_SERVER = 'Anikai';
+const ENGLISH_PRIMARY_SERVER = 'Reanime';
 const ENGLISH_SECONDARY_SERVER = 'AnimePahe';
 const UI_SERVERS = [
   { name: 'Filemoon', alias: 'Igris', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00' },

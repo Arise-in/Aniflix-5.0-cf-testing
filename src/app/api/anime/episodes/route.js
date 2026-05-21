@@ -35,8 +35,7 @@ const SERVER_CANONICAL = {
   tank: "Cloudio",
   beru: "AnimePahe",
   zoro: "Zoro",
-  anikai: "Anikai",
-  animekai: "Anikai",
+  reanime: "Reanime",
   iron: "Anikoto",
   anikoto: "Anikoto",
 };
@@ -45,8 +44,7 @@ const SERVER_ALIASES = {
   Filemoon: process.env.NEXT_PUBLIC_SERVER_1_NAME || "Igris",
   RpmShare: process.env.NEXT_PUBLIC_SERVER_2_NAME || "Tusk",
   Cloudio: "Tank",
-  Anikai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
-  animekai: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
+  Reanime: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   AnimePahe: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
   Anikoto: "Iron",
   Vmoly: "Vmoly",
@@ -299,8 +297,8 @@ async function fetchAniZipEpisodes(anilistId, traceId = "na") {
 
 function mapServerEntry(name, link, m3u8, extra = null) {
   const resolvedName =
-    extra?.stream_provider === "animekai" || extra?.stream_provider === "anikai"
-      ? "Anikai"
+    extra?.stream_provider === "reanime" || extra?.stream_provider === "animekai" || extra?.stream_provider === "anikai"
+      ? "Reanime"
       : name;
 
   return {
@@ -1100,12 +1098,12 @@ export async function GET(req) {
 
             if (surfaceBellionSub) {
               servers.jap.push(
-                mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
+                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
               );
             }
             if (surfaceBellionDub) {
               servers.eng.push(
-                mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
+                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
               );
             }
           } else if (toggles.zoro && zoro?.id) {
