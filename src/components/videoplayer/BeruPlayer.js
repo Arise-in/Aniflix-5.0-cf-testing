@@ -1505,12 +1505,14 @@ export default function BeruPlayer({
   skiptimes = [],
   serverLabel = "Beru",
   preferNativePlayback = false,
+  forceFramedSkin = false,
   onTrackChange,
   onReady,
   onEnded,
   onPlaybackError,
 }) {
   const shouldUseTrackAwareJwSkin =
+    !forceFramedSkin &&
     variant === "jwplayer-s1" &&
     ((subtitles || []).length > 0 || Boolean(getThumbnailTrack(thumbnails)));
 

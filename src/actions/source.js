@@ -22,7 +22,7 @@ import {
   buildProtectedMediaUrl,
 } from "@/lib/playbackTokens";
 import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
-import { getAppHost } from "@/lib/appIdentity";
+import { getAppBaseUrl } from "@/lib/appIdentity";
 
 // ---------------------------------------------------------------------------
 // Zoro / HiAnime source fetching
@@ -34,6 +34,15 @@ const SOURCE_CACHE_TTL = 5 * 60 * 1000;
 const SOURCE_DEBUG_ENABLED =
   process.env.NODE_ENV !== "production" ||
   process.env.ANIFLIX_DEBUG_SOURCES === "1";
+
+function buildInternalExtractorUrl(embedUrl, serverName) {
+  let apiBase = String(getAppBaseUrl() || "").trim();
+  if (apiBase && !/^https?:\/\//i.test(apiBase)) {
+    apiBase = `https://${apiBase.replace(/^\/+/, "")}`;
+  }
+  apiBase = apiBase.replace(/\/+$/, "");
+  return `${apiBase}/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(serverName)}`;
+}
 
 function logSourceDebug(label, value) {
   const labelText = String(label || "").toLowerCase();
@@ -161,9 +170,8 @@ async function getDesiDubSource(did, preferredServer = null) {
       
       let extracted = null;
       try {
-        const apiHost = getAppHost();
         const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
-        const extractorUrl = `${apiHost}/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(canonicalName)}`;
+        const extractorUrl = buildInternalExtractorUrl(embedUrl, canonicalName);
         console.log(`[DesiDub-Direct] Fetching from API: ${extractorUrl}`);
         const apiRes = await fetch(extractorUrl, {
           headers: {
@@ -187,7 +195,7 @@ async function getDesiDubSource(did, preferredServer = null) {
 
       if (extracted && extracted.streamUrl) {
         const playlistReferer = extracted.headers?.Referer || extracted.headers?.referer || embedUrl || null;
-        const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer);
+        const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer, null, extracted.headers);
         
         const sources = [{
           file: protectedUrl,
@@ -210,7 +218,7 @@ async function getDesiDubSource(did, preferredServer = null) {
         const subtitles = await Promise.all(
           (extracted.subtitles || []).map(async (s) => {
             const proxiedUrl = s.url
-              ? await buildProtectedMediaUrl(s.url, playlistReferer)
+              ? await buildProtectedMediaUrl(s.url, playlistReferer, null, extracted.headers)
               : null;
             return {
               url: proxiedUrl || s.url,
@@ -227,7 +235,7 @@ async function getDesiDubSource(did, preferredServer = null) {
           sources,
           subtitles,
           spritesheet: extracted.spritesheet
-            ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer)
+            ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer, null, extracted.headers)
             : null,
           skipTimes: {
             intro: extracted.skipIntro || null,
@@ -718,9 +726,8 @@ export async function getAniflixSource(
             
             let extracted = null;
             try {
-              const apiHost = getAppHost();
               const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || "";
-              const extractorUrl = `${apiHost}/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(canonicalName)}`;
+              const extractorUrl = buildInternalExtractorUrl(embedUrl, canonicalName);
               console.log(`[Aniflix-Direct] Fetching from API: ${extractorUrl}`);
               const apiRes = await fetch(extractorUrl, {
                 headers: {
@@ -744,7 +751,7 @@ export async function getAniflixSource(
 
             if (extracted && extracted.streamUrl) {
               const playlistReferer = extracted.headers?.Referer || extracted.headers?.referer || embedUrl || null;
-              const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer);
+              const protectedUrl = await buildProtectedMediaUrl(extracted.streamUrl, playlistReferer, null, extracted.headers);
               
               const sources = [{
                 file: protectedUrl,
@@ -767,7 +774,7 @@ export async function getAniflixSource(
               const subtitles = await Promise.all(
                 (extracted.subtitles || []).map(async (s) => {
                   const proxiedUrl = s.url
-                    ? await buildProtectedMediaUrl(s.url, playlistReferer)
+                    ? await buildProtectedMediaUrl(s.url, playlistReferer, null, extracted.headers)
                     : null;
                   return {
                     file: proxiedUrl,
@@ -794,15 +801,15 @@ export async function getAniflixSource(
                   ? [
                       {
                         kind: "thumbnails",
-                        file: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer),
-                        url: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer),
+                        file: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer, null, extracted.headers),
+                        url: await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer, null, extracted.headers),
                         directUrl: extracted.spritesheet,
                         label: "Thumbnails",
                       },
                     ]
                   : [],
                 thumbnail: extracted.spritesheet
-                  ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer)
+                  ? await buildProtectedMediaUrl(extracted.spritesheet, playlistReferer, null, extracted.headers)
                   : null,
                 poster: null,
                 downloads: [],

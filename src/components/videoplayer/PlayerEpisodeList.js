@@ -14,7 +14,7 @@ import { useStore } from 'zustand';
 import { fetchEpisodeBundle, buildLegacyEpisodeProviders, getBundleEpisode } from '@/lib/episodeBundleClient';
 import { toast } from 'sonner';
 import { getServers } from '@/utils/serverConfig';
-import { buildWatchUrl, isHindiServerName, normalizeServerName, resolvePreferredWatchType } from '@/utils/watchUrl';
+import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchType, resolvePreferredWatchType } from '@/utils/watchUrl';
 
 
 /**
@@ -335,9 +335,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       if (activeUIServer !== targetHindiServer) {
         setActiveUIServerSafely(targetHindiServer);
       }
-      if (routeHindi && normalizeServerName(routeHindi) !== normalizedManualHindi) {
-        setManualHindiServer(targetHindiServer);
-      }
       return;
     }
 
@@ -370,7 +367,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
     preferredEnglishServer,
     setLangModeSafely,
     setActiveUIServerSafely,
-    setManualHindiServer,
   ]);
 
   // ── Pagination ─────────────────────────────────────────────────────────────

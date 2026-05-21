@@ -10,7 +10,7 @@ export class IronExtractor extends BaseExtractor {
     };
 
     // 1. Fetch initial HTML to get data-id
-    const htmlRes = await fetch(url, { headers: defaultHeaders });
+    const htmlRes = await fetch(url, { headers: defaultHeaders, cache: "no-store" });
     if (!htmlRes.ok) {
       throw new Error(`Failed to fetch Iron HTML: ${htmlRes.status}`);
     }
@@ -31,6 +31,7 @@ export class IronExtractor extends BaseExtractor {
         Referer: url,
         "X-Requested-With": "XMLHttpRequest",
       },
+      cache: "no-store",
     });
 
     if (!sourceRes.ok) {

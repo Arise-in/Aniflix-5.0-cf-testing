@@ -863,7 +863,8 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     setCategory((current) =>
       current === nextCategory ? current : nextCategory,
     );
-  }, [activeLanguage, activeServer, servers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLanguage, activeServer]);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => {
@@ -877,7 +878,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       ...servers.filter((s) => s.type === "aniflix"),
       ...servers.filter((s) => s.type === "animepahe"),
       ...servers.filter((s) => s.type === "zoro"),
-    ],
+    ].sort((a, b) => (a.priority || 99) - (b.priority || 99)),
     [servers],
   );
   const grouped = useMemo(() => {
@@ -1117,7 +1118,8 @@ function MobileServerToast({
     setCategory((current) =>
       current === nextCategory ? current : nextCategory,
     );
-  }, [activeLanguage, activeServer, servers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLanguage, activeServer]);
 
   const ref = useRef(null);
   useEffect(() => {
@@ -1132,7 +1134,7 @@ function MobileServerToast({
     ...servers.filter((s) => s.type === "aniflix"),
     ...servers.filter((s) => s.type === "animepahe"),
     ...servers.filter((s) => s.type === "zoro"),
-  ];
+  ].sort((a, b) => (a.priority || 99) - (b.priority || 99));
   const grouped = { hindi: [], eng: [], sub: [] };
   for (const s of allServers) {
     if (s.language === "hindi") grouped.hindi.push(s);
@@ -2189,27 +2191,27 @@ export default function WatchInfoSection({
   useEffect(() => {
     if (!isRouteForCurrentAnime) return;
     if (watchRouteType === "hindi") {
-      setActiveDubLang("hindi");
+      setActiveDubLang((curr) => curr === "hindi" ? curr : "hindi");
       return;
     }
     if (watchRouteType === "dub") {
-      setActiveDubLang("english");
+      setActiveDubLang((curr) => curr === "english" ? curr : "english");
       return;
     }
     if (watchRouteType === "sub") {
-      setActiveDubLang("sub");
+      setActiveDubLang((curr) => curr === "sub" ? curr : "sub");
       return;
     }
     if (
       selectedServer?.type === "aniflix" &&
       isHindiServerName(selectedServer.name)
     ) {
-      setActiveDubLang("hindi");
+      setActiveDubLang((curr) => curr === "hindi" ? curr : "hindi");
     } else if (selectedServer?.type === "aniflix") {
       // For non-hindi aniflix servers (like Anikoto), default to sub if not already set to dub
-      if (activeDubLang === "hindi") setActiveDubLang("sub");
+      setActiveDubLang((curr) => curr === "hindi" ? "sub" : curr);
     }
-  }, [activeDubLang, isRouteForCurrentAnime, selectedServer, watchRouteType]);
+  }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
 
   useEffect(() => {
     if (selectedServer?.type !== "aniflix" || !selectedServer?.name) return;
@@ -2288,7 +2290,7 @@ export default function WatchInfoSection({
 
   useEffect(() => {
     if (!prefetchDone) return;
-    if (selectedServer?.type === "aniflix" && !hindiAvailable) {
+    if (selectedServer?.type === "aniflix" && isHindiServerName(selectedServer.name) && !hindiAvailable) {
       setSelectedServer(null);
       setActiveDubLang("sub");
       setDubLanguage("sub");

@@ -12,6 +12,7 @@ import { blockedInspectionResponse, isAuthorizedRequest } from '@/lib/apiSecurit
 import { buildProtectedMediaUrl } from '@/lib/playbackTokens';
 
 export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
 
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
@@ -38,12 +39,13 @@ export async function GET(req) {
 
     // Build protected stream URL
     const referer = extracted.headers?.Referer || embedUrl;
-    const proxiedStreamUrl = await buildProtectedMediaUrl(extracted.streamUrl, referer);
+    const cookie = extracted.headers?.Cookie || extracted.headers?.cookie || null;
+    const proxiedStreamUrl = await buildProtectedMediaUrl(extracted.streamUrl, referer, cookie, extracted.headers);
 
     // Build protected subtitle URLs
     const proxiedSubtitles = await Promise.all(
       (extracted.subtitles || []).map(async (s) => ({
-        url: s.url ? await buildProtectedMediaUrl(s.url, referer) : null,
+        url: s.url ? await buildProtectedMediaUrl(s.url, referer, cookie, extracted.headers) : null,
         lang: s.lang || s.label || 'Unknown',
         label: s.lang || s.label || 'Unknown',
       }))
@@ -67,7 +69,7 @@ export async function GET(req) {
       },
       {
         status: 200,
-        headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate' },
       }
     );
   } catch (error) {

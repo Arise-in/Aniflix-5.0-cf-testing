@@ -68,7 +68,8 @@ export async function GET(req) {
         if (payload && payload.url) {
           console.log(`[api/extractor] Successfully decoded HLSProxy token:`, payload.url);
           const playlistReferer = payload.referer || null;
-          const proxiedStreamUrl = await buildProtectedMediaUrl(payload.url, playlistReferer);
+          const playlistCookie = payload.cookie || null;
+          const proxiedStreamUrl = await buildProtectedMediaUrl(payload.url, playlistReferer, playlistCookie, payload.headers);
           return NextResponse.json(
             {
               success: true,
@@ -78,7 +79,10 @@ export async function GET(req) {
               proxiedStreamUrl: proxiedStreamUrl,
               isM3U8: payload.url.includes(".m3u8"),
               subtitles: [],
-              headers: playlistReferer ? { Referer: playlistReferer } : {},
+              headers: {
+                ...(playlistReferer ? { Referer: playlistReferer } : {}),
+                ...(playlistCookie ? { Cookie: playlistCookie } : {}),
+              },
             },
             {
               headers: {
@@ -126,18 +130,21 @@ export async function GET(req) {
     }
 
     const playlistReferer = extracted.headers?.Referer || extracted.headers?.referer || url || null;
+    const playlistCookie = extracted.headers?.Cookie || extracted.headers?.cookie || null;
     
     // Build a protected stream URL using the app's media protection system
     const proxiedStreamUrl = await buildProtectedMediaUrl(
       extracted.streamUrl,
-      playlistReferer
+      playlistReferer,
+      playlistCookie,
+      extracted.headers,
     );
 
     // Build protected subtitle URLs
     const proxiedSubtitles = await Promise.all(
       (extracted.subtitles || []).map(async (s) => {
         const proxiedUrl = s.url
-          ? await buildProtectedMediaUrl(s.url, playlistReferer)
+          ? await buildProtectedMediaUrl(s.url, playlistReferer, playlistCookie, extracted.headers)
           : null;
         return {
           url: proxiedUrl || s.url,

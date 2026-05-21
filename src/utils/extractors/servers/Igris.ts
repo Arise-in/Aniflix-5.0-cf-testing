@@ -23,7 +23,7 @@ export class IgrisExtractor extends BaseExtractor {
 
     try {
         const detailsUrl = `${urlObj.origin}/api/videos/${fileCode}/embed/details`;
-        const detailsRes = await fetch(detailsUrl, { headers: defaultHeaders });
+        const detailsRes = await fetch(detailsUrl, { headers: defaultHeaders, cache: "no-store" });
         if (detailsRes.ok) {
             const details = await detailsRes.json();
             if (details.embed_frame_url) {
@@ -124,7 +124,7 @@ export class IgrisExtractor extends BaseExtractor {
     let spritesheet = null;
     try {
         const tsUrl = `${apiDomain}/api/videos/${fileCode}/embed/timeslider`;
-        const tsRes = await fetch(tsUrl, { headers: defaultHeaders });
+        const tsRes = await fetch(tsUrl, { headers: defaultHeaders, cache: "no-store" });
         if (tsRes.ok) {
             spritesheet = tsUrl;
         }
@@ -135,7 +135,7 @@ export class IgrisExtractor extends BaseExtractor {
       streamUrl,
       isM3U8: streamUrl.includes('.m3u8'),
       headers: {
-          "Referer": apiDomain + "/"
+          "Referer": embedFrameUrl,
       },
       qualities: decrypted.sources.map((s: any) => ({
           url: s.url,

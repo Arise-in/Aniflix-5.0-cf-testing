@@ -36,6 +36,7 @@ export class VmolyExtractor extends BaseExtractor {
         const htmlRes = await fetch(candidateUrl, {
           headers: makeHeaders(candidateUrl),
           signal: AbortSignal.timeout(12000),
+          cache: "no-store",
         });
         if (!htmlRes.ok) {
           throw new Error(`Failed to fetch Vmoly HTML: ${htmlRes.status}`);
@@ -93,7 +94,7 @@ export class VmolyExtractor extends BaseExtractor {
       streamUrl,
       isM3U8: true,
       headers: {
-        Referer: `${new URL(resolvedUrl).origin}/`,
+        Referer: resolvedUrl,
       },
       qualities: [], // Handled by M3U8
       audios: [], // Handled by M3U8

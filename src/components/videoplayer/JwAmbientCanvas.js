@@ -18,13 +18,39 @@ function shouldProxyAmbientUrl(url) {
 
     const pathname = parsed.pathname.toLowerCase();
     const fileParam = String(parsed.searchParams.get("file") || "").toLowerCase();
+    const hostname = parsed.hostname.toLowerCase();
+
     const isAllowedCdn =
-      /^vault-[\w-]+\.kwik\.cx$/i.test(parsed.hostname) ||
-      /^vault-[\w-]+\.(uwucdn|owocdn)\.top$/i.test(parsed.hostname) ||
-      parsed.hostname === "kwik.cx" ||
-      /(^|\.)kwik\.cx$/i.test(parsed.hostname) ||
-      /(^|\.)uwucdn\.top$/i.test(parsed.hostname) ||
-      /(^|\.)owocdn\.top$/i.test(parsed.hostname);
+      /^vault-[\w-]+\.kwik\.cx$/i.test(hostname) ||
+      /^vault-[\w-]+\.(uwucdn|owocdn)\.top$/i.test(hostname) ||
+      hostname === "kwik.cx" ||
+      /(^|\.)kwik\.cx$/i.test(hostname) ||
+      /(^|\.)uwucdn\.top$/i.test(hostname) ||
+      /(^|\.)owocdn\.top$/i.test(hostname) ||
+      /vidmoly/i.test(hostname) ||
+      /vmeas/i.test(hostname) ||
+      /vmwesa/i.test(hostname) ||
+      /sprintcdn/i.test(hostname) ||
+      /r66nv9ed/i.test(hostname) ||
+      /owphbf24/i.test(hostname) ||
+      /(^|\.)bysedikamoum\.com$/i.test(hostname) ||
+      /(^|\.)rpmvip\.com$/i.test(hostname) ||
+      /(^|\.)rpmvid\.com$/i.test(hostname) ||
+      /(^|\.)rpmplay\.me$/i.test(hostname) ||
+      /megaplay/i.test(hostname) ||
+      /mewstream/i.test(hostname) ||
+      /\.buzz$/i.test(hostname) ||
+      /streamzone/i.test(hostname) ||
+      /lostproject\.club/i.test(hostname) ||
+      /auroriontravel\.shop/i.test(hostname) ||
+      /smartsolutions\.cyou/i.test(hostname) ||
+      /(^|\.)web24code\.site$/i.test(hostname) ||
+      /(^|\.)net22lab\.site$/i.test(hostname) ||
+      /(^|\.)app28base\.site$/i.test(hostname) ||
+      /(^|\.)tech20hub\.site$/i.test(hostname) ||
+      /(^|\.)code29wave\.site$/i.test(hostname) ||
+      /^[\w-]*\d[\w-]*\.site$/i.test(hostname) ||
+      /^[\w-]+\.[\w-]*\d[\w-]*\.site$/i.test(hostname);
 
     // Some CDN links don't have extensions but are still media files (MP4/HLS).
     // If it's from an allowed CDN, we should proxy it to avoid CORS issues.
@@ -36,7 +62,7 @@ function shouldProxyAmbientUrl(url) {
       pathname.includes("/mp4/") ||
       pathname.includes("/m3u8/");
 
-    return isAllowedCdn && hasPlayableExtension;
+    return hasPlayableExtension;
   } catch {
     return false;
   }
@@ -45,7 +71,7 @@ function shouldProxyAmbientUrl(url) {
 function buildAmbientSourceUrl(source) {
   if (!source || typeof window === "undefined") return source;
   if (!shouldProxyAmbientUrl(source)) return source;
-  return null;
+  return `/api/hlsproxy?url=${encodeURIComponent(source)}`;
 }
 
 function ensureAmbientLayer(anchorNode) {
@@ -457,7 +483,29 @@ export default function JwAmbientCanvas({
       }
 
       lastDrawAt = timestamp;
-      const video = shellRef.current?.querySelector?.(".jw-video");
+      
+      const anchorNode = resolveAnchorElement(anchorRef);
+      let video = null;
+
+      if (anchorNode) {
+        if (anchorNode instanceof HTMLIFrameElement) {
+          try {
+            video = anchorNode.contentDocument?.querySelector("video:not([data-jw-ambient-video='true'])") ||
+                    anchorNode.contentDocument?.querySelector(".jw-video") ||
+                    null;
+          } catch (e) {
+            // Ignore potential cross-origin iframe security errors
+          }
+        } else {
+          video = anchorNode.querySelector?.("video:not([data-jw-ambient-video='true'])") ||
+                  anchorNode.querySelector?.(".vds-video") ||
+                  null;
+        }
+      }
+
+      if (!video) {
+        video = shellRef.current?.querySelector?.(".jw-video");
+      }
 
       const didDraw = drawIntoCanvas(portalCanvasRef.current, video);
 
@@ -476,7 +524,7 @@ export default function JwAmbientCanvas({
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [ambientSource, enabled, onReadyChange]);
+  }, [ambientSource, enabled, onReadyChange, anchorRef]);
 
   if (!enabled || !ambientSource) return null;
 

@@ -93,3 +93,5 @@ wrangler.toml.backup
 logs/
 tests/
 test_*.js
+
+.codex-next-dev.log

@@ -104,3 +104,55 @@
     display: none;
   }
 }
+
+/* Mobile central play button container */
+.mobileCenterPlayGroup {
+  display: flex !important;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  gap: 20px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+
+@media (min-width: 640px) {
+  .mobileCenterPlayGroup {
+    display: none !important;
+  }
+}
+
+.controls[data-visible] .mobileCenterPlayGroup {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Desktop central play button container */
+.desktopCenterPlayGroup {
+  display: none !important;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(1.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+
+@media (min-width: 640px) {
+  .desktopCenterPlayGroup {
+    display: flex !important;
+  }
+}
+
+/* Show on desktop when paused (or ended) AND controls are visible */
+:global(.player[data-paused]) .controls[data-visible] .desktopCenterPlayGroup,
+:global(.player[data-ended]) .controls[data-visible] .desktopCenterPlayGroup {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1.5);
+}

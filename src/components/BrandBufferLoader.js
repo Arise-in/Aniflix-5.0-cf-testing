@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { BRAND_ICON_SRC } from '@/lib/themeBrand';
-import DOMPurify from 'isomorphic-dompurify';
 
 // ✅ Start fetching immediately when the module is first imported
 // This runs before any component mounts, so by the time React renders,
@@ -13,10 +12,8 @@ if (typeof window !== 'undefined') {
   _svgPromise = fetch(BRAND_ICON_SRC)
     .then((r) => r.text())
     .then((text) => {
-      // Pre-sanitize the text before caching it
-      const cleanSvg = (DOMPurify && DOMPurify.sanitize) ? DOMPurify.sanitize(text) : text;
-      _svgCache = cleanSvg;
-      return cleanSvg;
+      _svgCache = text;
+      return text;
     })
     .catch(() => {});
 }

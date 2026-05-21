@@ -14,8 +14,8 @@ import { buildProtectedMediaUrl, verifySignedPlaybackToken } from '@/lib/playbac
 
 export const runtime = 'edge';
 
-async function buildProxyUrl(target, referer) {
-  return buildProtectedMediaUrl(target, referer || null);
+async function buildProxyUrl(target, referer, headers) {
+  return buildProtectedMediaUrl(target, referer || null, null, headers || null);
 }
 
 // Allow AnimePahe/Kwik CDNs used for direct MP4 and HLS playback.
@@ -54,19 +54,23 @@ function isAllowed(hostname) {
   if (/^[\w-]+\.[\w-]*\d[\w-]*\.site$/i.test(hostname)) return true;
   
   // Vidmoly / Vmeas cloud CDN hosts
-  if (/^[\w.-]+\.vmeas\.cloud$/i.test(hostname)) return true;
-  if (/^[\w.-]+\.vidmoly\.(me|biz|to|com|net|org)$/i.test(hostname)) return true;
+  if (/vmeas/i.test(hostname)) return true;
+  if (/vmwesa/i.test(hostname)) return true;
+  if (/vidmoly/i.test(hostname)) return true;
   
   // Megaplay / Buzz / Iron hosts
-  if (hostname === 'megaplay.buzz') return true;
-  if (/^[\w-]+\.megaplay\.buzz$/i.test(hostname)) return true;
+  if (/megaplay/i.test(hostname)) return true;
+  if (/mewstream/i.test(hostname)) return true;
+  if (/\.buzz$/i.test(hostname)) return true;
+  if (/orbitra/i.test(hostname)) return true;
+  if (/\.click$/i.test(hostname)) return true;
   if (/streamzone/i.test(hostname)) return true;
   if (/lostproject\.club/i.test(hostname)) return true;
   
   // SprintCDN hosts (Igris edge nodes) - multiple CDN variants
-  if (/^edge\d+-[\w-]+-sprintcdn\.[\w-]+\.com$/i.test(hostname)) return true;
-  if (/^[\w.-]*sprintcdn[\w.-]*\.[a-z0-9-]+\.com$/i.test(hostname)) return true;
-  if (/^[\w.-]+\.(r66nv9ed|owphbf24)\.com$/i.test(hostname)) return true;
+  if (/sprintcdn/i.test(hostname)) return true;
+  if (/r66nv9ed/i.test(hostname)) return true;
+  if (/owphbf24/i.test(hostname)) return true;
   
   return false;
 }
@@ -77,13 +81,16 @@ export async function GET(request) {
   let targetUrl = searchParams.get('url');
   let embedUrl = searchParams.get('referer');
 
+  const payload = token ? await verifySignedPlaybackToken(token, 'media') : null;
+  const payloadHeaders = payload?.headers || {};
+
   if (token) {
-    const payload = await verifySignedPlaybackToken(token, 'media');
     if (!payload?.url) {
       return blockedInspectionResponse();
     }
     targetUrl = payload.url;
-    embedUrl = payload.referer || embedUrl;
+    embedUrl = payload.referer || payloadHeaders?.Referer || payloadHeaders?.referer || embedUrl;
+    var cookieHeader = payload.cookie || null;
   } else if (!isAuthorizedRequest(request)) {
     return blockedInspectionResponse();
   }
@@ -99,31 +106,60 @@ export async function GET(request) {
     return new NextResponse('Invalid url', { status: 400 });
   }
 
-  if (!isAllowed(parsed.hostname)) {
+  // Determine the best Referer to send:
+  // 1. If caller passed ?referer=<kwik-embed-url>, use that
+  // 2. Otherwise default to https://kwik.cx/
+  const refererHeader = payloadHeaders?.Referer || payloadHeaders?.referer || embedUrl || 'https://kwik.cx/';
+
+  const isMegaplaySession = token && (
+    /megaplay/i.test(refererHeader) ||
+    /mewstream/i.test(refererHeader) ||
+    /lostproject/i.test(refererHeader) ||
+    /orbitra/i.test(refererHeader)
+  );
+
+  if (!isAllowed(parsed.hostname) && !isMegaplaySession) {
     console.warn('[hlsproxy] forbidden host:', parsed.hostname, 'target=', targetUrl);
     return new NextResponse('Forbidden host: ' + parsed.hostname, { status: 403 });
   }
 
-  // Determine the best Referer to send:
-  // 1. If caller passed ?referer=<kwik-embed-url>, use that
-  // 2. Otherwise default to https://kwik.cx/
-  const refererHeader = embedUrl || 'https://kwik.cx/';
   const originHeader = (() => {
     try { return new URL(refererHeader).origin; } catch { return 'https://kwik.cx'; }
   })();
   const rangeHeader = request.headers.get('range');
 
+  const requestHeaders = {
+    'Accept': '*/*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Cache-Control': 'no-cache',
+    'Pragma': 'no-cache',
+    'Connection': 'keep-alive',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Referer': refererHeader,
+    'Origin': originHeader,
+    'Sec-Fetch-Site': 'cross-site',
+    'Sec-Fetch-Mode': 'cors',
+    'Sec-Fetch-Dest': 'empty',
+    ...(rangeHeader ? { 'Range': rangeHeader } : {}),
+    ...(cookieHeader ? { 'Cookie': cookieHeader } : {}),
+    ...payloadHeaders,
+  };
+
   try {
-    const upstream = await fetch(targetUrl, {
+    let upstream = await fetch(targetUrl, {
       cache: 'no-store',
-      headers: {
-        'Accept': '*/*',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Referer': refererHeader,
-        'Origin': originHeader,
-        ...(rangeHeader ? { 'Range': rangeHeader } : {}),
-      },
+      headers: requestHeaders,
     });
+
+    if (!upstream.ok && originHeader && (upstream.status === 403 || upstream.status === 404)) {
+      const retryHeaders = { ...requestHeaders };
+      delete retryHeaders.Origin;
+      const retried = await fetch(targetUrl, {
+        cache: 'no-store',
+        headers: retryHeaders,
+      });
+      upstream = retried;
+    }
 
     if (!upstream.ok) {
       console.error(`[hlsproxy] Upstream error: HTTP ${upstream.status} for targetUrl=${targetUrl}`);
@@ -144,16 +180,31 @@ export async function GET(request) {
         const rewrittenLines = await Promise.all(
           text.split('\n').map(async (line) => {
             const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('#')) return line;
+            if (!trimmed) return line;
+
+            if (trimmed.startsWith('#')) {
+              // Parse URI attribute on tag lines, e.g. #EXT-X-MEDIA:...,URI="index.m3u8"
+              const uriMatch = trimmed.match(/URI="([^"]+)"/i);
+              if (uriMatch && uriMatch[1]) {
+                const rawUri = uriMatch[1];
+                let absoluteUri = rawUri;
+                if (!rawUri.startsWith('http://') && !rawUri.startsWith('https://')) {
+                  absoluteUri = new URL(rawUri, baseUrl).href;
+                }
+                const proxiedUri = await buildProxyUrl(absoluteUri, refererHeader, payloadHeaders);
+                return trimmed.replace(/URI="([^"]+)"/i, `URI="${proxiedUri}"`);
+              }
+              return line;
+            }
 
             // Absolute URL
             if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-              return buildProxyUrl(trimmed, refererHeader);
+              return buildProxyUrl(trimmed, refererHeader, payloadHeaders);
             }
 
             // Relative URL — resolve against base
             const absolute = new URL(trimmed, baseUrl).href;
-            return buildProxyUrl(absolute, refererHeader);
+            return buildProxyUrl(absolute, refererHeader, payloadHeaders);
           }),
         );
         const rewritten = rewrittenLines.join('\n');

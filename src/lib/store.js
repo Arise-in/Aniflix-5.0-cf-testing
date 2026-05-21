@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from 'zustand/middleware'
-import { serverNameToSegment, normalizeWatchType } from "@/utils/watchUrl";
+import { serverNameToSegment, normalizeServerName, normalizeWatchType } from "@/utils/watchUrl";
 
 export const DEFAULT_SETTINGS = {
     autoplay: false,
@@ -208,12 +208,15 @@ export const useServerConfig = create(
             const nextAnimeId = animeId === null || animeId === undefined
                 ? state.currentAnimeId
                 : String(animeId);
-            if (state.manualHindiServer === serverName && state.currentAnimeId === nextAnimeId) {
+            const normalizedServerName = serverName
+                ? (normalizeServerName(serverName) || serverName)
+                : null;
+            if (state.manualHindiServer === normalizedServerName && state.currentAnimeId === nextAnimeId) {
                 return state;
             }
             return {
                 currentAnimeId: nextAnimeId,
-                manualHindiServer: serverName,
+                manualHindiServer: normalizedServerName,
             };
         }),
         clearManualHindiServer: () => set((state) => (
@@ -228,7 +231,9 @@ export const useServerConfig = create(
                 ? state.selectedServer
                 : nextSelectedServer;
             const nextDubLanguage = defaults.dubLanguage ?? 'sub';
-            const nextManualHindiServer = defaults.manualHindiServer ?? null;
+            const nextManualHindiServer = defaults.manualHindiServer
+                ? (normalizeServerName(defaults.manualHindiServer) || defaults.manualHindiServer)
+                : null;
             if (
                 state.currentAnimeId === nextAnimeId &&
                 state.dubLanguage === nextDubLanguage &&
@@ -253,7 +258,9 @@ export const useServerConfig = create(
                 ? state.selectedServer
                 : nextSelectedServer;
             const nextDubLanguage = defaults.dubLanguage ?? 'sub';
-            const nextManualHindiServer = defaults.manualHindiServer ?? null;
+            const nextManualHindiServer = defaults.manualHindiServer
+                ? (normalizeServerName(defaults.manualHindiServer) || defaults.manualHindiServer)
+                : null;
             if (
                 state.currentAnimeId === nextAnimeId &&
                 state.dubLanguage === nextDubLanguage &&

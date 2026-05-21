@@ -685,7 +685,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
         const fullPath = window.location.pathname + window.location.search;
         if (fullPath !== currentUrl) {
-            window.history.replaceState({ watch: true }, '', currentUrl);
+            // ✅ FIX: Spread the existing window.history.state to preserve Next.js metadata keys!
+            const nextJsState = typeof window.history.state === 'object' ? window.history.state : {};
+            window.history.replaceState({ ...nextJsState, watch: true }, '', currentUrl);
         }
     }, [id, epNum, subdub, provider, isRouteForCurrentAnime]);
 
@@ -758,6 +760,31 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [serverAvailability, setServerAvailability] = useState({});
     const [prefetchDone, setPrefetchDone] = useState(false);
     const [aniflixMatch, setAniflixMatch] = useState(null);
+    const isDirectSharedPlayerMode = playerMode === 'direct';
+    const hasSharedBeruSource = useMemo(
+        () => (playerMode === 'animepahe' && animePaheHasDirectSource) || (playerMode === 'direct' && directSources.length > 0),
+        [animePaheHasDirectSource, directSources.length, playerMode],
+    );
+    const sharedBeruTrack = useMemo(
+        () => (isDirectSharedPlayerMode ? normalizeDirectTrack(currentSubdub) : (currentSubdub === 'dub' ? 'dub' : 'sub')),
+        [currentSubdub, isDirectSharedPlayerMode],
+    );
+    const sharedBeruSources = useMemo(
+        () => (isDirectSharedPlayerMode ? directSources : animePaheSources),
+        [animePaheSources, directSources, isDirectSharedPlayerMode],
+    );
+    const sharedBeruDownloads = useMemo(
+        () => (isDirectSharedPlayerMode ? directDownloads : animePaheDownloads),
+        [animePaheDownloads, directDownloads, isDirectSharedPlayerMode],
+    );
+    const sharedBeruSubtitles = useMemo(
+        () => (isDirectSharedPlayerMode ? (subtitles || []) : []),
+        [isDirectSharedPlayerMode, subtitles],
+    );
+    const sharedBeruThumbnails = useMemo(
+        () => (isDirectSharedPlayerMode ? thumbnails : null),
+        [isDirectSharedPlayerMode, thumbnails],
+    );
 
     const activateDirectPlayback = useCallback((payload, serverLabel, subtype) => {
         if (!payload?.sources?.length) return false;
@@ -877,6 +904,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         isIgrisServerName(routeServerHint)
     );
     const aniflixServerDisplayName = effectiveServer?.alias || serverName || 'Aniflix';
+    const sharedBeruServerLabel = isDirectSharedPlayerMode
+        ? (directServerLabel || aniflixServerDisplayName)
+        : undefined;
     const iframeKey = useMemo(() => `${playerMode}-${serverName}-${aniflixEmbedUrl}`, [playerMode, serverName, aniflixEmbedUrl]);
 
     const manualHindiNormalized = useMemo(() => normalizeServerName(manualHindiServer), [manualHindiServer]);
@@ -960,7 +990,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             return;
         }
         const allServers = getServers();
-        const next = allServers.find(srv => srv.type === 'aniflix' && srv.name !== serverName && serverAvailabilityRef.current[srv.name] === true);
+        const currentSrv = allServers.find(s => s.name === serverName);
+        const next = allServers.find(srv => 
+            srv.type === 'aniflix' && 
+            srv.name !== serverName && 
+            srv.language === currentSrv?.language && 
+            serverAvailabilityRef.current[srv.name] === true
+        );
         if (next) { setSelectedServer(next, id); setLoading(false); return; }
         if (serverAvailabilityRef.current['AnimePahe'] === true) {
             setSelectedServer(animePaheServerConfig, id); setDubLanguage('english'); setCurrentSubdub('dub'); setLoading(false); return;
@@ -1333,15 +1369,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     useEffect(() => {
         if (!isRouteForCurrentAnime) return;
         const nextTrack = normalizeWatchType(routeTypeParam || 'sub');
-        if (nextTrack !== currentSubdub) {
-            setCurrentSubdub((current) => (current === nextTrack ? current : nextTrack));
-        }
+        setCurrentSubdub((current) => (current === nextTrack ? current : nextTrack));
         if (nextTrack === 'hindi') {
             setDubLanguage('hindi');
         } else {
             setDubLanguage(nextTrack === 'dub' ? 'english' : 'sub');
         }
-    }, [routeTypeParam, currentSubdub, isRouteForCurrentAnime, id, setDubLanguage]);
+    }, [routeTypeParam, isRouteForCurrentAnime, id, setDubLanguage]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // Bundle-based availability seeding (fast path — no network fetch)
@@ -1463,6 +1497,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // Stale aniflix normalization
     useEffect(() => {
         if (!prefetchDone || isAniflixOnlyId || effectiveServer?.type !== 'aniflix') return;
+        if (effectiveServer && !isHindiServerName(effectiveServer.name)) return;
         if (routeTypeParam === 'hindi' || manualHindiServer || isManualHindiSelected) return;
         if (serverName && serverAvailability[serverName] === true) return;
         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
@@ -1641,6 +1676,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const track = currentSubdub || 'sub';
                 const directLoadKey = `${id}:${epNum}:${serverName}:${track}`;
                 const prefersExtractorPlayback = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse'].includes(serverName);
+                const normalizedCurrentServer = normalizeServerName(serverName);
+                const isExplicitCurrentServerRoute = routeServerHint === normalizedCurrentServer;
 
                 if (
                     playerMode === 'direct' &&
@@ -1725,7 +1762,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: track, src: null, isAniflix: true } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
-                    if (prefersHindiRoute && !isIgrisActiveServer && !isManualHindiSelected) {
+                    // ✅ FIX: Don't auto-fallback if the user explicitly clicked/routed to this server
+                    if (prefersHindiRoute && !isIgrisActiveServer && !isManualHindiSelected && routeServerHint !== normalizedCurrentServer) {
                         const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
                         if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
@@ -1933,7 +1971,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
-                    if (prefersHindiRoute && !isIgrisActiveServer) {
+                    // ✅ FIX: Protect manual server selection from being overridden here too
+                    if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
                         const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
                         if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
@@ -1941,17 +1980,22 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
-                    if (prefersHindiRoute && !isIgrisActiveServer) {
+                    if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
                         const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
                         if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
+                    triggerError(`Stream unavailable on ${srvAlias}.`);
+                    setLoading(false);
+                    return;
                 }
-            }
-
-            if (prefersHindiRoute && !isIgrisActiveServer) {
-                setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
+                if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
+                    setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
+                }
+                triggerError(`Stream unavailable on ${srvAlias}.`);
+                setLoading(false);
+                return;
             }
 
             // ── Zoro (Bellion) path ──
@@ -2198,8 +2242,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         watchSession.blocked && watchSession.controlled &&
         (
             (playerMode === 'zoro' && src) ||
-            (playerMode === 'direct' && directSources.length > 0) ||
-            (playerMode === 'animepahe' && animePaheHasDirectSource)
+            hasSharedBeruSource
         )
     );
 
@@ -2236,7 +2279,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     {!error && playerMode === 'zoro' && src && (
                         <div className="h-full w-full relative">
                             <Player dataInfo={data} id={id} groupedEp={groupedEp} session={session} savedep={savedep}
-                                src={src} subtitles={subtitles} thumbnails={thumbnails} skiptimes={skiptimes}
+                                src={src} ambientSrc={src} subtitles={subtitles} thumbnails={thumbnails} skiptimes={skiptimes}
                                 poster={thumbnail} onReady={() => setIsPlayerReady(true)} onPlaybackError={handleZoroPlaybackError}
                                 crossOrigin={null} referrerPolicy="no-referrer" />
                             {BellionOverlay}
@@ -2249,43 +2292,22 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         </div>
                     )}
 
-                    {/* AnimePahe (Beru) direct player */}
-                    {!error && playerMode === 'animepahe' && !loading && animePaheHasDirectSource && (
+                    {/* Shared Beru player surface for Beru + direct-backed servers */}
+                    {!error && (playerMode === 'animepahe' || playerMode === 'direct') && !loading && hasSharedBeruSource && (
                         <div className="h-full w-full relative overflow-visible rounded-[8px]">
                             <BeruPlayer variant={settings?.playerUI || 'vidstack'} id={id} dataInfo={data}
                                 title={currentEpisodeTitle || `Episode ${epNum}`} poster={thumbnail}
                                 groupedEp={groupedEp} session={session} savedep={savedep}
-                                track={currentSubdub === 'dub' ? 'dub' : 'sub'}
-                                sources={animePaheSources} downloads={animePaheDownloads}
-                                skiptimes={skiptimes || []} onTrackChange={syncAnimePaheTrack}
+                                track={sharedBeruTrack}
+                                sources={sharedBeruSources} downloads={sharedBeruDownloads}
+                                subtitles={sharedBeruSubtitles}
+                                thumbnails={sharedBeruThumbnails}
+                                skiptimes={skiptimes || []}
+                                serverLabel={sharedBeruServerLabel}
+                                forceFramedSkin={isDirectSharedPlayerMode}
+                                onTrackChange={isDirectSharedPlayerMode ? undefined : syncAnimePaheTrack}
                                 onReady={() => setIsPlayerReady(true)} onEnded={handleBeruEpisodeComplete}
                                 onPlaybackError={() => setError(true)} />
-                        </div>
-                    )}
-
-                    {!error && playerMode === 'direct' && !loading && directSources.length > 0 && (
-                        <div className="h-full w-full relative overflow-visible rounded-[8px]">
-                            <BeruPlayer
-                                variant={settings?.playerUI || 'vidstack'}
-                                id={id}
-                                dataInfo={data}
-                                title={currentEpisodeTitle || `Episode ${epNum}`}
-                                poster={thumbnail}
-                                groupedEp={groupedEp}
-                                session={session}
-                                savedep={savedep}
-                                track={normalizeDirectTrack(currentSubdub)}
-                                sources={directSources}
-                                downloads={directDownloads}
-                                subtitles={subtitles || []}
-                                thumbnails={thumbnails}
-                                skiptimes={skiptimes || []}
-                                serverLabel={directServerLabel || aniflixServerDisplayName}
-                                preferNativePlayback
-                                onReady={() => setIsPlayerReady(true)}
-                                onEnded={handleBeruEpisodeComplete}
-                                onPlaybackError={() => setError(true)}
-                            />
                         </div>
                     )}
 
