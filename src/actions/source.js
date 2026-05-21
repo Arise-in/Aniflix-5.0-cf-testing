@@ -599,6 +599,12 @@ export async function getAniflixSource(
   const getCanonicalName = (value) =>
     resolveAniflixServerConfig(value)?.name || value;
 
+  const getExtractorName = (value) => {
+    const canonical = getCanonicalName(value);
+    if (canonical === "Filemoon" || canonical === "Cloudio") return "Reanime";
+    return canonical;
+  };
+
   if (
     getCanonicalName(preferredServer || "") === "RpmShare" &&
     (preferredFileCode || preferredServerLink)
@@ -716,7 +722,8 @@ export async function getAniflixSource(
         }
 
         // Try direct stream extraction if an extractor exists for the server
-        const extractor = ExtractorFactory.getExtractor(canonicalName);
+        const extractorName = getExtractorName(cn);
+        const extractor = ExtractorFactory.getExtractor(extractorName);
         if (extractor && embedUrl) {
           try {
             logSourceDebug("getAniflixSource.extracting", {
