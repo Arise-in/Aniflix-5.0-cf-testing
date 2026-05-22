@@ -899,6 +899,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
     Reanime: "Bellion · English dub / sub",
+    Anikai: "Bellion · English dub / sub",
     AnimePahe: "English · High speed",
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
@@ -911,31 +912,10 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   };
 
   const tabs = useMemo(() => {
-    const hasHindi = grouped.hindi.length > 0;
-    const hasEng = grouped.eng.length > 0;
-    const hasSub = grouped.sub.length > 0;
-    let t = [];
-    if (hasHindi && hasEng && hasSub) {
-      t = [
-        { key: "hindi", label: "HIN" },
-        { key: "eng", label: "ENG" },
-        { key: "sub", label: "JAP" },
-      ];
-    } else if (hasHindi && !hasEng && hasSub) {
-      t = [
-        { key: "hindi", label: "DUB" },
-        { key: "sub", label: "SUB" },
-      ];
-    } else if (!hasHindi && hasEng && hasSub) {
-      t = [
-        { key: "eng", label: "DUB" },
-        { key: "sub", label: "SUB" },
-      ];
-    } else {
-      if (hasHindi) t.push({ key: "hindi", label: hasEng ? "HIN" : "DUB" });
-      if (hasEng) t.push({ key: "eng", label: hasHindi ? "ENG" : "DUB" });
-      if (hasSub) t.push({ key: "sub", label: "SUB" });
-    }
+    const t = [];
+    if (grouped.hindi.length > 0) t.push({ key: "hindi", label: "HIN" });
+    if (grouped.eng.length > 0) t.push({ key: "eng", label: "ENG" });
+    if (grouped.sub.length > 0) t.push({ key: "sub", label: "JAP" });
     return t;
   }, [grouped]);
 
@@ -1149,6 +1129,7 @@ function MobileServerToast({
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
     Reanime: "Bellion · English dub / sub",
+    Anikai: "Bellion · English dub / sub",
     AnimePahe: "English · High speed",
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
@@ -1160,31 +1141,10 @@ function MobileServerToast({
     Jima: "Hindi · Venom Teal",
   };
 
-  const hasHindi = grouped.hindi.length > 0;
-  const hasEng = grouped.eng.length > 0;
-  const hasSub = grouped.sub.length > 0;
-  let tabs = [];
-  if (hasHindi && hasEng && hasSub) {
-    tabs = [
-      { key: "hindi", label: "HIN" },
-      { key: "eng", label: "ENG" },
-      { key: "sub", label: "JAP" },
-    ];
-  } else if (hasHindi && !hasEng && hasSub) {
-    tabs = [
-      { key: "hindi", label: "DUB" },
-      { key: "sub", label: "SUB" },
-    ];
-  } else if (!hasHindi && hasEng && hasSub) {
-    tabs = [
-      { key: "eng", label: "DUB" },
-      { key: "sub", label: "SUB" },
-    ];
-  } else {
-    if (hasHindi) tabs.push({ key: "hindi", label: hasEng ? "HIN" : "DUB" });
-    if (hasEng) tabs.push({ key: "eng", label: hasHindi ? "ENG" : "DUB" });
-    if (hasSub) tabs.push({ key: "sub", label: "SUB" });
-  }
+  const tabs = [];
+  if (grouped.hindi.length > 0) tabs.push({ key: "hindi", label: "HIN" });
+  if (grouped.eng.length > 0) tabs.push({ key: "eng", label: "ENG" });
+  if (grouped.sub.length > 0) tabs.push({ key: "sub", label: "JAP" });
 
   if (typeof document === "undefined") return null;
 
@@ -1909,6 +1869,7 @@ export default function WatchInfoSection({
   const animetitle = useTitle((s) => s.animetitle) ?? "english";
   const serverScopeAnimeId = useServerConfig((s) => s.currentAnimeId);
   const rawSelectedServer = useServerConfig((s) => s.selectedServer) ?? null;
+  const rawSelectedServers = useServerConfig((s) => s.selectedServers) ?? { eng: null, sub: null, hindi: null };
   const setSelectedServerStore = useServerConfig((s) => s.setSelectedServer);
   const setDubLanguageStore = useServerConfig((s) => s.setDubLanguage);
   const rawManualHindiServer = useServerConfig((s) => s.manualHindiServer);
@@ -2029,9 +1990,10 @@ export default function WatchInfoSection({
     serverScopeAnimeId && String(serverScopeAnimeId) === String(animeId);
   const setSelectedServer = useCallback(
     (nextServer) => {
-      setSelectedServerStore(nextServer, animeId);
+      const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
+      setSelectedServerStore(nextServer, animeId, mappedLangKey);
     },
-    [animeId, setSelectedServerStore],
+    [animeId, activeLanguage, setSelectedServerStore],
   );
   const setDubLanguage = useCallback(
     (nextLanguage) => {
@@ -2051,7 +2013,8 @@ export default function WatchInfoSection({
     },
     [animeId, setSubtypeStore],
   );
-  const selectedServer = isScopedToCurrentAnime ? rawSelectedServer : null;
+  const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
+  const selectedServer = isScopedToCurrentAnime ? rawSelectedServers[mappedLangKey] : null;
   const manualHindiServer = isScopedToCurrentAnime
     ? rawManualHindiServer
     : null;
@@ -2123,7 +2086,9 @@ export default function WatchInfoSection({
         if (s.type === "zoro" || s.type === "reanime") {
           return (
             serverAvailability.Reanime === true ||
-            serverAvailability.Zoro === true
+            serverAvailability.Zoro === true ||
+            serverAvailability.Anikai === true ||
+            serverAvailability.Bellion === true
           );
         }
         if (s.type === "animepahe")
@@ -2266,26 +2231,27 @@ export default function WatchInfoSection({
     routeServerCanonical && visibleServerNames.has(routeServerCanonical)
       ? routeServerCanonical
       : null;
+
+  const safeSelectedServer = selectedServer;
+
   const selectedAnimePaheName =
-    selectedServer?.type === "animepahe" &&
-    visibleServerNames.has(selectedServer.name)
-      ? selectedServer.name
+    safeSelectedServer?.type === "animepahe" && safeSelectedServer?.name && visibleServerNames.has(safeSelectedServer.name)
+      ? safeSelectedServer.name
       : null;
+
   const selectedHindiName =
-    selectedServer?.type === "aniflix" &&
-    isHindiServerName(selectedServer.name) &&
-    visibleServerNames.has(selectedServer.name)
-      ? normalizeServerName(selectedServer?.name) || selectedServer.name
+    safeSelectedServer?.type === "aniflix" && safeSelectedServer?.name && isHindiServerName(safeSelectedServer.name) && visibleServerNames.has(safeSelectedServer.name)
+      ? normalizeServerName(safeSelectedServer.name) || safeSelectedServer.name
       : null;
-  const activeServerName = selectedAnimePaheName
-    ? selectedAnimePaheName
-    : isHindiSelected
-      ? selectedHindiName ||
-        preferredHindiServer ||
-        routeServerVisible ||
-        preferredEnglishServerName ||
-        null
-      : routeServerVisible || preferredEnglishServerName || null;
+
+  const activeServerName =
+    safeSelectedServer?.name && visibleServerNames.has(safeSelectedServer.name)
+      ? safeSelectedServer.name
+      : selectedAnimePaheName
+        ? selectedAnimePaheName
+        : isHindiSelected
+          ? selectedHindiName || preferredHindiServer || routeServerVisible || preferredEnglishServerName || null
+          : routeServerVisible || preferredEnglishServerName || null;
 
   useEffect(() => {
     if (!prefetchDone) return;

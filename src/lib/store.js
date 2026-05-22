@@ -169,11 +169,17 @@ export const useServerConfig = create(
     (set) => ({
         currentAnimeId: null,
         selectedServer: null,
-        setSelectedServer: (selectedServer, animeId = null) => set((state) => {
+        selectedServers: { eng: null, sub: null, hindi: null },
+        setSelectedServer: (selectedServer, animeId = null, lang = null) => set((state) => {
             const nextAnimeId = animeId === null || animeId === undefined
                 ? state.currentAnimeId
                 : String(animeId);
-            if (isSameServerSelection(state.selectedServer, selectedServer)) {
+
+            const resolvedLang = lang || (selectedServer?.language === 'hindi' ? 'hindi' : (selectedServer?.type === 'animepahe' || selectedServer?.type === 'zoro' || selectedServer?.type === 'reanime' ? 'eng' : 'sub'));
+
+            const currentLangServer = state.selectedServers?.[resolvedLang] || null;
+
+            if (isSameServerSelection(state.selectedServer, selectedServer) && isSameServerSelection(currentLangServer, selectedServer)) {
                 if (state.currentAnimeId === nextAnimeId) {
                     return state;
                 }
@@ -186,6 +192,10 @@ export const useServerConfig = create(
             return {
                 currentAnimeId: nextAnimeId,
                 selectedServer,
+                selectedServers: {
+                    ...state.selectedServers,
+                    [resolvedLang]: selectedServer
+                }
             };
         }),
         // 'sub' | 'dub' | 'hindi' — desired audio track for the Zoro path
