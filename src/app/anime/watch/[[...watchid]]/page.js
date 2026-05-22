@@ -13,6 +13,8 @@ import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFall
 
 import { Suspense } from "react";
 import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
+import Skeleton from 'react-loading-skeleton';
+import 'react-loading-skeleton/dist/skeleton.css';
 
 const WATCH_BUNDLE_RETRY_DELAYS_MS = [0, 180, 420];
 
@@ -21,12 +23,7 @@ function wait(ms) {
 }
 
 const panelSkeleton = (className, height = 240) => (
-  <div className={className}>
-    <div
-      className="w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse"
-      style={{ minHeight: height }}
-    />
-  </div>
+  <Skeleton className={`w-full rounded-xl border border-white/[0.05] ${className}`} height={height} />
 );
 
 const WatchInfoSection = dynamic(() => import("@/components/videoplayer/WatchInfoSection"), {
@@ -41,17 +38,17 @@ const DesktopEpisodeList = dynamic(() => import("@/components/videoplayer/Deskto
 
 const SeasonsSection = dynamic(() => import("@/components/videoplayer/SeasonsSection"), {
   ssr: false,
-  loading: () => <div className="h-24 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+  loading: () => <div className="h-24 rounded-xl border border-white/[0.05] bg-[#0a0a0d] skel" />,
 });
 
 const PlayerAnimeCard = dynamic(() => import("@/components/videoplayer/PlayerAnimeCard"), {
   ssr: false,
-  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse mt-4" />,
+  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] skel mt-4" />,
 });
 
 const AniflixRelatedCards = dynamic(() => import("@/components/AniflixRelatedCards"), {
   ssr: false,
-  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse" />,
+  loading: () => <div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] skel" />,
 });
 
 const NextAiringDate = dynamic(() => import("@/components/videoplayer/NextAiringDate"), {
@@ -293,7 +290,7 @@ async function AnimeWatchContent({ params, searchParams }) {
           className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
           data-player-layout-root
         >
-          <Suspense fallback={<div className="aspect-video rounded-lg border border-white/[0.05] bg-[#0a0a0d]" />}>
+          <Suspense fallback={<Skeleton className="aspect-video rounded-lg border border-white/[0.05]" />}>
             <PlayerComponentWithCache
               id={rawId}
               epId={epId}
@@ -311,7 +308,7 @@ async function AnimeWatchContent({ params, searchParams }) {
           {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
           <div className="lg:px-0 mt-0 relative">
-            <Suspense fallback={<div className="h-40 w-full rounded-xl border border-white/[0.05] bg-[#0a0a0d] mt-4" />}>
+            <Suspense fallback={<Skeleton height={160} className="w-full rounded-xl border border-white/[0.05] mt-4" />}>
               <WatchInfoSection
                 data={data}
                 epNum={epNum}

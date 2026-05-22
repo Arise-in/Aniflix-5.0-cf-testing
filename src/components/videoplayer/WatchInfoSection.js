@@ -65,7 +65,7 @@ const CommentsSection = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-[280px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse sm:h-[420px]" />
+      <div className="h-[280px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] skel sm:h-[420px]" />
     ),
   },
 );
@@ -73,7 +73,7 @@ const CommentsSection = dynamic(
 const PlayerEpisodeList = dynamic(() => import("./PlayerEpisodeList"), {
   ssr: false,
   loading: () => (
-    <div className="h-[320px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] animate-pulse sm:h-[520px]" />
+    <div className="h-[320px] rounded-2xl border border-white/[0.05] bg-[#0a0a0d] skel sm:h-[520px]" />
   ),
 });
 

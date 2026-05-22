@@ -267,7 +267,7 @@ export default function EconomyContent() {
     return (
       <main className="min-h-screen bg-[#050507] text-white">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="h-[420px] animate-pulse rounded-[30px] bg-[#101114]" />
+          <div className="h-[420px] skel rounded-[30px] bg-[#101114]" />
         </div>
       </main>
     );

@@ -16,7 +16,7 @@ function LoadingShell() {
   return (
     <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="h-[260px] rounded-[24px]  bg-white/[0.03] animate-pulse" />
+        <div key={index} className="h-[260px] rounded-[24px]  bg-white/[0.03] skel" />
       ))}
     </div>
   );

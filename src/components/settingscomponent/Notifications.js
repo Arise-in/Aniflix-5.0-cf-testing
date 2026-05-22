@@ -321,7 +321,7 @@ function Notifications({ session }) {
                 {firebaseLoading ? (
                     <div className="space-y-4">
                         {[1, 2, 3].map((i) => (
-                            <div key={i} className="h-20 w-full rounded-2xl bg-white/[0.02] border border-white/[0.05] animate-pulse" />
+                            <div key={i} className="h-20 w-full rounded-2xl bg-white/[0.02] border border-white/[0.05] skel" />
                         ))}
                     </div>
                 ) : firebaseNotifications.length > 0 ? (
@@ -650,7 +650,7 @@ function NotificationRow({ n, onAccept, onReject, onRead, onDelete }) {
             <div className="flex items-center gap-2.5 shrink-0">
                 <div className="w-1.5 h-1.5 shrink-0 flex items-center justify-center">
                     {!n.read && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400 skel" />
                     )}
                 </div>
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${details.iconBgClass}`}>

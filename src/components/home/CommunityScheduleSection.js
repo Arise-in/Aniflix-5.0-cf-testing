@@ -15,7 +15,7 @@ const LatestComments = dynamic(() => import('./LatestComments').then((mod) => mo
             {Array.from({ length: 3 }).map((_, index) => (
                 <div
                     key={index}
-                    className="h-[92px] rounded-2xl  bg-white/[0.03] animate-pulse"
+                    className="h-[92px] rounded-2xl  bg-white/[0.03] skel"
                 />
             ))}
         </div>

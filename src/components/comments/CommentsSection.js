@@ -819,7 +819,7 @@ export function CommentsSection({ animeId, animeTitle, animePoster, epNum, enabl
           {[1, 2, 3].map(i => (
             <div
               key={i}
-              className="flex gap-3 animate-pulse rounded-2xl px-4 py-3.5"
+              className="flex gap-3 skel rounded-2xl px-4 py-3.5"
               style={glass.card}
             >
               <div className="w-[36px] h-[36px] rounded-full flex-shrink-0"

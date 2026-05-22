@@ -154,7 +154,7 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
             <div className={styles.scheduleList}>
                 {loading ? (
                     Array.from({ length: 5 }).map((_, i) => (
-                        <div key={i} className={`${styles.skeletonCard} animate-pulse`}>
+                        <div key={i} className={`${styles.skeletonCard} skel`}>
                             {/* Poster area */}
                             <div className={styles.skeletonPoster} />
 
