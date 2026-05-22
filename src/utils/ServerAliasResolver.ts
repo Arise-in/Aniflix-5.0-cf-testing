@@ -47,6 +47,13 @@ const SERVER_DEFINITIONS: Record<string, Partial<ResolvedServer>> = {
     accentBorder: "rgba(248, 113, 113, 0.3)",
     icon: "bellion",
   },
+  Reanime: {
+    alias: "Bellion",
+    accentText: "#f87171",
+    accentBg: "rgba(248, 113, 113, 0.15)",
+    accentBorder: "rgba(248, 113, 113, 0.3)",
+    icon: "bellion",
+  },
   Bellion: {
     alias: "Bellion",
     accentText: "#f87171",
@@ -109,20 +116,38 @@ const SERVER_DEFINITIONS: Record<string, Partial<ResolvedServer>> = {
     accentBg: "rgba(252, 211, 77, 0.15)",
     accentBorder: "rgba(252, 211, 77, 0.3)",
     icon: "zoro",
-  }
+  },
 };
 
 export class ServerAliasResolver {
-  static resolve(server: ServerEntry, languageCategory: "eng" | "sub" | "hindi"): ResolvedServer {
-    const rawName = server.server_name || server.name || server.stream_provider || "Unknown";
-    const mapped = SERVER_DEFINITIONS[rawName] || Object.values(SERVER_DEFINITIONS).find(def => def.alias?.toLowerCase() === rawName.toLowerCase()) || {};
+  static resolve(
+    server: ServerEntry,
+    languageCategory: "eng" | "sub" | "hindi",
+  ): ResolvedServer {
+    const rawName =
+      server.server_name || server.name || server.stream_provider || "Unknown";
+    const mapped =
+      SERVER_DEFINITIONS[rawName] ||
+      Object.values(SERVER_DEFINITIONS).find(
+        (def) => def.alias?.toLowerCase() === rawName.toLowerCase(),
+      ) ||
+      {};
 
     const alias = mapped.alias || rawName;
     const provider = rawName;
 
-    const type = ["AnimePahe", "Zoro", "Anikoto", "AnimeKai", "Bellion"].includes(rawName)
-        ? rawName.toLowerCase() === "animekai" || rawName.toLowerCase() === "bellion" ? "reanime" : rawName.toLowerCase()
-        : "aniflix";
+    const type = [
+      "AnimePahe",
+      "Zoro",
+      "Anikoto",
+      "AnimeKai",
+      "Bellion",
+      "Reanime",
+    ].includes(rawName)
+      ? ["animekai", "bellion", "reanime"].includes(rawName.toLowerCase())
+        ? "reanime"
+        : rawName.toLowerCase()
+      : "aniflix";
 
     return {
       provider,
@@ -137,7 +162,7 @@ export class ServerAliasResolver {
       accentText: mapped.accentText || "#ffffff",
       accentBg: mapped.accentBg || "rgba(255, 255, 255, 0.15)",
       accentBorder: mapped.accentBorder || "rgba(255, 255, 255, 0.3)",
-      rawPayload: server
+      rawPayload: server,
     };
   }
 }

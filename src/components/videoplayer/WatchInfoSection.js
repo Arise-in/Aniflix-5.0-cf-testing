@@ -52,7 +52,7 @@ import {
   normalizeServerName,
 } from "@/utils/watchUrl";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
-import DOMPurify from 'isomorphic-dompurify';
+import DOMPurify from "isomorphic-dompurify";
 import ShareButton from "@/components/ShareButton";
 import Addtolist from "@/components/details/Addtolist";
 import { Modal, ModalContent, ModalBody, Button } from "@nextui-org/react";
@@ -914,7 +914,12 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   }, [grouped]);
 
   // Find the active server object for the button label
-  const activeObj = (servers || []).find((s) => s.originalName === activeServer || s.name === activeServer || s.alias === activeServer);
+  const activeObj = (servers || []).find(
+    (s) =>
+      s.originalName === activeServer ||
+      s.name === activeServer ||
+      s.alias === activeServer,
+  );
   const activeAlias = activeObj?.alias || activeObj?.name || "Server";
 
   return (
@@ -935,7 +940,8 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
           className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] min-w-[280px] rounded-[24px] border border-white/10 p-2 backdrop-blur-2xl"
           style={{
             background: "rgba(10, 10, 12, 0.95)",
-            boxShadow: "0 20px 50px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
+            boxShadow:
+              "0 20px 50px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
           }}
         >
           <div className="flex items-center gap-1 rounded-[16px] bg-white/[0.05] p-1 mb-2">
@@ -1212,7 +1218,9 @@ function MobileServerToast({
                       background: active
                         ? "rgba(255,255,255,0.08)"
                         : "rgba(255,255,255,0.05)",
-                      borderColor: active ? s.accentBorder : "rgba(255,255,255,0.08)",
+                      borderColor: active
+                        ? s.accentBorder
+                        : "rgba(255,255,255,0.08)",
                       boxShadow: active ? `0 0 0 3px ${s.accentBg}` : "none",
                     }}
                   >
@@ -1293,7 +1301,14 @@ function MobileServerToast({
 }
 
 // ── Dub Language Picker — Desktop dropdown ─────────────────────────────────────
-function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
+function DubDropdown({
+  activeLanguage,
+  onSelect,
+  onClose,
+  hindiAvailable,
+  engAvailable,
+  japAvailable,
+}) {
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => {
@@ -1316,9 +1331,12 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
     },
     { value: "sub", label: "Sub", desc: "Bellion · Japanese with subs" },
   ];
-  const langs = hindiAvailable
-    ? allLangs
-    : allLangs.filter((l) => l.value !== "hindi");
+  const langs = allLangs.filter((l) => {
+    if (l.value === "hindi") return hindiAvailable;
+    if (l.value === "english") return engAvailable !== false; // handle case where it's undefined for older usage
+    if (l.value === "sub") return japAvailable !== false;
+    return true;
+  });
 
   return (
     <div
@@ -1355,7 +1373,9 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
               )}
             </div>
             <div>
-              <p className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}>
+              <p
+                className={`text-[14px] font-bold leading-tight ${active ? "text-white" : "text-white/80"}`}
+              >
                 {l.label}
               </p>
               <p className="text-[11px] text-white/30 mt-0.5">{l.desc}</p>
@@ -1368,7 +1388,14 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
 }
 
 // ── Dub Language Picker — Mobile bottom sheet toast ────────────────────────────
-function DubMobileToast({ activeLanguage, onSelect, onClose, hindiAvailable }) {
+function DubMobileToast({
+  activeLanguage,
+  onSelect,
+  onClose,
+  hindiAvailable,
+  engAvailable,
+  japAvailable,
+}) {
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => {
@@ -1390,9 +1417,12 @@ function DubMobileToast({ activeLanguage, onSelect, onClose, hindiAvailable }) {
     },
     { value: "sub", label: "Sub", desc: "Bellion · Japanese with subs" },
   ];
-  const langs = hindiAvailable
-    ? allLangs
-    : allLangs.filter((l) => l.value !== "hindi");
+  const langs = allLangs.filter((l) => {
+    if (l.value === "hindi") return hindiAvailable;
+    if (l.value === "english") return engAvailable !== false;
+    if (l.value === "sub") return japAvailable !== false;
+    return true;
+  });
 
   if (typeof document === "undefined") return null;
 
@@ -1856,7 +1886,16 @@ export default function WatchInfoSection({
   const animetitle = useTitle((s) => s.animetitle) ?? "english";
   const serverScopeAnimeId = useServerConfig((s) => s.currentAnimeId);
   const rawSelectedServer = useServerConfig((s) => s.selectedServer) ?? null;
-  const rawSelectedServers = useServerConfig((s) => s.selectedServers) ?? { eng: null, sub: null, hindi: null };
+  const rawSelectedServersObj = useServerConfig((s) => s.selectedServers);
+  const rawSelectedServers = useMemo(
+    () =>
+      rawSelectedServersObj ?? {
+        eng: null,
+        sub: null,
+        hindi: null,
+      },
+    [rawSelectedServersObj],
+  );
   const setSelectedServerStore = useServerConfig((s) => s.setSelectedServer);
   const setDubLanguageStore = useServerConfig((s) => s.setDubLanguage);
   const rawManualHindiServer = useServerConfig((s) => s.manualHindiServer);
@@ -2006,13 +2045,14 @@ export default function WatchInfoSection({
 
   const mappedServers = useMemo(() => {
     if (!bundleEpisode || !bundleEpisode.servers) return [];
-    
-    const resolveList = (list = [], lang) => list.map(s => ServerAliasResolver.resolve(s, lang));
-    
+
+    const resolveList = (list = [], lang) =>
+      list.map((s) => ServerAliasResolver.resolve(s, lang));
+
     return [
       ...resolveList(bundleEpisode.servers.hindi, "hindi"),
       ...resolveList(bundleEpisode.servers.eng, "eng"),
-      ...resolveList(bundleEpisode.servers.jap, "sub")
+      ...resolveList(bundleEpisode.servers.jap, "sub"),
     ];
   }, [bundleEpisode]);
 
@@ -2024,6 +2064,16 @@ export default function WatchInfoSection({
     [mappedServers],
   );
 
+  const engAvailable = useMemo(
+    () => mappedServers.some((s) => s.language === "eng"),
+    [mappedServers],
+  );
+
+  const japAvailable = useMemo(
+    () => mappedServers.some((s) => s.language === "sub"),
+    [mappedServers],
+  );
+
   const isHindiSelected = activeDubLang === "hindi" && hindiAvailable;
   const activeLanguage = isHindiSelected
     ? "hindi"
@@ -2031,8 +2081,15 @@ export default function WatchInfoSection({
       ? "english"
       : "sub";
 
-  const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
-  const selectedServer = isScopedToCurrentAnime ? rawSelectedServers[mappedLangKey] : null;
+  const mappedLangKey =
+    activeLanguage === "english"
+      ? "eng"
+      : activeLanguage === "sub"
+        ? "sub"
+        : "hindi";
+  const selectedServer = isScopedToCurrentAnime
+    ? rawSelectedServers[mappedLangKey]
+    : null;
   const manualHindiServer = isScopedToCurrentAnime
     ? rawManualHindiServer
     : null;
@@ -2056,7 +2113,14 @@ export default function WatchInfoSection({
     );
   }, [visibleServers, manualHindiServer, watchRouteServer, selectedServer]);
   const visibleServerNames = useMemo(
-    () => new Set(visibleServers.flatMap((server) => [server.originalName, server.provider, server.alias])),
+    () =>
+      new Set(
+        visibleServers.flatMap((server) => [
+          server.originalName,
+          server.provider,
+          server.alias,
+        ]),
+      ),
     [visibleServers],
   );
   const preferredEnglishServerName = useMemo(() => {
@@ -2093,7 +2157,12 @@ export default function WatchInfoSection({
 
   const setSelectedServer = useCallback(
     (nextServer) => {
-      const currentMappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
+      const currentMappedLangKey =
+        activeLanguage === "english"
+          ? "eng"
+          : activeLanguage === "sub"
+            ? "sub"
+            : "hindi";
       setSelectedServerStore(nextServer, animeId, currentMappedLangKey);
     },
     [animeId, activeLanguage, setSelectedServerStore],
@@ -2120,25 +2189,25 @@ export default function WatchInfoSection({
   useEffect(() => {
     if (!isRouteForCurrentAnime) return;
     if (watchRouteType === "hindi") {
-      setActiveDubLang((curr) => curr === "hindi" ? curr : "hindi");
+      setActiveDubLang((curr) => (curr === "hindi" ? curr : "hindi"));
       return;
     }
     if (watchRouteType === "dub") {
-      setActiveDubLang((curr) => curr === "english" ? curr : "english");
+      setActiveDubLang((curr) => (curr === "english" ? curr : "english"));
       return;
     }
     if (watchRouteType === "sub") {
-      setActiveDubLang((curr) => curr === "sub" ? curr : "sub");
+      setActiveDubLang((curr) => (curr === "sub" ? curr : "sub"));
       return;
     }
     if (
       selectedServer?.type === "aniflix" &&
       isHindiServerName(selectedServer.name)
     ) {
-      setActiveDubLang((curr) => curr === "hindi" ? curr : "hindi");
+      setActiveDubLang((curr) => (curr === "hindi" ? curr : "hindi"));
     } else if (selectedServer?.type === "aniflix") {
       // For non-hindi aniflix servers (like Anikoto), default to sub if not already set to dub
-      setActiveDubLang((curr) => curr === "hindi" ? "sub" : curr);
+      setActiveDubLang((curr) => (curr === "hindi" ? "sub" : curr));
     }
   }, [isRouteForCurrentAnime, selectedServer, watchRouteType]);
 
@@ -2206,7 +2275,11 @@ export default function WatchInfoSection({
 
   useEffect(() => {
     if (!prefetchDone) return;
-    if (selectedServer?.type === "aniflix" && isHindiServerName(selectedServer.name) && !hindiAvailable) {
+    if (
+      selectedServer?.type === "aniflix" &&
+      isHindiServerName(selectedServer.name) &&
+      !hindiAvailable
+    ) {
       setSelectedServer(null);
       setActiveDubLang("sub");
       setDubLanguage("sub");
@@ -3012,10 +3085,14 @@ export default function WatchInfoSection({
       setActiveDubLang(lang);
       setDubLanguage(lang);
 
-      const nextLangKey = lang === "english" ? "eng" : lang === "sub" ? "sub" : "hindi";
+      const nextLangKey =
+        lang === "english" ? "eng" : lang === "sub" ? "sub" : "hindi";
       const savedServer = rawSelectedServers[nextLangKey];
-      const nextType = lang === "english" ? "dub" : lang === "sub" ? "sub" : "hindi";
-      
+      const nextType =
+        lang === "english" ? "dub" : lang === "sub" ? "sub" : "hindi";
+
+      setSelectedServerStore(savedServer || null, animeId, nextLangKey);
+
       setWatchRoute({
         animeId,
         epNum: String(currentEpNum || 1),
@@ -3032,16 +3109,7 @@ export default function WatchInfoSection({
       setActiveDubLang,
       setDubLanguage,
       setWatchRoute,
-      currentEpNum,
-      hindiAvailable,
-      selectedServer,
-      visibleServers,
-      setDubLanguage,
-      setSelectedServer,
-      setWatchRoute,
-      preferredHindiServer,
-      preferredEnglishServerName,
-      setManualHindiServer,
+      setSelectedServerStore,
     ],
   );
 
@@ -3325,6 +3393,8 @@ export default function WatchInfoSection({
                 onSelect={handleDubSelect}
                 onClose={() => setShowDubDropdown(false)}
                 hindiAvailable={hindiAvailable}
+                engAvailable={engAvailable}
+                japAvailable={japAvailable}
               />
             )}
           </div>
@@ -3828,6 +3898,8 @@ export default function WatchInfoSection({
           onSelect={handleDubSelect}
           onClose={() => setShowDubMobileToast(false)}
           hindiAvailable={hindiAvailable}
+          engAvailable={engAvailable}
+          japAvailable={japAvailable}
         />
       )}
 
