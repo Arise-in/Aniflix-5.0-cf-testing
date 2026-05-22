@@ -1676,7 +1676,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 const srvAlias = activeSrv?.alias || serverName || 'Bellion';
                 const track = currentSubdub || 'sub';
                 const directLoadKey = `${id}:${epNum}:${serverName}:${track}`;
-                const prefersExtractorPlayback = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse'].includes(serverName);
+                const prefersExtractorPlayback = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse', 'Reanime1', 'Reanime2'].includes(serverName);
                 const normalizedCurrentServer = normalizeServerName(serverName);
                 const isExplicitCurrentServerRoute = routeServerHint === normalizedCurrentServer;
 
@@ -1787,6 +1787,48 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 console.log(`[Player] Resolving ${serverName} (did: ${preferredDesiDubDid}) for ep ${epNum}`);
 
                 try {
+                    const prefetchApi = effectiveServer?.prefetchApi || effectiveServer?.rawPayload?.prefetch_api || activeBundleServer?.prefetch_api;
+                    if (prefetchApi) {
+                        console.log(`[Player] Using payload-provided prefetch API for ${serverName}`);
+                        const prefetchRes = await fetch(prefetchApi);
+                        const prefetchJson = await prefetchRes.json();
+                        if (prefetchJson?.streamUrl || prefetchJson?.url || prefetchJson?.sources?.length > 0) {
+                            const streamUrl = prefetchJson.streamUrl || prefetchJson.url || prefetchJson.sources?.[0]?.url;
+                            if (streamUrl) {
+                                const directPayload = buildDirectPlaybackPayload({
+                                    payload: {
+                                        streamUrl: streamUrl,
+                                        proxiedStreamUrl: streamUrl,
+                                        isM3U8: prefetchJson.isM3U8 || prefetchJson.type === 'hls' || streamUrl.includes('.m3u8'),
+                                        subtitles: prefetchJson.subtitles || [],
+                                        skipTimes: prefetchJson.skiptimes || null,
+                                    },
+                                    serverLabel: srvAlias,
+                                    track,
+                                    fallbackDownload: streamUrl,
+                                });
+                                if (directPayload && activateDirectPlayback(directPayload, srvAlias, track)) {
+                                    useNowPlaying.setState({
+                                        nowPlaying: {
+                                            epId: epId || null,
+                                            provider: srvAlias,
+                                            epNum: epNum || null,
+                                            subtype: track,
+                                            src: directPayload.streamUrl,
+                                            isAniflix: false,
+                                            download: directPayload.downloads?.[0]?.download || streamUrl,
+                                            skiptimes: directPayload.skiptimes || [],
+                                        }
+                                    });
+                                    lastDirectLoadRef.current = directLoadKey;
+                                    saveIframeHistory(srvAlias);
+                                    setLoading(false);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+
                     // Optimized path for DesiDub shadow servers via dedicated API
                     if (preferredDesiDubDid) {
                         const desiRes = await fetch(`/api/desidub/source?did=${encodeURIComponent(preferredDesiDubDid)}&server=${encodeURIComponent(serverName)}`);

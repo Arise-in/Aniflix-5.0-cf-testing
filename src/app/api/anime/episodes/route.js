@@ -14,6 +14,7 @@ import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
 import { isDefaultImage } from "@/utils/EpisodeFunctions";
 import { fetchAllJikanEpisodes } from "@/utils/jikanFallback";
+import { searchReanimeSlug } from "@/utils/reanimeFetcher";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
@@ -803,6 +804,11 @@ export async function GET(req) {
       ? withTiming("Jikan Filler Data", () => fetchAllJikanEpisodes(finalMalId))
       : Promise.resolve(new Map());
 
+    const reanimePromise = withTiming("Reanime Slug", async () => {
+      if (Date.now() > globalDeadline) return null;
+      return searchReanimeSlug(titleVariants, effectiveAnilistId);
+    });
+
     const providerResults = await Promise.allSettled([
       aniflixMatchPromise,
       bellionPromise,
@@ -812,6 +818,7 @@ export async function GET(req) {
       aniflixEpisodesPromise,
       trueMalTitlePromise,
       jikanPromise,
+      reanimePromise,
     ]);
 
     const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
@@ -821,6 +828,7 @@ export async function GET(req) {
     const desidubResult = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
     const trueMalTitle = providerResults[6].status === 'fulfilled' ? providerResults[6].value : null;
     const jikanData = providerResults[7].status === 'fulfilled' ? providerResults[7].value : new Map();
+    const reanimeSlug = providerResults[8].status === 'fulfilled' ? providerResults[8].value : null;
 
     if (providerResults.some(r => r.status === 'rejected')) {
       providerResults.forEach((r, i) => {
@@ -1086,34 +1094,32 @@ export async function GET(req) {
 
         const bellion = bellionByNumber.get(num);
         const zoro = zoroByNumber.get(num);
-        const englishProviderId = bellion?.id || zoro?.id || null;
+        const englishProviderId = zoroByNumber.get(num)?.id || null;
 
-        if (englishProviderId) {
-          const hasBellionSub = bellion?.isSubbed !== false;
-          const hasBellionDub = bellion?.isDubbed === true;
-
-          if (bellion) {
-            const surfaceBellionSub = hasBellionSub || !hasBellionDub;
-            const surfaceBellionDub = hasBellionDub || !hasBellionSub;
-
-            if (surfaceBellionSub) {
-              servers.jap.push(
-                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
-              );
-            }
-            if (surfaceBellionDub) {
+        if (toggles.bellion && bellion?.id) {
+            servers.jap.push(
+              mapServerEntry("Bellion", bellion.id, true, { 
+                  stream_provider: "animekai",
+                  prefetch_api: `/api/anikai/prefetch?id=${encodeURIComponent(bellion.id)}&type=sub` 
+              }),
+            );
+            if (bellion.isDubbed) {
               servers.eng.push(
-                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
+                mapServerEntry("Bellion", bellion.id, true, { 
+                    stream_provider: "animekai",
+                    prefetch_api: `/api/anikai/prefetch?id=${encodeURIComponent(bellion.id)}&type=dub`
+                }),
               );
             }
-          } else if (toggles.zoro && zoro?.id) {
+        }
+
+        if (toggles.zoro && englishProviderId) {
             servers.jap.push(
               mapServerEntry("Zoro", englishProviderId, true, { stream_provider: "legacy-zoro" }),
             );
             servers.eng.push(
               mapServerEntry("Zoro", englishProviderId, true, { stream_provider: "legacy-zoro" }),
             );
-          }
         }
 
         const beruEntries = beruByNumber.get(num) || [];

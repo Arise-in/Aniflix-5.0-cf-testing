@@ -51,7 +51,7 @@ export async function GET(req) {
   }
 
   const { searchParams } = new URL(req.url);
-  const url = searchParams.get("url");
+  let url = searchParams.get("url");
   const serverParam = searchParams.get("server");
 
   if (!url) {
@@ -59,6 +59,37 @@ export async function GET(req) {
       { error: "Missing required 'url' parameter" },
       { status: 400 }
     );
+  }
+
+  // Handle lazy Reanime URLs by fetching the real Flixcloud embed URL
+  if (url.includes("/api/reanime/source")) {
+    try {
+      const parsedUrl = new URL(url, req.url);
+      const slug = parsedUrl.searchParams.get("slug");
+      const epNum = parsedUrl.searchParams.get("ep");
+      const trackType = parsedUrl.searchParams.get("type");
+      const targetServerName = parsedUrl.searchParams.get("server");
+
+      if (slug && epNum) {
+        const { fetchReanimeFlixcloudServers } = await import("@/utils/reanimeFetcher");
+        const servers = await fetchReanimeFlixcloudServers(slug, epNum);
+        const serverList = trackType === "dub" ? servers.dub : servers.sub;
+        const matchedServer = serverList.find(s => s.serverName === targetServerName) || serverList[0];
+
+        if (matchedServer && matchedServer.dataLink) {
+          console.log(`[api/extractor] Resolved lazy Reanime URL to: ${matchedServer.dataLink}`);
+          url = matchedServer.dataLink;
+        } else {
+          throw new Error("Target server not found in Reanime response");
+        }
+      }
+    } catch (err) {
+      console.error("[api/extractor] Failed to resolve lazy Reanime URL:", err);
+      return NextResponse.json(
+        { error: "Failed to resolve lazy Reanime source", message: err.message },
+        { status: 500 }
+      );
+    }
   }
 
   // Handle HLSProxy URLs by decoding their signed playback tokens directly

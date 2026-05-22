@@ -167,19 +167,31 @@ export function getServers() {
     });
   }
 
-  // Bellion visibility is decided by the episode bundle availability.
-  // Keep the server config present even if an env flag drifts in prod.
   const theme = (process.env.NEXT_PUBLIC_SERVER_4_THEME || process.env.NEXT_PUBLIC_ZORO_THEME || "#e1a023").replace(
     /"/g,
     "",
   );
   const rgb = hexToRgb(theme);
+
   servers.push({
-    name: "Anikai",
-    alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
-    type: "zoro",
+    name: "Reanime1",
+    alias: "Bellion 1",
+    type: "reanime",
     language: "english",
-    priority: 6,
+    priority: 5.1,
+    icon: SERVER_4_ICON || null,
+    theme,
+    accentBg: `rgba(${rgb},0.14)`,
+    accentBorder: `rgba(${rgb},0.4)`,
+    accentText: theme,
+  });
+
+  servers.push({
+    name: "Reanime2",
+    alias: "Bellion 2",
+    type: "reanime",
+    language: "english",
+    priority: 5.2,
     icon: SERVER_4_ICON || null,
     theme,
     accentBg: `rgba(${rgb},0.14)`,
