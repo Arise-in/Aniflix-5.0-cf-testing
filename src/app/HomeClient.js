@@ -11,28 +11,25 @@ import { useHomeLayoutEditor, useSettings } from '@/lib/store'
 import { HOME_SECTION_ORDER, normalizeHomeLayoutSettings } from '@/lib/homeLayout'
 import { useStore } from 'zustand'
 
-const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] animate-pulse'
+import Skeleton from 'react-loading-skeleton'
+import 'react-loading-skeleton/dist/skeleton.css'
+
+const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] skel'
 
 const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
     loading: () => (
         <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-7 overflow-hidden pb-7">
             <div className="mb-3 flex items-center gap-3">
-                <div className="h-10 w-[6px] rounded-full bg-red-500" />
+                <Skeleton className="h-10 w-[6px] rounded-full" />
                 <div className="space-y-2">
-                    <div className="h-6 w-44 rounded-full bg-white/10" />
+                    <Skeleton className="h-6 w-44 rounded-full" />
                 </div>
             </div>
             <div className="flex gap-4 overflow-x-auto scrollbar-hide">
                 {Array.from({ length: 4 }).map((_, index) => (
                     <div key={index} className="w-[min(78vw,360px)] flex-none sm:w-[330px] lg:w-[350px] xl:w-[370px]">
                         <div className="overflow-hidden rounded-[22px] bg-[#141414] shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
-                            <div className="relative aspect-[1.94/1] animate-pulse bg-white/5">
-                                <div className="absolute right-0 top-0 h-12 w-36 rounded-bl-[24px] bg-white/10" />
-                                <div className="absolute inset-x-0 bottom-0 p-4">
-                                    <div className="h-4 w-3/4 rounded-full bg-white/10" />
-                                    <div className="mt-2 h-3.5 w-1/2 rounded-full bg-white/5" />
-                                </div>
-                            </div>
+                            <Skeleton className="relative aspect-[1.94/1] w-full" />
                         </div>
                     </div>
                 ))}
@@ -45,39 +42,39 @@ const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/Anifli
     ssr: false,
     loading: () => (
         <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4">
-            <div className="h-[560px] rounded-[32px] border border-white/5 bg-white/[0.03] animate-pulse" />
+            <Skeleton height={560} className="rounded-[32px] border border-white/5" />
         </div>
     ),
 })
 
 const SegmentedAnimeSection = dynamic(() => import('@/components/home/SegmentedAnimeSection'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[560px]`} />,
+    loading: () => <Skeleton height={560} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const ContinueWatching = dynamic(() => import('@/components/home/ContinueWatching'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[360px]`} />,
+    loading: () => <Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const CommunityScheduleSection = dynamic(() => import('@/components/home/CommunityScheduleSection'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[620px]`} />,
+    loading: () => <Skeleton height={620} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const MovieCards = dynamic(() => import('@/components/home/MovieCards'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[320px]`} />,
+    loading: () => <Skeleton height={320} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const RecentEpisodes = dynamic(() => import('@/components/home/RecentEpisodes'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[360px]`} />,
+    loading: () => <Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const BentoGrid = dynamic(() => import('@/components/home/BentoGrid'), {
     ssr: false,
-    loading: () => <div className={`${sectionShellClass} h-[920px]`} />,
+    loading: () => <Skeleton height={920} className="w-full rounded-[28px] border border-white/5" />,
 })
 
 const MobileContinueWatchingToast = dynamic(() => import('@/components/home/MobileContinueWatchingToast'), {
@@ -141,7 +138,7 @@ function HomeContent({ hindiIds }) {
             <HomeSectionFrame id="exclusives" className="perf-section scroll-mt-[88px]">
                 <DeferredSection
                     rootMargin="160px 0px"
-                    fallback={<div className="h-[560px] rounded-[32px] border border-white/5 bg-white/[0.03] animate-pulse" />}
+                    fallback={<Skeleton height={560} className="rounded-[32px] border border-white/5" />}
                 >
                     <AniflixExclusivesCarousel />
                 </DeferredSection>
@@ -155,7 +152,7 @@ function HomeContent({ hindiIds }) {
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
                     <DeferredSection
                         rootMargin="180px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[360px]`} />}
+                        fallback={<Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <ContinueWatching />
                     </DeferredSection>
@@ -167,7 +164,7 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[560px]`} />}
+                        fallback={<Skeleton height={560} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <SegmentedAnimeSection
                             trending={heroSorted}
@@ -186,7 +183,7 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[620px]`} />}
+                        fallback={<Skeleton height={620} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <CommunityScheduleSection
                             genreData={genreStripData}
@@ -201,7 +198,7 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[320px]`} />}
+                        fallback={<Skeleton height={320} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
                     </DeferredSection>
@@ -213,7 +210,7 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="240px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[360px]`} />}
+                        fallback={<Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
                     </DeferredSection>
@@ -225,7 +222,7 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="260px 0px"
-                        fallback={<div className={`${sectionShellClass} h-[920px]`} />}
+                        fallback={<Skeleton height={920} className="w-full rounded-[28px] border border-white/5" />}
                     >
                         <BentoGrid
                             trending={heroSorted}

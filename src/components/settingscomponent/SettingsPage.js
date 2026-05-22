@@ -179,7 +179,7 @@ const MobileLayoutPreview = ({ type }) => {
                             className="absolute bottom-16 left-3 right-3 space-y-2 z-10"
                         >
                             <div className="w-full h-12 bg-white/10 backdrop-blur-md rounded-xl border border-white/10 shadow-xl p-2 flex gap-2">
-                                <div className="w-8 h-full bg-white/10 rounded-lg animate-pulse" />
+                                <div className="w-8 h-full bg-white/10 rounded-lg skel" />
                                 <div className="flex-1 space-y-2 py-1">
                                     <div className="w-1/2 h-2 bg-white/20 rounded-full" />
                                     <div className="w-1/3 h-1.5 bg-white/10 rounded-full" />
@@ -198,7 +198,7 @@ const MobileLayoutPreview = ({ type }) => {
                             className="absolute bottom-3 left-3 right-3 z-20"
                         >
                             <div className="w-full h-10 bg-primary/20 backdrop-blur-lg border border-primary/30 rounded-full shadow-2xl p-2 flex items-center justify-center gap-2">
-                                <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                                <div className="w-2 h-2 rounded-full bg-primary skel" />
                                 <div className="w-20 h-2 bg-white/40 rounded-full" />
                             </div>
                         </motion.div>
@@ -582,7 +582,7 @@ function SettingsPage() {
                                             
                                             {isActive && (
                                                 <div className="absolute top-4 right-4">
-                                                    <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                                                    <div className="w-2 h-2 rounded-full bg-primary skel" />
                                                 </div>
                                             )}
                                         </button>

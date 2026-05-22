@@ -141,7 +141,7 @@ function PlayerAnimeCard({ data, id, animeId }) {
       {/* Cards list */}
       <div className="flex flex-col gap-2 px-2 lg:px-2">
         {loading && (
-          <div className="flex flex-col gap-2 animate-pulse">
+          <div className="flex flex-col gap-2 skel">
             {[1, 2, 3, 4].map(i => (
               <div key={i} className="h-[90px] w-full rounded-xl bg-white/5" />
             ))}

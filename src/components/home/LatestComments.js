@@ -77,7 +77,7 @@ export function LatestComments({
           {Array.from({ length: initialCount }).map((_, i) => (
             <div
               key={i}
-              className="h-[88px] rounded-2xl animate-pulse"
+              className="h-[88px] rounded-2xl skel"
               style={{
                 background: 'rgba(255,255,255,0.03)',
                 border: 0,

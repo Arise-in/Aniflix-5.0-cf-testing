@@ -1,0 +1,435 @@
+
+> arise@0.1.0 dev
+> next dev
+
+  ▲ Next.js 14.2.13
+  - Local:        http://localhost:3000
+
+ ✓ Starting...
+ ○ (pwa) PWA support is disabled.
+ ✓ Ready in 5.3s
+ ○ Compiling / ...
+ ✓ Compiled / in 19.3s (4666 modules)
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching home page data:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+ GET / 200 in 24753ms
+ ○ Compiling /anime/watch/[[...watchid]] ...
+ ✓ Compiled /anime/watch/[[...watchid]] in 8.1s (5348 modules)
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=search&q=Jujutsu%20Kaisen%20Season%202
+[AniflixEpisodeFetcher] FETCH_SUCCESS: 200 | URL: https://api.byse.sx/file/list?key=42605q5ytvlhmu9eris67&fld_id=135026&page=1
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=search&q=Jujutsu%20Kaisen%20Season%202
+[AniflixEpisodeFetcher] FETCH_SUCCESS: 200 | URL: https://api.byse.sx/file/list?key=42605q5ytvlhmu9eris67&fld_id=135026&page=2
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=release&id=e8c63c99-1c7f-ea1f-d641-20a73da347bf&sort=episode_asc&page=2
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=release&id=e8c63c99-1c7f-ea1f-d641-20a73da347bf&sort=episode_asc&page=1
+ GET /anime/watch/a10 200 in 12638ms
+ ○ Compiling /api/anime/recommendations ...
+ ✓ Compiled /api/anime/recommendations in 1113ms (2963 modules)
+ ✓ Compiled /api/imgproxy in 1ms (2969 modules)
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2431ms
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2469ms
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2854ms
+ GET /api/anime/stats?animeId=145064&epNum=1&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2844ms
+ GET /api/anime/stats?animeId=145064&epNum=1&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2874ms
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2975ms
+ ✓ Compiled in 0ms (2972 modules)
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error in AdvancedSearchAnilist:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error in AdvancedSearchAnilist:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+ GET /api/imgproxy?url=https%3A%2F%2Fiili.io%2F2bOYJWl.webp 200 in 3382ms
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 1679ms
+ GET /api/anime/recommendations?id=145064 200 in 3458ms
+ GET /api/anime/stats?animeId=145064&epNum=1&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2130ms
+ GET /api/anime/info?id=a10 200 in 4573ms
+ GET /api/anime/recommendations?id=145064 200 in 3469ms
+ GET /api/anime/info?id=a10 200 in 4665ms
+ GET /api/anime/stats?animeId=145064&viewerId=f9011960-a4d5-43a2-a316-31d4ea38a25c&fallbackViews=0&fallbackEpisodeViews=0&fallbackLikes=0&fallbackCollections=0 200 in 2071ms
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error in AdvancedSearchAnilist:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error in AdvancedSearchAnilist:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+ ○ Compiling /anime/info/[...infoid] ...
+ ✓ Compiled /anime/info/[...infoid] in 9.7s (5354 modules)
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[DesiDub Debug] {
+  requestedTitles: [ 'Jujutsu Kaisen' ],
+  candidateTitle: 'Jujutsu Kaisen',
+  similarity: '1.0000',
+  bestMatchedTitle: 'Jujutsu Kaisen',
+  accepted: true,
+  source: 'name'
+}
+ ⨯ TypeError: Cannot read properties of undefined (reading 'bind')
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/tabs/Overview.js:16:78)
+    at (ssr)/./src/components/details/tabs/Overview.js (/app/.next/server/app/anime/info/[...infoid]/page.js:6460:1)
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/AnimeDetailsBottom.js:14:72)
+    at (ssr)/./src/components/details/AnimeDetailsBottom.js (/app/.next/server/app/anime/info/[...infoid]/page.js:6416:1)
+digest: "167404344"
+ GET /anime/info/113415/jujutsu-kaisen 200 in 14241ms
+ ○ Compiling /api/anime/episodes ...
+ ✓ Compiled /api/anime/episodes in 782ms (3003 modules)
+ ✓ Compiled (3069 modules)
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] start {
+  anilistId: '113415',
+  effectiveAnilistId: '113415',
+  animeTitle: 'Jujutsu Kaisen',
+  extraTitles: 3,
+  malId: '40748',
+  requestedEpisodeNumber: null
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList recommendations failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[api/anime/episodes] Graphify identity 614ms
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+[recommendations] AniList media info failed:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] cache miss { cacheKey: 'anime:bundle:v19:113415:40748:ep:all' }
+[Bellion] Searching info for titles: Jujutsu Kaisen, 呪術廻戦
+[api/anime/episodes] Aniflix match 5ms
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] ANIZIP_SUCCESS: 200 | Time: 254ms
+[AniflixEpisodeFetcher] FETCH_ERROR: 404 Not Found | URL: https://aniflix-rpm-share.vercel.app/api/list?fld_id=317&page=1
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=search&q=Jujutsu%20Kaisen
+[AniflixEpisodeFetcher] FETCH_SUCCESS: 200 | URL: https://api.byse.sx/file/list?key=42605q5ytvlhmu9eris67&fld_id=134619&page=1
+[AniflixEpisodeFetcher] FETCH_ERROR: 404 Not Found | URL: https://aniflix-rpm-share.vercel.app/api/list?fld_id=317&page=1
+[AniflixEpisodeFetcher] FETCH_SUCCESS: 200 | URL: https://api.byse.sx/file/list?key=42605q5ytvlhmu9eris67&fld_id=134619&page=2
+[AnimePahe] HTML_FATAL: fetch failed | URL: https://animepahe.si/anime/0b4dd3af-a4d8-64f5-284a-d2dbc4456abc
+[api/anime/episodes] Jikan Filler Data 900ms
+[api/anime/episodes] Aniflix Filemoon episodes 1330ms
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniflixEpisodeFetcher] FETCH_ERROR: 404 Not Found | URL: https://aniflix-rpm-share.vercel.app/api/list?fld_id=317&page=1
+[AniflixEpisodeFetcher] FETCH_FATAL: HTTP 404 | URL: https://aniflix-rpm-share.vercel.app/api/list?fld_id=317&page=1
+[AniflixFetcher] Page 1 fetch error: HTTP 404
+[api/anime/episodes] Aniflix RpmShare episodes 1801ms
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit | Status: 403
+Error fetching data from AniList:  [Error: [AniList] HTTP 403 - {
+    "errors": [
+        {
+            "message": "The AniList API has been temporarily disabled due to severe stabilit] {
+  status: 403
+}
+[AnimePahe] FETCH_FATAL: fetch failed | URL: https://animepahe.si/api?m=release&id=0b4dd3af-a4d8-64f5-284a-d2dbc4456abc&sort=episode_asc&page=1
+[Bellion] findAnimeKaiInfoByTitles.selected: {
+  "strategy": "titles",
+  "anilistId": "113415",
+  "id": "jujutsu-kaisen-4gm6",
+  "title": "Jujutsu Kaisen",
+  "episodeCount": 24
+}
+[api/anime/episodes] AnimeKai info 2260ms
+[api/anime/episodes] AnimePahe episode list 2038ms
+[DesiDub Debug] {
+  requestedTitles: [ 'Jujutsu Kaisen', '呪術廻戦' ],
+  candidateTitle: 'Jujutsu Kaisen',
+  similarity: '1.0000',
+  bestMatchedTitle: 'Jujutsu Kaisen',
+  accepted: true,
+  source: 'name'
+}
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] provider summary {
+  anizipEpisodes: 46,
+  aniflixMatch: true,
+  bellionEpisodes: 24,
+  zoroEpisodes: 0,
+  beruEpisodes: 24,
+  desidubEpisodes: 24
+}
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-1: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-2: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-3: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-4: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-5: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-6: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-7: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-8: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-9: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-10: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-11: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-12: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-13: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-14: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-15: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-16: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-17: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-18: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-19: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-20: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-21: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-22: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-23: [ReferenceError: fetchDesiDubServers is not defined]
+[Episodes-API] Error fetching actual servers for jujutsu-kaisen-episode-24: [ReferenceError: fetchDesiDubServers is not defined]
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] final slug resolution {
+  malslug: 'jujutsu-kaisen',
+  bestTitle: 'Jujutsu Kaisen',
+  candidates: 4
+}
+[api/anime/episodes][113415:jujutsu-kaisen:b6f860a6] complete { episodeCount: 24 }

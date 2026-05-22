@@ -130,7 +130,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 md:grid-rows-3 gap-4 h-auto md:h-[900px]">
         {items.length === 0 && Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="rounded-3xl  bg-white/[0.03] animate-pulse h-[220px] md:h-full" />
+          <div key={index} className="rounded-3xl  bg-white/[0.03] skel h-[220px] md:h-full" />
         ))}
 
         {items.map((item, index) => (
@@ -153,7 +153,7 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
 
               {mergedHindiSet.has(String(item.id)) && (
                 <div className="absolute top-4 left-4 z-10 px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-tighter shadow-lg  flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse shadow-[0_0_5px_white]" />
+                  <div className="w-1.5 h-1.5 bg-white rounded-full skel shadow-[0_0_5px_white]" />
                   Hindi
                 </div>
               )}

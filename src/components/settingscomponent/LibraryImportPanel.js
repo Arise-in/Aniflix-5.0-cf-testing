@@ -151,10 +151,10 @@ function PreviewSkeleton() {
             key={index}
             className="w-[138px] flex-none overflow-hidden rounded-[22px] bg-white/[0.06] shadow-xl sm:w-[154px] md:w-[168px]"
           >
-            <div className="aspect-[0.72] animate-pulse bg-white/10" />
+            <div className="aspect-[0.72] skel bg-white/10" />
             <div className="space-y-2 p-3">
-              <div className="h-3 animate-pulse rounded-full bg-white/10" />
-              <div className="h-3 w-2/3 animate-pulse rounded-full bg-white/10" />
+              <div className="h-3 skel rounded-full bg-white/10" />
+              <div className="h-3 w-2/3 skel rounded-full bg-white/10" />
             </div>
           </div>
         ))}
