@@ -1988,59 +1988,9 @@ export default function WatchInfoSection({
     watchAnimeId && String(watchAnimeId) === String(animeId);
   const isScopedToCurrentAnime =
     serverScopeAnimeId && String(serverScopeAnimeId) === String(animeId);
-  const setSelectedServer = useCallback(
-    (nextServer) => {
-      const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
-      setSelectedServerStore(nextServer, animeId, mappedLangKey);
-    },
-    [animeId, activeLanguage, setSelectedServerStore],
-  );
-  const setDubLanguage = useCallback(
-    (nextLanguage) => {
-      setDubLanguageStore(nextLanguage, animeId);
-    },
-    [animeId, setDubLanguageStore],
-  );
-  const setManualHindiServer = useCallback(
-    (nextServerName) => {
-      setManualHindiServerStore(nextServerName, animeId);
-    },
-    [animeId, setManualHindiServerStore],
-  );
-  const setSubtype = useCallback(
-    (nextSubtype) => {
-      setSubtypeStore(nextSubtype, animeId);
-    },
-    [animeId, setSubtypeStore],
-  );
-  const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
-  const selectedServer = isScopedToCurrentAnime ? rawSelectedServers[mappedLangKey] : null;
-  const manualHindiServer = isScopedToCurrentAnime
-    ? rawManualHindiServer
-    : null;
+
   const currentEpNum =
     isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
-  const economySource = useMemo(
-    () =>
-      classifyWatchSource({
-        provider: nowPlayingProvider || provider || null,
-        selectedServer,
-        nowPlaying: {
-          provider: nowPlayingProvider || null,
-          isAnimePahe: nowPlayingIsAnimePahe,
-          isAniflix: nowPlayingIsAniflix,
-        },
-        watchRouteServer,
-      }),
-    [
-      nowPlayingProvider,
-      provider,
-      selectedServer,
-      nowPlayingIsAnimePahe,
-      nowPlayingIsAniflix,
-      watchRouteServer,
-    ],
-  );
 
   const bundleEpisode = useMemo(
     () => getBundleEpisode(bundle, currentEpNum),
@@ -2113,6 +2063,19 @@ export default function WatchInfoSection({
     [visibleServers],
   );
 
+  const isHindiSelected = activeDubLang === "hindi" && hindiAvailable;
+  const activeLanguage = isHindiSelected
+    ? "hindi"
+    : activeDubLang === "english"
+      ? "english"
+      : "sub";
+
+  const mappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
+  const selectedServer = isScopedToCurrentAnime ? rawSelectedServers[mappedLangKey] : null;
+  const manualHindiServer = isScopedToCurrentAnime
+    ? rawManualHindiServer
+    : null;
+
   const preferredHindiServer = useMemo(() => {
     const availableHindi = visibleServers
       .filter((s) => s.type === "aniflix" && isHindiServerName(s.name))
@@ -2145,12 +2108,53 @@ export default function WatchInfoSection({
     return zoroServer?.name || null;
   }, [visibleServers]);
 
-  const isHindiSelected = activeDubLang === "hindi" && hindiAvailable;
-  const activeLanguage = isHindiSelected
-    ? "hindi"
-    : activeDubLang === "english"
-      ? "english"
-      : "sub";
+  const economySource = useMemo(
+    () =>
+      classifyWatchSource({
+        provider: nowPlayingProvider || provider || null,
+        selectedServer,
+        nowPlaying: {
+          provider: nowPlayingProvider || null,
+          isAnimePahe: nowPlayingIsAnimePahe,
+          isAniflix: nowPlayingIsAniflix,
+        },
+        watchRouteServer,
+      }),
+    [
+      nowPlayingProvider,
+      provider,
+      selectedServer,
+      nowPlayingIsAnimePahe,
+      nowPlayingIsAniflix,
+      watchRouteServer,
+    ],
+  );
+
+  const setSelectedServer = useCallback(
+    (nextServer) => {
+      const currentMappedLangKey = activeLanguage === "english" ? "eng" : activeLanguage === "sub" ? "sub" : "hindi";
+      setSelectedServerStore(nextServer, animeId, currentMappedLangKey);
+    },
+    [animeId, activeLanguage, setSelectedServerStore],
+  );
+  const setDubLanguage = useCallback(
+    (nextLanguage) => {
+      setDubLanguageStore(nextLanguage, animeId);
+    },
+    [animeId, setDubLanguageStore],
+  );
+  const setManualHindiServer = useCallback(
+    (nextServerName) => {
+      setManualHindiServerStore(nextServerName, animeId);
+    },
+    [animeId, setManualHindiServerStore],
+  );
+  const setSubtype = useCallback(
+    (nextSubtype) => {
+      setSubtypeStore(nextSubtype, animeId);
+    },
+    [animeId, setSubtypeStore],
+  );
 
   useEffect(() => {
     if (!isRouteForCurrentAnime) return;
