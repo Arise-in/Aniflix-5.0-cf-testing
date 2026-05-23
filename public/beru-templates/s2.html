@@ -34,11 +34,17 @@ html,body{width:100%;height:100%;background:#111;font-family:'Outfit',sans-serif
 
 #center-btn{
   position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:clamp(54px,8vw,70px);height:clamp(54px,8vw,70px);border-radius:50%;
+  width:var(--pill-h);height:var(--pill-h);
+  border-radius:50%;
   background:var(--g-bg);
   backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);
   border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  z-index:11;transition:transform .13s,background .15s;color:#fff;
+  z-index:11;transition:transform .13s,background .15s,opacity .3s;color:#fff;
+  opacity:1;pointer-events:all;
+}
+#center-btn.hidden{
+  opacity:0;
+  pointer-events:none;
 }
 #center-btn:hover{background:var(--g-bgh)}
 #center-btn:active{transform:translate(-50%,-50%) scale(.88)}
@@ -422,6 +428,13 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
   .pan.show { transform:translateY(0) !important; }
 }
 
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent; }
+
 /* desktop: hide mobile overlay */
 @media (min-width:641px) {
   #mob-overlay { display:none !important; }
@@ -449,7 +462,12 @@ input[type=range].bsl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;h
 
   <!-- ═══ DESKTOP OVERLAY (unchanged) ═══ -->
   <div id="overlay">
-    <div id="title-bar"></div>
+    <div id="title-bar" style="display:flex;align-items:center;gap:14px;">
+      <button id="desk-back-btn" style="pointer-events:all;width:clamp(36px,4vw,42px);height:clamp(36px,4vw,42px);border-radius:50%;border:none;background:var(--g-bg);backdrop-filter:var(--g-f);-webkit-backdrop-filter:var(--g-f);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s,transform .12s;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span id="ep-title"></span>
+    </div>
     <div id="bottom">
       <div id="seek-wrap">
         <div id="seekbar">
@@ -724,7 +742,9 @@ document.getElementById("mob-play-btn").addEventListener("click",()=>{
 });
 document.getElementById("mob-prev-btn").addEventListener("click",()=>vid.currentTime=Math.max(0,vid.currentTime-10));
 document.getElementById("mob-next-btn").addEventListener("click",()=>vid.currentTime=Math.min(vid.duration||0,vid.currentTime+10));
-document.getElementById("mob-back-btn").addEventListener("click",()=>{});
+document.getElementById("mob-back-btn").addEventListener("click",()=>{window.history.back()});
+const deskBackBtn = document.getElementById("desk-back-btn");
+if(deskBackBtn) deskBackBtn.addEventListener("click", ()=>{window.history.back()});
 document.getElementById("mob-cast-btn").addEventListener("click",()=>{
   const t=document.getElementById("cast-msg");t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2500);
 });
@@ -825,14 +845,22 @@ syncVol();
 
 // UI visibility
 function showUI(){
+  const centerBtn = document.getElementById("center-btn");
+  
   if(isMobile()){
     mobOverlay.classList.remove("hidden");
+    centerBtn.classList.add("hidden");  // Hide on mobile
     clearTimeout(mobOverlayTimer);
     if(!vid.paused&&!openPanel)mobOverlayTimer=setTimeout(()=>mobOverlay.classList.add("hidden"),3500);
     return;
   }
-  overlay.classList.remove("hidden");clearTimeout(overlayTimer);
-  if(!vid.paused&&!openPanel)overlayTimer=setTimeout(()=>overlay.classList.add("hidden"),3500);
+  overlay.classList.remove("hidden");
+  centerBtn.classList.remove("hidden");  // Show on desktop
+  clearTimeout(overlayTimer);
+  if(!vid.paused&&!openPanel)overlayTimer=setTimeout(()=>{
+    overlay.classList.add("hidden");
+    centerBtn.classList.add("hidden");  // Hide center btn too
+  },3500);
 }
 
 document.getElementById("wrap").addEventListener("mousemove",showUI);
@@ -844,7 +872,10 @@ document.getElementById("wrap").addEventListener("touchstart",e=>{
 },{passive:true});
 document.getElementById("wrap").addEventListener("mouseleave",()=>{
   if(isMobile())return;
-  if(!vid.paused&&!openPanel)overlay.classList.add("hidden");
+  if(!vid.paused&&!openPanel){
+    overlay.classList.add("hidden");
+    document.getElementById("center-btn").classList.add("hidden");  // Add this line
+  }
 });
 vid.addEventListener("waiting",()=>document.getElementById("spinner").style.display="flex");
 vid.addEventListener("playing",()=>document.getElementById("spinner").style.display="none");

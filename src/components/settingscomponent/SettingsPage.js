@@ -30,9 +30,9 @@ const themes = [
 
 const playerUIs = [
     {
-        value: 'vidstack',
+        value: 'jwplayer-s2',
         label: 'Default',
-        description: 'Balanced, smooth, and optimized for the best overall viewing experience.',
+        description: 'Compact, minimal and efficient, designed for faster navigation and tighter controls.',
     },
     {
         value: 'jwplayer-s1',
@@ -40,9 +40,9 @@ const playerUIs = [
         description: 'A refined layout focused on immersive visuals and a cinematic feel.',
     },
     {
-        value: 'jwplayer-s2',
-        label: 'Compact',
-        description: 'Minimal and efficient, designed for faster navigation and tighter controls.',
+        value: 'vidstack',
+        label: 'Classic',
+        description: 'Balanced, smooth, and optimized for the best overall viewing experience.',
     },
 ];
 
@@ -496,7 +496,7 @@ function SettingsPage() {
                                 </div>
                                 <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
                                     {playerUIs.map((option) => {
-                                        const isActive = (settings.playerUI || 'vidstack') === option.value;
+                                        const isActive = (settings.playerUI || 'jwplayer-s2') === option.value;
                                         return (
                                             <button
                                                 key={option.value}

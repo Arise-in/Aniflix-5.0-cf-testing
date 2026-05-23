@@ -272,7 +272,8 @@ export default function JwAmbientCanvas({
         return;
       }
 
-      const ambientLayer = ensureAmbientLayer(anchorNode);
+      const portalHost = document.getElementById("player-container") || anchorNode;
+      const ambientLayer = ensureAmbientLayer(portalHost);
       if (!ambientLayer?.target) {
         setPortalStyle(null);
         return;
@@ -281,6 +282,7 @@ export default function JwAmbientCanvas({
       setPortalTarget((current) => (current === ambientLayer.target ? current : ambientLayer.target));
 
       const anchorRect = anchorNode.getBoundingClientRect();
+      const hostRect = portalHost.getBoundingClientRect();
       const isMobile = window.innerWidth < 768;
       const width = isMobile
         ? Math.max(anchorRect.width * 1.12, window.innerWidth * 0.96)
@@ -291,8 +293,8 @@ export default function JwAmbientCanvas({
 
       setPortalStyle({
         position: "absolute",
-        left: anchorRect.width / 2,
-        top: anchorRect.height / 2,
+        left: (anchorRect.left - hostRect.left) + anchorRect.width / 2,
+        top: (anchorRect.top - hostRect.top) + anchorRect.height / 2,
         width,
         height,
         transform: "translate(-50%, -50%)",

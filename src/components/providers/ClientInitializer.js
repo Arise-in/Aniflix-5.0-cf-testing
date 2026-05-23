@@ -104,11 +104,11 @@ export default function ClientInitializer({ children }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (playerUIPinned) return;
-    if (!playerUI || playerUI === 'jwplayer-s1') {
+    if (!playerUI || playerUI === 'vidstack' || playerUI === 'jwplayer-s1') {
       useSettings.setState({
         settings: {
           ...useSettings.getState().settings,
-          playerUI: 'vidstack',
+          playerUI: 'jwplayer-s2',
           playerUIPinned: false,
         },
       });

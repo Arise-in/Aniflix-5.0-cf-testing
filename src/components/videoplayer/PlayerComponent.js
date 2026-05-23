@@ -799,7 +799,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setDirectServerLabel(serverLabel || null);
         setSubtitles(payload.subtitles || []);
         setThumbnails(payload.thumbnails || []);
-        setSkipTimes(payload.skiptimes || []);
+        setSkipTimes(prev => (payload.skiptimes && payload.skiptimes.length > 0) ? payload.skiptimes : (prev && prev.length > 0 ? prev : []));
         setCurrentSubdub((current) => (current === subtype ? current : subtype));
         setIsPlayerReady(true);
         return true;
@@ -1050,11 +1050,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         failedFallbackRef.current.clear();
     }, [id, epNum, resolvedEpId]);
 
-    // ── AnimePahe skip times ──
+    // ── Global skip times (AniSkip fallback) ──
     const skipTimesFetchedRef = useRef(null);
     useEffect(() => {
-        if (playerMode !== 'animepahe') return;
-        const malId = animePaheMalIdRef.current;
+        const malId = data?.idMal || animePaheMalIdRef.current;
         const skipKey = `${malId}:${epNum}`;
         if (!malId || !epNum) {
             if (skipTimesFetchedRef.current !== `${epNum}:none`) {
@@ -1075,11 +1074,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         .filter(e => Number(e?.endTime) > Number(e?.startTime))
                         .map(e => ({ startTime: Number(e.startTime) || 0, endTime: Number(e.endTime) || 0, text: e.text || (e.skipType === 'ed' ? 'Ending' : 'Opening') }))
                     : [];
-                setSkipTimes(nextSkips);
+                setSkipTimes(prev => (prev && prev.length > 0) ? prev : nextSkips);
             })
-            .catch(() => { if (!cancelled) setSkipTimes([]); });
+            .catch(() => { if (!cancelled) setSkipTimes(prev => (prev && prev.length > 0) ? prev : []); });
         return () => { cancelled = true; };
-    }, [playerMode, epNum]); 
+    }, [epNum, data?.idMal]); 
 
     // ── resolvedEpId: derive from episode list ──
     const derivedResolvedEpId = useMemo(() => {
@@ -1874,7 +1873,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     });
                     if (result?.type === 'cloudio-hls' && result.src) {
                         setPlayerMode('zoro'); setSrc(result.src); setSubtitles([]); setThumbnails([]);
-                        setSkipTimes([]); setCurrentSubdub('dub'); setCloudioMode(true);
+                        setSkipTimes(prev => (prev && prev.length > 0 ? prev : [])); setCurrentSubdub('dub'); setCloudioMode(true);
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: result.src, isAniflix: false, download: result.downloadUrl || null, skiptimes: [] } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
@@ -2058,7 +2057,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setSrc(zorUrl); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
-                setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
+                setSkipTimes(prev => (skiptime && skiptime.length > 0) ? skiptime : (prev && prev.length > 0 ? prev : [])); setZoroDownloadUrl(response?.download || null);
                 setZoroSources(qualitySources);
                 lastZoroKeyRef.current = response?._animeKaiLinkId || response?._zoroKey || null;
                 zoroRetryRef.current = 0;
@@ -2174,7 +2173,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setPlayerMode('zoro'); setSrc(url); setCurrentSubdub(usedCategory);
                 setSubtitles(reFormSubtitles.filter(s => s.kind !== 'thumbnails'));
                 setThumbnails(reFormSubtitles.filter(s => s.kind === 'thumbnails'));
-                setSkipTimes(skiptime); setZoroDownloadUrl(response?.download || null);
+                setSkipTimes(prev => (skiptime && skiptime.length > 0) ? skiptime : (prev && prev.length > 0 ? prev : [])); setZoroDownloadUrl(response?.download || null);
                 setZoroSources(qualitySources);
                 useNowPlaying.setState({ nowPlaying: { download: response?.download || null, skiptimes: skiptime, epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: usedCategory, src: url, isAniflix: false } });
                 lastZoroKeyRef.current = response?._animeKaiLinkId || response?._zoroKey || null;

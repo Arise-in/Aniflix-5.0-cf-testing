@@ -10,7 +10,7 @@ export class IgrisExtractor extends BaseExtractor {
 
     // 1. Extract the file code from the embed URL
     // Supports /e/filecode, /d63/filecode, /xd0/filecode, /olk/filecode, /uyatl/filecode
-    const match = url.match(/\/(?:e|d63|xd0|olk|uyatl|dua0)\/([a-zA-Z0-9_-]{12})/);
+    const match = url.match(/\/(?:e|d63|xd0|olk|uyatl|dua0)\/([a-zA-Z0-9_-]+)/);
     if (!match || !match[1]) {
         throw new Error("Invalid Igris embed URL format. Could not find file code.");
     }
