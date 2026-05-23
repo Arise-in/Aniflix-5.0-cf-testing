@@ -41,6 +41,7 @@ import {
   readGuestWallet,
 } from "@/lib/economyService";
 import { getServers } from "@/utils/serverConfig";
+import { ServerAliasResolver } from "@/utils/ServerAliasResolver";
 import {
   getBundleEpisode,
   buildServerAvailability,
@@ -873,26 +874,19 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-  const allServers = useMemo(
-    () => [
-      ...servers.filter((s) => s.type === "aniflix"),
-      ...servers.filter((s) => s.type === "animepahe"),
-      ...servers.filter((s) => s.type === "zoro"),
-    ].sort((a, b) => (a.priority || 99) - (b.priority || 99)),
-    [servers],
-  );
   const grouped = useMemo(() => {
     const out = { hindi: [], eng: [], sub: [] };
-    for (const s of allServers) {
+    for (const s of servers || []) {
       if (s.language === "hindi") {
         out.hindi.push(s);
-      } else {
+      } else if (s.language === "eng") {
         out.eng.push(s);
+      } else {
         out.sub.push(s);
       }
     }
     return out;
-  }, [allServers]);
+  }, [servers]);
   const visible = grouped[category] || [];
   const descs = {
     Filemoon: "Hindi · Fast CDN",
@@ -920,7 +914,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   }, [grouped]);
 
   // Find the active server object for the button label
-  const activeObj = allServers.find((s) => s.name === activeServer);
+  const activeObj = (servers || []).find((s) => s.originalName === activeServer || s.name === activeServer || s.alias === activeServer);
   const activeAlias = activeObj?.alias || activeObj?.name || "Server";
 
   return (
@@ -1110,18 +1104,11 @@ function MobileServerToast({
     return () => document.removeEventListener("touchstart", h);
   }, [onClose]);
 
-  const allServers = [
-    ...servers.filter((s) => s.type === "aniflix"),
-    ...servers.filter((s) => s.type === "animepahe"),
-    ...servers.filter((s) => s.type === "zoro"),
-  ].sort((a, b) => (a.priority || 99) - (b.priority || 99));
   const grouped = { hindi: [], eng: [], sub: [] };
-  for (const s of allServers) {
+  for (const s of servers || []) {
     if (s.language === "hindi") grouped.hindi.push(s);
-    else {
-      grouped.eng.push(s);
-      grouped.sub.push(s);
-    }
+    else if (s.language === "eng") grouped.eng.push(s);
+    else grouped.sub.push(s);
   }
   const visible = grouped[category] || [];
   const descs = {
@@ -2017,50 +2004,24 @@ export default function WatchInfoSection({
     }
   }, [bundle]);
 
-  const visibleServers = useMemo(
-    () =>
-      servers.filter((s) => {
-        if (!bundleEpisode) {
-          if (s.type === "zoro" || s.type === "animepahe") return true;
-          if (s.type === "aniflix") {
-            if (!prefetchDone) return true;
-            return (
-              isIgrisServerName(s.name) ||
-              isIgrisServerName(s.alias) ||
-              serverAvailability[s.name] === true
-            );
-          }
-          return false;
-        }
+  const mappedServers = useMemo(() => {
+    if (!bundleEpisode || !bundleEpisode.servers) return [];
+    
+    const resolveList = (list = [], lang) => list.map(s => ServerAliasResolver.resolve(s, lang));
+    
+    return [
+      ...resolveList(bundleEpisode.servers.hindi, "hindi"),
+      ...resolveList(bundleEpisode.servers.eng, "eng"),
+      ...resolveList(bundleEpisode.servers.jap, "sub")
+    ];
+  }, [bundleEpisode]);
 
-        if (s.type === "zoro" || s.type === "reanime") {
-          return (
-            serverAvailability.Reanime === true ||
-            serverAvailability.Zoro === true ||
-            serverAvailability.Anikai === true ||
-            serverAvailability.Bellion === true
-          );
-        }
-        if (s.type === "animepahe")
-          return serverAvailability.AnimePahe === true;
-        if (s.type === "aniflix")
-          return (
-            isIgrisServerName(s.name) ||
-            isIgrisServerName(s.alias) ||
-            serverAvailability[s.name] === true
-          );
-        return false;
-      }),
-    [servers, bundleEpisode, prefetchDone, serverAvailability],
-  );
+  const visibleServers = mappedServers;
 
-  // Show Hindi option if any aniflix server is visible AND it's a Hindi server
+  // Show Hindi option if any hindi servers exist
   const hindiAvailable = useMemo(
-    () =>
-      visibleServers.some(
-        (s) => s.type === "aniflix" && isHindiServerName(s.name),
-      ),
-    [visibleServers],
+    () => mappedServers.some((s) => s.language === "hindi"),
+    [mappedServers],
   );
 
   const isHindiSelected = activeDubLang === "hindi" && hindiAvailable;
@@ -2095,7 +2056,7 @@ export default function WatchInfoSection({
     );
   }, [visibleServers, manualHindiServer, watchRouteServer, selectedServer]);
   const visibleServerNames = useMemo(
-    () => new Set(visibleServers.map((server) => server.name)),
+    () => new Set(visibleServers.flatMap((server) => [server.originalName, server.provider, server.alias])),
     [visibleServers],
   );
   const preferredEnglishServerName = useMemo(() => {
@@ -2238,24 +2199,10 @@ export default function WatchInfoSection({
 
   const safeSelectedServer = selectedServer;
 
-  const selectedAnimePaheName =
-    safeSelectedServer?.type === "animepahe" && safeSelectedServer?.name && visibleServerNames.has(safeSelectedServer.name)
-      ? safeSelectedServer.name
-      : null;
-
-  const selectedHindiName =
-    safeSelectedServer?.type === "aniflix" && safeSelectedServer?.name && isHindiServerName(safeSelectedServer.name) && visibleServerNames.has(safeSelectedServer.name)
-      ? normalizeServerName(safeSelectedServer.name) || safeSelectedServer.name
-      : null;
-
   const activeServerName =
     safeSelectedServer?.name && visibleServerNames.has(safeSelectedServer.name)
       ? safeSelectedServer.name
-      : selectedAnimePaheName
-        ? selectedAnimePaheName
-        : isHindiSelected
-          ? selectedHindiName || preferredHindiServer || routeServerVisible || preferredEnglishServerName || null
-          : routeServerVisible || preferredEnglishServerName || null;
+      : null;
 
   useEffect(() => {
     if (!prefetchDone) return;
@@ -3061,62 +3008,30 @@ export default function WatchInfoSection({
   // Handle language selection from the Dub picker
   const handleDubSelect = useCallback(
     (lang) => {
-      // Guard: if Hindi is requested but no aniflix server is available, fall through to English
       if (lang === "hindi" && !hindiAvailable) lang = "english";
       setActiveDubLang(lang);
-      if (lang === "hindi") {
-        const hindiServer =
-          visibleServers.find(
-            (s) => s.type === "aniflix" && s.name === preferredHindiServer,
-          ) ||
-          visibleServers.find(
-            (s) => s.type === "aniflix" && isHindiServerName(s.name),
-          );
-        if (hindiServer) {
-          setSelectedServer({ name: hindiServer.name, type: "aniflix" });
-          setManualHindiServer(hindiServer.name);
-          setDubLanguage("hindi");
-          setWatchRoute({
-            animeId,
-            epNum: String(currentEpNum || 1),
-            epId: null,
-            type: "hindi",
-            server: hindiServer.alias || hindiServer.name,
-          });
-        }
-      } else {
-        const englishServer =
-          visibleServers.find((server) => server.type === "zoro") ||
-          visibleServers.find((server) => server.type === "animepahe") ||
-          (preferredEnglishServerName
-            ? {
-                name: preferredEnglishServerName,
-                alias: preferredEnglishServerName,
-              }
-            : null);
-        if (!englishServer) return;
-        const keepAnimePahe =
-          selectedServer?.type === "animepahe" &&
-          visibleServers.some((server) => server.type === "animepahe");
-        const nextType = lang === "english" ? "dub" : "sub";
-        if (!keepAnimePahe) {
-          setSelectedServer(null);
-        }
-        setDubLanguage(lang); // 'english' or 'sub'
-        setWatchRoute({
-          animeId,
-          epNum: String(currentEpNum || 1),
-          epId: null,
-          type: nextType,
-          server:
-            englishServer.alias ||
-            englishServer.name ||
-            preferredEnglishServerName,
-        });
-      }
+      setDubLanguage(lang);
+
+      const nextLangKey = lang === "english" ? "eng" : lang === "sub" ? "sub" : "hindi";
+      const savedServer = rawSelectedServers[nextLangKey];
+      const nextType = lang === "english" ? "dub" : lang === "sub" ? "sub" : "hindi";
+      
+      setWatchRoute({
+        animeId,
+        epNum: String(currentEpNum || 1),
+        epId: null,
+        type: nextType,
+        server: savedServer?.alias || savedServer?.name || null,
+      });
     },
     [
       animeId,
+      currentEpNum,
+      hindiAvailable,
+      rawSelectedServers,
+      setActiveDubLang,
+      setDubLanguage,
+      setWatchRoute,
       currentEpNum,
       hindiAvailable,
       selectedServer,
