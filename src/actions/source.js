@@ -1202,14 +1202,41 @@ export async function resolveSource({
     preferredDesiDubDid,
   });
 
+  const isAniflixServer = resolveAniflixServerConfig(server) !== null || isDesiDubServerName(server);
+
+  // ── Animetsu Path ──────────────────────────────────────────────────────────
+  if (!isHindi && !isAniflixServer) {
+    const { animetsuService, fetchWithAnimetsuFallback } = require('@/lib/animetsuService');
+    const fallbackLegacyFetcher = async () => null; // We handle legacy fallback below instead
+    const animetsuDataResult = await fetchWithAnimetsuFallback(
+      (signal) => animetsuService.getWatch(
+        aniflixMatch?.anilist_id || aniflixMatch?.id || preferredAniflixFileCode || zoroEpisodeId, // We need to supply Animetsu ID
+        episodeNumber,
+        server || 'pahe',
+        language === 'english' ? 'dub' : 'sub',
+        signal
+      ),
+      fallbackLegacyFetcher
+    );
+
+    if (animetsuDataResult.source === 'animetsu' && animetsuDataResult.data?.sources?.length) {
+      const data = animetsuDataResult.data;
+      return {
+        type: "animetsu",
+        src: data.sources[0].proxy_url,
+        isM3U8: data.sources[0].isM3U8 ?? true,
+        subtitles: data.subtitles,
+        serverName: server || "pahe",
+      };
+    }
+  }
+
   // ── A. AnimePahe (Beru) path ───────────────────────────────────────
   if (isAnimePaheServer) {
     const result = await getAnimePaheSource(titles, episodeNumber);
     if (result) return result;
     // fallthrough to Zoro
   }
-
-  const isAniflixServer = resolveAniflixServerConfig(server) !== null || isDesiDubServerName(server);
 
   // ── B. Hindi/Aniflix path: user wants Hindi dub or Aniflix servers ─────────
   if ((isHindi || isAniflixServer) && !isZoroServer && !isAnimePaheServer) {

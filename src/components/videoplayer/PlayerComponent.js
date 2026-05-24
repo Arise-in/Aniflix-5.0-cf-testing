@@ -631,7 +631,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const routeServer = useWatchRoute(s => s.server);
     const setWatchRoute = useWatchRoute(s => s.setRoute);
     const settings = useSettings(s => s.settings) ?? {};
-    const servers = getServers();
+    const staticServers = getServers();
+    const [animetsuServers, setAnimetsuServers] = useState([]);
+    const servers = useMemo(() => animetsuServers.length > 0 ? animetsuServers : staticServers, [animetsuServers, staticServers]);
     const isMobilePortrait = useMobilePortrait();
 
     // ── Derive stable route values ──
@@ -652,6 +654,29 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     );
     const shouldUseRouteState = Boolean(isRouteForCurrentAnime);
     const epNum = shouldUseRouteState && routeEpNum ? String(routeEpNum) : String(propEpNum || 1);
+
+    useEffect(() => {
+        if (!id || !epNum) return;
+        let active = true;
+        require('@/lib/animetsuService').animetsuService.getServers(id, epNum, new AbortController().signal).then(res => {
+            if (active && res?.success && Array.isArray(res.data)) {
+                const mapped = res.data.map(s => ({
+                    name: s.id,
+                    alias: s.id,
+                    type: 'animetsu',
+                    language: 'english',
+                    priority: 10,
+                    mode: 'iframe',
+                    theme: '#ffffff',
+                    accentBg: 'rgba(255,255,255,0.1)',
+                    accentBorder: 'rgba(255,255,255,0.2)',
+                    accentText: '#ffffff',
+                }));
+                setAnimetsuServers(mapped);
+            }
+        }).catch(err => console.error('Failed to fetch animetsu servers', err));
+        return () => { active = false; };
+    }, [id, epNum]);
     const epId = shouldUseRouteState ? (routeEpId ?? null) : propEpId;
     const provider = shouldUseRouteState ? (routeServer ?? null) : propProvider;
     const subdub = shouldUseRouteState ? (routeType ?? propSubdub) : propSubdub;
@@ -989,7 +1014,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             setLoading(false);
             return;
         }
-        const allServers = getServers();
+        const allServers = servers;
         const currentSrv = allServers.find(s => s.name === serverName);
         const next = allServers.find(srv => 
             srv.type === 'aniflix' && 
@@ -1227,7 +1252,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (!isRouteForCurrentAnime || !isExplicitNonHindiRoute) return;
 
         // Honour English aniflix servers (like Anikoto/Iron)
-        const explicitSrv = getServers().find(s => s.name === routeServerHint || s.alias === routeServerHint);
+        const explicitSrv = servers.find(s => s.name === routeServerHint || s.alias === routeServerHint);
         if (explicitSrv?.type === 'aniflix' && explicitSrv?.language === 'english') {
             if (effectiveServer?.name !== explicitSrv.name) {
                 setSelectedServer(explicitSrv, id);
@@ -1477,7 +1502,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 (routeServerHint && aniflixJson?.results?.[routeServerHint]?.available ? routeServerHint : null) ||
                 aniflixJson?.firstAvailable;
             if (shouldPreferHindi && preferredHindiServer && curHindi !== preferredHindiServer) {
-                const autoServer = getServers().find(s => s.name === preferredHindiServer && s.type === 'aniflix');
+                const autoServer = servers.find(s => s.name === preferredHindiServer && s.type === 'aniflix');
                 const embedUrl = _serverBuffer[key]?.[preferredHindiServer]?.embedUrl;
                 if (autoServer && embedUrl) {
                     autoSwitchedRef.current = `${id}:${epNum}:${autoServer.name}`;
@@ -1539,7 +1564,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const typeParam = routeTypeParam;
             const availabilityReady = prefetchDone || Boolean(bundleEpisode);
             const avail = serverAvailabilityRef.current;
-            const hindiCandidates = availabilityReady ? getServers().filter(s => s.type === 'aniflix' && (isIgrisServerName(s.name) || isIgrisServerName(s.alias) || avail[s.name] === true)) : [];
+            const hindiCandidates = availabilityReady ? servers.filter(s => s.type === 'aniflix' && (isIgrisServerName(s.name) || isIgrisServerName(s.alias) || avail[s.name] === true)) : [];
             const hasHindiAvailable = hindiCandidates.length > 0;
             const hasAnimePaheAvailable = availabilityReady && avail['AnimePahe'] === true;
 
@@ -1554,7 +1579,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     (routeServerHint && avail[routeServerHint] === true && routeServerHint) ||
                     hindiCandidates[0]?.name || null;
                 if (prefersHindiRoute && hasHindiAvailable && preferredHindi) {
-                    const hindiServer = getServers().find(s => s.type === 'aniflix' && s.name === preferredHindi);
+                    const hindiServer = servers.find(s => s.type === 'aniflix' && s.name === preferredHindi);
                     if (hindiServer && effectiveServer?.name !== hindiServer.name) {
                         setSelectedServer(hindiServer, id); setManualHindiServer(preferredHindi);
                         setDubLanguage('hindi'); setCurrentSubdub('hindi');
@@ -1563,7 +1588,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 }
                 if (hasAnimePaheAvailable && !failedFallbackRef.current?.has('AnimePahe')) {
-                    const beruServer = getServers().find(s => s.type === 'animepahe');
+                    const beruServer = servers.find(s => s.type === 'animepahe');
                     if (beruServer && effectiveServer?.name !== beruServer.name) {
                         setSelectedServer(beruServer, id);
                         setDubLanguage(typeParam === 'dub' ? 'english' : 'sub');
@@ -1670,7 +1695,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
                 setPlayerMode('aniflix');
 
-                const allServers = getServers();
+                const allServers = servers;
                 const activeSrv = allServers.find(s => s.name === serverName);
                 const srvAlias = activeSrv?.alias || serverName || 'Bellion';
                 const track = currentSubdub || 'sub';
@@ -2070,7 +2095,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // Zoro exhausted — try AnimePahe fallback
             if (!isAnimePaheServer) {
-                const beruServer = getServers().find(s => s.type === 'animepahe');
+                const beruServer = servers.find(s => s.type === 'animepahe');
                 if (beruServer && avail['AnimePahe'] === true) {
                     import('sonner').then(({ toast }) => toast.error('Zoro unavailable. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
                     setSelectedServer(beruServer, id);
@@ -2107,7 +2132,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (zoroRetryInFlightRef.current) return;
 
         if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
-            const beruServer = getServers().find(s => s.type === 'animepahe');
+            const beruServer = servers.find(s => s.type === 'animepahe');
             if (beruServer && serverAvailabilityRef.current['AnimePahe'] === true) {
                 import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
                 setSelectedServer(beruServer, id);

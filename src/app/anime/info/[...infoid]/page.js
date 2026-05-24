@@ -57,13 +57,27 @@ async function getInfo(id, hideAdultContent = false) {
     }
 
     let data = null;
-    for (const delayMs of INFO_RETRY_DELAYS_MS) {
-      if (delayMs > 0) {
-        await wait(delayMs);
+
+    // Attempt Animetsu fetch first
+    const { animetsuService, fetchWithAnimetsuFallback } = require('@/lib/animetsuService');
+    const fallbackLegacyFetcher = async () => {
+      let legacyData = null;
+      for (const delayMs of INFO_RETRY_DELAYS_MS) {
+        if (delayMs > 0) {
+          await wait(delayMs);
+        }
+        legacyData = await AnimeInfoAnilist(finalId);
+        if (legacyData) break;
       }
-      data = await AnimeInfoAnilist(finalId);
-      if (data) break;
-    }
+      return legacyData;
+    };
+
+    const animetsuDataResult = await fetchWithAnimetsuFallback(
+      (signal) => animetsuService.getAnimeInfo(finalId, signal),
+      fallbackLegacyFetcher
+    );
+
+    data = animetsuDataResult.data;
 
     if (!data) {
       return null;
