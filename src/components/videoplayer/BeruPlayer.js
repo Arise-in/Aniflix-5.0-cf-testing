@@ -615,7 +615,7 @@ function JwPlayerS1({
     window.dispatchEvent(
       new CustomEvent("arise-player-state", {
         detail: {
-          source: currentSource?.streamUrl || seedSource?.streamUrl || null,
+          source: currentSource?.streamUrl || (seedSource?.src || seedSource?.streamUrl) || null,
           track,
           currentTime,
           duration,
@@ -626,7 +626,7 @@ function JwPlayerS1({
     );
 
     return undefined;
-  }, [currentSource?.streamUrl, currentTime, duration, isPlaying, seedSource?.streamUrl, track]);
+  }, [currentSource?.streamUrl, currentTime, duration, isPlaying, seedSource?.src, seedSource?.streamUrl, track]);
 
   useEffect(() => {
     let cancelled = false;
@@ -647,20 +647,21 @@ function JwPlayerS1({
   }, []);
 
   useEffect(() => {
-    if (!scriptReady || typeof window === "undefined" || !seedSource?.streamUrl) return undefined;
+    if (!scriptReady || typeof window === "undefined" || !(seedSource?.src || seedSource?.streamUrl)) return undefined;
 
     const mount = window.jwplayer(hostId);
     playerRef.current = mount;
     readyRef.current = false;
-    lastLoadedSourceRef.current = seedSource.streamUrl;
+    lastLoadedSourceRef.current = (seedSource.src || seedSource.streamUrl);
     setCurrentTime(0);
     setDuration(0);
 
     mount.setup({
       sources: [
         {
-          file: seedSource.streamUrl,
-          type: seedSource.type || guessMediaType(seedSource.streamUrl),
+          file: (seedSource.src || seedSource.streamUrl),
+          type: seedSource.type || guessMediaType((seedSource.src || seedSource.streamUrl)),
+          ...(seedSource.type === "animetsu" ? { file: seedSource.src } : {})
         },
       ],
       tracks: playerTracks,
@@ -733,7 +734,7 @@ function JwPlayerS1({
     playerTracks,
     poster,
     scriptReady,
-    seedSource?.streamUrl,
+    seedSource?.src, seedSource?.streamUrl,
     seedSource?.type,
   ]);
 

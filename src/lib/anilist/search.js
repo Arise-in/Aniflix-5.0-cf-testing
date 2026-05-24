@@ -108,28 +108,69 @@ function normalizeAdvancedSearchArgs(args) {
 export const AdvancedSearchAnilist = async (...args) => {
     const hideAdultContent = shouldHideAdultContent();
     const { variables: normalizedSearchParams, page, fallbackArgs } = normalizeAdvancedSearchArgs(args);
+
+    // Attempt Animetsu fetch first if there's a simple search query
+    const { animetsuService, fetchWithAnimetsuFallback } = require('@/lib/animetsuService');
+    const searchQuery = fallbackArgs?.searchvalue || normalizedSearchParams?.search;
+
     try {
-        const variables = {
-            page,
-            type: "ANIME",
-            ...normalizedSearchParams,
+        const fallbackLegacyFetcher = async () => {
+            const variables = {
+                page,
+                type: "ANIME",
+                ...normalizedSearchParams,
+            };
+            const cacheKey = `anilist:search:${JSON.stringify(variables)}`;
+            const data = await fetchAnilistJson({
+                query: advancedsearch,
+                variables,
+                cacheKey,
+                ttlSeconds: ONE_HOUR,
+                revalidateSeconds: ONE_HOUR,
+            });
+            const pageInfo = data?.data?.Page?.pageInfo || {};
+            const media = filterContentList(data?.data?.Page?.media || [], hideAdultContent);
+            return { pageInfo, media };
         };
-        const cacheKey = `anilist:search:${JSON.stringify(variables)}`;
-        const data = await fetchAnilistJson({
-            query: advancedsearch,
-            variables,
-            cacheKey,
-            ttlSeconds: ONE_HOUR,
-            revalidateSeconds: ONE_HOUR,
-        });
 
-        const pageInfo = data?.data?.Page?.pageInfo || {};
-        const media = filterContentList(data?.data?.Page?.media || [], hideAdultContent);
+        if (searchQuery) {
+            const animetsuDataResult = await fetchWithAnimetsuFallback(
+                (signal) => animetsuService.search(searchQuery, signal),
+                fallbackLegacyFetcher
+            );
 
-        return {
-            pageInfo,
-            media,
-        };
+            if (animetsuDataResult.source === 'animetsu') {
+                const results = animetsuDataResult.data?.results || animetsuDataResult.data?.animes || [];
+                return {
+                    pageInfo: {
+                        total: results.length,
+                        perPage: results.length,
+                        currentPage: 1,
+                        lastPage: 1,
+                        hasNextPage: false
+                    },
+                    media: filterContentList(results.map(item => ({
+                        id: item.anilist_id || item.id,
+                        anilistId: item.anilist_id || item.id,
+                        title: item.name || item.title || {},
+                        coverImage: {
+                            large: item.poster || item.cover_image?.large,
+                            extraLarge: item.poster || item.cover_image?.extraLarge || item.cover_image?.large,
+                        },
+                        description: item.description || '',
+                        genres: item.genres || [],
+                        status: item.status || null,
+                        format: item.format || item.type || null,
+                        episodes: item.episodes?.sub || item.total_eps || null,
+                    })), hideAdultContent)
+                };
+            } else {
+                return animetsuDataResult.data;
+            }
+        }
+
+        // If no simple query, run the standard AniList advanced search
+        return await fallbackLegacyFetcher();
     } catch (error) {
         console.error('Error in AdvancedSearchAnilist:', error);
         return getFallbackSearchPage({

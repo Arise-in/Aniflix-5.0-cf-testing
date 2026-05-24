@@ -2,6 +2,7 @@
 
 import { cacheEpisodeBundle, getEpisodeBundleCache } from "@/lib/cacheManager";
 import { normalizeServerName } from "@/utils/watchUrl";
+import { animetsuService, fetchWithAnimetsuFallback } from "@/lib/animetsuService";
 
 const inFlight = new Map();
 
@@ -81,50 +82,86 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   });
 
   const promise = (async () => {
-    // Try up to 2 times for deployment resilience
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
-        const apiUrl = workerUrl ? `${workerUrl}/api/anime/episodes?${params.toString()}` : `/api/anime/episodes?${params.toString()}`;
-        const res = await fetch(apiUrl, {
-          cache: "no-store",
-        });
-        
-        const routeTraceId = res.headers.get("x-debug-request-id");
-        if (!res.ok) {
-          const body = await res.text().catch(() => "");
-          console.error(`[EpisodeBundleClient][${traceId}] fetch failed attempt ${attempt}`, {
-            status: res.status,
-            routeTraceId,
-            body: truncateForLog(body),
+    const fallbackLegacyFetcher = async () => {
+      // Try up to 2 times for deployment resilience
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
+          const apiUrl = workerUrl ? `${workerUrl}/api/anime/episodes?${params.toString()}` : `/api/anime/episodes?${params.toString()}`;
+          const res = await fetch(apiUrl, {
+            cache: "no-store",
           });
           
+          const routeTraceId = res.headers.get("x-debug-request-id");
+          if (!res.ok) {
+            const body = await res.text().catch(() => "");
+            console.error(`[EpisodeBundleClient][${traceId}] fetch failed attempt ${attempt}`, {
+              status: res.status,
+              routeTraceId,
+              body: truncateForLog(body),
+            });
+
+            if (attempt === 1) {
+              await new Promise(r => setTimeout(r, 300));
+              continue;
+            }
+            return staleBundle;
+          }
+
+          const json = await res.json();
+          return json || staleBundle;
+        } catch (error) {
+          console.error(`[EpisodeBundleClient][${traceId}] network error attempt ${attempt}`, serializeError(error));
           if (attempt === 1) {
             await new Promise(r => setTimeout(r, 300));
             continue;
           }
           return staleBundle;
         }
-
-        const json = await res.json();
-        console.log(`[EpisodeBundleClient][${traceId}] fetch ok`, {
-          routeTraceId,
-          episodeCount: json?.anime?.episode_count ?? null,
-        });
-        if (json) {
-          await cacheEpisodeBundle(cacheKey, json);
-        }
-        return json || staleBundle;
-      } catch (error) {
-        console.error(`[EpisodeBundleClient][${traceId}] network error attempt ${attempt}`, serializeError(error));
-        if (attempt === 1) {
-          await new Promise(r => setTimeout(r, 300));
-          continue;
-        }
-        return staleBundle;
       }
+      return staleBundle;
+    };
+
+    try {
+      const animetsuDataResult = await fetchWithAnimetsuFallback(
+        (signal) => animetsuService.getEpisodes(anilistId, signal),
+        fallbackLegacyFetcher
+      );
+
+      let json = null;
+      if (animetsuDataResult.source === 'animetsu') {
+        const epsData = animetsuDataResult.data || [];
+        // Map Animetsu response to bundle format
+        json = {
+          anime: {
+            anilist_id: anilistId,
+            episode_count: epsData.length,
+            episodes: epsData.map(ep => ({
+              ep_no: ep.ep_num || ep.number,
+              ep_title: ep.name || ep.title,
+              is_filler: ep.is_filler || ep.isFiller || false,
+              desc: ep.desc,
+              img: ep.img,
+              aired_at: ep.aired_at || ep.airedAt,
+              id: ep.id
+            }))
+          }
+        };
+      } else {
+        json = animetsuDataResult.data;
+      }
+
+      console.log(`[EpisodeBundleClient][${traceId}] fetch ok`, {
+        episodeCount: json?.anime?.episode_count ?? null,
+      });
+      if (json && json !== staleBundle) {
+        await cacheEpisodeBundle(cacheKey, json);
+      }
+      return json;
+    } catch (err) {
+      console.error(`[EpisodeBundleClient][${traceId}] fetch error:`, err);
+      return staleBundle;
     }
-    return staleBundle;
   })()
     .finally(() => {
       inFlight.delete(requestKey);

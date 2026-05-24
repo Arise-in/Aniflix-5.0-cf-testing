@@ -7,36 +7,63 @@ import { redis } from '@/lib/rediscache';
 import { getAniflixData } from '@/utils/aniflixFetcher';
 import { cookies } from 'next/headers';
 import { HIDE_ADULT_CONTENT_COOKIE } from '@/lib/contentFilter';
+import { animetsuService, fetchWithAnimetsuFallback } from '@/lib/animetsuService';
 
 import HomeClient from '../HomeClient';
 
 async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
   try {
+    const fallbackLegacyFetcher = async () => {
+      const megaAnilistData = await GetMegaHomePageDataAnilist(null, {
+        includeSchedule: false,
+        includePopular: false,
+        includeTop100: false,
+        includeSeasonal: false,
+        includeMovies: true,
+        includeUpcoming: false,
+        includeGenres: false,
+      });
+      return megaAnilistData;
+    };
 
-    const megaAnilistData = await GetMegaHomePageDataAnilist(null, {
-      includeSchedule: false,
-      includePopular: false,
-      includeTop100: false,
-      includeSeasonal: false,
-      includeMovies: true,
-      includeUpcoming: false,
-      includeGenres: false,
-    });
+    const animetsuDataResult = await fetchWithAnimetsuFallback(
+      (signal) => animetsuService.getHome(signal),
+      fallbackLegacyFetcher
+    );
+
+    const megaAnilistData = animetsuDataResult.source === 'legacy' ? animetsuDataResult.data : null;
+    const animetsuHome = animetsuDataResult.source === 'animetsu' ? animetsuDataResult.data : null;
 
     const data = {
-      herodata: megaAnilistData.trending || [],
-      populardata: [],
-      top100data: [],
-      seasonaldata: [],
-      moviesdata: megaAnilistData.movies || [],
-      topUpcomingAnimes: [],
-      genreStripData: [],
-      scheduleData: [],
+      herodata: megaAnilistData?.trending || animetsuHome?.trending || [],
+      populardata: megaAnilistData?.popular || animetsuHome?.popular || [],
+      top100data: megaAnilistData?.top100 || animetsuHome?.top || [],
+      seasonaldata: megaAnilistData?.seasonal || animetsuHome?.seasonal || [],
+      moviesdata: megaAnilistData?.movies || animetsuHome?.movies || [],
+      topUpcomingAnimes: megaAnilistData?.upcoming || animetsuHome?.upcoming || [],
+      genreStripData: megaAnilistData?.genres || [],
+      scheduleData: megaAnilistData?.schedule || [],
       hianimeData: {
-        latestEpisodeAnimes: [],
+        latestEpisodeAnimes: animetsuHome?.recent || [],
       },
     };
+
+    // If using Animetsu, ensure anilistId is correctly mapped for downstream
+    if (animetsuHome) {
+      const mapAnimetsuIds = (arr) => arr.map(item => ({
+        ...item,
+        id: item.anilist_id || item.id,
+        anilistId: item.anilist_id
+      }));
+
+      data.herodata = mapAnimetsuIds(data.herodata);
+      data.populardata = mapAnimetsuIds(data.populardata);
+      data.top100data = mapAnimetsuIds(data.top100data);
+      data.seasonaldata = mapAnimetsuIds(data.seasonaldata);
+      data.topUpcomingAnimes = mapAnimetsuIds(data.topUpcomingAnimes);
+      data.hianimeData.latestEpisodeAnimes = mapAnimetsuIds(data.hianimeData.latestEpisodeAnimes);
+    }
 
     let aniflixDump = null;
 

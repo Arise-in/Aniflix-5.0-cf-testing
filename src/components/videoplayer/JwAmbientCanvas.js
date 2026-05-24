@@ -391,6 +391,12 @@ export default function JwAmbientCanvas({
     };
 
     mount.on("ready", handleReady);
+    mount.on("beforePlay", () => {
+      const video = document.querySelector(`#${hostId} video`) || resolveAmbientMediaElement(shellRef);
+      if (video && !video.crossOrigin) {
+        video.crossOrigin = "anonymous";
+      }
+    });
     mount.on("firstFrame", () => {
       frameReadyRef.current = true;
       setFrameReady(true);
@@ -471,8 +477,11 @@ export default function JwAmbientCanvas({
 
       try {
         ctx.drawImage(video, 0, 0, width, height);
+        const pixels = ctx.getImageData(0, 0, width, height);
         return true;
-      } catch {
+      } catch (e) {
+        // Canvas is tainted — gracefully degrade, don't crash
+        console.warn("[Ambient] Canvas tainted, skipping frame:", e.message);
         return false;
       }
     };
