@@ -1,4 +1,4 @@
-import { GetMegaHomePageDataAnilist } from "@/lib/Anilistfunctions";
+import { getAnimetsuHomeFeed } from "@/lib/animetsu";
 import {
   buildHindiIdSet,
   buildHindiLookupFromDataset,
@@ -75,50 +75,30 @@ function mapUpcomingItem(item) {
 export async function getHomeSectionPayload(name) {
   switch (name) {
     case "popular": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includeTop100: false,
-        includeSeasonal: false,
-        includeMovies: false,
-        includeUpcoming: false,
-        includeGenres: false,
-      });
-      const hindiIds = await buildHindiIds([data.popular]);
+      const feed = await getAnimetsuHomeFeed();
+      const list = feed.popular || [];
+      const hindiIds = await buildHindiIds([list]);
       return {
-        popular: sortByHindi(data.popular || [], hindiIds),
+        popular: sortByHindi(list, hindiIds),
         hindiIds: Array.from(hindiIds),
       };
     }
 
     case "top-rated": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includePopular: false,
-        includeMovies: false,
-        includeUpcoming: false,
-        includeGenres: false,
-      });
-      const hindiIds = await buildHindiIds([data.top100, data.seasonal]);
+      const feed = await getAnimetsuHomeFeed();
+      const top100 = feed.top100 || [];
+      const seasonal = feed.seasonal || [];
+      const hindiIds = await buildHindiIds([top100, seasonal]);
       return {
-        top100: sortByHindi(data.top100 || [], hindiIds),
-        seasonal: sortByHindi(data.seasonal || [], hindiIds),
+        top100: sortByHindi(top100, hindiIds),
+        seasonal: sortByHindi(seasonal, hindiIds),
         hindiIds: Array.from(hindiIds),
       };
     }
 
     case "upcoming": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includePopular: false,
-        includeTop100: false,
-        includeSeasonal: false,
-        includeMovies: false,
-        includeGenres: false,
-      });
-      const upcoming = (data.upcoming || []).map(mapUpcomingItem);
+      const feed = await getAnimetsuHomeFeed();
+      const upcoming = (feed.upcoming || []).map(mapUpcomingItem);
       const hindiIds = await buildHindiIds([upcoming]);
       return {
         upcoming: sortByHindi(upcoming, hindiIds),
@@ -127,51 +107,62 @@ export async function getHomeSectionPayload(name) {
     }
 
     case "movies": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includePopular: false,
-        includeTop100: false,
-        includeSeasonal: false,
-        includeUpcoming: false,
-        includeGenres: false,
-      });
-      const hindiIds = await buildHindiIds([data.movies]);
+      const aniflixDump = await getAniflixData();
+      const movies = aniflixDump.filter(x => (x.type && typeof x.type === 'string' && x.type.toUpperCase() === 'MOVIE')).slice(0, 20).map(x => ({
+        id: x.anilist_id ? Number(x.anilist_id) : `a${x.aid}`,
+        title: { english: x.name !== 'N/A' ? x.name : '', romaji: x.name !== 'N/A' ? x.name : '', native: x.jname !== 'N/A' ? x.jname : '' },
+        bannerImage: (x.banner && x.banner[0] && x.banner[0] !== 'N/A') ? x.banner[0] : ((x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null),
+        coverImage: { extraLarge: (x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null },
+        description: x.synopsis !== 'N/A' ? x.synopsis : '',
+        genres: x.genre || [],
+        status: x.status !== 'N/A' ? x.status : null,
+        format: x.type !== 'N/A' ? x.type : null,
+        averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
+        episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+        aid: x.aid,
+        _aniflixData: true,
+      })).filter(entry => entry.coverImage.extraLarge || entry.bannerImage);
+
+      const hindiIds = await buildHindiIds([movies]);
       return {
-        movies: sortByHindi(data.movies || [], hindiIds),
+        movies: sortByHindi(movies, hindiIds),
         hindiIds: Array.from(hindiIds),
       };
     }
 
     case "genres": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includePopular: false,
-        includeTop100: false,
-        includeSeasonal: false,
-        includeMovies: false,
-        includeUpcoming: false,
-      });
       return {
-        genres: data.genres || [],
+        genres: [],
         hindiIds: [],
       };
     }
 
     case "bento": {
-      const data = await GetMegaHomePageDataAnilist(null, {
-        includeSchedule: false,
-        includeTrending: false,
-        includeTop100: false,
-        includeUpcoming: false,
-        includeGenres: false,
-      });
-      const hindiIds = await buildHindiIds([data.popular, data.seasonal, data.movies]);
+      const feed = await getAnimetsuHomeFeed();
+      const popular = feed.popular || [];
+      const seasonal = feed.seasonal || [];
+
+      const aniflixDump = await getAniflixData();
+      const movies = aniflixDump.filter(x => (x.type && typeof x.type === 'string' && x.type.toUpperCase() === 'MOVIE')).slice(0, 20).map(x => ({
+        id: x.anilist_id ? Number(x.anilist_id) : `a${x.aid}`,
+        title: { english: x.name !== 'N/A' ? x.name : '', romaji: x.name !== 'N/A' ? x.name : '', native: x.jname !== 'N/A' ? x.jname : '' },
+        bannerImage: (x.banner && x.banner[0] && x.banner[0] !== 'N/A') ? x.banner[0] : ((x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null),
+        coverImage: { extraLarge: (x.poster && x.poster[0] && x.poster[0] !== 'N/A') ? x.poster[0] : null },
+        description: x.synopsis !== 'N/A' ? x.synopsis : '',
+        genres: x.genre || [],
+        status: x.status !== 'N/A' ? x.status : null,
+        format: x.type !== 'N/A' ? x.type : null,
+        averageScore: x.imdb_rating ? x.imdb_rating * 10 : null,
+        episodes: x.total_episodes && x.total_episodes !== 'N/A' && !isNaN(x.total_episodes) ? Number(x.total_episodes) : null,
+        aid: x.aid,
+        _aniflixData: true,
+      })).filter(entry => entry.coverImage.extraLarge || entry.bannerImage);
+
+      const hindiIds = await buildHindiIds([popular, seasonal, movies]);
       return {
-        popular: sortByHindi(data.popular || [], hindiIds),
-        seasonal: sortByHindi(data.seasonal || [], hindiIds),
-        movies: sortByHindi(data.movies || [], hindiIds),
+        popular: sortByHindi(popular, hindiIds),
+        seasonal: sortByHindi(seasonal, hindiIds),
+        movies: sortByHindi(movies, hindiIds),
         hindiIds: Array.from(hindiIds),
       };
     }

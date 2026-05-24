@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getRecentEpisodesByPage } from '@/lib/getData';
+import { getAnimetsuRecentEpisodes } from '@/lib/animetsu';
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
-import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -13,18 +12,10 @@ export async function GET(req) {
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   try {
-    let items = await getRecentEpisodesByPage(page);
+    let items = await getAnimetsuRecentEpisodes(page);
     if (!Array.isArray(items)) items = [];
 
     if (items.length > 0) {
-      const resolveLimit = items.length;
-      const extrasLimit = items.length;
-      const anizipLimit = items.length;
-      items = await enrichRecentEpisodes(items, {
-        maxResolve: resolveLimit,
-        maxExtras: extrasLimit,
-        maxAnizip: anizipLimit,
-      });
       items = filterContentList(items, hideAdultContent);
     }
 

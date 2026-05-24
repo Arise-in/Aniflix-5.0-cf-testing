@@ -1,7 +1,7 @@
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
-import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
+import { getAnimetsuHomeFeed, getAnimetsuRecentEpisodes, getAnimetsuSchedule } from '@/lib/animetsu';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
 import { redis } from '@/lib/rediscache';
 import { getAniflixData } from '@/utils/aniflixFetcher';
@@ -13,28 +13,23 @@ import HomeClient from '../HomeClient';
 async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
   try {
-
-    const megaAnilistData = await GetMegaHomePageDataAnilist(null, {
-      includeSchedule: false,
-      includePopular: false,
-      includeTop100: false,
-      includeSeasonal: false,
-      includeMovies: true,
-      includeUpcoming: false,
-      includeGenres: false,
-    });
+    const [animetsuFeed, animetsuSchedule, animetsuRecent] = await Promise.all([
+      getAnimetsuHomeFeed(),
+      getAnimetsuSchedule(),
+      getAnimetsuRecentEpisodes(1)
+    ]);
 
     const data = {
-      herodata: megaAnilistData.trending || [],
-      populardata: [],
-      top100data: [],
-      seasonaldata: [],
-      moviesdata: megaAnilistData.movies || [],
-      topUpcomingAnimes: [],
+      herodata: animetsuFeed.trending || [],
+      populardata: animetsuFeed.popular || [],
+      top100data: animetsuFeed.top100 || [],
+      seasonaldata: animetsuFeed.seasonal || [],
+      moviesdata: [],
+      topUpcomingAnimes: animetsuFeed.upcoming || [],
       genreStripData: [],
-      scheduleData: [],
+      scheduleData: animetsuSchedule || [],
       hianimeData: {
-        latestEpisodeAnimes: [],
+        latestEpisodeAnimes: animetsuRecent || [],
       },
     };
 
@@ -77,7 +72,6 @@ async function getHomePage() {
         _aniflixData: true,
       })).filter(entry => entry.coverImage.extraLarge || entry.bannerImage);
     }
-
 
     return data;
   } catch (error) {

@@ -432,21 +432,73 @@ export async function fetchDirectRecentlyAddedPage({
 }
 
 export async function fetchDirectHomeSections({ hideAdultContent = false } = {}) {
-  const { season, seasonYear } = getCurrentSeasonInfo();
-  const data = await requestBrowserAniList(homePageCombinedQuery, {
-    season,
-    seasonYear,
-    todayFuzzy: getTodayFuzzy(),
-  });
+  try {
+    const baseUrl = (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_ANIMETSU_API_URL) 
+      ? process.env.NEXT_PUBLIC_ANIMETSU_API_URL 
+      : "https://animetsu-api.pages.dev";
+      
+    const response = await fetch(`${baseUrl}/api/home`, {
+      headers: {
+        "Accept": "application/json",
+      }
+    });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const d = payload?.data || {};
 
-  if (!data) return null;
+    const mapItem = (item) => {
+      if (!item) return null;
+      const anilistId = item.anilist_id ? Number(item.anilist_id) : item.id;
+      const coverLarge = item.cover_image?.large || item.cover_image?.medium || item.banner || "/default-banner.svg";
+      const coverExtraLarge = item.cover_image?.large || item.cover_image?.medium || item.banner || coverLarge;
 
-  return {
-    heroSorted: filterContentList(data?.trending?.media || [], hideAdultContent).map(normalizeHomeMedia),
-    popularSorted: filterContentList(data?.popular?.media || [], hideAdultContent).map(normalizeHomeMedia),
-    upcomingSorted: filterContentList(data?.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia),
-    top100Sorted: filterContentList(data?.top100?.media || [], hideAdultContent).map(normalizeHomeMedia),
-    seasonalSorted: filterContentList(data?.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia),
-    moviesdata: filterContentList(data?.movies?.media || [], hideAdultContent).map(normalizeHomeMedia),
-  };
+      return {
+        id: anilistId,
+        anilistId: anilistId,
+        title: {
+          romaji: item.title?.romaji || "",
+          english: item.title?.english || item.title?.romaji || "",
+          native: item.title?.native || "",
+          userPreferred: item.title?.english || item.title?.romaji || item.title?.native || "",
+        },
+        coverImage: {
+          extraLarge: coverExtraLarge,
+          large: coverLarge,
+          medium: item.cover_image?.medium || coverLarge,
+          color: item.color || null,
+        },
+        bannerImage: item.banner || coverExtraLarge,
+        description: item.description || "",
+        genres: Array.isArray(item.genres) ? item.genres : [],
+        status: item.status || null,
+        format: item.format || null,
+        averageScore: item.average_score || null,
+        episodes: item.total_eps || null,
+        studios: {
+          nodes: Array.isArray(item.studios) ? item.studios.map(s => ({ name: s.name })) : []
+        },
+        nextAiringEpisode: item.next_airing_ep ? {
+          airingAt: item.next_airing_ep.airing_at,
+          episode: item.next_airing_ep.ep_num
+        } : null,
+        trailer: item.trailer ? {
+          id: item.trailer,
+          site: "youtube"
+        } : null,
+        _animetsuData: true
+      };
+    };
+
+    return {
+      heroSorted: filterContentList((d.trending || []).map(mapItem).filter(Boolean), hideAdultContent),
+      popularSorted: filterContentList((d.popular || []).map(mapItem).filter(Boolean), hideAdultContent),
+      upcomingSorted: filterContentList((d.upcoming || []).map(mapItem).filter(Boolean), hideAdultContent),
+      top100Sorted: filterContentList((d.top || []).map(mapItem).filter(Boolean), hideAdultContent),
+      seasonalSorted: filterContentList((d.seasonal || []).map(mapItem).filter(Boolean), hideAdultContent),
+      moviesdata: [],
+    };
+  } catch (error) {
+    console.error("[browserAnilist] fetchDirectHomeSections error:", error);
+    return null;
+  }
 }
