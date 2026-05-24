@@ -12,7 +12,6 @@ const Search = dynamic(() => import('@/components/search/Search'), { ssr: false 
 const Footer = dynamic(() => import('@/components/Footer'), { ssr: false });
 const FloatingButton = dynamic(() => import('@/components/FloatingButton'), { ssr: false });
 const AuthModalWrapper = dynamic(() => import('@/components/AuthModalWrapper'), { ssr: false });
-const LenisScroll = dynamic(() => import('@/components/LenisScroll'), { ssr: false });
 
 import { TransitionProvider } from '@/components/providers/TransitionContext';
 import HeroPlayerTransitionOverlay from '@/components/providers/HeroPlayerTransitionOverlay';
@@ -152,7 +151,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               gtag('config', 'G-W661D2QCV3');
             `}
         </Script>
-        <LenisScroll />
         <ClientInitializer>
           <PartialRenderProvider>
             <TransitionProvider>

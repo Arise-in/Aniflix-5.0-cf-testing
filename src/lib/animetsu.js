@@ -114,21 +114,43 @@ async function fetchAnimetsu(endpoint, init = {}) {
   const baseUrl = getBaseUrl();
   const url = `${baseUrl}${endpoint}`;
 
-  const response = await fetch(url, {
-    next: { revalidate: 300 }, // Cache 5 minutes
-    headers: {
-      "Accept": "application/json",
-      "User-Agent": "AniflixAnimetsuIsomorphicClient/1.0",
-      ...(init.headers || {})
-    },
-    ...init
-  });
+  // Limit server-side fetches to 2.5 seconds to avoid 524 gateway timeouts on SSR pages
+  const isServer = typeof window === "undefined";
+  const timeoutMs = isServer ? 2500 : 15000;
 
-  if (!response.ok) {
-    throw new Error(`Animetsu API returned ${response.status} for ${endpoint}`);
+  let signal;
+  let timer;
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    signal = AbortSignal.timeout(timeoutMs);
+  } else {
+    const controller = new AbortController();
+    timer = setTimeout(() => controller.abort(), timeoutMs);
+    signal = controller.signal;
   }
 
-  return response.json();
+  try {
+    const response = await fetch(url, {
+      next: { revalidate: 300 }, // Cache 5 minutes
+      signal,
+      headers: {
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        ...(init.headers || {})
+      },
+      ...init
+    });
+
+    if (timer) clearTimeout(timer);
+
+    if (!response.ok) {
+      throw new Error(`Animetsu API returned ${response.status} for ${endpoint}`);
+    }
+
+    return response.json();
+  } catch (err) {
+    if (timer) clearTimeout(timer);
+    throw err;
+  }
 }
 
 /**
