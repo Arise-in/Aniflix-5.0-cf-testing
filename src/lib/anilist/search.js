@@ -4,6 +4,7 @@ import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackSearchPage } from "../anilistFallback";
+import { getAnimetsuSearch } from "../animetsu";
 
 const ONE_HOUR = 60 * 60;
 
@@ -108,6 +109,28 @@ function normalizeAdvancedSearchArgs(args) {
 export const AdvancedSearchAnilist = async (...args) => {
     const hideAdultContent = shouldHideAdultContent();
     const { variables: normalizedSearchParams, page, fallbackArgs } = normalizeAdvancedSearchArgs(args);
+    
+    // Priority 1: If it's a basic text search without advanced genre/season filters, query Animetsu search endpoint
+    const query = normalizedSearchParams.search;
+    if (query && !normalizedSearchParams.genres && !normalizedSearchParams.tags && !normalizedSearchParams.season && !normalizedSearchParams.seasonYear) {
+        try {
+            const results = await getAnimetsuSearch(query);
+            if (results && results.length > 0) {
+                return {
+                    pageInfo: {
+                        currentPage: page,
+                        hasNextPage: false,
+                        lastPage: 1,
+                    },
+                    media: filterContentList(results, hideAdultContent),
+                };
+            }
+        } catch (err) {
+            console.warn(`[AniList Search Client] Animetsu search failed for query "${query}", falling back to GraphQL...`, err);
+        }
+    }
+
+    // Priority 2: Fallback to original AniList GraphQL search
     try {
         const variables = {
             page,

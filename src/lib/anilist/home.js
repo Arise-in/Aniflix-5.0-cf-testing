@@ -4,6 +4,7 @@ import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackHomePageData } from "../anilistFallback";
+import { getAnimetsuHomeFeed, getAnimetsuSchedule } from "../animetsu";
 
 const ONE_HOUR = 60 * 60;
 
@@ -36,6 +37,31 @@ function normalizeHomeMedia(item) {
 
 export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
+    
+    // Priority 1: Fetch from Animetsu API for home segments and schedule
+    try {
+        const [feed, scheduleData] = await Promise.all([
+            getAnimetsuHomeFeed(),
+            options?.includeSchedule !== false ? getAnimetsuSchedule(date) : Promise.resolve([])
+        ]);
+
+        if (feed && (feed.trending?.length > 0 || feed.popular?.length > 0)) {
+            return {
+                trending: filterContentList(feed.trending || [], hideAdultContent),
+                popular: filterContentList(feed.popular || [], hideAdultContent),
+                top100: filterContentList(feed.top100 || [], hideAdultContent),
+                seasonal: filterContentList(feed.seasonal || [], hideAdultContent),
+                movies: [],
+                upcoming: filterContentList(feed.upcoming || [], hideAdultContent),
+                schedule: scheduleData || [],
+                genres: [],
+            };
+        }
+    } catch (err) {
+        console.warn("[AniList Home Client] Animetsu home feed fetch failed, falling back to GraphQL...", err);
+    }
+
+    // Priority 2: Fallback to original AniList GraphQL
     const includeSchedule = options?.includeSchedule !== false;
     const includeTrending = options?.includeTrending !== false;
     const includePopular = options?.includePopular !== false;

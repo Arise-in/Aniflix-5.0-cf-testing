@@ -8,10 +8,15 @@
 const ANIMETSU_DEFAULT_BASE_URL = "https://animetsu-api.pages.dev";
 
 function getBaseUrl() {
+  if (typeof window !== "undefined") {
+    // Client-side: Route through our Next.js API proxy router!
+    return "/api/animetsu";
+  }
+  // Server-side: Use absolute API address to avoid unnecessary dynamic routing hops
   if (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_ANIMETSU_API_URL) {
     return process.env.NEXT_PUBLIC_ANIMETSU_API_URL;
   }
-  return ANIMETSU_DEFAULT_BASE_URL;
+  return "https://api.aniflix.uno";
 }
 
 /**
@@ -20,18 +25,20 @@ function getBaseUrl() {
 export function mapAnimetsuToAnilistFormat(item) {
   if (!item) return null;
 
-  const anilistId = item.anilist_id ? Number(item.anilist_id) : item.id;
-  const coverLarge = item.cover_image?.large || item.cover_image?.medium || item.banner || "/default-banner.svg";
-  const coverExtraLarge = item.cover_image?.large || item.cover_image?.medium || item.banner || coverLarge;
+  const anilistId = item.anilist_id ? Number(item.anilist_id) : (item.id ? Number(item.id) || item.id : null);
+  const coverLarge = item.cover_image?.large || item.cover_image?.medium || item.poster || item.banner || "/default-banner.svg";
+  const coverExtraLarge = item.cover_image?.large || item.cover_image?.medium || item.poster || item.banner || coverLarge;
+  
+  const episodesCount = item.total_eps || (item.episodes && typeof item.episodes === 'object' ? item.episodes.sub || item.episodes.dub : null) || item.episodes || null;
 
   return {
     id: anilistId,
     anilistId: anilistId,
     title: {
-      romaji: item.title?.romaji || "",
-      english: item.title?.english || item.title?.romaji || "",
-      native: item.title?.native || "",
-      userPreferred: item.title?.english || item.title?.romaji || item.title?.native || "",
+      romaji: item.title?.romaji || item.name?.romaji || "",
+      english: item.title?.english || item.name?.english || item.title?.romaji || item.name?.romaji || "",
+      native: item.title?.native || item.name?.native || "",
+      userPreferred: item.title?.english || item.name?.english || item.title?.romaji || item.name?.romaji || item.title?.native || item.name?.native || "",
     },
     coverImage: {
       extraLarge: coverExtraLarge,
@@ -45,7 +52,7 @@ export function mapAnimetsuToAnilistFormat(item) {
     status: item.status || null,
     format: item.format || null,
     averageScore: item.average_score || null,
-    episodes: item.total_eps || null,
+    episodes: episodesCount,
     studios: {
       nodes: Array.isArray(item.studios) ? item.studios.map(s => ({ name: s.name })) : []
     },
@@ -191,13 +198,127 @@ export async function getAnimetsuRecentEpisodes(page = 1) {
 /**
  * Retrieves mapped airing schedule
  */
-export async function getAnimetsuSchedule() {
+export async function getAnimetsuSchedule(date) {
   try {
-    const payload = await fetchAnimetsu("/api/schedule");
+    const endpoint = date ? `/api/schedule?date=${date}` : "/api/schedule";
+    const payload = await fetchAnimetsu(endpoint);
     const d = payload?.data || [];
-    return mapAnimetsuSchedule(d);
+    const dataArray = Array.isArray(d) ? d : Object.values(d);
+    return mapAnimetsuSchedule(dataArray);
   } catch (error) {
     console.error("[Animetsu Client] Failed to fetch getAnimetsuSchedule:", error);
+    return [];
+  }
+}
+
+/**
+ * Retrieves mapped anime details by ID
+ */
+export async function getAnimetsuAnimeDetails(id) {
+  try {
+    const payload = await fetchAnimetsu(`/api/anime/${id}`);
+    const d = payload?.data || payload;
+    return mapAnimetsuToAnilistFormat(d);
+  } catch (error) {
+    console.error(`[Animetsu Client] Failed to fetch getAnimetsuAnimeDetails for id ${id}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Generic helper for paginated lists from Animetsu endpoints
+ */
+async function getPaginatedList(endpoint, page = 1) {
+  try {
+    const payload = await fetchAnimetsu(`${endpoint}?page=${page}`);
+    const data = payload?.data || payload || {};
+    const results = data.results || (Array.isArray(data) ? data : data.animes || []);
+    return {
+      results: results.map(mapAnimetsuToAnilistFormat).filter(Boolean),
+      pageInfo: {
+        currentPage: data.current_page || page,
+        hasNextPage: data.current_page < data.last_page,
+        lastPage: data.last_page || 1,
+      }
+    };
+  } catch (error) {
+    console.error(`[Animetsu Client] Failed to fetch paginated list for ${endpoint}:`, error);
+    return { results: [], pageInfo: { currentPage: page, hasNextPage: false, lastPage: 1 } };
+  }
+}
+
+/**
+ * Retrieves paginated popular anime list
+ */
+export async function getAnimetsuPopular(page = 1) {
+  return getPaginatedList("/api/popular", page);
+}
+
+/**
+ * Retrieves paginated trending anime list
+ */
+export async function getAnimetsuTrending(page = 1) {
+  return getPaginatedList("/api/trending", page);
+}
+
+/**
+ * Retrieves paginated top-rated anime list
+ */
+export async function getAnimetsuTopRated(page = 1) {
+  return getPaginatedList("/api/top-rated", page);
+}
+
+/**
+ * Retrieves paginated upcoming anime list
+ */
+export async function getAnimetsuUpcoming(page = 1) {
+  return getPaginatedList("/api/upcoming", page);
+}
+
+/**
+ * Retrieves a random anime suggestion
+ */
+export async function getAnimetsuRandom() {
+  try {
+    const payload = await fetchAnimetsu("/api/random");
+    const d = payload?.data || payload;
+    return mapAnimetsuToAnilistFormat(d);
+  } catch (error) {
+    console.error("[Animetsu Client] Failed to fetch getAnimetsuRandom:", error);
+    return null;
+  }
+}
+
+/**
+ * Retrieves seasonal anime list
+ */
+export async function getAnimetsuSeason(season, year) {
+  try {
+    let endpoint = "/api/season";
+    if (season && year) {
+      endpoint = `/api/season?season=${season}&year=${year}`;
+    }
+    const payload = await fetchAnimetsu(endpoint);
+    const d = payload?.data || payload || [];
+    const results = Array.isArray(d) ? d : d.results || d.animes || [];
+    return results.map(mapAnimetsuToAnilistFormat).filter(Boolean);
+  } catch (error) {
+    console.error("[Animetsu Client] Failed to fetch getAnimetsuSeason:", error);
+    return [];
+  }
+}
+
+/**
+ * Search for anime by query q
+ */
+export async function getAnimetsuSearch(q) {
+  try {
+    const payload = await fetchAnimetsu(`/api/search?q=${encodeURIComponent(q)}`);
+    const d = payload?.data || payload || {};
+    const results = d.animes || d.results || (Array.isArray(d) ? d : []);
+    return results.map(mapAnimetsuToAnilistFormat).filter(Boolean);
+  } catch (error) {
+    console.error(`[Animetsu Client] Failed to fetch getAnimetsuSearch for query ${q}:`, error);
     return [];
   }
 }

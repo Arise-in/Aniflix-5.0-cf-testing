@@ -4,6 +4,7 @@ import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, sanitizeAnilistMedia } from "../contentFilter";
 import { getFallbackAnimeInfo } from "../anilistFallback";
+import { getAnimetsuAnimeDetails } from "../animetsu";
 
 const ONE_HOUR = 60 * 60;
 const SIX_HOURS = 6 * ONE_HOUR;
@@ -18,6 +19,18 @@ function shouldHideAdultContent() {
 
 export const AnimeInfoAnilist = async (animeid, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
+    
+    // Priority 1: Try Animetsu /api/anime/[id]
+    try {
+        const animetsuData = await getAnimetsuAnimeDetails(animeid);
+        if (animetsuData) {
+            return sanitizeAnilistMedia(animetsuData, hideAdultContent);
+        }
+    } catch (err) {
+        console.warn(`[AniList Watch Client] Animetsu detail fetch failed for ${animeid}, falling back to GraphQL...`, err);
+    }
+
+    // Priority 2: Fallback to original AniList GraphQL
     try {
         const cacheKey = `anilist:info_v2:${animeid}`;
         const data = await fetchAnilistJson({

@@ -19,8 +19,17 @@ async function getHomePage() {
       getAnimetsuRecentEpisodes(1)
     ]);
 
+    const combinedHero = [];
+    const seenHeroIds = new Set();
+    for (const item of [...(animetsuFeed.seasonal || []), ...(animetsuFeed.trending || [])]) {
+      if (item && item.id && !seenHeroIds.has(String(item.id))) {
+        seenHeroIds.add(String(item.id));
+        combinedHero.push(item);
+      }
+    }
+
     const data = {
-      herodata: animetsuFeed.trending || [],
+      herodata: combinedHero,
       populardata: animetsuFeed.popular || [],
       top100data: animetsuFeed.top100 || [],
       seasonaldata: animetsuFeed.seasonal || [],

@@ -433,9 +433,7 @@ export async function fetchDirectRecentlyAddedPage({
 
 export async function fetchDirectHomeSections({ hideAdultContent = false } = {}) {
   try {
-    const baseUrl = (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_ANIMETSU_API_URL) 
-      ? process.env.NEXT_PUBLIC_ANIMETSU_API_URL 
-      : "https://animetsu-api.pages.dev";
+    const baseUrl = "/api/animetsu";
       
     const response = await fetch(`${baseUrl}/api/home`, {
       headers: {
