@@ -166,7 +166,7 @@ function Search() {
                     <div className="fixed inset-0 bg-black/40 backdrop-blur-md" />
                 </Transition.Child>
 
-                <div className="fixed inset-0 overflow-y-auto" data-lenis-prevent data-lenis-prevent-wheel data-lenis-prevent-touch>
+                <div className="fixed inset-0 overflow-y-auto">
                     <div className="flex min-h-full items-start justify-center p-4 pt-8 text-center sm:p-6 sm:pt-10">
                         <Transition.Child
                             as={Fragment}
@@ -238,7 +238,6 @@ function Search() {
                                     {/* Options Area */}
                                     <Combobox.Options
                                          static
-                                         data-lenis-prevent
                                          className="flex min-h-0 max-h-[min(50dvh,28rem)] flex-1 flex-col overflow-y-auto overscroll-contain border-t border-white/[0.08]"
                                      >
                                          {!loading ? (

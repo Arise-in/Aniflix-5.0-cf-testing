@@ -759,7 +759,7 @@ export default function AIPage() {
   const isDrawerOpen = isSettingsOpen || isHistoryOpen;
 
   return (
-    <div className={styles.page} data-lenis-prevent>
+    <div className={styles.page}>
       <div className={`${styles.bloomOne} ${isDrawerOpen ? styles.bloomHidden : ""}`} />
       <div className={`${styles.bloomTwo} ${isDrawerOpen ? styles.bloomHidden : ""}`} />
       {!hasConversation && <ParallaxBackground />}

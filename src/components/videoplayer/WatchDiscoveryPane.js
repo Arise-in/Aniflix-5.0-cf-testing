@@ -50,9 +50,6 @@ function WatchDiscoveryPane({
     <aside className="hidden lg:block lg:w-[320px] xl:w-[380px] lg:shrink-0">
       <div
         className="sticky top-[70px] flex max-h-[calc(100vh-80px)] flex-col gap-4 overflow-y-auto overscroll-contain pr-1 scrollbar-hide"
-        data-lenis-prevent
-        data-lenis-prevent-wheel
-        data-lenis-prevent-touch
       >
         <SeasonsSection data={data} currentId={currentId} variant="sidebar" />
 

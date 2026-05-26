@@ -63,9 +63,6 @@ export default function MessageThread({ messages }) {
       <div
         ref={threadRef}
         className={styles.threadShell}
-        data-lenis-prevent
-        data-lenis-prevent-wheel
-        data-lenis-prevent-touch
         onScroll={handleScroll}
       >
         <div ref={innerRef} className={styles.threadInner}>

@@ -76,7 +76,7 @@ export function detectPerformanceProfile() {
 export function applyPerformanceProfile(perf) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const scrollBehavior = perf.smoothScroll ? "smooth" : "auto";
+  const scrollBehavior = "smooth";
   root.dataset.perf = perf.tier;
   root.dataset.motion = perf.motionEnabled ? "on" : "off";
   root.dataset.scrollBehavior = scrollBehavior;

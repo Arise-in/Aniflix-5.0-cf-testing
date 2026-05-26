@@ -843,7 +843,7 @@ function Navbarcomponent() {
               exit={{ x: -34, opacity: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
             >
-              <div className={styles.desktopMenuScrollArea} data-lenis-prevent>
+              <div className={styles.desktopMenuScrollArea}>
                 <div className={styles.desktopMenuTopCard}>
                   <span className={styles.desktopMenuTopIcon}>
                     <Image

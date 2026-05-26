@@ -327,11 +327,11 @@ function EpImgContent({ data, epdata, defaultProvider, subtype, epnum, progress,
     const isAtTop = e.deltaY < 0 && scrollTop <= 0;
     const isAtBottom = e.deltaY > 0 && scrollTop + clientHeight >= scrollHeight - 1; // -1 for sub-pixel precision
 
-    // If we are in the middle of the list, stop propagation so Lenis doesn't scroll the page
+    // If we are in the middle of the list, stop propagation so parent container doesn't scroll
     if (!isAtTop && !isAtBottom) {
       e.stopPropagation();
     }
-    // If we ARE at the top/bottom, we let the event bubble up to Lenis for chaining
+    // If we ARE at the top/bottom, we let the event bubble up for chaining
   };
 
   return (

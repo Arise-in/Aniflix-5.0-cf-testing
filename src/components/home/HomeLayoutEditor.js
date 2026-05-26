@@ -255,7 +255,7 @@ export default function HomeLayoutEditor() {
         </div>
       </div>
 
-      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 py-3 sm:px-4 custom-scrollbar overscroll-contain" data-lenis-prevent>
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-3 py-3 sm:px-4 custom-scrollbar overscroll-contain">
         <div className="mb-3 rounded-[20px] bg-white/[0.02] px-4 py-3 text-[12px] leading-snug text-white/50">
           <strong className="font-semibold text-white/75">Tip:</strong> drag the grip to reorder. Hidden sections stay in your custom layout so you can turn them back on later.
         </div>
