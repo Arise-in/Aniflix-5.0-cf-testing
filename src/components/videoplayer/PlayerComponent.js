@@ -1608,6 +1608,22 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 lastAnimePaheLoadRef.current = animePaheLoadKey;
 
                 if (!canUseZoroForEpisode && !hasAnimePaheAvailable && availabilityReady) {
+                    failedFallbackRef.current.add('AnimePahe');
+
+                    const nextFallback = getServers().find(s =>
+                        s.name !== 'AnimePahe' &&
+                        avail[s.name] === true &&
+                        !failedFallbackRef.current.has(s.name)
+                    );
+
+                    if (nextFallback) {
+                        console.log(`[PlayerComponent] AnimePahe unavailable, falling back to ${nextFallback.name}`);
+                        setSelectedServer(nextFallback, id);
+                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: wantsDub ? 'dub' : 'sub', server: nextFallback.alias || nextFallback.name });
+                        setLoading(false);
+                        return;
+                    }
+
                     triggerError("AnimePahe source unavailable."); setLoading(false); return;
                 }
 
