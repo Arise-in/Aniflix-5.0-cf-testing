@@ -36,7 +36,6 @@ import {
 } from "framer-motion";
 import Feedbackform from "./Feedbackform";
 import NotificationPanel from "./NotificationPanel";
-import { NeonLogo } from "../NeonLogo";
 import { useTitle, useSearchbar } from "@/lib/store";
 import { useStore } from "zustand";
 import { useAuthModal } from "@/components/AuthModal";
@@ -512,7 +511,14 @@ function Navbarcomponent() {
 
           <div className={styles.logoContainer}>
             <Link href="/" className={styles.logoLink}>
-              <NeonLogo width={108} />
+              <Image
+                src="/aniflix-logo.svg"
+                alt="ANIFLIX"
+                width={108}
+                height={31}
+                style={{ width: '108px', height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>

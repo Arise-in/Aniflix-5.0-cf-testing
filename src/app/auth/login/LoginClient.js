@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { Mail, User, Lock, ArrowRight, ChevronLeft } from 'lucide-react';
 import { MotionDiv } from '@/utils/MotionDiv';
 import ImageWithFallback from '@/components/ImageWithFallback';
-import { NeonLogo } from '@/components/NeonLogo';
+import Image from 'next/image';
 import BrandBufferLoader from '@/components/BrandBufferLoader';
 import BrandSpinner from '@/components/BrandSpinner';
 
@@ -216,7 +216,14 @@ function LoginForm() {
                </Link>
     
                  <div className="relative z-10">
-                    <NeonLogo width={260} className="mb-3" />
+                    <Image
+                      src="/aniflix-logo.svg"
+                      alt="ANIFLIX"
+                      width={260}
+                      height={74}
+                      className="mb-3 w-full h-auto"
+                      priority
+                    />
                     <p className="text-white/60 text-sm lg:text-base leading-relaxed max-w-[240px]">
                       Experience anime like never before. Track, watch, and share your journey.
                     </p>
@@ -230,7 +237,14 @@ function LoginForm() {
                     <ChevronLeft size={20} />
                  </Link>
                  <div className="absolute bottom-4 left-8">
-                    <NeonLogo width={100} />
+                    <Image
+                      src="/aniflix-logo.svg"
+                      alt="ANIFLIX"
+                      width={100}
+                      height={29}
+                      className="w-full h-auto"
+                      priority
+                    />
                  </div>
             </div>
   

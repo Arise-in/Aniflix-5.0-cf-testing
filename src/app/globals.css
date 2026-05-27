@@ -174,12 +174,6 @@ html[data-perf='low'] .perf-section {
   /* Firefox */
 }
 
-.neon-logo {
-  position: relative;
-  z-index: 2;
-  filter: drop-shadow(0 0 0.5px rgb(var(--primary-color))) drop-shadow(0 0 1px rgb(var(--primary-color))) drop-shadow(0 0 1.5px rgb(var(--primary-color))) drop-shadow(0 0 3px var(--primary-glow)) drop-shadow(0 0 6px var(--primary-glow));
-  transform: translateZ(0);
-}
 
 /* Ambient glow canvas — bleeds out below/around the player */
 .ambient-canvas {

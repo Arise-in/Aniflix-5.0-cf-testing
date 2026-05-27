@@ -3,9 +3,9 @@ import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion'
-import { NeonLogo } from './NeonLogo';
 import { useTitle } from '@/lib/store';
 import { useStore } from 'zustand';
+import Image from 'next/image';
 import { 
   Instagram, 
   Send, 
@@ -100,7 +100,14 @@ function Footer() {
                     {/* Brand Section */}
                     <div className="col-span-1 lg:col-span-1 flex flex-col gap-6">
                         <Link className="flex items-center w-fit group" href="/">
-                            <NeonLogo width={120} className="transition-transform duration-300 group-hover:scale-105" />
+                            <Image
+                                src="/aniflix-logo.svg"
+                                alt="ANIFLIX"
+                                width={120}
+                                height={34}
+                                className="transition-transform duration-300 group-hover:scale-105 w-full h-auto"
+                                priority
+                            />
                         </Link>
                         <p className="text-[0.8rem] font-light leading-relaxed text-white/50 max-w-xs">
                             Experience anime like never before. High quality, zero ads, and a community that loves the art just as much as you do.

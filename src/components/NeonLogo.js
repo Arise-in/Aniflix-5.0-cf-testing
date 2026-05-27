@@ -3,13 +3,13 @@ import Image from 'next/image';
 
 export const NeonLogo = ({ className = '', width = 420 }) => {
   return (
-    <div className={`neon-wrapper ${className}`} style={{ width: width }}>
+    <div className={`${className}`} style={{ width: width }}>
       <Image
-        src="/arise.png"
-        alt="ARISE"
+        src="/aniflix-logo.svg"
+        alt="ANIFLIX"
         width={width}
-        height={Math.round(width * 0.3)}
-        className="neon-logo w-full h-auto"
+        height={Math.round(width * 0.286)}
+        className="w-full h-auto"
         priority
       />
     </div>

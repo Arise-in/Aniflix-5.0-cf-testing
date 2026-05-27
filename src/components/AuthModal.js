@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { MotionDiv } from '@/utils/MotionDiv';
 import { useAuth } from '@/components/providers/AuthContext';
-import { NeonLogo } from './NeonLogo';
+import Image from 'next/image';
 import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { X, Mail, User, Lock, ArrowRight } from 'lucide-react';
@@ -229,7 +229,14 @@ export default function AuthModal() {
                               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
                               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/40 pointer-events-none" />
                                 <div className="absolute bottom-8 left-8 right-8 z-10">
-                                    <NeonLogo width={120} className="mb-2" />
+                                    <Image
+                                      src="/aniflix-logo.svg"
+                                      alt="ANIFLIX"
+                                      width={120}
+                                      height={34}
+                                      className="mb-2 w-full h-auto"
+                                      priority
+                                    />
                                     <p className="text-white/60 text-xs lg:text-sm leading-relaxed max-w-[280px]">
                                         Experience anime like never before. Track, watch, and share your journey.
                                     </p>
@@ -242,7 +249,14 @@ export default function AuthModal() {
                                <ImageWithFallback src={displayedPosters[0]} className="w-full h-full object-cover" />
                                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-black/40 to-transparent" />
                                  <div className="absolute bottom-3 left-6">
-                                    <NeonLogo width={100} />
+                                    <Image
+                                      src="/aniflix-logo.svg"
+                                      alt="ANIFLIX"
+                                      width={100}
+                                      height={29}
+                                      className="w-full h-auto"
+                                      priority
+                                    />
                                  </div>
 
                           </div>
