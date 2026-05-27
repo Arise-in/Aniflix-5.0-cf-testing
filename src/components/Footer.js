@@ -105,7 +105,8 @@ function Footer() {
                                 alt="ANIFLIX"
                                 width={120}
                                 height={34}
-                                className="transition-transform duration-300 group-hover:scale-105 w-full h-auto"
+                                className="transition-transform duration-300 group-hover:scale-105"
+                                style={{ width: '120px', height: 'auto' }}
                                 priority
                             />
                         </Link>
