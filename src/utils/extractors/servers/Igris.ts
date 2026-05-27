@@ -1,154 +1,363 @@
 import { BaseExtractor } from "../BaseExtractor";
 import { ExtractorResult } from "../types";
 
+const IGRIS_MIRRORS = [
+  "bysedikamoum.com",
+  "byse.sx",
+  "filemoon.xyz",
+  "filemoon.sx",
+  "filemoon.la",
+  "filemoon.work",
+  "filemoon.live",
+  "filemoon.cc"
+];
+
+// In-memory cache for successful mirror discovery
+let cachedIgrisOrigin: string | null = null;
+
 export class IgrisExtractor extends BaseExtractor {
   async extract(url: string): Promise<ExtractorResult> {
-    const defaultHeaders = {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "Referer": url,
+    const startTime = Date.now();
+    const parsedInput = new URL(url);
+
+    // 1. Resolve mirror origin candidate chain
+    const candidateOrigins: string[] = [];
+    if (cachedIgrisOrigin) {
+      candidateOrigins.push(cachedIgrisOrigin);
+    }
+    if (!candidateOrigins.includes(parsedInput.origin)) {
+      candidateOrigins.push(parsedInput.origin);
+    }
+    for (const mirror of IGRIS_MIRRORS) {
+      const mirrorOrigin = `https://${mirror}`;
+      if (!candidateOrigins.includes(mirrorOrigin) && mirror !== parsedInput.hostname) {
+        candidateOrigins.push(mirrorOrigin);
+      }
+    }
+
+    // Configurable browser-style request headers
+    const makeHeaders = (referer: string, origin?: string) => {
+      const headers: Record<string, string> = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": referer,
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+      };
+      if (origin) {
+        headers["Origin"] = origin;
+      }
+      return headers;
     };
 
-    // 1. Extract the file code from the embed URL
-    // Supports /e/filecode, /d63/filecode, /xd0/filecode, /olk/filecode, /uyatl/filecode
-    const match = url.match(/\/(?:e|d63|xd0|olk|uyatl|dua0)\/([a-zA-Z0-9_-]+)/);
+    // 2. Extract file code (Supports /e/, /0va0/, /d63/, /olk/ etc.)
+    let match = url.match(/\/(?:e|d63|xd0|olk|uyatl|dua0|0va0)\/([a-zA-Z0-9_-]+)/);
+    if (!match) {
+      // Fallback matching any alphanumeric path segment with a code >= 8 chars
+      match = url.match(/\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9_-]{8,})/);
+    }
+
     if (!match || !match[1]) {
-        throw new Error("Invalid Igris embed URL format. Could not find file code.");
+      console.error("[IgrisExtractor] FAILED: Could not extract file code from URL", { url });
+      return {
+        serverName: 'Igris',
+        streamUrl: '',
+        isM3U8: false,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'FAILED',
+        errorMessage: 'Invalid Igris embed URL format. Could not find file code.',
+        resolutionTimeMs: Date.now() - startTime
+      } as any;
     }
     const fileCode = match[1];
-    const urlObj = new URL(url);
 
-    // 2. Fetch the details endpoint to resolve the rotated player domain
-    let apiDomain = urlObj.origin;
+    let apiDomain = "";
     let embedFrameUrl = url;
+    let detailsData: any = null;
+    let lastError: Error | null = null;
+    let parserStage = "mirror_discovery";
 
-    try {
-        const detailsUrl = `${urlObj.origin}/api/videos/${fileCode}/embed/details`;
-        const detailsRes = await fetch(detailsUrl, { headers: defaultHeaders, cache: "no-store" });
-        if (detailsRes.ok) {
-            const details = await detailsRes.json();
-            if (details.embed_frame_url) {
-                embedFrameUrl = details.embed_frame_url;
-                apiDomain = new URL(embedFrameUrl).origin;
+    // 3. Probing details endpoint to find active rotated domain
+    for (const origin of candidateOrigins) {
+      try {
+        const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
+        const res = await fetch(detailsUrl, {
+          headers: makeHeaders(url),
+          signal: AbortSignal.timeout(5000),
+          cache: "no-store"
+        });
+        if (res.ok) {
+          detailsData = await res.json();
+          if (detailsData && (detailsData.embed_frame_url || detailsData.code)) {
+            apiDomain = origin;
+            if (detailsData.embed_frame_url) {
+              embedFrameUrl = detailsData.embed_frame_url;
+              apiDomain = new URL(embedFrameUrl).origin;
             }
+            cachedIgrisOrigin = origin; // Cache discovered mirror
+            break;
+          }
         }
-    } catch (e) {
-        console.warn("[IgrisExtractor] Failed to fetch details, falling back to original origin:", e);
-    }
-
-    // 3. Fetch the playback config with fingerprint details and proper headers
-    const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-    const pbRes = await fetch(playbackUrl, { 
-      method: 'POST',
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Content-Type": "application/json",
-        "Accept": "*/*",
-        "Referer": embedFrameUrl,
-        "Origin": apiDomain,
-        "x-embed-parent": url
-      },
-      body: JSON.stringify({
-        fingerprint: {
-          viewer_id: "11ebe1422c374cfca5ed041e56287cff",
-          device_id: "adb0197dd4784099905c41c8589a1bb6",
-          confidence: 0.91
-        }
-      })
-    });
-    
-    if (!pbRes.ok) {
-        throw new Error(`Failed to fetch Igris playback data: ${pbRes.status}`);
-    }
-    const pbData = await pbRes.json();
-    if (!pbData.playback) {
-        throw new Error("Invalid Igris playback payload");
-    }
-
-    // 4. Decrypt the payload using Web Crypto APIs (fully compatible with Edge and Node runtimes)
-    const { iv, payload, key_parts } = pbData.playback;
-    
-    const base64UrlDecode = (str: string): Uint8Array => {
-      const base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-      const pad = base64.length % 4;
-      const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
-      const binary = atob(padded);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
+        throw new Error(`HTTP status ${res.status}`);
+      } catch (err: any) {
+        lastError = err instanceof Error ? err : new Error(String(err));
       }
-      return bytes;
-    };
-
-    const ivBuf = base64UrlDecode(iv);
-    const payloadBuf = base64UrlDecode(payload);
-    
-    const part1 = base64UrlDecode(key_parts[0]);
-    const part2 = base64UrlDecode(key_parts[1]);
-    
-    const keyBuf = new Uint8Array(part1.length + part2.length);
-    keyBuf.set(part1, 0);
-    keyBuf.set(part2, part1.length);
-
-    if (keyBuf.length !== 32) {
-        throw new Error("Invalid Igris decryption key length");
     }
 
-    const cryptoKey = await globalThis.crypto.subtle.importKey(
-      "raw",
-      keyBuf,
-      { name: "AES-GCM" },
-      false,
-      ["decrypt"]
-    );
-
-    const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
-      {
-        name: "AES-GCM",
-        iv: ivBuf,
-        tagLength: 128
-      },
-      cryptoKey,
-      payloadBuf
-    );
-
-    const decryptedText = new TextDecoder().decode(decryptedBuffer);
-    const decrypted = JSON.parse(decryptedText);
-    
-    if (!decrypted.sources || decrypted.sources.length === 0) {
-        throw new Error("No sources found in decrypted Igris payload");
+    if (!apiDomain) {
+      const resolutionTime = Date.now() - startTime;
+      console.error("[IgrisExtractor] FAILED: Details endpoint failed across mirrors", {
+        fileCode,
+        duration: resolutionTime,
+        reason: lastError?.message
+      });
+      return {
+        serverName: 'Igris',
+        streamUrl: '',
+        isM3U8: false,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'FAILED',
+        errorMessage: lastError?.message || 'Failed to fetch embed details',
+        resolutionTimeMs: resolutionTime
+      } as any;
     }
 
-    const streamUrl = decrypted.sources[0].url;
-
-    // 5. Fetch timeslider for sprites
-    let spritesheet = null;
+    // 4. Fetch the playback payload config
+    parserStage = "playback_handshake";
+    let pbData: any = null;
     try {
-        const tsUrl = `${apiDomain}/api/videos/${fileCode}/embed/timeslider`;
-        const tsRes = await fetch(tsUrl, { headers: defaultHeaders, cache: "no-store" });
-        if (tsRes.ok) {
-            spritesheet = tsUrl;
-        }
-    } catch (e) {}
+      const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
+      const pbRes = await fetch(playbackUrl, { 
+        method: 'POST',
+        headers: {
+          ...makeHeaders(embedFrameUrl, apiDomain),
+          "Content-Type": "application/json",
+          "x-embed-parent": url
+        },
+        body: JSON.stringify({
+          fingerprint: {
+            viewer_id: "11ebe1422c374cfca5ed041e56287cff",
+            device_id: "adb0197dd4784099905c41c8589a1bb6",
+            confidence: 0.91
+          }
+        }),
+        signal: AbortSignal.timeout(6000)
+      });
+      
+      if (!pbRes.ok) {
+        throw new Error(`HTTP ${pbRes.status}`);
+      }
+      pbData = await pbRes.json();
+    } catch (err: any) {
+      const resolutionTime = Date.now() - startTime;
+      console.error("[IgrisExtractor] FAILED: Playback request failed", {
+        stage: parserStage,
+        duration: resolutionTime,
+        reason: err?.message
+      });
+      return {
+        serverName: 'Igris',
+        streamUrl: '',
+        isM3U8: false,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'RETRY',
+        errorMessage: `Playback request failed: ${err.message}`,
+        resolutionTimeMs: resolutionTime
+      } as any;
+    }
 
-    return {
-      serverName: 'Igris',
-      streamUrl,
-      isM3U8: streamUrl.includes('.m3u8'),
-      headers: {
+    if (!pbData || !pbData.playback) {
+      const resolutionTime = Date.now() - startTime;
+      return {
+        serverName: 'Igris',
+        streamUrl: '',
+        isM3U8: false,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'FAILED',
+        errorMessage: 'Invalid Igris playback payload from server',
+        resolutionTimeMs: resolutionTime
+      } as any;
+    }
+
+    // 5. Dynamic decryption key derivation (Ga/Qa/Nn algorithms for version 8 and backward compatibility)
+    parserStage = "payload_decryption";
+    try {
+      const { iv, payload, key_parts } = pbData.playback;
+
+      const base64UrlDecode = (str: string): Uint8Array => {
+        const base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const pad = base64.length % 4;
+        const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
+        const binary = atob(padded);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      };
+
+      const Ga = (): Record<string, [number, number]> => {
+        const e: Record<string, [number, number]> = {};
+        for (let n = 1; n <= 20; n += 1) {
+          const o = n ^ 0;
+          const a = (31 - n) ^ 0;
+          e[String(n)] = [o, a];
+        }
+        return e;
+      };
+
+      const Qa = (version: string, length: number): [number, number] | [] => {
+        const t = typeof version === "string" ? version.trim() : "";
+        const o = Ga()[t];
+        if (!o) return [];
+        const [a, s] = o;
+        return a < 1 || s < 1 || a > length || s > length ? [] : [a, s];
+      };
+
+      const Nn = (playback: any): string[] => {
+        const r = Array.isArray(playback.key_parts) ? playback.key_parts : [];
+        const t = Qa(playback.version || "", r.length);
+        if (t.length === 0) {
+          // Fallback to legacy behavior (first 2 parts)
+          return [r[0], r[1]];
+        }
+        return t.map(o => r[o - 1]);
+      };
+
+      const parts = Nn(pbData.playback);
+      const decodedParts = parts.filter(Boolean).map(base64UrlDecode);
+      const totalLen = decodedParts.reduce((acc, b) => acc + b.length, 0);
+      const keyBuf = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const p of decodedParts) {
+        keyBuf.set(p, offset);
+        offset += p.length;
+      }
+
+      if (keyBuf.length !== 32) {
+        throw new Error(`Invalid decryption key length: ${keyBuf.length}`);
+      }
+
+      const ivBuf = base64UrlDecode(iv);
+      const payloadBuf = base64UrlDecode(payload);
+
+      const cryptoKey = await globalThis.crypto.subtle.importKey(
+        "raw",
+        keyBuf,
+        { name: "AES-GCM" },
+        false,
+        ["decrypt"]
+      );
+
+      const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv: ivBuf,
+          tagLength: 128
+        },
+        cryptoKey,
+        payloadBuf
+      );
+
+      const decryptedText = new TextDecoder().decode(decryptedBuffer);
+      const decrypted = JSON.parse(decryptedText);
+
+      if (!decrypted.sources || decrypted.sources.length === 0) {
+        throw new Error("No sources found in decrypted playback payload");
+      }
+
+      const streamUrl = decrypted.sources[0].url;
+
+      // Fetch timeslider for spritesheets
+      let spritesheet = null;
+      try {
+        const tsUrl = `${apiDomain}/api/videos/${fileCode}/embed/timeslider`;
+        const tsRes = await fetch(tsUrl, { headers: makeHeaders(url), signal: AbortSignal.timeout(3000), cache: "no-store" });
+        if (tsRes.ok) {
+          spritesheet = tsUrl;
+        }
+      } catch (e) {}
+
+      const resolutionTime = Date.now() - startTime;
+      console.log("[IgrisExtractor] RESOLVED: Playback successfully extracted", {
+        host: "Igris/Filemoon",
+        domain: apiDomain,
+        version: pbData.playback.version,
+        stage: parserStage,
+        duration: resolutionTime
+      });
+
+      return {
+        serverName: 'Igris',
+        streamUrl,
+        isM3U8: streamUrl.includes('.m3u8'),
+        headers: {
           "Referer": embedFrameUrl,
-      },
-      qualities: decrypted.sources.map((s: any) => ({
+        },
+        qualities: decrypted.sources.map((s: any) => ({
           url: s.url,
-          quality: s.label
-      })),
-      audios: [], // Embedded in HLS
-      subtitles: (decrypted.tracks || []).map((t: any) => ({
+          quality: s.label || s.quality || '1080p'
+        })),
+        audios: [],
+        subtitles: (decrypted.tracks || []).map((t: any) => ({
           url: t.url,
-          lang: t.label || 'Unknown'
-      })),
-      spritesheet,
-      skipIntro: null,
-      skipOutro: null
-    };
+          lang: t.label || t.lang || 'Unknown'
+        })),
+        spritesheet,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'RESOLVED',
+        resolutionTimeMs: resolutionTime
+      } as any;
+
+    } catch (err: any) {
+      const resolutionTime = Date.now() - startTime;
+      console.error("[IgrisExtractor] FAILED: Decryption failed", {
+        stage: parserStage,
+        duration: resolutionTime,
+        reason: err?.message
+      });
+      return {
+        serverName: 'Igris',
+        streamUrl: '',
+        isM3U8: false,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: 'FAILED',
+        errorMessage: `Decryption error: ${err.message}`,
+        resolutionTimeMs: resolutionTime
+      } as any;
+    }
   }
 }

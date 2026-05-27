@@ -1,48 +1,64 @@
 import { BaseExtractor } from "../BaseExtractor";
 import { ExtractorResult } from "../types";
 
+const VMOLY_MIRRORS = [
+  "vidmoly.biz",
+  "vidmoly.me",
+  "vidmoly.net",
+  "vidmoly.to",
+];
+
+// In-memory cache for successful Vmoly mirror domain
+let cachedVmolyMirror: string | null = null;
+
 export class VmolyExtractor extends BaseExtractor {
   async extract(url: string): Promise<ExtractorResult> {
-    const mirrors = [
-      "vidmoly.biz",
-      "vidmoly.me",
-      "vidmoly.net",
-      "vidmoly.to",
-    ];
+    const startTime = Date.now();
     const parsedInput = new URL(url);
-    const candidateUrls = [
-      url,
-      ...mirrors
-        .filter((host) => host !== parsedInput.hostname)
-        .map((host) => {
-          const next = new URL(url);
-          next.hostname = host;
-          return next.toString();
-        }),
-    ];
+
+    // 1. Resolve mirror origin candidates
+    const candidateUrls: string[] = [];
+    if (cachedVmolyMirror) {
+      const next = new URL(url);
+      next.hostname = cachedVmolyMirror;
+      candidateUrls.push(next.toString());
+    }
+    candidateUrls.push(url);
+    for (const host of VMOLY_MIRRORS) {
+      if (host !== parsedInput.hostname && host !== cachedVmolyMirror) {
+        const next = new URL(url);
+        next.hostname = host;
+        candidateUrls.push(next.toString());
+      }
+    }
 
     const makeHeaders = (targetUrl: string) => ({
       Referer: `${new URL(targetUrl).origin}/`,
       "User-Agent":
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
     });
 
     let html = "";
     let resolvedUrl = url;
     let lastError: Error | null = null;
+    let parserStage = "mirror_discovery";
 
+    // 2. Fetch HTML from mirror chain
     for (const candidateUrl of candidateUrls) {
       try {
         const htmlRes = await fetch(candidateUrl, {
           headers: makeHeaders(candidateUrl),
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(8000),
           cache: "no-store",
         });
         if (!htmlRes.ok) {
-          throw new Error(`Failed to fetch Vmoly HTML: ${htmlRes.status}`);
+          throw new Error(`HTTP status ${htmlRes.status}`);
         }
         html = await htmlRes.text();
         resolvedUrl = candidateUrl;
+        cachedVmolyMirror = new URL(candidateUrl).hostname; // Cache working mirror
         break;
       } catch (error: any) {
         lastError =
@@ -51,83 +67,193 @@ export class VmolyExtractor extends BaseExtractor {
     }
 
     if (!html) {
-      throw lastError || new Error("Failed to fetch Vmoly HTML from any mirror");
+      const duration = Date.now() - startTime;
+      console.error("[VmolyExtractor] FAILED: Could not fetch HTML from any mirror", {
+        duration,
+        reason: lastError?.message
+      });
+      return {
+        serverName: "Vmoly",
+        streamUrl: "",
+        isM3U8: true,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: "FAILED",
+        errorMessage: lastError?.message || "Failed to fetch Vmoly HTML from any mirror",
+        resolutionTimeMs: duration
+      } as any;
     }
 
-    // Unpack any packed javascript blocks in the HTML (Dean Edwards Packer)
-    const unpackedHtml = unpackPacker(html);
-
-    // 2. Extract m3u8 link from JS config
-    // Usually looks like: file: 'https://gate-1564-an.vmeas.cloud/hls2/04/02342/ljw5gcrwsigr_n/master.m3u8?...'
-    const match = unpackedHtml.match(/(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i);
-    if (!match || !match[1]) {
-      throw new Error("Failed to find m3u8 file in Vmoly HTML");
-    }
-
-    const streamUrl = match[1];
-
-    // For Vmoly, subtitles are sometimes embedded in the m3u8 directly as tracks or available in HTML.
-    // They usually use JWPlayer config. Let's try to extract tracks.
+    // 3. Robust Priority-Fallback Stream Parsing
+    parserStage = "stream_parsing";
+    let streamUrl = "";
     let subtitles: any[] = [];
-    const tracksMatch = unpackedHtml.match(/tracks:\s*(\[[^\]]+\])/);
-    if (tracksMatch && tracksMatch[1]) {
-      try {
-        // Need to carefully parse JS object to JSON
-        // We can replace unquoted keys
-        const jsonStr = tracksMatch[1]
-          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-          .replace(/'/g, '"');
-        const tracks = JSON.parse(jsonStr);
-        subtitles = tracks
-          .filter((t: any) => t.kind === "captions" || t.kind === "subtitles")
-          .map((t: any) => ({
-            url: t.file,
-            lang: t.label || "Unknown",
-          }));
-      } catch (e) {
-        console.warn("Failed to parse Vmoly tracks", e);
+
+    const tryParseStream = (text: string): boolean => {
+      // Priority 1: Direct .m3u8 match
+      const m3u8Match = text.match(/(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i);
+      if (m3u8Match && m3u8Match[1]) {
+        streamUrl = m3u8Match[1];
+        return true;
+      }
+
+      // Priority 2: Direct .mp4 match
+      const mp4Match = text.match(/(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i);
+      if (mp4Match && mp4Match[1]) {
+        streamUrl = mp4Match[1];
+        return true;
+      }
+
+      // Priority 3: JWPlayer configuration or inline JSON parser
+      const setupMatch = text.match(/setup\s*\(\s*(\{[\s\S]+?\})\s*\)/i);
+      if (setupMatch && setupMatch[1]) {
+        try {
+          const configText = setupMatch[1]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          const config = JSON.parse(configText);
+          if (config.file || config.file_link) {
+            streamUrl = config.file || config.file_link;
+            return true;
+          }
+          if (config.sources && Array.isArray(config.sources) && config.sources[0]) {
+            streamUrl = config.sources[0].file || config.sources[0].src || config.sources[0].url;
+            return true;
+          }
+        } catch (e) {}
+      }
+
+      // Priority 4: Inline sources list
+      const sourcesMatch = text.match(/sources\s*:\s*(\[[\s\S]+?\])/i);
+      if (sourcesMatch && sourcesMatch[1]) {
+        try {
+          const sourcesText = sourcesMatch[1]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          const sources = JSON.parse(sourcesText);
+          if (Array.isArray(sources) && sources[0]) {
+            streamUrl = sources[0].file || sources[0].src || sources[0].url;
+            return true;
+          }
+        } catch (e) {}
+      }
+
+      return false;
+    };
+
+    // First try on the raw HTML
+    if (tryParseStream(html)) {
+      parserStage = "direct_unpacked_match";
+    } else {
+      // Try relaxed Dean Edwards Packer unpacking
+      parserStage = "dean_edwards_unpacking";
+      const unpackedHtml = unpackPacker(html);
+      if (tryParseStream(unpackedHtml)) {
+        parserStage = "dean_edwards_unpacked_match";
       }
     }
+
+    // Extract subtitles (JWPlayer tracks) from raw or unpacked HTML
+    const extractSubtitles = (text: string) => {
+      const tracksMatch = text.match(/tracks:\s*(\[[^\]]+\])/);
+      if (tracksMatch && tracksMatch[1]) {
+        try {
+          const jsonStr = tracksMatch[1]
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          const tracks = JSON.parse(jsonStr);
+          subtitles = tracks
+            .filter((t: any) => t.kind === "captions" || t.kind === "subtitles")
+            .map((t: any) => ({
+              url: t.file,
+              lang: t.label || t.lang || "Unknown",
+            }));
+        } catch (e) {
+          console.warn("[VmolyExtractor] Failed to parse tracks", e);
+        }
+      }
+    };
+
+    extractSubtitles(html);
+    if (subtitles.length === 0) {
+      const unpacked = unpackPacker(html);
+      extractSubtitles(unpacked);
+    }
+
+    const duration = Date.now() - startTime;
+
+    if (!streamUrl) {
+      console.error("[VmolyExtractor] FAILED: No stream URL could be parsed", {
+        duration,
+        stage: parserStage
+      });
+      return {
+        serverName: "Vmoly",
+        streamUrl: "",
+        isM3U8: true,
+        headers: {},
+        qualities: [],
+        audios: [],
+        subtitles: [],
+        spritesheet: null,
+        skipIntro: null,
+        skipOutro: null,
+        status: "FAILED",
+        errorMessage: "Failed to find stream URL in Vmoly HTML or unpacked JS payload",
+        resolutionTimeMs: duration
+      } as any;
+    }
+
+    console.log("[VmolyExtractor] RESOLVED: Playback successfully extracted", {
+      host: "Vmoly",
+      domain: new URL(resolvedUrl).hostname,
+      stage: parserStage,
+      duration
+    });
 
     return {
       serverName: "Vmoly",
       streamUrl,
-      isM3U8: true,
+      isM3U8: streamUrl.includes(".m3u8"),
       headers: {
         Referer: resolvedUrl,
       },
-      qualities: [], // Handled by M3U8
-      audios: [], // Handled by M3U8
+      qualities: [],
+      audios: [],
       subtitles,
-      spritesheet: null, // Vmoly usually doesn't have it or we didn't extract it
+      spritesheet: null,
       skipIntro: null,
       skipOutro: null,
-    };
+      status: "RESOLVED",
+      resolutionTimeMs: duration
+    } as any;
   }
 }
 
 /**
- * Unpacks Dean Edwards packed Javascript blocks in the HTML.
+ * Unpacks Dean Edwards packed Javascript blocks in the HTML with relaxed matching rules.
  */
 function unpackPacker(html: string): string {
-  // Regex to find packer code: eval(function(p,a,c,k,e,d)...) or similar variations
-  const packerRegex = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*.[^)]*\)\s*\{[\s\S]+?return\s+p\s*\}[\s\S]+?\(\s*(['"][\s\S]+?['"])\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(['"][\s\S]+?['"])\.split\(\s*['"]\|['"]\s*\)\s*,\s*(\d+)\s*,\s*(\{[\s\S]*?\})\s*\)\s*\)/g;
+  // Balanced regex to safely match the tail call of the eval block without getting tripped by internals
+  const packerRegex = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[^)]+\)\s*\{[\s\S]+?return\s+p;?\s*\}[\s\S]*?\(\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\.split\(\s*['"]\|['"]\s*\)/gi;
 
   let unpackedHtml = html;
   let match;
 
-  // Reset regex index
   packerRegex.lastIndex = 0;
 
   while ((match = packerRegex.exec(html)) !== null) {
     try {
-      // Parse params
       const p = eval(match[1]); // packed string
       const a = parseInt(match[2], 10); // base
       const c = parseInt(match[3], 10); // count
-      const k = eval(match[4]); // array of words
+      const k = eval(match[4]).split('|'); // array of words
 
-      // Unpack logic
       let unpacked = p;
       const baseFn = (val: number): string => {
         const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -139,14 +265,13 @@ function unpackPacker(html: string): string {
         if (k[i]) {
           const word = k[i];
           const code = baseFn(i);
-          // Match standard variable word boundary patterns in packer
           unpacked = unpacked.replace(new RegExp('\\b' + code + '\\b', 'g'), word);
         }
       }
 
       unpackedHtml += "\n/* UNPACKED SOURCE */\n" + unpacked;
     } catch (e) {
-      console.error("Failed to unpack a packer block:", e);
+      console.error("[VmolyExtractor] Failed to unpack packer block:", e);
     }
   }
 

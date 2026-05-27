@@ -127,6 +127,7 @@ export async function GET(request) {
     try { return new URL(refererHeader).origin; } catch { return 'https://kwik.cx'; }
   })();
   const rangeHeader = request.headers.get('range');
+  const clientUserAgent = request.headers.get('user-agent') || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
   const requestHeaders = {
     'Accept': '*/*',
@@ -134,7 +135,7 @@ export async function GET(request) {
     'Cache-Control': 'no-cache',
     'Pragma': 'no-cache',
     'Connection': 'keep-alive',
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'User-Agent': clientUserAgent,
     'Referer': refererHeader,
     'Origin': originHeader,
     'Sec-Fetch-Site': 'cross-site',
@@ -175,7 +176,11 @@ export async function GET(request) {
       contentType.includes('m3u8')
     ) {
       const text = await upstream.text();
-      const baseUrl = targetUrl.substring(0, targetUrl.lastIndexOf('/') + 1);
+      let baseUrl = targetUrl.substring(0, targetUrl.lastIndexOf('/') + 1);
+      const commaIndex = targetUrl.indexOf('/,');
+      if (commaIndex !== -1) {
+        baseUrl = targetUrl.substring(0, commaIndex + 1);
+      }
 
         const rewrittenLines = await Promise.all(
           text.split('\n').map(async (line) => {
