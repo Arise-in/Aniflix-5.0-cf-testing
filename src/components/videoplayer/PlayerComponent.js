@@ -725,25 +725,6 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [subtitles, setSubtitles] = useState(null);
     const [thumbnails, setThumbnails] = useState(null);
     const [skiptimes, setSkipTimes] = useState(null);
-    const [isIntroSkipVisible, setIsIntroSkipVisible] = useState(false);
-    const introSkip = useMemo(() => skiptimes?.find(s => s.text === 'Opening'), [skiptimes]);
-
-    useEffect(() => {
-        if (introSkip) {
-            setIsIntroSkipVisible(true);
-        } else {
-            setIsIntroSkipVisible(false);
-        }
-    }, [introSkip, aniflixEmbedUrl, animePaheEmbedUrl]);
-
-    useEffect(() => {
-        if (isIntroSkipVisible) {
-            const timer = setTimeout(() => {
-                setIsIntroSkipVisible(false);
-            }, 30000);
-            return () => clearTimeout(timer);
-        }
-    }, [isIntroSkipVisible]);
 
     const [aniflixEmbedUrl, setAniflixEmbedUrl] = useState(null);
     const [aniflixServerName, setAniflixServerName] = useState(null);
@@ -778,6 +759,26 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [currentSubdub, setCurrentSubdub] = useState(normalizeWatchType(subdub || 'sub'));
     const [resolvedEpId, setResolvedEpId] = useState(epId);
     const [serverAvailability, setServerAvailability] = useState({});
+
+    const [isIntroSkipVisible, setIsIntroSkipVisible] = useState(false);
+    const introSkip = useMemo(() => skiptimes?.find(s => s.text === 'Opening'), [skiptimes]);
+
+    useEffect(() => {
+        if (introSkip) {
+            setIsIntroSkipVisible(true);
+        } else {
+            setIsIntroSkipVisible(false);
+        }
+    }, [introSkip, aniflixEmbedUrl, animePaheEmbedUrl]);
+
+    useEffect(() => {
+        if (isIntroSkipVisible) {
+            const timer = setTimeout(() => {
+                setIsIntroSkipVisible(false);
+            }, 30000);
+            return () => clearTimeout(timer);
+        }
+    }, [isIntroSkipVisible]);
     const [prefetchDone, setPrefetchDone] = useState(false);
     const [aniflixMatch, setAniflixMatch] = useState(null);
     const isDirectSharedPlayerMode = playerMode === 'direct';
