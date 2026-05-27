@@ -179,12 +179,12 @@ function GlassToast({ servers, activeServer, onSelect, onClose }) {
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div
         ref={ref}
-        className="relative w-full max-w-[min(92vw,26rem)] max-h-[min(78vh,42rem)] overflow-hidden rounded-[28px] border border-sky-400/25"
+        className="relative w-full max-w-[min(92vw,26rem)] max-h-[min(78vh,42rem)] overflow-hidden rounded-[28px]"
         style={{
-          background: 'linear-gradient(180deg, rgba(11,18,32,0.98), rgba(5,9,16,0.96))',
+          background: 'rgba(10, 10, 14, 0.6)',
           backdropFilter: 'blur(28px)',
           WebkitBackdropFilter: 'blur(28px)',
-          boxShadow: '0 28px 90px rgba(12,72,160,0.18), 0 20px 60px rgba(0,0,0,0.72)',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.72)',
         }}
       >
         <div className="h-1 w-full bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
@@ -255,7 +255,12 @@ function ServerDropdown({ servers, activeServer, onSelect }) {
         <span>Server</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-50 bg-[#161616] border border-white/10 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[220px]">
+        <div
+          className="absolute left-0 top-[calc(100%+8px)] z-50 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-2 min-w-[220px] backdrop-blur-2xl"
+          style={{
+            background: "rgba(16, 16, 16, 0.65)",
+          }}
+        >
           {allServers.map((server) => {
             const isActive = activeServer === server.name;
             return (

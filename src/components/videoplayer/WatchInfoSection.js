@@ -938,10 +938,10 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       </button>
       {open && (
         <div
-          className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] min-w-[280px] rounded-[24px] border border-white/10 p-2 backdrop-blur-2xl"
+          className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] min-w-[280px] rounded-[24px] p-2 backdrop-blur-2xl"
           style={{
-            background: "rgba(10, 10, 12, 0.95)",
-            boxShadow: "0 20px 50px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05)",
+            background: "rgba(10, 10, 12, 0.65)",
+            boxShadow: "0 20px 50px rgba(0,0,0,0.6)",
           }}
         >
           <div className="flex items-center gap-1 rounded-[16px] bg-white/[0.05] p-1 mb-2">
@@ -1156,11 +1156,11 @@ function MobileServerToast({
       />
       <div
         ref={ref}
-        className="relative w-full max-w-[min(92vw,26rem)] max-h-[60vh] overflow-hidden rounded-[24px] border border-white/10 backdrop-blur-xl"
+        className="relative w-full max-w-[min(92vw,26rem)] max-h-[60vh] overflow-hidden rounded-[24px] backdrop-blur-xl"
         style={{
-          background: "rgba(10,10,14,0.75)",
+          background: "rgba(10, 10, 14, 0.6)",
           boxShadow:
-            "0 10px 40px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.05)",
+            "0 10px 40px rgba(0,0,0,0.6)",
         }}
       >
         <div className="flex justify-center pt-2 pb-0.5">
@@ -1336,7 +1336,10 @@ function DubDropdown({ activeLanguage, onSelect, onClose, hindiAvailable }) {
   return (
     <div
       ref={ref}
-      className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] bg-[#0a0a0c]/95 border border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] py-2 min-w-[210px] backdrop-blur-2xl"
+      className="absolute left-0 bottom-[calc(100%+12px)] z-[1000] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)] py-2 min-w-[210px] backdrop-blur-2xl"
+      style={{
+        background: "rgba(10, 10, 12, 0.65)",
+      }}
     >
       <p className="text-[11px] font-semibold text-white/35 uppercase tracking-wider px-4 pb-2 pt-1">
         Select Language

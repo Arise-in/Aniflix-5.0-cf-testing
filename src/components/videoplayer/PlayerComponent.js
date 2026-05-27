@@ -725,6 +725,26 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [subtitles, setSubtitles] = useState(null);
     const [thumbnails, setThumbnails] = useState(null);
     const [skiptimes, setSkipTimes] = useState(null);
+    const [isIntroSkipVisible, setIsIntroSkipVisible] = useState(false);
+    const introSkip = useMemo(() => skiptimes?.find(s => s.text === 'Opening'), [skiptimes]);
+
+    useEffect(() => {
+        if (introSkip) {
+            setIsIntroSkipVisible(true);
+        } else {
+            setIsIntroSkipVisible(false);
+        }
+    }, [introSkip, aniflixEmbedUrl, animePaheEmbedUrl]);
+
+    useEffect(() => {
+        if (isIntroSkipVisible) {
+            const timer = setTimeout(() => {
+                setIsIntroSkipVisible(false);
+            }, 30000);
+            return () => clearTimeout(timer);
+        }
+    }, [isIntroSkipVisible]);
+
     const [aniflixEmbedUrl, setAniflixEmbedUrl] = useState(null);
     const [aniflixServerName, setAniflixServerName] = useState(null);
     const [cloudioMode, setCloudioMode] = useState(false);
@@ -2326,6 +2346,28 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
                                 sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts"
                                 title={`Episode ${epNum} - Beru`} onLoad={() => setIsPlayerReady(true)} />
+                            {isIntroSkipVisible && introSkip && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsIntroSkipVisible(false);
+                                        const startOffset = Math.floor(introSkip.endTime);
+                                        try {
+                                            const baseUrl = new URL(animePaheEmbedUrl);
+                                            baseUrl.searchParams.set('start', String(startOffset));
+                                            baseUrl.searchParams.set('t', String(startOffset));
+                                            setAnimePaheEmbedUrl(baseUrl.toString());
+                                        } catch {
+                                            const separator = animePaheEmbedUrl.includes('?') ? '&' : '?';
+                                            setAnimePaheEmbedUrl(`${animePaheEmbedUrl}${separator}start=${startOffset}&t=${startOffset}`);
+                                        }
+                                    }}
+                                    className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12 cursor-pointer active:scale-95 flex items-center gap-1.5"
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                                    Skip Intro
+                                </button>
+                            )}
                             <div className="absolute top-2 left-2 z-20 flex items-center gap-2">
                                 {animePaheSources.length > 0 && (
                                     <div className="relative">
@@ -2397,6 +2439,28 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 title={`Episode ${epNum} - ${isHindiServerName(aniflixServerName) ? 'Hindi Dub' : 'Sub'} (${aniflixServerName})`}
                                 onLoad={() => { aniflixReadyRef.current = true; clearAniflixIframeTimeout(); setIsPlayerReady(true); }}
                                 onError={handleAniflixIframeFailure} />
+                            {isIntroSkipVisible && introSkip && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsIntroSkipVisible(false);
+                                        const startOffset = Math.floor(introSkip.endTime);
+                                        try {
+                                            const baseUrl = new URL(aniflixEmbedUrl);
+                                            baseUrl.searchParams.set('start', String(startOffset));
+                                            baseUrl.searchParams.set('t', String(startOffset));
+                                            setAniflixEmbedUrl(baseUrl.toString());
+                                        } catch {
+                                            const separator = aniflixEmbedUrl.includes('?') ? '&' : '?';
+                                            setAniflixEmbedUrl(`${aniflixEmbedUrl}${separator}start=${startOffset}&t=${startOffset}`);
+                                        }
+                                    }}
+                                    className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12 cursor-pointer active:scale-95 flex items-center gap-1.5"
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                                    Skip Intro
+                                </button>
+                            )}
                             {/* Ad-shield overlay as per requirements */}
                             <div className="absolute top-0 left-0 w-full h-[80%] z-10 pointer-events-none" />
                             <div className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded text-[10px] font-bold text-white/80 backdrop-blur-sm border pointer-events-none"

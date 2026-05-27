@@ -26,6 +26,7 @@ const SERVER_SLUG_TO_NAME = {
   "desidub-4": "DesiDub 4",
   vmoly: "Vmoly",
   vidmoly: "Vmoly",
+  greed: "Vmoly",
   mirror: "Mirror",
 
   kamish: "Kamish",
@@ -64,8 +65,9 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   "dd-2": "dd-2",
   "dd-3": "dd-3",
   "dd-4": "dd-4",
-  vmoly: "vmoly",
-  vidmoly: "vmoly",
+  vmoly: "greed",
+  vidmoly: "greed",
+  greed: "greed",
   mirror: "mirror",
 
   kamish: "kamish",
@@ -228,7 +230,7 @@ export function serverNameToSegment(server) {
   return slug;
 }
 
-const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk", "dd-1", "dd-2", "dd-3", "dd-4", "vmoly", "mirror", "kamish", "jima"]);
+const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk", "dd-1", "dd-2", "dd-3", "dd-4", "vmoly", "greed", "mirror", "kamish", "jima"]);
 
 export function isHindiServerName(server) {
   return HINDI_SERVER_SEGMENTS.has(serverNameToSegment(server));
