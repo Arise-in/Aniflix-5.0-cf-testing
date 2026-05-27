@@ -1631,8 +1631,25 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                     if (!playUrl && !embedUrl) {
                         lastAnimePaheLoadRef.current = null;
+                        failedFallbackRef.current.add('AnimePahe'); // Mark AnimePahe as failed
+
+                        // Aggressive Fallback: Find the next available server that hasn't failed
+                        const nextFallback = getServers().find(s =>
+                            s.name !== 'AnimePahe' &&
+                            avail[s.name] === true &&
+                            !failedFallbackRef.current.has(s.name)
+                        );
+
+                        if (nextFallback) {
+                            console.log(`[PlayerComponent] AnimePahe failed, falling back to ${nextFallback.name}`);
+                            setSelectedServer(nextFallback, id);
+                            setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: wantsDub ? 'dub' : 'sub', server: nextFallback.alias || nextFallback.name });
+                            setLoading(false);
+                            return;
+                        }
+
                         const zoroVisible = avail['Anikai'] === true || avail['animekai'] === true || avail['Zoro'] === true;
-                        if (zoroVisible && zoroServerConfig) {
+                        if (zoroVisible && zoroServerConfig && !failedFallbackRef.current.has(zoroServerConfig.name)) {
                             setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: 'sub', server: zoroServerConfig.alias || zoroServerConfig.name || null });
                             setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                             return;
@@ -1992,18 +2009,49 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         useNowPlaying.setState({ nowPlaying: { epId: epId || null, provider: srvAlias, epNum: epNum || null, subtype: 'hindi', src: null, isAniflix: true } });
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
-                    // ✅ FIX: Protect manual server selection from being overridden here too
+                    // ✅ Aggressive Fallback: Try next server instead of throwing error
+                    failedFallbackRef.current.add(serverName);
+
+                    const nextFallback = allServers.find(s =>
+                        s.name !== serverName &&
+                        s.type === 'aniflix' &&
+                        avail[s.name] === true &&
+                        !failedFallbackRef.current.has(s.name)
+                    );
+
+                    if (nextFallback) {
+                        console.log(`[PlayerComponent] Aniflix server ${serverName} resolved null, falling back to ${nextFallback.name}`);
+                        setSelectedServer(nextFallback, id);
+                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: track, server: nextFallback.alias || nextFallback.name });
+                        setLoading(false);
+                        return;
+                    }
+
                     if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
-                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
-                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
+
+                    failedFallbackRef.current.add(serverName);
+
+                    const nextFallback = allServers.find(s =>
+                        s.name !== serverName &&
+                        s.type === 'aniflix' &&
+                        avail[s.name] === true &&
+                        !failedFallbackRef.current.has(s.name)
+                    );
+
+                    if (nextFallback) {
+                        console.log(`[PlayerComponent] Aniflix server ${serverName} errored, falling back to ${nextFallback.name}`);
+                        setSelectedServer(nextFallback, id);
+                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: track, server: nextFallback.alias || nextFallback.name });
+                        setLoading(false);
+                        return;
+                    }
+
                     if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
-                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
-                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
                     }
@@ -2011,6 +2059,24 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     setLoading(false);
                     return;
                 }
+
+                failedFallbackRef.current.add(serverName);
+
+                const nextFallback = allServers.find(s =>
+                    s.name !== serverName &&
+                    s.type === 'aniflix' &&
+                    avail[s.name] === true &&
+                    !failedFallbackRef.current.has(s.name)
+                );
+
+                if (nextFallback) {
+                    console.log(`[PlayerComponent] Aniflix server ${serverName} failed final check, falling back to ${nextFallback.name}`);
+                    setSelectedServer(nextFallback, id);
+                    setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: track, server: nextFallback.alias || nextFallback.name });
+                    setLoading(false);
+                    return;
+                }
+
                 if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
                     setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                 }
@@ -2021,6 +2087,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // ── Zoro (Bellion) path ──
             if (!canUseZoroForEpisode) {
+                failedFallbackRef.current.add('Zoro');
+                const beruServer = getServers().find(s => s.type === 'animepahe');
+                if (beruServer && avail['AnimePahe'] === true && !failedFallbackRef.current.has('AnimePahe')) {
+                    console.log("[PlayerComponent] Bellion no stream mapping, falling back to AnimePahe");
+                    setSelectedServer(beruServer, id);
+                    setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: currentSubdub === 'dub' ? 'dub' : 'sub', server: beruServer.alias || beruServer.name });
+                    setLoading(false);
+                    return;
+                }
+
                 triggerError("No stream mapping found for Bellion on this episode.");
                 setLoading(false); return;
             }
@@ -2091,14 +2167,26 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // Zoro exhausted — try AnimePahe fallback
             if (!isAnimePaheServer) {
+                failedFallbackRef.current.add('Zoro');
                 const beruServer = getServers().find(s => s.type === 'animepahe');
-                if (beruServer && avail['AnimePahe'] === true) {
+                if (beruServer && avail['AnimePahe'] === true && !failedFallbackRef.current.has('AnimePahe')) {
                     import('sonner').then(({ toast }) => toast.error('Zoro unavailable. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
                     setSelectedServer(beruServer, id);
                     setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
                     setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: currentSubdub === 'dub' ? 'dub' : 'sub', server: beruServer.alias || beruServer.name });
                     return;
                 }
+            }
+
+            // Absolute final fallback if no servers worked
+            failedFallbackRef.current.add('Zoro');
+            failedFallbackRef.current.add('AnimePahe');
+            const absoluteFallback = getServers().find(s => s.type === 'aniflix' && avail[s.name] === true && !failedFallbackRef.current.has(s.name));
+            if (absoluteFallback) {
+                console.log("[PlayerComponent] Absolute Final Fallback triggered to", absoluteFallback.name);
+                setSelectedServer(absoluteFallback, id);
+                setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: typeParam === 'dub' ? 'dub' : 'sub', server: absoluteFallback.alias || absoluteFallback.name });
+                return;
             }
 
             triggerError("No playable source found on any server."); setLoading(false);
