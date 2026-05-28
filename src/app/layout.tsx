@@ -20,6 +20,9 @@ import ClientInitializer from '@/components/providers/ClientInitializer';
 import { PartialRenderProvider } from '@/lib/partialRender';
 import { Toaster } from 'sonner';
 import { APP_NAME as BRAND_NAME, getAppBaseUrl } from '@/lib/appIdentity';
+import { cn } from "@/lib/utils";
+
+
 
 const inter = Inter({ subsets: ['latin'] })
 const spaceGrotesk = Space_Grotesk({
@@ -123,7 +126,7 @@ export const metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className='dark text-foreground bg-background' suppressHydrationWarning={true}>
+    <html lang="en" data-scroll-behavior="smooth" className={cn("dark text-foreground bg-background", "font-sans")} suppressHydrationWarning={true}>
       <head>
         <meta name="google-site-verification" content="9Cj5Gd0-OuGDtGb4HpRqNfBXy3FuFCcFNWSvTPOlTzE" />
       </head>

@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 import React, { useEffect, useState } from 'react';
 
 /* Yellow triangle warning icon */
@@ -11,8 +11,8 @@ const WarningIcon = () => (
 );
 
 const ClockIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24"
-    stroke="rgb(var(--primary-color))" strokeWidth="1.8">
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24"
+    stroke="rgb(var(--primary-color))" strokeWidth="2.2">
     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" />
   </svg>
 );
@@ -159,59 +159,67 @@ function NextAiringDate({ nextAiringEpisode }) {
     );
   }
 
+  const labelContent = (
+    <div className="flex items-center gap-2 min-w-0">
+      <span style={{ flexShrink: 0 }}><ClockIcon /></span>
+      <span style={{
+        fontSize: 'clamp(14px, 3.8vw, 18px)',
+        fontWeight: 800,
+        color: 'rgba(255,255,255,0.75)',
+        letterSpacing: '0.01em',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+      }}>
+        Episode{' '}
+        <span style={{ color: 'rgb(var(--primary-color))' }}>
+          {nextAiringEpisode.episode}
+        </span>
+        {' '}Releases In
+      </span>
+    </div>
+  );
+
+  const clockContent = (
+    <DigitClock
+      days={timeLeft.days}
+      hours={timeLeft.hours}
+      minutes={timeLeft.minutes}
+      seconds={timeLeft.seconds}
+    />
+  );
+
+  const pillContent = (
+    <div style={pill}>
+      <WarningIcon />
+      <span>Global sub · Hindi dub may release later</span>
+    </div>
+  );
+
   /* ── Countdown active ── */
   return (
     <div style={card}>
-
-      {/* ── Row 1: Label LEFT · Clock RIGHT ── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-between',
-        gap: '8px',
-        flexWrap: 'nowrap', /* never wrap — pill is separate row below */
-      }}>
-        {/* Label */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          /* push label bottom to align with digit box bottom */
-          paddingBottom: 'clamp(12px, 3vw, 15px)',
-          minWidth: 0,
-          flexShrink: 1,
-        }}>
-          <span style={{ flexShrink: 0 }}><ClockIcon /></span>
-          <span style={{
-            fontSize: 'clamp(10px, 2.8vw, 12px)',
-            fontWeight: 700,
-            color: 'rgba(255,255,255,0.5)',
-            letterSpacing: '0.01em',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}>
-            Episode{' '}
-            <span style={{ color: 'rgb(var(--primary-color))' }}>
-              {nextAiringEpisode.episode}
-            </span>
-            {' '}Releases In
-          </span>
+      
+      {/* ── Desktop Layout (2 main regions) ── */}
+      <div className="hidden sm:flex items-center justify-between gap-4">
+        <div className="flex flex-col items-start gap-1.5 min-w-0">
+          {labelContent}
+          {pillContent}
         </div>
-
-        {/* Clock — never wraps, stays on right */}
-        <DigitClock
-          days={timeLeft.days}
-          hours={timeLeft.hours}
-          minutes={timeLeft.minutes}
-          seconds={timeLeft.seconds}
-        />
+        <div className="flex items-center justify-end flex-shrink-0">
+          {clockContent}
+        </div>
       </div>
 
-      {/* ── Row 2: Warning pill — always own row ── */}
-      <div style={pill}>
-        <WarningIcon />
-        <span>Global sub · Hindi dub may release later</span>
+      {/* ── Mobile Layout (Unaltered 2-row structure) ── */}
+      <div className="flex sm:hidden flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          {labelContent}
+          <div className="flex items-center justify-end flex-shrink-0">
+            {clockContent}
+          </div>
+        </div>
+        {pillContent}
       </div>
 
     </div>

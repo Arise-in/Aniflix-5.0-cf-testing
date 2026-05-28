@@ -611,7 +611,7 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
-function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed, directStreamData }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed, directStreamData, isInstant, animepaheanimesession, animepaheepisodesession }) {
     const { user, userProfile } = useAuth();
     const [, UpdateVideoProgress] = useVideoProgressSave();
     const watchSession = useEconomyStore(s => s.watchSession);
@@ -714,6 +714,42 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // ── Episode list ──
     const [episodeData, setepisodeData] = useState(initialEpisodeData || null);
     useEffect(() => { if (initialEpisodeData) setepisodeData(initialEpisodeData); }, [initialEpisodeData]);
+    const { dotmShape, dotmVariant } = useMemo(() => {
+        // Deterministic but random-looking shape and variant based on episode number or id to prevent jumping on internal renders
+        const seed = String(id || '') + String(epNum || '');
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+            hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const absHash = Math.abs(hash);
+        const shapes = ['square', 'circular', 'triangle', 'hex'];
+        return {
+            dotmShape: shapes[absHash % 4],
+            dotmVariant: (absHash % 10) + 1
+        };
+    }, [id, epNum]);
+
+    const [DotmLoaderComponent, setDotmLoaderComponent] = useState(null);
+    useEffect(() => {
+        let isMounted = true;
+        import(`@/components/ui/dotm-${dotmShape}-${dotmVariant}`)
+            .then((mod) => {
+                const shapeCap = dotmShape.charAt(0).toUpperCase() + dotmShape.slice(1);
+                const compName = `Dotm${shapeCap}${dotmVariant}`;
+                if (isMounted) setDotmLoaderComponent(() => mod[compName] || mod.default);
+            })
+            .catch(console.error);
+        return () => { isMounted = false; };
+    }, [dotmShape, dotmVariant]);
+
+    const getDmxPresetForTheme = useCallback((themeHex) => {
+        const hex = String(themeHex || '').toLowerCase();
+        if (hex.includes('a855f7') || hex.includes('purple')) return 'grad-aurora';
+        if (hex.includes('22c55e') || hex.includes('green') || hex.includes('34d399')) return 'grad-neon';
+        if (hex.includes('ef4444') || hex.includes('red') || hex.includes('orange')) return 'grad-fire';
+        if (hex.includes('3b82f6') || hex.includes('blue') || hex.includes('cyan')) return 'grad-ocean';
+        return 'grad-aurora'; // Stunning fallback glow preset
+    }, []);
     useEffect(() => {
         if (!episodeData && !isAniflixOnlyId && bundle?.anime?.episodes?.length) {
             setepisodeData(bundle.anime.episodes);
@@ -743,7 +779,15 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [zoroSources, setZoroSources] = useState([]);
     const [showZoroQualityMenu, setShowZoroQualityMenu] = useState(false);
     const zoroQualityMenuRef = useRef(null);
-    const [playerMode, setPlayerMode] = useState(isAniflixOnlyId ? 'aniflix' : 'zoro');
+    const [playerMode, setPlayerMode] = useState(() => {
+        if (isAniflixOnlyId) return 'aniflix';
+        if (isInstant) return 'animepahe';
+        const normalizedPropProvider = normalizeServerName(propProvider || null);
+        if (normalizedPropProvider === 'AnimePahe' || normalizedPropProvider === 'Beru') {
+            return 'animepahe';
+        }
+        return 'zoro';
+    });
     const [error, setError] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
 
@@ -754,7 +798,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     const [isPlayerReady, setIsPlayerReady] = useState(false);
     const [loading, setLoading] = useState(true);
-    const [showBuffer, setShowBuffer] = useState(false);
+    const [showBuffer, setShowBuffer] = useState(true);
     const [groupedEp, setGroupedEp] = useState(null);
     const [currentSubdub, setCurrentSubdub] = useState(normalizeWatchType(subdub || 'sub'));
     const [resolvedEpId, setResolvedEpId] = useState(epId);
@@ -979,6 +1023,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     const overlayLoading =
         loading ||
+        !isPlayerReady ||
         (playerMode === 'zoro' && !src) ||
         (playerMode === 'direct' && directSources.length === 0) ||
         (playerMode === 'animepahe' && !animePaheHasDirectSource && !animePaheEmbedUrl);
@@ -1012,10 +1057,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         }
         const allServers = getServers();
         const currentSrv = allServers.find(s => s.name === serverName);
-        const next = allServers.find(srv => 
-            srv.type === 'aniflix' && 
-            srv.name !== serverName && 
-            srv.language === currentSrv?.language && 
+        const next = allServers.find(srv =>
+            srv.type === 'aniflix' &&
+            srv.name !== serverName &&
+            srv.language === currentSrv?.language &&
             serverAvailabilityRef.current[srv.name] === true
         );
         if (next) { setSelectedServer(next, id); setLoading(false); return; }
@@ -1099,7 +1144,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             })
             .catch(() => { if (!cancelled) setSkipTimes(prev => (prev && prev.length > 0) ? prev : []); });
         return () => { cancelled = true; };
-    }, [epNum, data?.idMal]); 
+    }, [epNum, data?.idMal]);
 
     // ── resolvedEpId: derive from episode list ──
     const derivedResolvedEpId = useMemo(() => {
@@ -1348,7 +1393,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     isAdult: Boolean(data?.isAdult || data?._aniflixData?.isAdult),
                     createdAt: new Date().toISOString(),
                 };
-                
+
                 UpdateVideoProgress(String(id), historyData);
                 try { updateEp(historyData, username); } catch { }
 
@@ -1356,11 +1401,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 if (user?.uid && sessionDuration > 5) {
                     import('@/lib/firestoreService').then(({ firestoreService }) => {
                         firestoreService.updateWatchStats(
-                            user.uid, 
-                            sessionDuration, 
-                            false, 
-                            id, 
-                            { 
+                            user.uid,
+                            sessionDuration,
+                            false,
+                            id,
+                            {
                                 title: data?.title?.[animetitle] || data?.title?.romaji,
                                 image: thumbnail || data?.bannerImage || '',
                                 epNum: Number(epNum)
@@ -1459,15 +1504,23 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
         setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
         setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
-        setPlayerMode('zoro'); setPrefetchDone(false);
+        const willBeAnimePahe = isInstant || isAnimePaheRoute;
+        setPlayerMode(willBeAnimePahe ? 'animepahe' : 'zoro'); setPrefetchDone(false);
         const freshAvail = {};
         serverAvailabilityRef.current = freshAvail;
         setServerAvailability(freshAvail);
         resetGlobalAvailability();
 
         const seedResult = applyPrefetchSeed(key);
-        const p1 = Promise.resolve(seedResult.animePaheSeed || null);
-        const p2 = seedResult.seededAniflix ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
+        let p1;
+        if (isInstant && animepaheanimesession && animepaheepisodesession) {
+            const instantLink = `pahe://episode?session=${animepaheanimesession}&ep=${animepaheepisodesession}&episode=${epNum}`;
+            p1 = fetchAnimePaheFromSourceApi(parseInt(epNum), id, id, [instantLink]);
+            _animePahePrefetchPromises[key] = p1;
+        } else {
+            p1 = Promise.resolve(seedResult.animePaheSeed || null);
+        }
+        const p2 = (isInstant || seedResult.seededAniflix) ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
 
         // Fetching AnimePahe, Aniflix, and resolving Bellion sources concurrently
         Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
@@ -1512,8 +1565,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 }
             }
         });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [id, epNum, data, titles, bundleEpisode]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, epNum, data, titles, bundleEpisode, isInstant, animepaheanimesession, animepaheepisodesession]);
 
     // Stale aniflix normalization
     useEffect(() => {
@@ -1523,7 +1576,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (serverName && serverAvailability[serverName] === true) return;
         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
         setPlayerMode('zoro'); setAniflixEmbedUrl(null); setAniflixServerName(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prefetchDone, id, epNum]);
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1548,6 +1601,89 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: resolvedEpId, provider: directStreamData.provider, epNum: epNum, subtype: currentSubdub } });
                 return;
             }
+
+            // ── Instant Edge Playback Bypass ──
+            if (isInstant && animepaheanimesession && animepaheepisodesession) {
+                console.log("[PlayerComponent] Instant AnimePahe route detected! Fetching direct playables via Edge-bypass...");
+                setError(false);
+                setLoading(true);
+                setIsPlayerReady(false);
+                setPlayerMode('animepahe');
+
+                try {
+                    const typeParam = routeTypeParam || 'sub';
+                    const res = await fetch(`/api/animepahe/play?animeSession=${animepaheanimesession}&episodeSession=${animepaheepisodesession}&type=${typeParam}`);
+                    if (!res.ok) {
+                        throw new Error(`Failed to fetch playables: HTTP ${res.status}`);
+                    }
+                    const playResult = await res.json();
+                    if (!playResult.success || !playResult.sources?.length) {
+                        throw new Error(playResult.error || "No direct playable sources returned.");
+                    }
+
+                    const mappedSources = playResult.sources.map(s => ({
+                        streamUrl: s.url,
+                        url: s.url,
+                        resolution: s.resolution,
+                        isDub: s.isDub === true,
+                        fanSub: s.fanSub || null,
+                        isM3U8: s.isM3U8 === true,
+                        mp4: s.url,
+                        embed: null
+                    }));
+
+                    setAnimePaheSources(mappedSources);
+                    const bestSource = mappedSources[0];
+                    setAnimePaheQuality(bestSource);
+                    setAnimePaheEmbedUrl(null);
+                    setAnimePaheDownloads([]);
+                    setAnimePaheIds({ mal_id: id });
+
+                    const resolvedTrack = bestSource.isDub ? 'dub' : 'sub';
+                    setCurrentSubdub(resolvedTrack);
+                    setDubLanguage(resolvedTrack === 'dub' ? 'english' : 'sub');
+                    setSubtype(resolvedTrack, id);
+
+                    if (animePaheServerConfig) {
+                        setSelectedServer(animePaheServerConfig, id);
+                    }
+
+                    setWatchRoute({
+                        animeId: id,
+                        epNum: String(epNum || 1),
+                        epId: null,
+                        type: resolvedTrack,
+                        server: animePaheServerConfig?.alias || animePaheServerConfig?.name || 'Beru',
+                    });
+
+                    useNowPlaying.setState({
+                        nowPlaying: {
+                            download: bestSource.streamUrl,
+                            downloads: [],
+                            allSources: mappedSources,
+                            skiptimes: [],
+                            epId: epId || null,
+                            provider: 'Beru',
+                            epNum: epNum || null,
+                            subtype: resolvedTrack,
+                            src: bestSource.streamUrl,
+                            isAniflix: false,
+                            isAnimePahe: true,
+                            ids: { mal_id: id },
+                        },
+                    });
+
+                    saveIframeHistory('Beru');
+                    setLoading(false);
+                    setIsPlayerReady(true);
+                    return;
+                } catch (err) {
+                    console.error("[PlayerComponent] Instant AnimePahe fetch failed:", err);
+                    console.warn("Falling back to normal animepahe load flow due to Instant failure.");
+                    // Do not trigger error, allow the flow to fall back to the normal Beru load logic
+                }
+            }
+
             // ── Stable fetch key — excludes anything SET inside this fn ──
             const fetchKey = [
                 id, epNum, routeTypeParam,
@@ -1806,7 +1942,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                 // Extract provider-specific hints from bundle metadata if available
                 const bundleHindiServers = bundleEpisode?.servers?.hindi || [];
-                const activeBundleServer = bundleHindiServers.find(s => 
+                const activeBundleServer = bundleHindiServers.find(s =>
                     s.server_name?.toLowerCase() === serverName?.toLowerCase() ||
                     normalizeServerName(s.server_name) === normalizeServerName(serverName)
                 );
@@ -1823,7 +1959,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     if (preferredDesiDubDid) {
                         const desiRes = await fetch(`/api/desidub/source?did=${encodeURIComponent(preferredDesiDubDid)}&server=${encodeURIComponent(serverName)}`);
                         const desiJson = await desiRes.json();
-                        
+
                         if (desiJson?.success && desiJson.url) {
                             const directReadyServer = ['Anikoto', 'Vmoly', 'Filemoon', 'Igris', 'Byse'].includes(serverName);
                             if (desiJson.isM3U8 || directReadyServer) {
@@ -1896,11 +2032,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
                     // Fallback to global resolver for other cases
                     const result = await resolveSource({
-                        zoroEpisodeId: resolvedEpId || null, 
+                        zoroEpisodeId: resolvedEpId || null,
                         aniflixMatch: aniflixMatchRef.current,
-                        episodeNumber: parseInt(epNum), 
-                        language: 'hindi', 
-                        server: serverName, 
+                        episodeNumber: parseInt(epNum),
+                        language: 'hindi',
+                        server: serverName,
                         quality: 'hd-2',
                         preferredDesiDubDid: preferredDesiDubDid,
                     });
@@ -2135,10 +2271,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         };
 
         fetchSources();
-    // ── MINIMAL deps — nothing that fetchSources WRITES to is listed here ──
-    // serverAvailability → read via serverAvailabilityRef (snapshot)
-    // currentSubdub, dubLanguage → set inside, not in deps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // ── MINIMAL deps — nothing that fetchSources WRITES to is listed here ──
+        // serverAvailability → read via serverAvailabilityRef (snapshot)
+        // currentSubdub, dubLanguage → set inside, not in deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         id, epNum, resolvedEpId, prefetchDone,
         routeTypeParam, routeServerHint, bundleEpisode,
@@ -2147,6 +2283,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         isIgrisActiveServer,
         selectedServer?.type, selectedServer?.name,
         epId, manualHindiServer,
+        isInstant, animepaheanimesession, animepaheepisodesession,
     ]);
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -2306,10 +2443,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     if (shouldBlockControlledPlayback) {
         return (
-            <motion.div 
+            <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className='relative z-20 overflow-visible xl:w-[99%]' 
+                className='relative z-20 overflow-visible xl:w-[99%]'
                 id="player-container"
             >
                 <div className="relative w-full aspect-video rounded-[12px] overflow-hidden bg-[#060608]">
@@ -2394,7 +2531,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                     }}
                                     className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12 cursor-pointer active:scale-95 flex items-center gap-1.5"
                                 >
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none" /><line x1="19" y1="5" x2="19" y2="19" /></svg>
                                     Skip Intro
                                 </button>
                             )}
@@ -2487,7 +2624,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                     }}
                                     className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12 cursor-pointer active:scale-95 flex items-center gap-1.5"
                                 >
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none" /><line x1="19" y1="5" x2="19" y2="19" /></svg>
                                     Skip Intro
                                 </button>
                             )}
@@ -2506,11 +2643,45 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         {(error || showBuffer) && (
                             <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
                                 className="absolute inset-0 z-20 h-full w-full flex items-center justify-center rounded-[8px] overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-br from-[#0a0a10] via-[#050508] to-[#020203]" />
                                 {thumbnail && (
                                     <div className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                                        style={{ backgroundImage: `url(${thumbnail})`, filter: error ? 'blur(20px) brightness(0.5)' : 'blur(10px) brightness(0.7)' }} />
+                                        style={{ backgroundImage: `url(${thumbnail})`, filter: error ? 'blur(10px) brightness(0.5)' : 'blur(5px) brightness(0.7)' }} />
                                 )}
-                                {error ? (
+                                {!error && showBuffer && (
+                                    <div className="relative z-30 flex flex-col items-center justify-center gap-6 p-8 sm:max-w-md w-full transition-all duration-300">
+                                        <div className="relative flex items-center justify-center w-32 h-32">
+                                            {/* Randomized Premium DotMatrix Loader with HSL preset styling */}
+                                            {DotmLoaderComponent ? <DotmLoaderComponent
+                                                size={110}
+                                                dotSize={12}
+                                                color={activeServerTheme}
+                                                opacityBase={0.3}
+                                                opacityMid={0.6}
+                                                opacityPeak={1.0}
+                                                speed={1.5}
+                                                className="relative z-10"
+                                            /> : <div className="w-[110px] h-[110px] relative z-10" />}
+                                        </div>
+                                        <div className="space-y-2 text-center">
+                                            <h3 className="text-lg font-bold tracking-tight text-white/90 animate-pulse">
+                                                {loadingMessage}
+                                            </h3>
+                                            {currentEpisodeTitle && (
+                                                <p className="text-[12px] font-medium text-white/50 max-w-[28ch] mx-auto truncate">
+                                                    {currentEpisodeTitle}
+                                                </p>
+                                            )}
+                                            <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-bold text-white/40 uppercase tracking-wider">
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 opacity-60">
+                                                    <path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7.5-3.5a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V6.5Z" clipRule="evenodd" />
+                                                </svg>
+                                                <span>{randomTip}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                                {error && (
                                     <div className='relative z-30 flex h-full w-full items-center justify-center px-4 py-5'>
                                         <div className="w-[min(92vw,24rem)] space-y-4 rounded-[22px] border border-white/10 bg-black/60 p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:max-w-md sm:space-y-6 sm:rounded-[28px] sm:p-10">
                                             <div className="flex justify-center">
@@ -2525,7 +2696,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                 {errorMessage ? (
                                                     <div className="mx-auto space-y-3">
                                                         <p className="max-w-[32ch] text-[13px] leading-relaxed text-white/70 sm:text-base">{errorMessage}</p>
-                                                        <button 
+                                                        <button
                                                             onClick={() => { navigator.clipboard.writeText(errorMessage); toast.success('Error copied to clipboard'); }}
                                                             className="text-[11px] font-bold uppercase tracking-widest text-white/40 hover:text-white/80 transition-colors flex items-center justify-center gap-2 w-full"
                                                         >
@@ -2545,22 +2716,6 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                     Refresh Page
                                                 </button>
                                             </div>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="relative z-30 flex w-full max-w-[min(92vw,26rem)] flex-col items-center gap-4 px-4 text-center sm:max-w-[min(92vw,30rem)] sm:gap-6 sm:px-6">
-                                        <BrandSpinner size={isMobilePortrait ? 72 : 96} accentColor={activeServerTheme}
-                                            logoScale={isMobilePortrait ? 0.14 : 0.18} ringWidth={isMobilePortrait ? 3 : 4}
-                                            label={loadingMessage} />
-                                        <div className="space-y-2">
-                                            <p className="text-[1rem] font-semibold text-white sm:text-lg">{loadingMessage}</p>
-                                            {currentEpisodeTitle && <p className="mx-auto max-w-[24ch] break-words text-sm leading-snug text-white/60 sm:text-base">{currentEpisodeTitle}</p>}
-                                        </div>
-                                        <div className="flex w-full items-center justify-center gap-2 px-2">
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 flex-shrink-0" style={{ color: activeServerTheme }}>
-                                                <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7ZM9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1Zm0-2h6v-1H9v1Z" />
-                                            </svg>
-                                            <p className="max-w-[24ch] text-center text-[11px] italic leading-snug text-white/50 sm:text-xs">{randomTip}</p>
                                         </div>
                                     </div>
                                 )}

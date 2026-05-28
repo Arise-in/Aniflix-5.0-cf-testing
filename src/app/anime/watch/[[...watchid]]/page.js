@@ -172,6 +172,9 @@ async function AnimeWatchContent({ params, searchParams }) {
   const provider = route?.provider;
   const epId = route?.episodeId;
   const subdub = route?.type;
+  const isInstant = route?.isInstant || false;
+  const animepaheanimesession = route?.animepaheanimesession || null;
+  const animepaheepisodesession = route?.animepaheepisodesession || null;
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
@@ -181,8 +184,8 @@ async function AnimeWatchContent({ params, searchParams }) {
     const bundle = await getWatchBundleWithRetry({
       animeId: rawId,
       episodeNumber: epNum,
-      includePrefetch: true,
-      includeAnimePahe: true,
+      includePrefetch: !isInstant,
+      includeAnimePahe: !isInstant,
     });
     const af = bundle?.aniflix || await getAniflixInfo(aid);
     if (!af || (hideAdultContent && isAdultContent(af))) {
@@ -211,6 +214,9 @@ async function AnimeWatchContent({ params, searchParams }) {
               session={null}
               savedep={null}
               prefetchSeed={bundle?.prefetch || null}
+              isInstant={isInstant}
+              animepaheanimesession={animepaheanimesession}
+              animepaheepisodesession={animepaheepisodesession}
             />
             <div className="lg:px-0 mt-0 relative">
               <WatchInfoSection
@@ -222,6 +228,7 @@ async function AnimeWatchContent({ params, searchParams }) {
                 provider={provider}
                 initialEpTitle={null}
                 initialEpDesc={null}
+                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
               />
             </div>
           </div>
@@ -229,7 +236,13 @@ async function AnimeWatchContent({ params, searchParams }) {
           {/* ── Right: Sidebar Discovery ── */}
           <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
             <div className="h-auto px-2 pb-10">
-              <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+              <DesktopEpisodeList
+                id={rawId}
+                data={data}
+                provider={provider}
+                epNum={epNum}
+                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
+              />
             </div>
 
             <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
@@ -273,8 +286,8 @@ async function AnimeWatchContent({ params, searchParams }) {
   const bundle = await getWatchBundleWithRetry({
     animeId: rawId,
     episodeNumber: epNum,
-    includePrefetch: true,
-    includeAnimePahe: true,
+    includePrefetch: !isInstant,
+    includeAnimePahe: !isInstant,
   });
   let data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
 
@@ -302,6 +315,9 @@ async function AnimeWatchContent({ params, searchParams }) {
               session={null}
               savedep={null}
               prefetchSeed={bundle?.prefetch || null}
+              isInstant={isInstant}
+              animepaheanimesession={animepaheanimesession}
+              animepaheepisodesession={animepaheepisodesession}
             />
           </Suspense>
 
@@ -318,6 +334,7 @@ async function AnimeWatchContent({ params, searchParams }) {
                 provider={provider}
                 initialEpTitle={null}
                 initialEpDesc={null}
+                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
               />
             </Suspense>
           </div>
@@ -326,7 +343,13 @@ async function AnimeWatchContent({ params, searchParams }) {
         {/* ── Right: Sidebar Discovery ── */}
         <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
           <div className="h-auto px-2 pb-10">
-            <DesktopEpisodeList id={rawId} data={data} provider={provider} epNum={epNum} />
+            <DesktopEpisodeList
+              id={rawId}
+              data={data}
+              provider={provider}
+              epNum={epNum}
+              initialAnizipEpisodes={bundle?.anizipEpisodes || null}
+            />
           </div>
 
           <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">

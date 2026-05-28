@@ -174,21 +174,6 @@ function createAnimeStatsFeed(animeId) {
 
   const unsubscribeEdge = subscribeToAnimeStatsEdge(key, applyEdgeStats);
 
-  // Initial bootstrap from Edge API
-  fetchAnimeStats(key, {
-    fallbackViews: state.views,
-    fallbackLikes: state.likes,
-    fallbackCollections: state.collections,
-  })
-    .then((initial) => {
-      if (initial && !disposed) {
-        applyEdgeStats(initial);
-      }
-    })
-    .catch(() => {
-      // Ignore bootstrap failures.
-    });
-
   return {
     state,
     listeners,

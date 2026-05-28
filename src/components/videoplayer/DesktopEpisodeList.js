@@ -4,7 +4,7 @@ import PlayerEpisodeList from "./PlayerEpisodeList";
 
 // Thin wrapper: renders PlayerEpisodeList in the desktop right pane.
 // setwatchepdata is a no-op here — episode title data comes from AniZip server-side.
-function DesktopEpisodeList({ id, data, provider, epNum }) {
+function DesktopEpisodeList({ id, data, provider, epNum, initialAnizipEpisodes }) {
   const noopSetWatchEpisodeData = useCallback(() => {}, []);
 
   return (
@@ -14,6 +14,7 @@ function DesktopEpisodeList({ id, data, provider, epNum }) {
         setwatchepdata={noopSetWatchEpisodeData}
         onprovider={provider}
         epnum={epNum}
+        initialAnizipEpisodes={initialAnizipEpisodes}
       />
   );
 }

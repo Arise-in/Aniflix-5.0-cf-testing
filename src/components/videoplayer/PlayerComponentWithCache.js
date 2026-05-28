@@ -85,6 +85,9 @@ export function PlayerComponentWithCache({
   savedep,
   prefetchSeed,
   directStreamData,
+  isInstant,
+  animepaheanimesession,
+  animepaheepisodesession,
 }) {
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
@@ -382,6 +385,9 @@ export function PlayerComponentWithCache({
         savedep={savedep}
         prefetchSeed={prefetchSeed}
         directStreamData={directStreamData}
+        isInstant={isInstant}
+        animepaheanimesession={animepaheanimesession}
+        animepaheepisodesession={animepaheepisodesession}
         // Additional cache-aware props
         onEpisodeChange={handleEpisodeChange}
         onPlayerStateChange={savePlayerState}

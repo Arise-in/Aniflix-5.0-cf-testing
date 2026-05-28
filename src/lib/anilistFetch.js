@@ -212,14 +212,19 @@ export async function fetchAnilistJson({
       const status = Number(error?.status) || null;
       console.warn(`[AniList] ATTEMPT_FAILED (${attempt}/${ANILIST_MAX_ATTEMPTS}): ${error.message} | Status: ${status}`);
       
+      // If we have a stale fallback cached, return it IMMEDIATELY instead of retrying!
+      // This achieves lightning-fast response times under load, rate-limiting, or server downtime.
+      if (staleFallback) {
+        console.log(`[AniList] Returning stale fallback cache immediately due to error: ${error.message}`);
+        return staleFallback;
+      }
+
       const shouldRetry =
         attempt < ANILIST_MAX_ATTEMPTS &&
+        status !== 429 && // Don't retry on 429 (Too Many Requests) - avoid hammering a rate-limiting API!
         (isAbortError(error) || isRetryableNetworkError(error) || (status && RETRYABLE_STATUSES.has(status)));
 
       if (!shouldRetry) {
-        if (staleFallback) {
-          return staleFallback;
-        }
         throw error;
       }
 

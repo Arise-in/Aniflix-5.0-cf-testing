@@ -57,7 +57,46 @@ const LANG_SUB = 'sub';
 const LANG_DUB_EN = 'dub-english';
 const LANG_DUB_HI = 'dub-hindi';
 
-function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
+function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initialAnizipEpisodes }) {
+  const mappedInitialEpisodes = useMemo(() => {
+    if (!initialAnizipEpisodes || !Array.isArray(initialAnizipEpisodes)) return null;
+
+    const resolveTitle = (t) => {
+      if (!t) return null;
+      if (typeof t === 'string') return t;
+      if (typeof t === 'number') return String(t);
+      if (typeof t === 'object') {
+        return t.en || t.english || t.romaji || t['x-jat'] || t.ja || t.jp || t.native || t.title || t.name || null;
+      }
+      return null;
+    };
+
+    return initialAnizipEpisodes.map((ep) => {
+      const num = Number.parseInt(ep?.number || ep?.episode || ep?.ep, 10);
+      const safeNum = Number.isFinite(num) ? num : (ep?.number || ep?.episode || ep?.ep);
+      
+      const resolvedTitle = resolveTitle(ep?.title) || ep?.name || `Episode ${safeNum}`;
+      const titleString = typeof resolvedTitle === 'object' ? `Episode ${safeNum}` : String(resolvedTitle);
+
+      const thumbnail = ep?.img || ep?.image || ep?.thumbnail || ep?.screenshot || "/default-banner.svg";
+      const synopsis = ep?.overview || ep?.description || ep?.summary || "";
+      const rating = typeof ep?.rating === "number" ? ep?.rating : Number.parseFloat(ep?.rating) || 0;
+      const isFiller = ep?.filler ?? ep?.isFiller ?? false;
+
+      return {
+        number: safeNum,
+        title: titleString,
+        description: synopsis,
+        img: thumbnail,
+        rating: rating,
+        isFiller: isFiller,
+        isHindi: false,
+        preferredWatchType: 'sub',
+        id: null,
+        episodeId: null,
+      };
+    });
+  }, [initialAnizipEpisodes]);
   const subtypeScopeAnimeId = useStore(useSubtype, (state) => state.currentAnimeId);
   const storedSubtype = useStore(useSubtype, (state) => state.subtype);
   const setSubtypeStore = useSubtype((state) => state.setSubType);
@@ -113,7 +152,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
   const hasRefreshedRef = useRef(null); // Track if background refresh has run for current ID
   const hydratedEpisodesRef = useRef(null); // Prevent hydrating the same cached payload in a loop
   // Core state
-  const [loading, setloading] = useState(!(storedAnimeId === String(id) && storedEpisodes));
+  const [loading, setloading] = useState(
+    !(storedAnimeId === String(id) && storedEpisodes) && !mappedInitialEpisodes
+  );
   const [providerChanged, setProviderChanged] = useState(false);
   const [refreshloading, setRefreshLoading] = useState(false);
   const [eplisttype, setEplistType] = useState(2); // 1=grid, 2=card, 3=number
@@ -507,7 +548,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum }) {
       setProviderChanged(false);
       return;
     }
-    if (!Array.isArray(episodeData) || episodeData.length === 0) return;
+    if (!Array.isArray(episodeData) || episodeData.length === 0) {
+      if (Array.isArray(mappedInitialEpisodes) && mappedInitialEpisodes.length > 0 && (!currentEpisodes || currentEpisodes.length === 0)) {
+        setwatchepdata(mappedInitialEpisodes);
+        setCurrentEpisodes(mappedInitialEpisodes);
+      }
+      return;
+    }
 
     let provider = episodeData.find(
       (i) => i.providerId?.toLowerCase() === (defaultProvider || 'zoro').toLowerCase(),

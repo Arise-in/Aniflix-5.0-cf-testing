@@ -1187,14 +1187,17 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         hasEnglish: Number(item?.episodes?.dub) > 0,
         hasJapanese: Number(item?.episodes?.sub) > 0,
       });
-      const watchUrl = animeId
-        ? buildWatchUrl({
-            animeId,
-            episodeNumber: currentEpisode,
-            type: watchType,
-            server: watchType === 'hindi' ? 'filemoon' : null,
-          })
-        : null;
+      const isPaheInstant = Boolean(item?.source === 'animepahe' && item?.animePaheSession && item?.animePaheEpisodeSession && item?.anilistId);
+      const watchUrl = isPaheInstant
+        ? `/anime/watch/instant/${item.animePaheSession}/${item.animePaheEpisodeSession}/${item.anilistId}/${currentEpisode}/${watchType === 'dub' ? 'eng' : 'jap'}/beru`
+        : (animeId
+            ? buildWatchUrl({
+                animeId,
+                episodeNumber: currentEpisode,
+                type: watchType,
+                server: watchType === 'hindi' ? 'filemoon' : null,
+              })
+            : null);
       const trailerCandidate =
         item?.episodeTrailer || item?.anizipEpisodeTrailer || item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = extractYouTubeId(trailerCandidate);
@@ -1230,7 +1233,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         animeId,
         previewId: `${item?.id || animeId}-${currentEpisode}`,
         watchUrl,
-        linkDisabled: !animeId,
+        linkDisabled: isPaheInstant ? false : !animeId,
         currentEpisode,
         trailerId,
         relativeTime: getTimeLabelFromItem(item),

@@ -292,35 +292,50 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
   const queryServer = decodeSegment(getQueryParam(searchParams, "server"));
   const queryEpisodeId = decodeSegment(getQueryParam(searchParams, "epid"));
 
-  let animeId = segments[0] || queryId || null;
+  const isInstant = segments[0] === "instant";
+  let animepaheanimesession = null;
+  let animepaheepisodesession = null;
+
+  let animeId = null;
   let episodeNumber = null;
   let rawType = null;
   let routeTarget = null;
   let format = "legacy";
 
-  if (segments.length >= 4) {
-    // /anime/watch/:animeId/:epNum/:lang/:target
-    episodeNumber = segments[1];
-    rawType = segments[2];
-    routeTarget = segments[3];
-    format = "compact-v2";
-  } else if (segments.length === 3) {
-    if (isLanguageToken(segments[1])) {
-      // Optional compatibility: /anime/watch/:animeId/:lang/:target
-      rawType = segments[1];
-      routeTarget = segments[2];
-      episodeNumber = isEpisodeNumberLike(routeTarget) ? routeTarget : queryEp;
-      format = "compact-v1";
-    } else {
-      // /anime/watch/:animeId/:epNum/:lang
+  if (isInstant) {
+    animepaheanimesession = segments[1] || null;
+    animepaheepisodesession = segments[2] || null;
+    animeId = segments[3] || queryId || null;
+    episodeNumber = segments[4] || null;
+    rawType = segments[5] || null;
+    routeTarget = segments[6] || null;
+    format = "instant";
+  } else {
+    animeId = segments[0] || queryId || null;
+    if (segments.length >= 4) {
+      // /anime/watch/:animeId/:epNum/:lang/:target
       episodeNumber = segments[1];
       rawType = segments[2];
+      routeTarget = segments[3];
       format = "compact-v2";
+    } else if (segments.length === 3) {
+      if (isLanguageToken(segments[1])) {
+        // Optional compatibility: /anime/watch/:animeId/:lang/:target
+        rawType = segments[1];
+        routeTarget = segments[2];
+        episodeNumber = isEpisodeNumberLike(routeTarget) ? routeTarget : queryEp;
+        format = "compact-v1";
+      } else {
+        // /anime/watch/:animeId/:epNum/:lang
+        episodeNumber = segments[1];
+        rawType = segments[2];
+        format = "compact-v2";
+      }
+    } else if (segments.length >= 2) {
+      // /anime/watch/:animeId/:epNum
+      episodeNumber = segments[1];
+      format = "legacy";
     }
-  } else if (segments.length >= 2) {
-    // /anime/watch/:animeId/:epNum
-    episodeNumber = segments[1];
-    format = "legacy";
   }
 
   if (!episodeNumber) episodeNumber = queryEp || null;
@@ -366,5 +381,8 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
     episodeId,
     target: routeTarget,
     format,
+    isInstant,
+    animepaheanimesession,
+    animepaheepisodesession,
   };
 }

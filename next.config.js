@@ -70,6 +70,11 @@ const nextConfig = {
       ...config.resolve.extensionAlias,
       '.js': ['.ts', '.tsx', '.js', '.jsx'],
     };
+    // Silence dynamic require expression warnings from ably/keyv
+    config.ignoreWarnings = [
+      ...(config.ignoreWarnings || []),
+      { message: /Critical dependency: the request of a dependency is an expression/ },
+    ];
     return config;
   },
   images: {

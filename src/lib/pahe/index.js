@@ -1,6 +1,6 @@
 const DEFAULT_PAHE_DOMAINS = [
-  "https://animepahe.si",
   "https://animepahe.pw",
+  "https://animepahe.si",
   "https://animepahe.org",
 ];
 
@@ -29,13 +29,8 @@ function parseDomainList(value) {
 }
 
 export function getPaheDomains() {
-  const configured = [
-    ...parseDomainList(process.env.ANIMEPAHE_DOMAINS),
-    normalizeBaseUrl(process.env.ANIMEPAHE_PRIMARY_DOMAIN),
-    ...parseDomainList(process.env.ANIMEPAHE_FALLBACK_DOMAINS),
-  ].filter(Boolean);
-
-  return [...new Set([...configured, ...DEFAULT_PAHE_DOMAINS])];
+  // Hardcoded to only working domains to bypass any .env caching issues
+  return ["https://animepahe.pw", "https://animepahe.org"];
 }
 
 function getPrimaryPaheDomain() {
@@ -212,7 +207,7 @@ export async function fetchPaheAiringPage(page = 1, options = {}) {
       image: item.snapshot,
       snapshot: item.snapshot,
       disc: item.disc || null,
-      session: item.anime_session,
+      session: item.session,
       anime_session: item.anime_session,
       link: `${getPrimaryPaheDomain()}/anime/${item.anime_session}`,
       filler: item.filler === 1 ? true : null,
@@ -968,7 +963,7 @@ export async function fetchPaheEpisodeData(animeSession, episodeSession, options
 
   if (!playPage?.html) return null;
 
-  const { downloadEntries } = parsePlayPage(playPage.html);
+  const { downloadEntries, embedEntries } = parsePlayPage(playPage.html);
 
   const sourceMap = new Map();
   const downloadMap = new Map();
@@ -987,22 +982,6 @@ export async function fetchPaheEpisodeData(animeSession, episodeSession, options
       }
     }
 
-    if (directDownload && !isValidKwikFetchUrl(directDownload)) {
-      mergeSource(sourceMap, {
-        url: directDownload,
-        streamUrl: directDownload,
-        isM3U8: isM3U8Url(directDownload),
-        isPlayable: true,
-        embed: null,
-        resolution: entry.resolution || "",
-        isDub: entry.isDub === true,
-        fanSub: entry.fansub || "",
-        download: directDownload,
-        mp4: directDownload,
-        pahe: entry.pahe || null,
-      });
-    }
-
     mergeDownload(downloadMap, {
       fansub: entry.fansub || "",
       quality: entry.quality || entry.name || "",
@@ -1016,6 +995,24 @@ export async function fetchPaheEpisodeData(animeSession, episodeSession, options
       embed: null,
     });
   }
+
+  for (let index = 0; index < embedEntries.length; index += 1) {
+    const entry = embedEntries[index];
+    mergeSource(sourceMap, {
+      url: entry.embed,
+      streamUrl: null, // Force embed iframe fallback
+      isM3U8: false,
+      isPlayable: true,
+      embed: entry.embed,
+      resolution: entry.resolution || "",
+      isDub: entry.isDub === true,
+      fanSub: entry.fansub || "",
+      download: entry.pahe || null,
+      mp4: null,
+      pahe: entry.pahe || null,
+    });
+  }
+
 
   const episodeRelease = Array.isArray(releaseData?.data) ? releaseData.data[0] : null;
   const normalizedIds = {

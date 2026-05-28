@@ -47,14 +47,8 @@ export function getAnimePaheKeys() {
 
   cachedAnimePaheKeys = Array.from(
     new Set([
-      ...(process.env.ANIMEPAHE_DOMAINS || "")
-        .split(/[,\n\r]+/)
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .map((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`).replace(/\/$/, "")),
-      "https://animepahe.si",
       "https://animepahe.pw",
-      "https://animepahe.org",
+      "https://animepahe.org"
     ]),
   );
 

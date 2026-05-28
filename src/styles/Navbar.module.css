@@ -422,7 +422,7 @@
     }
 
     .desktopMenuTrigger {
-        display: inline-flex;
+        display: none !important;
     }
 
     .desktopMenuPanel {

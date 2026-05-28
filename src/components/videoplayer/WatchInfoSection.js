@@ -1739,6 +1739,7 @@ const WatchMobileEpisodeRail = memo(function WatchMobileEpisodeRail({
   setEpisodeList,
   provider,
   currentEpNum,
+  initialAnizipEpisodes,
 }) {
   if (isDesktop) return null;
 
@@ -1750,6 +1751,7 @@ const WatchMobileEpisodeRail = memo(function WatchMobileEpisodeRail({
         setwatchepdata={setEpisodeList}
         onprovider={provider}
         epnum={currentEpNum}
+        initialAnizipEpisodes={initialAnizipEpisodes}
       />
     </div>
   );
@@ -1792,6 +1794,7 @@ export default function WatchInfoSection({
   provider,
   initialEpTitle,
   initialEpDesc,
+  initialAnizipEpisodes,
 }) {
   const [data, setData] = useState(initialData);
   const [liked, setLiked] = useState(false);
@@ -3635,6 +3638,7 @@ export default function WatchInfoSection({
         setEpisodeList={setEpisodeList}
         provider={provider}
         currentEpNum={currentEpNum}
+        initialAnizipEpisodes={initialAnizipEpisodes}
       />
 
       {false && (
