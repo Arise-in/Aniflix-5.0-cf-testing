@@ -1,5 +1,6 @@
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';

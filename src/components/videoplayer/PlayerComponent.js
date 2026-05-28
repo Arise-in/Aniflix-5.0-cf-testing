@@ -611,7 +611,7 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
-function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed, directStreamData }) {
     const { user, userProfile } = useAuth();
     const [, UpdateVideoProgress] = useVideoProgressSave();
     const watchSession = useEconomyStore(s => s.watchSession);
@@ -1536,6 +1536,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         useDataInfo.setState({ dataInfo: data });
 
         const fetchSources = async () => {
+            if (directStreamData) {
+                console.log("[PlayerComponent] Short-circuiting fetchSources with directStreamData");
+                setPlayerMode('zoro');
+                setZoroVideoUrl('');
+                setM3u8Url(null);
+                setZoroSubtitles([]);
+                setBeruData(directStreamData);
+                setLoading(false);
+                setIsBuffering(false);
+                useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: resolvedEpId, provider: directStreamData.provider, epNum: epNum, subtype: currentSubdub } });
+                return;
+            }
             // ── Stable fetch key — excludes anything SET inside this fn ──
             const fetchKey = [
                 id, epNum, routeTypeParam,
@@ -2089,20 +2101,37 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setLoading(false); return;
             }
 
-            // Zoro exhausted — try AnimePahe fallback
-            if (!isAnimePaheServer) {
-                const beruServer = getServers().find(s => s.type === 'animepahe');
-                if (beruServer && avail['AnimePahe'] === true) {
-                    import('sonner').then(({ toast }) => toast.error('Zoro unavailable. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
-                    setSelectedServer(beruServer, id);
-                    setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
-                    setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: currentSubdub === 'dub' ? 'dub' : 'sub', server: beruServer.alias || beruServer.name });
-                    return;
+            // Zoro exhausted — try cascading fallback
+            // We use failedFallbackRef to keep track of servers that have already failed in this session
+            const fallbackChain = ['AnimePahe', 'DesiDub', 'AniKoto', 'Reanime'];
+
+            // Register current server as failed
+            if (serverName) {
+                failedFallbackRef.current.add(serverName);
+            }
+            if (selectedServer?.name) {
+                failedFallbackRef.current.add(selectedServer.name);
+            }
+
+            let foundFallback = false;
+            for (const fallback of fallbackChain) {
+                if (avail[fallback] === true && !failedFallbackRef.current.has(fallback)) {
+                    const fallbackServer = getServers().find(s => s.name === fallback || s.type === fallback.toLowerCase());
+                    if (fallbackServer) {
+                        console.log(`[PlayerComponent] Auto-switching to fallback: ${fallback}`);
+                        foundFallback = true;
+                        setSelectedServer(fallbackServer, id);
+                        setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
+                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: currentSubdub === 'dub' ? 'dub' : 'sub', server: fallbackServer.alias || fallbackServer.name });
+                        return;
+                    }
                 }
             }
 
-            triggerError("No playable source found on any server."); setLoading(false);
-            useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: subdub || null } });
+            if (!foundFallback) {
+                triggerError("No playable source found on any server."); setLoading(false);
+                useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: epId || null, provider: 'Bellion', epNum: epNum || null, subtype: subdub || null } });
+            }
         };
 
         fetchSources();

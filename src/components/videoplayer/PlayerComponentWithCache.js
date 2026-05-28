@@ -84,6 +84,7 @@ export function PlayerComponentWithCache({
   session,
   savedep,
   prefetchSeed,
+  directStreamData,
 }) {
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
@@ -380,6 +381,7 @@ export function PlayerComponentWithCache({
         session={session}
         savedep={savedep}
         prefetchSeed={prefetchSeed}
+        directStreamData={directStreamData}
         // Additional cache-aware props
         onEpisodeChange={handleEpisodeChange}
         onPlayerStateChange={savePlayerState}
