@@ -611,7 +611,7 @@ function DownloadMenu({ downloads = [], sources = [] }) {
     );
 }
 
-function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed }) {
+function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: propEpNum, subdub: propSubdub, data, episodeData: initialEpisodeData, session, savedep, prefetchSeed, animepaheid, directStreamData }) {
     const { user, userProfile } = useAuth();
     const [, UpdateVideoProgress] = useVideoProgressSave();
     const watchSession = useEconomyStore(s => s.watchSession);
@@ -1601,7 +1601,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const animePaheLoadKey = `${id}:${epNum}:${typeParam}:${routeServerHint || 'none'}`;
 
             if (isAnimePaheRoute) {
-                if (lastAnimePaheLoadRef.current === animePaheLoadKey) {
+                if (lastAnimePaheLoadRef.current === animePaheLoadKey && !animepaheid) {
                     setLoading(prev => (prev ? false : prev));
                     return;
                 }
@@ -1637,10 +1637,37 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                             setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                             return;
                         }
-                        triggerError("No playable AnimePahe source found."); setLoading(false); return;
+
+                        // ── Auto-Fallback: Cascade to next available server ──
+                        const normalizedCurrentServer = normalizeServerName(serverName || 'AnimePahe');
+                        const isExplicitCurrentServerRoute = routeServerHint === normalizedCurrentServer;
+
+                        if (!isExplicitCurrentServerRoute) {
+                            if (!failedFallbackRef.current) {
+                                failedFallbackRef.current = new Set();
+                            }
+                            failedFallbackRef.current.add('AnimePahe');
+                            const fallback = getServers().find(s => !failedFallbackRef.current.has(s.name) && s.type === 'aniflix' && avail[s.name] === true);
+                            if (fallback) {
+                                setSelectedServer(fallback, id);
+                                setLoading(false);
+                                return;
+                            }
+                        }
+
+                        if (!isExplicitCurrentServerRoute) {
+                            triggerError(`Stream unavailable on all servers.`);
+                        } else {
+                            triggerError("No playable AnimePahe source found.");
+                        }
+                        setLoading(false); return;
                     }
 
-                    const resolvedIds = mergeAnimePaheIds(buf.ids, animePaheSourceHint?.ids);
+                    let resolvedIds = mergeAnimePaheIds(buf.ids, animePaheSourceHint?.ids);
+                    if (animepaheid && (!resolvedIds || !resolvedIds.animepahe_id)) {
+                        if (!resolvedIds) resolvedIds = {};
+                        resolvedIds.animepahe_id = animepaheid;
+                    }
                     setAnimePaheSources(sorted); setAnimePaheQuality(best);
                     setAnimePaheEmbedUrl(embedUrl); setAnimePaheDownloads(buf.downloads || []);
                     setAnimePaheIds(resolvedIds);
@@ -2001,20 +2028,50 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     }
                 } catch (err) {
                     console.error(`[PlayerComponent] Error resolving ${serverName}:`, err);
+                    // ── Auto-Fallback: Cascade to next available server ──
+                    if (!isExplicitCurrentServerRoute) {
+                        if (!failedFallbackRef.current) {
+                            failedFallbackRef.current = new Set();
+                        }
+                        failedFallbackRef.current.add(serverName);
+                        const fallback = allServers.find(s => !failedFallbackRef.current.has(s.name) && s.type === 'aniflix' && avail[s.name] === true);
+                        if (fallback) {
+                            setSelectedServer(fallback, id);
+                            setLoading(false);
+                            return;
+                        }
+                    }
                     if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
-                        const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
-                        if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
                         setAniflixEmbedUrl(null); setAniflixServerName(null);
+                    } else if (!isExplicitCurrentServerRoute) {
+                        triggerError(`Stream unavailable on all servers.`);
+                    } else {
+                        triggerError(`Stream unavailable on ${srvAlias}.`);
                     }
-                    triggerError(`Stream unavailable on ${srvAlias}.`);
                     setLoading(false);
                     return;
                 }
+                // ── Auto-Fallback: Cascade to next available server ──
+                if (!isExplicitCurrentServerRoute) {
+                    if (!failedFallbackRef.current) {
+                        failedFallbackRef.current = new Set();
+                    }
+                    failedFallbackRef.current.add(serverName);
+                    const fallback = allServers.find(s => !failedFallbackRef.current.has(s.name) && s.type === 'aniflix' && avail[s.name] === true);
+                    if (fallback) {
+                        setSelectedServer(fallback, id);
+                        setLoading(false);
+                        return;
+                    }
+                }
                 if (prefersHindiRoute && !isIgrisActiveServer && !isExplicitCurrentServerRoute) {
                     setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
+                } else if (!isExplicitCurrentServerRoute) {
+                    triggerError(`Stream unavailable on all servers.`);
+                } else {
+                    triggerError(`Stream unavailable on ${srvAlias}.`);
                 }
-                triggerError(`Stream unavailable on ${srvAlias}.`);
                 setLoading(false);
                 return;
             }
