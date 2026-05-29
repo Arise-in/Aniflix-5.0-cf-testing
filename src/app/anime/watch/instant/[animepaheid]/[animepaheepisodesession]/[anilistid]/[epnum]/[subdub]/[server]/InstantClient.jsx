@@ -3,19 +3,18 @@ import React, { useEffect, useState } from 'react';
 import { PlayerComponentWithCache } from '@/components/videoplayer/PlayerComponentWithCache';
 
 export default function InstantWatchPage({ params }) {
-    const { animepaheid, anilistid, epnum, subdub, server } = params;
+    const { animepaheid, animepaheepisodesession, anilistid, epnum, subdub, server } = params;
     const [streamData, setStreamData] = useState(null);
 
     useEffect(() => {
         const cleanUrl = `/anime/watch/${anilistid}/${epnum}/${subdub}/${server}`;
         window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, '', cleanUrl);
 
-        // Setup directStreamData here using animepaheid
-        setStreamData({
-             provider: 'animepahe',
-             source: { id: animepaheid, provider: 'animepahe' }
-        });
-    }, [animepaheid, anilistid, epnum, subdub, server]);
+        // We do not setup directStreamData because it short circuits fetchSources
+        // directly into 'zoro' mode and completely skips the edge playback bypass
+        // 'if (isInstant)' block found in fetchSources in PlayerComponent.
+        setStreamData(null);
+    }, [animepaheid, animepaheepisodesession, anilistid, epnum, subdub, server]);
 
     return (
         <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
@@ -28,6 +27,9 @@ export default function InstantWatchPage({ params }) {
                     subdub={subdub}
                     provider={server}
                     directStreamData={streamData}
+                    isInstant={true}
+                    animepaheanimesession={animepaheid}
+                    animepaheepisodesession={animepaheepisodesession}
                 />
             </div>
         </div>
