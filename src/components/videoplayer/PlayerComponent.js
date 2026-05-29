@@ -1265,6 +1265,16 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // Stale server cleanup effects (must run BEFORE fetchSources)
     // ─────────────────────────────────────────────────────────────────────────
 
+    // Rewrite long instant URLs to clean URLs immediately
+    useEffect(() => {
+        if (typeof window !== 'undefined' && isInstant && id && epNum) {
+            const cleanUrl = `/anime/watch/${id}/${epNum}/${currentSubdub || 'sub'}/${routeServerHint || 'beru'}`;
+            if (window.location.pathname.includes('/instant/')) {
+                window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, '', cleanUrl);
+            }
+        }
+    }, [isInstant, id, epNum, currentSubdub, routeServerHint]);
+
     // Clear stale AnimePahe selection when route no longer points to AnimePahe
     useEffect(() => {
         if (!isRouteForCurrentAnime) return;
@@ -1600,88 +1610,6 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setIsBuffering(false);
                 useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: resolvedEpId, provider: directStreamData.provider, epNum: epNum, subtype: currentSubdub } });
                 return;
-            }
-
-            // ── Instant Edge Playback Bypass ──
-            if (isInstant && animepaheanimesession && animepaheepisodesession) {
-                console.log("[PlayerComponent] Instant AnimePahe route detected! Fetching direct playables via Edge-bypass...");
-                setError(false);
-                setLoading(true);
-                setIsPlayerReady(false);
-                setPlayerMode('animepahe');
-
-                try {
-                    const typeParam = routeTypeParam || 'sub';
-                    const res = await fetch(`/api/animepahe/play?animeSession=${animepaheanimesession}&episodeSession=${animepaheepisodesession}&type=${typeParam}`);
-                    if (!res.ok) {
-                        throw new Error(`Failed to fetch playables: HTTP ${res.status}`);
-                    }
-                    const playResult = await res.json();
-                    if (!playResult.success || !playResult.sources?.length) {
-                        throw new Error(playResult.error || "No direct playable sources returned.");
-                    }
-
-                    const mappedSources = playResult.sources.map(s => ({
-                        streamUrl: s.url,
-                        url: s.url,
-                        resolution: s.resolution,
-                        isDub: s.isDub === true,
-                        fanSub: s.fanSub || null,
-                        isM3U8: s.isM3U8 === true,
-                        mp4: s.url,
-                        embed: null
-                    }));
-
-                    setAnimePaheSources(mappedSources);
-                    const bestSource = mappedSources[0];
-                    setAnimePaheQuality(bestSource);
-                    setAnimePaheEmbedUrl(null);
-                    setAnimePaheDownloads([]);
-                    setAnimePaheIds({ mal_id: id });
-
-                    const resolvedTrack = bestSource.isDub ? 'dub' : 'sub';
-                    setCurrentSubdub(resolvedTrack);
-                    setDubLanguage(resolvedTrack === 'dub' ? 'english' : 'sub');
-                    setSubtype(resolvedTrack, id);
-
-                    if (animePaheServerConfig) {
-                        setSelectedServer(animePaheServerConfig, id);
-                    }
-
-                    setWatchRoute({
-                        animeId: id,
-                        epNum: String(epNum || 1),
-                        epId: null,
-                        type: resolvedTrack,
-                        server: animePaheServerConfig?.alias || animePaheServerConfig?.name || 'Beru',
-                    });
-
-                    useNowPlaying.setState({
-                        nowPlaying: {
-                            download: bestSource.streamUrl,
-                            downloads: [],
-                            allSources: mappedSources,
-                            skiptimes: [],
-                            epId: epId || null,
-                            provider: 'Beru',
-                            epNum: epNum || null,
-                            subtype: resolvedTrack,
-                            src: bestSource.streamUrl,
-                            isAniflix: false,
-                            isAnimePahe: true,
-                            ids: { mal_id: id },
-                        },
-                    });
-
-                    saveIframeHistory('Beru');
-                    setLoading(false);
-                    setIsPlayerReady(true);
-                    return;
-                } catch (err) {
-                    console.error("[PlayerComponent] Instant AnimePahe fetch failed:", err);
-                    console.warn("Falling back to normal animepahe load flow due to Instant failure.");
-                    // Do not trigger error, allow the flow to fall back to the normal Beru load logic
-                }
             }
 
             // ── Stable fetch key — excludes anything SET inside this fn ──
