@@ -25,6 +25,7 @@ function isAllowed(hostname) {
   if (/^vault-[\w-]+\.kwik\.cx$/i.test(hostname)) return true;
   if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
   if (hostname === 'kwik.cx') return true;
+  if (hostname === 'pahe.win') return true;
   if (hostname === 'bysedikamoum.com') return true;
   if (hostname === 'aniflix.rpmvip.com') return true;
   if (hostname === 'aniflix.rpmvip.com') return true;
@@ -238,7 +239,7 @@ export async function GET(request) {
     if (contentRange) responseHeaders.set('Content-Range', contentRange);
     if (acceptRanges) responseHeaders.set('Accept-Ranges', acceptRanges);
 
-    return new NextResponse(upstream.body, {
+    return new Response(upstream.body, {
       status: upstream.status,
       headers: responseHeaders,
     });

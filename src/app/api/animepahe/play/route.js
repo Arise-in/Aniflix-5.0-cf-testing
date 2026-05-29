@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { fetchPaheEpisodeData } from '@/lib/pahe';
 import { inferAnimePaheIsDub } from '@/utils/animePaheFetcher';
+import { buildProtectedMediaUrl } from '@/lib/playbackTokens';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
@@ -58,12 +59,13 @@ export async function GET(req) {
     const fallbackDownloads = wantsDub ? subDownloads : dubDownloads;
 
     // Helper to add playable URLs
-    const addPlayables = (srcList) => {
+    const addPlayables = async (srcList) => {
       for (const item of srcList) {
-        const url = item.streamUrl || item.url || item.mp4 || item.download || null;
-        if (url && !url.includes('kwik.cx') && !url.includes('pahe.win') && !url.includes('owocdn.top') && !url.includes('uwucdn.top')) {
+        const url = item.streamUrl || item.mp4 || item.download || item.url || null;
+        if (url && !url.includes('pahe.win') && !/\/kwik\.[a-z0-9]+\/[ef]\//i.test(url)) {
+          const proxiedUrl = await buildProtectedMediaUrl(url, item.embed || null);
           playables.push({
-            url,
+            url: proxiedUrl,
             resolution: item.resolution || '720',
             isDub: item.isDub,
             fanSub: item.fanSub || item.fansub || null,
@@ -73,13 +75,13 @@ export async function GET(req) {
       }
     };
 
-    addPlayables(targetSources);
-    addPlayables(targetDownloads);
+    await addPlayables(targetSources);
+    await addPlayables(targetDownloads);
 
     // If no playables for target language, try fallback
     if (playables.length === 0) {
-      addPlayables(fallbackSources);
-      addPlayables(fallbackDownloads);
+      await addPlayables(fallbackSources);
+      await addPlayables(fallbackDownloads);
     }
 
     // Sort by resolution descending
