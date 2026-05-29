@@ -7,7 +7,7 @@
     "dev": "next dev",
     "test": "node   --test 'src/**/*.test.js'",
     "build": "next build",
-    "build:cf": "next build && npx @cloudflare/next-on-pages@latest",
+    "build:cf": "next build && NO_UPDATE_NOTIFIER=1 npx @cloudflare/next-on-pages@latest",
     "preview:cf": "npx @cloudflare/next-on-pages --preview"
   },
   "dependencies": {
