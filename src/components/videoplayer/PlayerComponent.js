@@ -1528,7 +1528,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             p1 = fetchAnimePaheFromSourceApi(parseInt(epNum), id, id, [instantLink]);
             _animePahePrefetchPromises[key] = p1;
         } else {
-            p1 = Promise.resolve(seedResult.animePaheSeed || null);
+            if (seedResult.animePaheSeed) {
+                p1 = Promise.resolve(seedResult.animePaheSeed);
+            } else {
+                p1 = prefetchAnimePaheOnDemand(titles, parseInt(epNum), id, id, animePaheSourceHint);
+                _animePahePrefetchPromises[key] = p1;
+            }
         }
         const p2 = (isInstant || seedResult.seededAniflix) ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
 
