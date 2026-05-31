@@ -89,8 +89,13 @@ async function fetchWithTimeout(url, init = {}, timeout = 10000) {
 async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_USER_AGENT, timeout = 10000 } = {}) {
   for (const base of getPaheDomains()) {
     try {
+      let targetUrl = `${base}${path}`;
+      if (process.env.PAHE_PROXY_URL) {
+        targetUrl = `${process.env.PAHE_PROXY_URL}/?url=${encodeURIComponent(targetUrl)}`;
+      }
+
       const response = await fetchWithTimeout(
-        `${base}${path}`,
+        targetUrl,
         {
           headers: buildJsonHeaders(animeSession, userAgent),
         },
@@ -120,8 +125,13 @@ async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_US
 async function fetchPaheHtml(path, { animeSession = null, userAgent = DEFAULT_USER_AGENT, timeout = 10000 } = {}) {
   for (const base of getPaheDomains()) {
     try {
+      let targetUrl = `${base}${path}`;
+      if (process.env.PAHE_PROXY_URL) {
+        targetUrl = `${process.env.PAHE_PROXY_URL}/?url=${encodeURIComponent(targetUrl)}`;
+      }
+
       const response = await fetchWithTimeout(
-        `${base}${path}`,
+        targetUrl,
         {
           headers: buildHtmlHeaders(animeSession, userAgent, createDdosGuardCookie()),
         },
