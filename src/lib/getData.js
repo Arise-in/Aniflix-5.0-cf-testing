@@ -108,7 +108,7 @@ function buildImageProxyUrl(url) {
   if (!url || typeof url !== "string") return null;
   try {
     const parsed = new URL(url);
-    if (parsed.hostname === "i.animepahe.si") {
+    if (parsed.hostname.includes("animepahe")) {
       return `/api/imgproxy?url=${encodeURIComponent(url)}`;
     }
   } catch {

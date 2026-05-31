@@ -242,7 +242,7 @@ export async function GET(request) {
     responseHeaders.set('Content-Type', contentType || 'application/octet-stream');
     responseHeaders.set('Access-Control-Allow-Origin', '*');
     responseHeaders.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
-    responseHeaders.set('Cache-Control', 'public, s-maxage=3600');
+    responseHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     const contentLength = upstream.headers.get('content-length');
     const contentRange = upstream.headers.get('content-range');

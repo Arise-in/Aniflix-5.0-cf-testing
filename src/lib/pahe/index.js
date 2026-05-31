@@ -30,7 +30,7 @@ function parseDomainList(value) {
 
 export function getPaheDomains() {
   // Hardcoded to only working domains to bypass any .env caching issues
-  return ["https://animepahe.pw", "https://animepahe.org"];
+  return ["https://animepahe.ru", "https://animepahe.pw", "https://animepahe.org"];
 }
 
 function getPrimaryPaheDomain() {
