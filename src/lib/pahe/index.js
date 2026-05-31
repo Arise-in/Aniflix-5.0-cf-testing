@@ -94,13 +94,39 @@ async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_US
         targetUrl = `${process.env.PAHE_PROXY_URL}/?url=${encodeURIComponent(targetUrl)}`;
       }
 
-      const response = await fetchWithTimeout(
+      let cookie = createDdosGuardCookie();
+      let response = await fetchWithTimeout(
         targetUrl,
         {
-          headers: buildJsonHeaders(animeSession, userAgent),
+          headers: buildJsonHeaders(animeSession, userAgent, cookie),
         },
         timeout,
       );
+
+      if (response.status === 403 || response.status === 429) {
+        let newCookieStr = cookie + "; ";
+        const setCookies = response.headers.getSetCookie ? response.headers.getSetCookie() : [];
+        if (setCookies.length > 0) {
+          for (const c of setCookies) {
+            newCookieStr += c.split(";")[0] + "; ";
+          }
+        } else {
+          const setCookieStr = response.headers.get("set-cookie") || "";
+          const ddgMatches = setCookieStr.match(/__ddg[a-zA-Z0-9_]*=[^;]+/g) || [];
+          for (const m of ddgMatches) {
+            newCookieStr += m + "; ";
+          }
+        }
+
+        response = await fetchWithTimeout(
+          targetUrl,
+          {
+            headers: buildJsonHeaders(animeSession, userAgent, newCookieStr),
+          },
+          timeout,
+        );
+      }
+
       if (!response.ok) {
         console.error(`[AnimePahe] JSON_ERROR: ${response.status} ${response.statusText} | URL: ${base}${path}`);
         continue;
@@ -130,13 +156,39 @@ async function fetchPaheHtml(path, { animeSession = null, userAgent = DEFAULT_US
         targetUrl = `${process.env.PAHE_PROXY_URL}/?url=${encodeURIComponent(targetUrl)}`;
       }
 
-      const response = await fetchWithTimeout(
+      let cookie = createDdosGuardCookie();
+      let response = await fetchWithTimeout(
         targetUrl,
         {
-          headers: buildHtmlHeaders(animeSession, userAgent, createDdosGuardCookie()),
+          headers: buildHtmlHeaders(animeSession, userAgent, cookie),
         },
         timeout,
       );
+
+      if (response.status === 403 || response.status === 429) {
+        let newCookieStr = cookie + "; ";
+        const setCookies = response.headers.getSetCookie ? response.headers.getSetCookie() : [];
+        if (setCookies.length > 0) {
+          for (const c of setCookies) {
+            newCookieStr += c.split(";")[0] + "; ";
+          }
+        } else {
+          const setCookieStr = response.headers.get("set-cookie") || "";
+          const ddgMatches = setCookieStr.match(/__ddg[a-zA-Z0-9_]*=[^;]+/g) || [];
+          for (const m of ddgMatches) {
+            newCookieStr += m + "; ";
+          }
+        }
+
+        response = await fetchWithTimeout(
+          targetUrl,
+          {
+            headers: buildHtmlHeaders(animeSession, userAgent, newCookieStr),
+          },
+          timeout,
+        );
+      }
+
       if (!response.ok) {
         console.error(`[AnimePahe] HTML_ERROR: ${response.status} ${response.statusText} | URL: ${base}${path}`);
         continue;
