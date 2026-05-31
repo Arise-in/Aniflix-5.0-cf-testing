@@ -49,7 +49,7 @@ function buildJsonHeaders(animeSession = null, userAgent = DEFAULT_USER_AGENT, c
   return {
     Accept: "application/json, text/javascript, */*; q=0.01",
     "Accept-Language": "en-US,en;q=0.9",
-    Cookie: cookie || "__ddg2_=",
+    Cookie: cookie || createDdosGuardCookie(),
     DNT: "1",
     Referer: animeSession
       ? `${getPrimaryPaheDomain()}/anime/${animeSession}`
