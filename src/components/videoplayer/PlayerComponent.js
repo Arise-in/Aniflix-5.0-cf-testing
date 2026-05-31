@@ -184,7 +184,7 @@ function isAnimePahePlayableUrl(url) {
     if (/\/api\/hlsproxy\b/i.test(v)) return true;
     if (/pahe\.win/i.test(v)) return false;
     if (/https?:\/\/kwik\.[^/]+\/f\//i.test(v)) return false;
-    return /\.m3u8($|\?)/i.test(v) || /\.mp4($|\?)/i.test(v) || /\/mp4\//i.test(v) || /owocdn\.top/i.test(v);
+    return /\.m3u8($|\?)/i.test(v) || /\.mp4($|\?)/i.test(v) || /\/mp4\//i.test(v) || /owocdn\.top/i.test(v) || /uwucdn\.top/i.test(v);
 }
 
 function getAnimePahePreferredDirect(entry) {
@@ -1701,7 +1701,20 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     const dubSrcs = sortAnimePahePlayableSources(sources.filter(s => s.isDub && (s.streamUrl || s.embed)));
                     const sorted = [...(wantsDub ? dubSrcs : subSrcs), ...(wantsDub ? subSrcs : dubSrcs)];
                     const best = sorted[0] || null;
-                    const embedUrl = best?.embed || buf.embed || null;
+                    // kwik.cx blocks iframe embedding (X-Frame-Options) so its URLs
+                    // must NEVER be used as animePaheEmbedUrl.  Only truly embeddable
+                    // player pages (e.g. owocdn/uwucdn video pages) are safe to iframe.
+                    const isEmbeddable = (url) => {
+                        if (!url) return false;
+                        if (/kwik\.[^/]+/i.test(url)) return false;      // kwik.cx, kwik.si etc.
+                        if (/pahe\.win/i.test(url)) return false;        // pahe shortener
+                        // Protected frame URLs (/api/player/frame) redirect to the wrapped
+                        // target (often kwik.cx) which blocks iframe embedding.
+                        if (/\/api\/player\/frame\b/i.test(url)) return false;
+                        return true;
+                    };
+                    const rawEmbed = best?.embed || buf.embed || null;
+                    const embedUrl = isEmbeddable(rawEmbed) ? rawEmbed : null;
                     const playUrl = best?.streamUrl || best?.download || null;
                     const resolvedTrack = best?.isDub ? 'dub' : 'sub';
 
@@ -1753,7 +1766,14 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 if (nowBuffered?.available) { loadAnimePahe(nowBuffered); return; }
 
                 lastAnimePaheLoadRef.current = null;
-                setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
+                const avail = serverAvailabilityRef.current;
+                const zoroVisible = avail['Anikai'] === true || avail['animekai'] === true || avail['Zoro'] === true;
+                if (zoroVisible && zoroServerConfig) {
+                    setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: 'sub', server: zoroServerConfig.alias || zoroServerConfig.name || null });
+                    setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
+                    return;
+                }
+                triggerError("AnimePahe source unavailable."); setLoading(false); return;
             }
 
             // ── Aniflix path ──

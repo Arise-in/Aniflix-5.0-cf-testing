@@ -59,7 +59,7 @@ function isDirectAnimePaheMediaUrl(value) {
   const text = String(value || "");
   if (!text) return false;
   if (/pahe\.win/i.test(text)) return false;
-  if (/https?:\/\/kwik\.[^/]+\/f\//i.test(text)) return false;
+  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(text)) return false;
   return /\.m3u8($|\?)/i.test(text) || /\.mp4($|\?)/i.test(text) || /\/mp4\//i.test(text) || /owocdn\.top/i.test(text);
 }
 
@@ -110,7 +110,7 @@ function resolveAnimePaheFileName(value) {
 }
 
 function mapDownloadEntry(download) {
-  const link = download?.download || download?.link || download?.mp4 || null;
+  const link = download?.streamUrl || download?.url || download?.mp4 || download?.download || download?.link || null;
   if (!link && !download?.pahe) return null;
   const isDub = typeof download?.isDub === "boolean" ? download.isDub : inferAnimePaheIsDub(download);
   const isPlayable = isDirectAnimePaheMediaUrl(link);
@@ -126,7 +126,8 @@ function mapDownloadEntry(download) {
     pahe: download?.pahe || null,
     download: link,
     mp4: isPlayable ? (download?.mp4 || link) : null,
-    streamUrl: isPlayable ? (download?.mp4 || link) : null,
+    streamUrl: isPlayable ? (download?.streamUrl || download?.url || download?.mp4 || link) : null,
+    isM3U8: isPlayable && (download?.isM3U8 ?? /\.m3u8($|\?)/i.test(String(link || ""))),
     isPlayable,
     link,
   };
@@ -225,6 +226,12 @@ export async function GET(req) {
     const unwrappedLinks = await Promise.all(
       [...new Set(rawLinks)].map((link) => unwrapProtectedAnimePaheLink(link)),
     );
+    logSourceRoute(traceId, "log", "beru diagnostics", {
+      stage: "pahetk-unwrapped",
+      serverAlias: "Beru",
+      provider: "animepahe",
+      decodedPayload: unwrappedLinks.map((link) => parseAnimePaheLink(link)).filter(Boolean),
+    });
     const parsedLinks = unwrappedLinks
       .map(parseAnimePaheLink)
       .filter(Boolean);
@@ -249,7 +256,7 @@ export async function GET(req) {
         .map((item) => item.episodeSession || item.episodeNumber)
         .filter(Boolean)
         .join(",") || "nolink";
-    const cacheKey = `anime:sources:v9:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+    const cacheKey = `anime:sources:v10:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
     if (redis) {
       try {
@@ -327,6 +334,16 @@ export async function GET(req) {
     }
 
     logSourceRoute(traceId, "log", "complete", {
+      stage: "player-source-built",
+      serverAlias: "Beru",
+      provider: "animepahe",
+      mediaUrl:
+        protectedPayload?.sources?.jap?.find((source) => source?.streamUrl)?.streamUrl ||
+        protectedPayload?.sources?.eng?.find((source) => source?.streamUrl)?.streamUrl ||
+        protectedPayload?.downloads?.jap?.find((download) => download?.streamUrl)?.streamUrl ||
+        protectedPayload?.downloads?.eng?.find((download) => download?.streamUrl)?.streamUrl ||
+        null,
+      playerSource: "BeruPlayer",
       available: protectedPayload?.available === true,
       sourceCount:
         (protectedPayload?.sources?.eng?.length || 0) +

@@ -99,6 +99,7 @@ export async function GET(request) {
   if (!targetUrl) {
     return new NextResponse('Missing url param', { status: 400 });
   }
+  const hlsProxyStartedAt = Date.now();
 
   let parsed;
   try {
@@ -169,6 +170,18 @@ export async function GET(request) {
     }
 
     const contentType = upstream.headers.get('content-type') || '';
+    console.log({
+      stage: 'hlsproxy-response',
+      provider: token ? 'animepahe' : 'direct',
+      mediaUrl: targetUrl,
+      proxyResponse: {
+        status: upstream.status,
+        contentType,
+        contentLength: upstream.headers.get('content-length'),
+        contentRange: upstream.headers.get('content-range'),
+        elapsedMs: Date.now() - hlsProxyStartedAt,
+      },
+    });
 
     // For m3u8 playlists — rewrite segment URLs so they also go through this proxy
     if (

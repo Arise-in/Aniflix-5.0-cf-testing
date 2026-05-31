@@ -28,16 +28,21 @@ function scoreDirectUrl(url) {
 function pushMockEntry(bucket, entry, isDub) {
   const resolution = normalizeResolution(entry?.resolution);
   const directUrl =
-    entry?.mp4 || entry?.streamUrl || entry?.download || entry?.link || null;
+    entry?.streamUrl || entry?.url || entry?.mp4 || entry?.download || entry?.link || null;
   if (!directUrl) return;
+  if (/pahe\.win/i.test(directUrl) || /https?:\/\/kwik\.[^/]+\/f\//i.test(directUrl)) return;
+  const isHls = entry?.isM3U8 === true || /\.m3u8($|\?)/i.test(String(directUrl)) || /[?&]type=hls\b/i.test(String(directUrl));
 
   const key = `${isDub ? "eng" : "jap"}:${resolution}`;
   const next = {
+    res: resolution,
     resolution,
     isDub,
     language: isDub ? "eng" : "jap",
     fanSub: entry?.fanSub || entry?.fansub || "Vodes",
     mp4: directUrl,
+    type: entry?.type || (isHls ? "application/x-mpegurl" : "video/mp4"),
+    isM3U8: isHls,
   };
 
   const existing = bucket.get(key);

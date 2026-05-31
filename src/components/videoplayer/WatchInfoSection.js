@@ -2189,11 +2189,12 @@ export default function WatchInfoSection({
 
   useEffect(() => {
     if (selectedServer?.type !== "aniflix" || !selectedServer?.name) return;
+    const normalizedName = normalizeServerName(selectedServer.name) || selectedServer.name;
     if (
-      isHindiServerName(selectedServer.name) &&
-      manualHindiServer !== selectedServer.name
+      isHindiServerName(normalizedName) &&
+      manualHindiServer !== normalizedName
     ) {
-      setManualHindiServer(selectedServer.name);
+      setManualHindiServer(normalizedName);
     }
   }, [manualHindiServer, selectedServer, setManualHindiServer]);
 

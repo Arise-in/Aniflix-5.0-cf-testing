@@ -32,6 +32,60 @@ function truncateForLog(value, max = 400) {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
+function decodeTokenExp(token) {
+  try {
+    if (!token || !token.startsWith("pahetk:")) return null;
+    const parts = token.slice("pahetk:".length).split(".");
+    if (parts.length < 2) return null;
+    const base64Url = parts[0];
+    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    );
+    const parsed = JSON.parse(jsonPayload);
+    return parsed?.exp || null;
+  } catch (err) {
+    console.warn("Error decoding token exp:", err);
+    return null;
+  }
+}
+
+export function isEpisodeTokenExpired(episode) {
+  if (!episode) return true;
+
+  // Check in animepahe_links
+  if (Array.isArray(episode.animepahe_links)) {
+    for (const link of episode.animepahe_links) {
+      if (typeof link === 'string' && link.startsWith('pahetk:')) {
+        const exp = decodeTokenExp(link);
+        if (!exp || exp - 60 * 1000 < Date.now()) {
+          return true; // Expired or expiring soon
+        }
+      }
+    }
+  }
+
+  // Check in servers.eng / servers.jap
+  const serverLists = [
+    ...(episode.servers?.eng || []),
+    ...(episode.servers?.jap || []),
+  ];
+  for (const entry of serverLists) {
+    const canonical = normalizeServerName(entry?.server_name || entry?.server_alias || entry?.name);
+    if (canonical === "AnimePahe" && typeof entry?.link === 'string' && entry.link.startsWith('pahetk:')) {
+      const exp = decodeTokenExp(entry.link);
+      if (!exp || exp - 60 * 1000 < Date.now()) {
+        return true; // Expired or expiring soon
+      }
+    }
+  }
+
+  return false;
+}
+
 function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
   const target = Number.parseInt(episodeNumber, 10);
   if (!bundle || !Number.isFinite(target) || target <= 0) return false;
@@ -40,6 +94,9 @@ function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
   if (!episode) return true;
   if (!episode?.animepahe_ids?.mal_id && !episode?.animepahe_mal_id) return true;
   if (!Array.isArray(episode?.animepahe_links) || episode.animepahe_links.length === 0) return true;
+
+  if (isEpisodeTokenExpired(episode)) return true;
+
   return !episode.thumbnail;
 }
 

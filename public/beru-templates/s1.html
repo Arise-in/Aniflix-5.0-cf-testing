@@ -533,10 +533,16 @@ let currentMp4 = () => {
   const arr = MOCK[currentLang()];
   return (arr.find(x => x.resolution === currentResolution) || arr[0]).mp4;
 };
+function currentType() {
+  const arr = MOCK[currentLang()];
+  const item = (arr.find(x => x.resolution === currentResolution) || arr[0]);
+  const url = item && item.mp4 ? item.mp4 : "";
+  return item && item.type ? item.type : ((/\.m3u8($|\?)/i.test(url) || /[?&]type=hls\b/i.test(url)) ? "application/x-mpegurl" : "video/mp4");
+}
 
 /* ========== PLAYER INIT ========== */
 const playerInstance = jwplayer("player").setup({
-  sources: [{ file: currentMp4(), type: "video/mp4" }],
+  sources: [{ file: currentMp4(), type: currentType() }],
   title: "Jujutsu Kaisen â€” Episode 01",
   width: "100%",
   height: "100%",
@@ -598,7 +604,7 @@ async function tryGenerateSprites(videoUrl) {
 function loadSource(seek) {
   const url = currentMp4();
   const pos = seek !== undefined ? seek : (playerInstance ? playerInstance.getPosition() : 0);
-  playerInstance.load([{ file: url, type: "video/mp4" }]);
+  playerInstance.load([{ file: url, type: currentType() }]);
   playerInstance.once("firstFrame", () => { if (pos > 1) playerInstance.seek(pos); });
   playerInstance.play();
   playerInstance.setPlaybackRate(currentSpeed);

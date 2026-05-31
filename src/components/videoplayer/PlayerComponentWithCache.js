@@ -27,7 +27,7 @@ import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchTy
 import PlayerComponent from './PlayerComponent';
 import PlayerErrorBoundary from './PlayerErrorBoundary';
 import { useEpisodeBundleStore, useServerConfig, useSubtype, useWatchRoute } from '@/lib/store';
-import { fetchEpisodeBundle } from '@/lib/episodeBundleClient';
+import { fetchEpisodeBundle, getBundleEpisode, isEpisodeTokenExpired } from '@/lib/episodeBundleClient';
 
 function deriveScopedDefaults(animeId, provider, subdub) {
   const routeType = normalizeWatchType(subdub || 'sub');
@@ -134,7 +134,12 @@ export function PlayerComponentWithCache({
         if (!isAniflixOnly && id) {
           const cachedBundle = await getEpisodeBundleCache(id);
           if (cancelled) return;
-          if (cachedBundle?.anime?.episodes?.length) {
+
+          const targetEp = propEpNum || 1;
+          const cachedEp = cachedBundle ? getBundleEpisode(cachedBundle, targetEp) : null;
+          const isExpired = cachedEp ? isEpisodeTokenExpired(cachedEp) : true;
+
+          if (cachedBundle?.anime?.episodes?.length && !isExpired) {
             setBundle(id, cachedBundle);
             episodeDataRef.current = cachedBundle.anime.episodes;
             await cacheEpisodeData(id, cachedBundle.anime.episodes);
@@ -142,19 +147,24 @@ export function PlayerComponentWithCache({
           }
 
           if (primaryTitle) {
-              const bundle = await fetchEpisodeBundle({
-                anilistId: id,
-                animeTitle: primaryTitle,
-                titles: dataTitles,
-                malId,
-                episodeNumber: propEpNum,
-              });
-              if (cancelled) return;
-              if (bundle?.anime?.episodes?.length) {
-                setBundle(id, bundle);
-                episodeDataRef.current = bundle.anime.episodes;
-                await cacheEpisodeData(id, bundle.anime.episodes);
-                return;
+              try {
+                  useEpisodeBundleStore.setState({ loading: true });
+                  const bundle = await fetchEpisodeBundle({
+                    anilistId: id,
+                    animeTitle: primaryTitle,
+                    titles: dataTitles,
+                    malId,
+                    episodeNumber: propEpNum,
+                  });
+                  if (cancelled) return;
+                  if (bundle?.anime?.episodes?.length) {
+                    setBundle(id, bundle);
+                    episodeDataRef.current = bundle.anime.episodes;
+                    await cacheEpisodeData(id, bundle.anime.episodes);
+                    return;
+                  }
+              } finally {
+                  useEpisodeBundleStore.setState({ loading: false });
               }
           }
         }

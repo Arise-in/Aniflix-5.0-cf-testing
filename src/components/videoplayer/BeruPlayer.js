@@ -39,6 +39,32 @@ const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
 const JWPLAYER_SCRIPT = "https://ssl.p.jwpcdn.com/player/v/8.33.2/jwplayer.js";
 const JWPLAYER_KEY = "cLGMn8T20tGvW+0eXPhq4NNmLB57TrscPjd1IyJF84o=";
 
+
+export function isAnimePahePlayableUrl(url) {
+  if (!url) return false;
+  const v = String(url);
+  if (/pahe\.win/i.test(v)) return false;
+  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(v)) return false;
+  return (
+    /\.m3u8($|\?)/i.test(v) ||
+    /\.mp4($|\?)/i.test(v) ||
+    /\/mp4\//i.test(v) ||
+    /owocdn\.top/i.test(v) ||
+    /\/api\/player\/frame\b/i.test(v)
+  );
+}
+
+export function getDirectUrl(entry) {
+  if (!entry) return null;
+  if (isAnimePahePlayableUrl(entry.embed)) return entry.embed;
+  if (isAnimePahePlayableUrl(entry.proxiedUrl)) return entry.proxiedUrl;
+  if (isAnimePahePlayableUrl(entry.streamUrl)) return entry.streamUrl;
+  if (isAnimePahePlayableUrl(entry.mp4)) return entry.mp4;
+  if (isAnimePahePlayableUrl(entry.url)) return entry.url;
+  return entry.embed || entry.proxiedUrl || entry.streamUrl || entry.mp4 || entry.url || entry.src || entry.link || entry.file || entry.download || null;
+}
+
+
 let jwScriptPromise = null;
 
 function loadJwPlayer() {
@@ -92,18 +118,7 @@ function buildTrackDownloads(downloads = [], track = "sub") {
   return sortByResolution(downloads.filter(Boolean));
 }
 
-function getDirectUrl(entry) {
-  return (
-    entry?.streamUrl ||
-    entry?.src ||
-    entry?.url ||
-    entry?.mp4 ||
-    entry?.download ||
-    entry?.link ||
-    entry?.file ||
-    null
-  );
-}
+
 
 function getTrackFile(track) {
   return track?.src || track?.file || track?.url || null;
@@ -1398,7 +1413,9 @@ function VidstackSurface({
   const playableEntries = useMemo(() => {
     const seen = new Set();
     return [...trackSources, ...trackDownloads].filter((entry) => {
+      console.log('[DEBUG-ANIMEPAHE] evaluating entry:', entry);
       const directUrl = getDirectUrl(entry);
+      console.log('[DEBUG-ANIMEPAHE] entry directUrl:', directUrl);
       if (!directUrl) return false;
 
       const key = `${directUrl}|${entry?.resolution || ""}`;
@@ -1417,16 +1434,11 @@ function VidstackSurface({
     }
   }, [currentResolution, playableEntries]);
 
-  const currentSource = useMemo(
-    () => pickSourceByResolution(playableEntries, currentResolution),
-    [currentResolution, playableEntries],
-  );
-  const directUrl =
-    currentSource?.streamUrl ||
-    currentSource?.mp4 ||
-    currentSource?.download ||
-    currentSource?.link ||
-    null;
+  const currentSource = useMemo(() => {
+    return pickSourceByResolution(playableEntries, currentResolution);
+  }, [currentResolution, playableEntries]);
+  const directUrl = getDirectUrl(currentSource);
+  console.log('[DEBUG-ANIMEPAHE] Selected directUrl:', directUrl, 'from source:', currentSource);
   const ambientSource = useMemo(
     () => pickAmbientSource(sources, downloads, track),
     [downloads, sources, track],
@@ -1466,24 +1478,28 @@ function VidstackSurface({
         </div>
       </div>
 
-      <VidstackPlayerSurface
-        key={directUrl || "beru-vidstack-empty"}
-        dataInfo={dataInfo}
-        id={id}
-        groupedEp={groupedEp}
-        session={session}
-        savedep={savedep}
-        src={vidstackSrc}
-        ambientSrc={ambientSource}
-        subtitles={subtitles}
-        thumbnails={thumbnails}
-        skiptimes={skiptimes}
-        poster={poster}
-        onReady={onReady}
-        onPlaybackError={onPlaybackError}
-        loadStrategy="eager"
-        crossOrigin={null}
-      />
+      {/\/api\/player\/frame\b/i.test(directUrl || '') ? (
+        <iframe src={directUrl} className='h-full w-full border-0' allowFullScreen allow='autoplay; fullscreen' />
+      ) : (
+        <VidstackPlayerSurface
+          key={directUrl || "beru-vidstack-empty"}
+          dataInfo={dataInfo}
+          id={id}
+          groupedEp={groupedEp}
+          session={session}
+          savedep={savedep}
+          src={vidstackSrc}
+          ambientSrc={ambientSource}
+          subtitles={subtitles}
+          thumbnails={thumbnails}
+          skiptimes={skiptimes}
+          poster={poster}
+          onReady={onReady}
+          onPlaybackError={onPlaybackError}
+          loadStrategy="eager"
+          crossOrigin={null}
+        />
+      )}
     </div>
   );
 }

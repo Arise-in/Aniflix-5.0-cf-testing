@@ -15,7 +15,7 @@ import {
 } from "@/utils/animePaheFetcher";
 import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
-import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
+import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/protectedPlayback";
 
 const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
@@ -385,7 +385,9 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
 
   let sources = null;
   try {
+    console.log("[DEBUG-ANIMEPAHE] Calling getAnimePaheSources for session:", match.session, episodeSession);
     sources = await getAnimePaheSources(match.session, episodeSession);
+    console.log("[DEBUG-ANIMEPAHE] getAnimePaheSources returned:", JSON.stringify(sources, null, 2));
   } catch (e) {
     console.error("[watch bundle] animepahe sources error:", e.message);
   }
@@ -400,26 +402,26 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
     };
   }
 
-  const proxiedSrc = await buildProtectedMediaUrl(sources.src, sources.embed || null);
+  const proxiedSrc = shouldProtectMedia(sources.src, sources.isPlayable) ? await buildProtectedMediaUrl(sources.src, sources.embed || null) : sources.src || null;
   const proxiedAllSources = await Promise.all(
     (sources.allSources || []).map(async (source) => ({
       ...source,
       embed: source?.embed ? await buildProtectedFrameUrl(source.embed) : null,
-      proxiedUrl: source?.url ? await buildProtectedMediaUrl(source.url, source.embed || null) : null,
-      download: source?.download
+      proxiedUrl: shouldProtectMedia(source?.url, source?.isPlayable) ? await buildProtectedMediaUrl(source.url, source.embed || null) : source?.url || null,
+      download: shouldProtectMedia(source?.download, source?.isPlayable)
         ? await buildProtectedMediaUrl(source.download, source.embed || null)
         : source?.download || null,
-      mp4: source?.mp4 ? await buildProtectedMediaUrl(source.mp4, source.embed || null) : source?.mp4 || null,
+      mp4: shouldProtectMedia(source?.mp4, source?.isPlayable) ? await buildProtectedMediaUrl(source.mp4, source.embed || null) : source?.mp4 || null,
     })),
   );
   const protectedDownloads = await Promise.all(
     (sources.downloads || []).map(async (download) => ({
       ...download,
-      download: download?.download
+      download: shouldProtectMedia(download?.download, download?.isPlayable)
         ? await buildProtectedMediaUrl(download.download, download.embed || null)
         : download?.download || null,
-      link: download?.link ? await buildProtectedMediaUrl(download.link, download.embed || null) : download?.link || null,
-      mp4: download?.mp4 ? await buildProtectedMediaUrl(download.mp4, download.embed || null) : download?.mp4 || null,
+      link: shouldProtectMedia(download?.link, download?.isPlayable) ? await buildProtectedMediaUrl(download.link, download.embed || null) : download?.link || null,
+      mp4: shouldProtectMedia(download?.mp4, download?.isPlayable) ? await buildProtectedMediaUrl(download.mp4, download.embed || null) : download?.mp4 || null,
       embed: download?.embed ? await buildProtectedFrameUrl(download.embed) : null,
     })),
   );
@@ -428,11 +430,11 @@ export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum =
     match: { session: null, title: match.title, animeId: match.animeId },
     available: true,
     src: proxiedSrc,
-    embed: sources.embed ? await buildProtectedFrameUrl(sources.embed) : null,
+    embed: sources.embed && !isKwikEmbed(sources.embed) ? await buildProtectedFrameUrl(sources.embed) : null,
     isM3U8: sources.isM3U8,
-    downloadUrl: sources.downloadUrl
+    downloadUrl: shouldProtectMedia(sources.downloadUrl, sources.isPlayable)
       ? await buildProtectedMediaUrl(sources.downloadUrl, sources.embed || null)
-      : null,
+      : sources.downloadUrl || null,
     resolution: sources.resolution,
     isDub: sources.isDub,
     allSources: proxiedAllSources,

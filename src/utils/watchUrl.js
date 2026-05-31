@@ -386,3 +386,57 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
     animepaheepisodesession,
   };
 }
+
+function decodeBase64(value) {
+  try {
+    const normalized = String(value || "")
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const padding =
+      normalized.length % 4 === 0 ? "" : "=".repeat(4 - (normalized.length % 4));
+    const base64 = `${normalized}${padding}`;
+    if (typeof Buffer !== "undefined") {
+      return Buffer.from(base64, "base64").toString("utf8");
+    }
+    return atob(base64);
+  } catch {
+    return "";
+  }
+}
+
+export function isAnimePahePlayableUrl(url) {
+  let v = String(url || "");
+  if (!v) return false;
+
+  if (/\/api\/hlsproxy\b/i.test(v)) {
+    try {
+      const urlObj = new URL(v, typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+      const token = urlObj.searchParams.get("token");
+      if (token) {
+        const [encodedBody] = token.split(".");
+        if (encodedBody) {
+          const decodedStr = decodeBase64(encodedBody);
+          if (decodedStr) {
+            const parsed = JSON.parse(decodedStr);
+            const targetUrl = parsed?.payload?.url;
+            if (targetUrl) {
+              v = String(targetUrl);
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to basic checks if decoding fails
+    }
+  }
+
+  if (/pahe\.win/i.test(v)) return false;
+  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(v)) return false;
+  return (
+    /\.m3u8($|\?)/i.test(v) ||
+    /\.mp4($|\?)/i.test(v) ||
+    /\/mp4\//i.test(v) ||
+    /owocdn\.top/i.test(v) ||
+    /\/api\/player\/frame\b/i.test(v)
+  );
+}

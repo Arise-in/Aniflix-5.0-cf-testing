@@ -10,6 +10,15 @@ const TOKEN_SECRET =
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+function isBeruMediaUrl(value) {
+  try {
+    const hostname = new URL(value).hostname;
+    return /kwik|uwucdn|owocdn/i.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
 function toBase64(bytes) {
   if (typeof Buffer !== "undefined") {
     return Buffer.from(bytes).toString("base64");
@@ -129,6 +138,7 @@ export async function buildProtectedMediaUrl(
   headers = null,
   ttlSeconds = 14400,
 ) {
+  const isHls = /\.m3u8($|\?)/i.test(String(targetUrl || ""));
   const token = await createSignedPlaybackToken(
     "media",
     {
@@ -136,10 +146,21 @@ export async function buildProtectedMediaUrl(
       referer,
       cookie,
       headers,
+      mediaType: isHls ? "hls" : "media",
     },
     ttlSeconds,
   );
-  return `/api/hlsproxy?token=${encodeURIComponent(token)}`;
+  if (isBeruMediaUrl(targetUrl)) {
+    console.log({
+      stage: "media-token-created",
+      provider: "animepahe",
+      mediaUrl: targetUrl,
+      referer,
+      tokenCreated: true,
+      mediaType: isHls ? "hls" : "media",
+    });
+  }
+  return `/api/hlsproxy?token=${encodeURIComponent(token)}${isHls ? "&type=hls" : ""}`;
 }
 
 export async function buildProtectedAnimePaheLink(link, ttlSeconds = 1800) {

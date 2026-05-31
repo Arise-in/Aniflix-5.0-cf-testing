@@ -33,14 +33,29 @@ export async function protectAnimePaheLinks(links = []) {
   );
 }
 
+export const shouldProtectMedia = (value, isPlayable = true) => {
+  if (!value) return false;
+  if (isPlayable === false) return false;
+  const text = String(value);
+  if (/pahe\.win/i.test(text)) return false;
+  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(text)) return false;
+  return true;
+};
+
+export const isKwikEmbed = (value) => {
+  if (!value) return false;
+  return /kwik\.[^/]+\/[ef]\//i.test(String(value));
+};
+
 export async function protectAnimePahePayload(payload) {
   if (!payload) return payload;
-
-  const shouldProtectMedia = (value, isPlayable = true) => Boolean(value) && isPlayable !== false;
 
   const protectSource = async (source = {}) => ({
     ...source,
     pahe: null,
+    // kwik.cx blocks iframe embedding (X-Frame-Options), so never wrap
+    // kwik embed URLs with buildProtectedFrameUrl – they would just cause
+    // a redirect to a URL the browser can't load in an iframe.
     embed: source?.embed ? await buildProtectedFrameUrl(source.embed) : null,
     url: shouldProtectMedia(source?.url, source?.isPlayable) ? await buildProtectedMediaUrl(source.url, source.embed || null) : source?.url || null,
     proxiedUrl: source?.proxiedUrl
@@ -98,7 +113,7 @@ export async function protectAnimePahePayload(payload) {
   return {
     ...payload,
     link: payload?.link ? await buildProtectedAnimePaheLink(payload.link) : null,
-    embed: payload?.embed ? await buildProtectedFrameUrl(payload.embed) : payload?.embed || null,
+    embed: payload?.embed ? await buildProtectedFrameUrl(payload.embed) : null,
     src: payload?.src ? await buildProtectedMediaUrl(payload.src, payload.embed || null) : payload?.src || null,
     proxiedSrc: payload?.proxiedSrc
       ? await buildProtectedMediaUrl(payload.proxiedSrc, payload.embed || null)

@@ -336,14 +336,15 @@ export const useEpisodeBundleStore = create(
     (set) => ({
         anilistId: null,
         bundle: null,
+        loading: false,
         setBundle: (id, bundle) => set((state) => {
             const nextAnilistId = String(id);
-            if (state.anilistId === nextAnilistId && state.bundle === bundle) {
+            if (state.anilistId === nextAnilistId && state.bundle === bundle && !state.loading) {
                 return state;
             }
-            return { anilistId: nextAnilistId, bundle };
+            return { anilistId: nextAnilistId, bundle, loading: false };
         }),
-        clearBundle: () => set({ anilistId: null, bundle: null }),
+        clearBundle: () => set({ anilistId: null, bundle: null, loading: false }),
     })
 );
 
