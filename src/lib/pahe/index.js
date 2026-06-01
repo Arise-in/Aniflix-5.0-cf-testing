@@ -89,8 +89,13 @@ async function fetchWithTimeout(url, init = {}, timeout = 10000) {
 async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_USER_AGENT, timeout = 10000 } = {}) {
   for (const base of getPaheDomains()) {
     try {
+      const targetUrl = `${base}${path}`;
+      const fetchUrl = process.env.PAHE_PROXY_URL 
+        ? `${process.env.PAHE_PROXY_URL}?url=${encodeURIComponent(targetUrl)}` 
+        : targetUrl;
+        
       const response = await fetchWithTimeout(
-        `${base}${path}`,
+        fetchUrl,
         {
           headers: buildJsonHeaders(animeSession, userAgent),
         },
@@ -120,8 +125,13 @@ async function fetchPaheJson(path, { animeSession = null, userAgent = DEFAULT_US
 async function fetchPaheHtml(path, { animeSession = null, userAgent = DEFAULT_USER_AGENT, timeout = 10000 } = {}) {
   for (const base of getPaheDomains()) {
     try {
+      const targetUrl = `${base}${path}`;
+      const fetchUrl = process.env.PAHE_PROXY_URL 
+        ? `${process.env.PAHE_PROXY_URL}?url=${encodeURIComponent(targetUrl)}` 
+        : targetUrl;
+
       const response = await fetchWithTimeout(
-        `${base}${path}`,
+        fetchUrl,
         {
           headers: buildHtmlHeaders(animeSession, userAgent, createDdosGuardCookie()),
         },
@@ -479,8 +489,12 @@ async function resolveKwikEmbed(embedUrl, animeSession, userAgent = DEFAULT_USER
   if (!embedUrl) return null;
 
   try {
+    const fetchUrl = process.env.PAHE_PROXY_URL 
+      ? `${process.env.PAHE_PROXY_URL}?url=${encodeURIComponent(embedUrl)}` 
+      : embedUrl;
+
     const response = await fetchWithTimeout(
-      embedUrl,
+      fetchUrl,
       {
         headers: buildHtmlHeaders(animeSession, userAgent, createDdosGuardCookie()),
       },
@@ -551,8 +565,12 @@ async function resolvePaheWinLink(paheUrl, animeSession, userAgent = DEFAULT_USE
   let resolved = "";
 
   try {
+    const fetchUrl = process.env.PAHE_PROXY_URL 
+      ? `${process.env.PAHE_PROXY_URL}?url=${encodeURIComponent(paheUrl)}` 
+      : paheUrl;
+
     const response = await fetchWithTimeout(
-      paheUrl,
+      fetchUrl,
       {
         headers: buildHtmlHeaders(animeSession, userAgent, createDdosGuardCookie()),
       },
