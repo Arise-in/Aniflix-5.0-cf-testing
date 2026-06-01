@@ -861,6 +861,8 @@ Sweets are natural to your character, not forced.`,
 // REGISTRY
 // ═══════════════════════════════════════════════════════════════════════════════
 
+import { buggyPersona } from "./buggy.js";
+
 export const allPersonas = [
   anifxOraclePersona,
   satoruGojoPersona,
@@ -872,6 +874,7 @@ export const allPersonas = [
   killuaZoldyckPersona,
   meguminPersona,
   lLawlietPersona,
+  buggyPersona,
   // ... add others in same pattern
 ];
 
