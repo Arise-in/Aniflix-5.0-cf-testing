@@ -323,6 +323,19 @@ export async function GET(req) {
           category: miruroCategory,
         });
 
+        // Filter out dummy providers (dune, hop)
+        const DUMMY_PROVIDERS = ['dune', 'hop'];
+        const filterEntries = (obj) => {
+          const result = {};
+          for (const lang of Object.keys(obj)) {
+            result[lang] = (obj[lang] || []).filter((e) => !DUMMY_PROVIDERS.includes(e.provider));
+          }
+          return result;
+        };
+        payload.sources = filterEntries(payload.sources);
+        payload.downloads = filterEntries(payload.downloads);
+        payload.mp4 = filterEntries(payload.mp4);
+
         return NextResponse.json(payload, {
           status: 200,
           headers: {

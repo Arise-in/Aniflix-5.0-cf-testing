@@ -45,6 +45,8 @@ function normalizeRating(value) {
   return null;
 }
 
+import { mergeThumbnails } from '@/lib/thumbnailHelper';
+
 export async function CombineEpisodeMeta(episodeData, imageData, animeName = "", debugLogs = {}, targetRange = null, optionalTmdbId = null) {
   const episodeImages = {};
   debugLogs.misses = [];
@@ -127,6 +129,11 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
               episode.img = tmdbData.thumbnail;
               filledCount++;
             }
+            // Assign merged thumbnails
+            const merged = mergeThumbnails(episode, tmdbData);
+            episode.thumbnail_a1 = merged.thumbnail_a1;
+            episode.thumbnail_a2 = merged.thumbnail_a2;
+
             if (!episode.description || episode.description === "") {
               episode.description = tmdbData.synopsis;
             }
@@ -139,14 +146,11 @@ export async function CombineEpisodeMeta(episodeData, imageData, animeName = "",
             episode.source = 'tmdb-fallback';
           }
         });
-        debugLogs.filledFromTMDB = filledCount;
-      } catch (err) {
-        console.error(`Batch TMDB fallback failed for ${animeName}:`, err.message);
-        debugLogs.tmdbError = err.message;
+      } catch (e) {
+        console.error(e);
       }
     }
   }
-
   return episodeData;
 }
 
