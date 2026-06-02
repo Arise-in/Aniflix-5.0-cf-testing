@@ -7,7 +7,8 @@ import { fetchPaheEpisodeDataByLink, parsePaheEpisodeLink } from "@/lib/pahe";
 import { inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
 import { protectAnimePahePayload } from "@/lib/protectedPlayback";
-import { unwrapProtectedAnimePaheLink } from "@/lib/playbackTokens";
+import { buildProtectedMediaUrl, unwrapProtectedAnimePaheLink } from "@/lib/playbackTokens";
+import { collectMiruroPlayableEntries, fetchMiruroSources, getMiruroProviderStreamType } from "@/lib/miruro";
 
 const SOURCE_CACHE_TTL = 60 * 15; // 15 minutes
 
@@ -200,6 +201,84 @@ function parseAnimePaheLink(link) {
   return parsePaheEpisodeLink(link);
 }
 
+async function buildMiruroPayload({ anilistId, episodeId, provider, category }) {
+  const data = await fetchMiruroSources({ anilistId, episodeId, provider, category });
+  const entries = collectMiruroPlayableEntries(data);
+  const bucket = String(category || "sub").toLowerCase().includes("dub") ? "eng" : "jap";
+  const sources = { eng: [], jap: [] };
+  const downloads = { eng: [], jap: [] };
+  const mp4 = { eng: [], jap: [] };
+
+  for (const entry of entries) {
+    const playbackMode = entry.playbackMode;
+    const rawUrl = entry.url || null;
+    const protectedUrl =
+      rawUrl && playbackMode !== "embed"
+        ? await buildProtectedMediaUrl(
+            rawUrl,
+            entry.referer || entry.headers?.Referer || entry.headers?.referer || null,
+            null,
+            { ...(entry.headers || {}), Referer: entry.referer || entry.headers?.Referer || entry.headers?.referer || null }
+          )
+        : rawUrl;
+    const resolvedEmbed = entry.embed || (playbackMode === "embed" ? rawUrl : null);
+    const mapped = {
+      ...entry,
+      provider,
+      providerType: getMiruroProviderStreamType(provider),
+      playbackMode,
+      embed: resolvedEmbed,
+      url: protectedUrl,
+      streamUrl: protectedUrl,
+      mp4: playbackMode === "mp4" ? protectedUrl : null,
+      isM3U8: playbackMode === "hls",
+      isPlayable: Boolean(resolvedEmbed || protectedUrl),
+    };
+    sources[bucket].push(mapped);
+    if (playbackMode === "mp4") mp4[bucket].push(mapped);
+    if (protectedUrl) downloads[bucket].push({ ...mapped, download: protectedUrl, link: protectedUrl });
+  }
+
+  // Prioritize direct/HLS streams and reliable embeds
+  if (Array.isArray(sources[bucket])) {
+    sources[bucket].sort((a, b) => {
+      const typeScoreA = a.playbackMode === "hls" || a.playbackMode === "mp4" || a.playbackMode === "direct" ? 100 : 0;
+      const typeScoreB = b.playbackMode === "hls" || b.playbackMode === "mp4" || b.playbackMode === "direct" ? 100 : 0;
+      if (typeScoreA !== typeScoreB) {
+        return typeScoreB - typeScoreA;
+      }
+      
+      const getEmbedDomainScore = (url) => {
+        if (!url) return -10;
+        const str = String(url).toLowerCase();
+        if (str.includes("bysekoze.com")) return 10;
+        if (str.includes("mewcdn.online")) return 9;
+        if (str.includes("animegg.org")) return 8;
+        if (str.includes("ok.ru")) return -1;
+        if (str.includes("kwik")) return -2;
+        return 0;
+      };
+      
+      const domainScoreA = getEmbedDomainScore(a.embed || a.url);
+      const domainScoreB = getEmbedDomainScore(b.embed || b.url);
+      return domainScoreB - domainScoreA;
+    });
+  }
+
+  return {
+    available: sources.eng.length + sources.jap.length > 0,
+    provider,
+    providerType: getMiruroProviderStreamType(provider),
+    category,
+    episodeId,
+    sourceTypes: [...new Set(entries.map((entry) => entry.playbackMode).filter(Boolean))],
+    raw: data,
+    sources,
+    downloads,
+    mp4,
+  };
+}
+
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
     return blockedInspectionResponse();
@@ -208,6 +287,10 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const anilistId = searchParams.get("anilistId") || searchParams.get("anilist_id");
   const episode = Number.parseInt(searchParams.get("episode") || searchParams.get("ep"), 10);
+  const requestedProvider = searchParams.get("provider");
+  const miruroProvider = searchParams.get("miruroProvider") || searchParams.get("miruro_provider");
+  const miruroEpisodeId = searchParams.get("miruroEpisodeId") || searchParams.get("episodeId");
+  const miruroCategory = searchParams.get("category") || "sub";
   const rawLinks = [
     searchParams.get("animepaheLink"),
     searchParams.get("link"),
@@ -223,6 +306,52 @@ export async function GET(req) {
   });
 
   try {
+    if (requestedProvider === "miruro" || miruroProvider) {
+      const provider = miruroProvider || searchParams.get("providerKey");
+      if (!provider || !miruroEpisodeId || !anilistId) {
+        return NextResponse.json(
+          { error: "Missing Miruro provider, episodeId, or anilistId", traceId },
+          { status: 400, headers: { "X-Debug-Request-Id": traceId } },
+        );
+      }
+
+      try {
+        const payload = await buildMiruroPayload({
+          anilistId,
+          episodeId: miruroEpisodeId,
+          provider,
+          category: miruroCategory,
+        });
+
+        return NextResponse.json(payload, {
+          status: 200,
+          headers: {
+            "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
+            "X-Debug-Request-Id": traceId,
+          },
+        });
+      } catch (err) {
+        logSourceRoute(traceId, "warn", "Miruro sources query failed, returning unavailable payload", {
+          error: serializeError(err),
+        });
+        return NextResponse.json({
+          available: false,
+          error: err.message || String(err),
+          provider,
+          category: miruroCategory,
+          episodeId: miruroEpisodeId,
+          sources: { eng: [], jap: [] },
+          downloads: { eng: [], jap: [] },
+          mp4: { eng: [], jap: [] },
+        }, {
+          status: 200,
+          headers: {
+            "X-Debug-Request-Id": traceId,
+          }
+        });
+      }
+    }
+
     const unwrappedLinks = await Promise.all(
       [...new Set(rawLinks)].map((link) => unwrapProtectedAnimePaheLink(link)),
     );
@@ -256,7 +385,7 @@ export async function GET(req) {
         .map((item) => item.episodeSession || item.episodeNumber)
         .filter(Boolean)
         .join(",") || "nolink";
-    const cacheKey = `anime:sources:v10:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
+    const cacheKey = `anime:sources:v12:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
 
     if (redis) {
       try {

@@ -48,6 +48,25 @@ const SERVER_SLUG_TO_NAME = {
   animepahe: ANIMEPAHE_CANONICAL_NAME,
   anikoto: "Anikoto",
   iron: "Anikoto",
+
+  // Miruro provider mappings
+  zenith: "Zenith",
+  ally: "Zenith",
+  titan: "Titan",
+  bonk: "Titan",
+  phantom: "Phantom",
+  bee: "Phantom",
+  eclipse: "Eclipse",
+  kiwi: "Eclipse",
+  hop: "Hop",
+  dune: "Dune",
+  moo: "Moo",
+  nexus: "Nexus",
+  bun: "Nexus",
+  vortex: "Vortex",
+  nun: "Vortex",
+  nova: "Nova",
+  twin: "Nova",
 };
 
 const SERVER_NAME_TO_ALIAS_SEGMENT = {
@@ -82,6 +101,25 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   beru: "beru",
   anikoto: "iron",
   iron: "iron",
+
+  // Miruro aliases mapping
+  zenith: "zenith",
+  ally: "zenith",
+  titan: "titan",
+  bonk: "titan",
+  phantom: "phantom",
+  bee: "phantom",
+  eclipse: "eclipse",
+  kiwi: "eclipse",
+  hop: "hop",
+  dune: "dune",
+  moo: "moo",
+  nexus: "nexus",
+  bun: "nexus",
+  vortex: "vortex",
+  nun: "vortex",
+  nova: "nova",
+  twin: "nova",
 };
 
 const WATCH_TYPE_ALIASES = {

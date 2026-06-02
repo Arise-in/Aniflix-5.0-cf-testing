@@ -29,6 +29,17 @@ import PlayerErrorBoundary from './PlayerErrorBoundary';
 import { useEpisodeBundleStore, useServerConfig, useSubtype, useWatchRoute } from '@/lib/store';
 import { fetchEpisodeBundle, getBundleEpisode, isEpisodeTokenExpired } from '@/lib/episodeBundleClient';
 
+function isMiruroServerName(name) {
+  if (!name) return false;
+  const normalized = name.toLowerCase();
+  const miruroNames = new Set([
+    'zenith', 'ally', 'titan', 'bonk', 'phantom', 'bee',
+    'eclipse', 'kiwi', 'hop', 'dune', 'moo', 'nexus',
+    'bun', 'vortex', 'nun', 'nova', 'twin'
+  ]);
+  return miruroNames.has(normalized);
+}
+
 function deriveScopedDefaults(animeId, provider, subdub) {
   const routeType = normalizeWatchType(subdub || 'sub');
   const canonicalProvider = isHindiServerName(provider) ? normalizeServerName(provider || null) : null;
@@ -53,6 +64,29 @@ function deriveScopedDefaults(animeId, provider, subdub) {
       serverConfig: {
         currentAnimeId: animeId == null ? null : String(animeId),
         selectedServer: { name: 'AnimePahe', type: 'animepahe' },
+        dubLanguage: routeType === 'dub' ? 'english' : 'sub',
+        manualHindiServer: null,
+      },
+    };
+  }
+
+  if (provider && isMiruroServerName(provider)) {
+    const canonicalName = provider.charAt(0).toUpperCase() + provider.slice(1).toLowerCase();
+    const mapping = {
+      ally: "Zenith",
+      bonk: "Titan",
+      bee: "Phantom",
+      kiwi: "Eclipse",
+      bun: "Nexus",
+      nun: "Vortex",
+      twin: "Nova"
+    };
+    const mappedName = mapping[provider.toLowerCase()] || canonicalName;
+    return {
+      subtype: routeType === 'sub' ? 'sub' : 'dub',
+      serverConfig: {
+        currentAnimeId: animeId == null ? null : String(animeId),
+        selectedServer: { name: mappedName, type: 'miruro', stream_provider: 'miruro' },
         dubLanguage: routeType === 'dub' ? 'english' : 'sub',
         manualHindiServer: null,
       },

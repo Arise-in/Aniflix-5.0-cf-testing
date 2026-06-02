@@ -16,6 +16,8 @@ function shouldHideAdultContent() {
     }
 }
 
+import { fetchMiruroInfo } from "../miruro";
+
 export const AnimeInfoAnilist = async (animeid, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
     try {
@@ -37,6 +39,13 @@ export const AnimeInfoAnilist = async (animeid, options = {}) => {
         return sanitizeAnilistMedia(data.data.Media, hideAdultContent);
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
+        try {
+            console.log('Attempting Miruro fallback for info:', animeid);
+            const miruroData = await fetchMiruroInfo(animeid);
+            if (miruroData) return sanitizeAnilistMedia(miruroData, hideAdultContent);
+        } catch (miruroError) {
+            console.error('Error fetching data from Miruro fallback:', miruroError);
+        }
         return getFallbackAnimeInfo(animeid, hideAdultContent);
     }
 }

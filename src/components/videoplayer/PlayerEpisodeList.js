@@ -648,6 +648,14 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     if (!selectedServer?.name) return;
     const canonical = normalizeServerName(selectedServer.name) || selectedServer.name;
     const routeServer = normalizeServerName(watchRouteServer) || watchRouteServer;
+    if (selectedServer?.type === 'miruro') {
+      const nextType = selectedServer.language === 'hindi' ? 'hindi' : (selectedServer.language === 'sub' ? 'sub' : 'dub');
+      if (watchRouteType !== nextType || routeServer !== canonical) {
+        syncWatchRoute(nextType, canonical, { navigate: false });
+      }
+      return;
+    }
+
     if (selectedServer?.type === 'aniflix') {
       const nextType = isHindiServerName(canonical)
         ? 'hindi'

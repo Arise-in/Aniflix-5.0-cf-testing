@@ -73,6 +73,9 @@ function isAllowed(hostname) {
   if (/r66nv9ed/i.test(hostname)) return true;
   if (/owphbf24/i.test(hostname)) return true;
   
+  // Miruro proxy-backed CDN hosts
+  if (/(?:fast4speed\.rsvp|vibeplayer\.site|cimovix\.(?:store|xyz)|workers\.dev|animegg\.org|bysekoze\.com|mp4upload\.com|otakuhg\.site|otakuvid\.online|ibyteimg\.com|byteimg\.com|mewcdn\.online|vidcache\.net)$/i.test(hostname)) return true;
+  
   return false;
 }
 
@@ -136,13 +139,9 @@ export async function GET(request) {
     'Accept-Language': 'en-US,en;q=0.9',
     'Cache-Control': 'no-cache',
     'Pragma': 'no-cache',
-    'Connection': 'keep-alive',
     'User-Agent': clientUserAgent,
     'Referer': refererHeader,
-    'Origin': originHeader,
-    'Sec-Fetch-Site': 'cross-site',
-    'Sec-Fetch-Mode': 'cors',
-    'Sec-Fetch-Dest': 'empty',
+    ...(originHeader ? { 'Origin': originHeader } : {}),
     ...(rangeHeader ? { 'Range': rangeHeader } : {}),
     ...(cookieHeader ? { 'Cookie': cookieHeader } : {}),
     ...payloadHeaders,

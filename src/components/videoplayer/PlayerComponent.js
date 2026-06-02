@@ -958,9 +958,42 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (routeServerHint) {
             const hintSrv = servers.find(s => normalizeServerName(s.name) === routeServerHint || normalizeServerName(s.alias) === routeServerHint);
             if (hintSrv) return hintSrv;
+
+            // Resolve dynamic/Miruro servers from the bundle episode
+            if (bundleEpisode?.servers) {
+                const allBundleServers = [
+                    ...(bundleEpisode.servers.hindi || []),
+                    ...(bundleEpisode.servers.eng || []),
+                    ...(bundleEpisode.servers.jap || []),
+                ];
+                const found = allBundleServers.find(s => {
+                    const name = s.server_name || s.server_alias || s.name;
+                    const alias = s.server_alias || name;
+                    return normalizeServerName(name) === routeServerHint || normalizeServerName(alias) === routeServerHint;
+                });
+                if (found) {
+                    const name = found.server_name || found.server_alias || found.name;
+                    const streamProvider = found.stream_provider || "";
+                    let type = found.type || "miruro";
+                    if (streamProvider === "miruro") {
+                        type = "miruro";
+                    } else if (streamProvider === "desidub") {
+                        type = "aniflix";
+                    } else if (streamProvider === "animepahe") {
+                        type = "animepahe";
+                    }
+                    return {
+                        name,
+                        alias: found.server_alias || name,
+                        type,
+                        stream_provider: streamProvider,
+                        theme: "#4CC9F0",
+                    };
+                }
+            }
         }
         return servers.find(s => s.type === 'zoro') || null;
-    }, [selectedServer, routeServerHint, servers]);
+    }, [selectedServer, routeServerHint, servers, bundleEpisode]);
 
     const serverName = effectiveServer?.name || null;
     const isIgrisActiveServer = Boolean(
@@ -1313,6 +1346,44 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             return;
         }
 
+        // Honour Miruro servers
+        if (bundleEpisode?.servers) {
+            const allBundleServers = [
+                ...(bundleEpisode.servers.hindi || []),
+                ...(bundleEpisode.servers.eng || []),
+                ...(bundleEpisode.servers.jap || []),
+            ];
+            const found = allBundleServers.find(s => {
+                const name = s.server_name || s.server_alias || s.name;
+                const alias = s.server_alias || name;
+                return normalizeServerName(name) === routeServerHint || normalizeServerName(alias) === routeServerHint;
+            });
+            if (found) {
+                const name = found.server_name || found.server_alias || found.name;
+                const streamProvider = found.stream_provider || "";
+                let type = found.type || "miruro";
+                if (streamProvider === "miruro") {
+                    type = "miruro";
+                } else if (streamProvider === "desidub") {
+                    type = "aniflix";
+                } else if (streamProvider === "animepahe") {
+                    type = "animepahe";
+                }
+                const miruroSrvObj = {
+                    name,
+                    alias: found.server_alias || name,
+                    type,
+                    stream_provider: streamProvider,
+                    theme: "#4CC9F0",
+                };
+                if (effectiveServer?.name !== miruroSrvObj.name) {
+                    setSelectedServer(miruroSrvObj, id);
+                    setPlayerMode('animepahe');
+                }
+                return;
+            }
+        }
+
         if (effectiveServer?.type !== 'aniflix' && !manualHindiServer) return;
         setSelectedServer(null, id);
         clearManualHindiServer();
@@ -1334,6 +1405,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setDubLanguage,
         setSelectedServer,
         routeServerHint,
+        bundleEpisode,
+        setPlayerMode,
     ]);
 
     // ── MegaPlay Iframe Event Listener (optimized watch time & security) ──
@@ -1641,7 +1714,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const hasAnimePaheAvailable = availabilityReady && avail['AnimePahe'] === true;
 
             // ── No Zoro + no explicit server: try to auto-pick ──
-            if (!isAniflixServer && !isAnimePaheRoute && !canUseZoroForEpisode && availabilityReady) {
+            const isMiruroServer = effectiveServer?.stream_provider === 'miruro' || effectiveServer?.type === 'miruro';
+            if (!isAniflixServer && !isAnimePaheRoute && !isMiruroServer && !canUseZoroForEpisode && availabilityReady) {
                 if (!resolvedEpId) { setLoading(true); return; }
                 const manualHint = normalizeServerName(manualHindiServer);
                 const preferredHindi =
@@ -1672,6 +1746,137 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             }
 
             if (!id) { setLoading(true); return; }
+
+            // ── Miruro path ──
+            if (isMiruroServer) {
+                setError(false); setLoading(true); setIsPlayerReady(false);
+                setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
+                setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
+                setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
+
+                const activeSrvName = effectiveServer.name;
+                const activeSrvAlias = effectiveServer.alias || activeSrvName;
+                const track = currentSubdub || 'sub';
+                const bucket = track === 'hindi' ? 'hindi' : (track === 'dub' ? 'eng' : 'jap');
+                
+                const episodeServers = bundleEpisode?.servers?.[bucket] || [];
+                let finalEpServer = episodeServers.find(s => s.server_name === activeSrvName || s.server_alias === activeSrvName);
+                
+                if (!finalEpServer) {
+                    const allEpServers = [
+                        ...(bundleEpisode?.servers?.hindi || []),
+                        ...(bundleEpisode?.servers?.eng || []),
+                        ...(bundleEpisode?.servers?.jap || []),
+                    ];
+                    finalEpServer = allEpServers.find(s => s.server_name === activeSrvName || s.server_alias === activeSrvName);
+                }
+
+                const fetchLink = finalEpServer?.raw_link || finalEpServer?.link;
+                if (!fetchLink) {
+                    triggerError(`Miruro server ${activeSrvAlias} configuration is missing.`);
+                    setLoading(false);
+                    return;
+                }
+
+                try {
+                    const response = await fetch(fetchLink);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch sources: ${response.status}`);
+                    }
+                    const payload = await response.json();
+                    
+                    const engSourcesList = payload?.sources?.eng || [];
+                    const japSourcesList = payload?.sources?.jap || [];
+                    const list = engSourcesList.length > 0 ? engSourcesList : japSourcesList;
+                    const resolvedIsDub = engSourcesList.length > 0;
+                    const resolvedTrack = resolvedIsDub ? 'dub' : 'sub';
+
+                    if (list.length === 0) {
+                        throw new Error("No playable sources returned by Miruro API.");
+                    }
+
+                    const directSubtitles = [];
+                    const directThumbnails = [];
+                    
+                    const qualitySources = list.map(source => {
+                        const playUrl = source.streamUrl || source.url || source.src;
+                        if (!playUrl) return null;
+                        const isM3U8 = source.isM3U8 || /\.m3u8($|\?)/i.test(playUrl);
+                        return {
+                            streamUrl: playUrl,
+                            download: source.download || playUrl,
+                            link: source.download || playUrl,
+                            resolution: source.resolution || source.quality || 'auto',
+                            quality: source.resolution || source.quality || 'auto',
+                            type: isM3U8 ? 'hls' : 'mp4',
+                            isM3U8,
+                            isDub: resolvedIsDub,
+                        };
+                    }).filter(Boolean);
+
+                    if (qualitySources.length === 0) {
+                        const embedSource = list.find(source => source.embed || source.iframe);
+                        if (embedSource) {
+                            const embedUrl = embedSource.embed || embedSource.iframe;
+                            setPlayerMode('animepahe');
+                            setAnimePaheEmbedUrl(embedUrl);
+                            setCurrentSubdub(resolvedTrack);
+                            setDubLanguage(resolvedIsDub ? 'english' : 'sub');
+                            setIsPlayerReady(true);
+                            useNowPlaying.setState({
+                                nowPlaying: {
+                                    epId: epId || null,
+                                    provider: activeSrvAlias,
+                                    epNum: epNum || null,
+                                    subtype: resolvedTrack,
+                                    src: embedUrl,
+                                    isAniflix: false,
+                                },
+                            });
+                            saveIframeHistory(activeSrvAlias);
+                            setLoading(false);
+                            return;
+                        }
+                        throw new Error("No direct play URL or embed found for Miruro server.");
+                    }
+
+                    const directDownload = qualitySources[0].download;
+
+                    const didActivate = activateDirectPlayback({
+                        sources: qualitySources,
+                        downloads: qualitySources,
+                        subtitles: directSubtitles,
+                        thumbnails: directThumbnails,
+                        skiptimes: [],
+                        streamUrl: qualitySources[0].streamUrl,
+                    }, activeSrvAlias, resolvedTrack);
+
+                    if (didActivate) {
+                        useNowPlaying.setState({
+                            nowPlaying: {
+                                epId: epId || null,
+                                provider: activeSrvAlias,
+                                epNum: epNum || null,
+                                subtype: resolvedTrack,
+                                src: qualitySources[0].streamUrl,
+                                isAniflix: false,
+                                download: directDownload,
+                                skiptimes: [],
+                            },
+                        });
+                        saveIframeHistory(activeSrvAlias);
+                        setLoading(false);
+                        return;
+                    } else {
+                        throw new Error("Failed to activate direct playback.");
+                    }
+                } catch (err) {
+                    console.error("[Miruro Direct Load Error]", err);
+                    triggerError(`Stream unavailable on ${activeSrvAlias}.`);
+                    setLoading(false);
+                    return;
+                }
+            }
 
             // ── AnimePahe path ──
             const animePaheLoadKey = `${id}:${epNum}:${typeParam}:${routeServerHint || 'none'}`;

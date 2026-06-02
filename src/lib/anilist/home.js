@@ -4,6 +4,13 @@ import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackHomePageData } from "../anilistFallback";
+import {
+    fetchMiruroTrending,
+    fetchMiruroPopular,
+    fetchMiruroUpcoming,
+    fetchMiruroRecent,
+    fetchMiruroSchedule
+} from "../miruro";
 
 const ONE_HOUR = 60 * 60;
 
@@ -114,6 +121,41 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
         };
     } catch (error) {
         console.error('Error fetching home page data:', error);
+        try {
+            console.log('Attempting Miruro fallback for home page');
+            const [trending, popular, upcoming, recent, schedule] = await Promise.all([
+                includeTrending ? fetchMiruroTrending(1, 15).then(res => res.results) : Promise.resolve([]),
+                includePopular ? fetchMiruroPopular(1, 15).then(res => res.results) : Promise.resolve([]),
+                includeUpcoming ? fetchMiruroUpcoming(1, 15).then(res => res.results) : Promise.resolve([]),
+                includeSeasonal ? fetchMiruroRecent(1, 10).then(res => res.results) : Promise.resolve([]),
+                includeSchedule ? fetchMiruroSchedule(1, 20).then(res => res.results) : Promise.resolve([])
+            ]);
+            
+            const scheduleMap = schedule.map(s => ({
+                id: String(s.id),
+                anilistId: s.id,
+                name: s.title?.english || s.title?.romaji || s.title?.userPreferred,
+                poster: s.coverImage?.large || s.coverImage?.extraLarge,
+                time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+                episode: s.next_episode,
+                airingAt: s.airingAt,
+            }));
+
+            if (trending.length || popular.length || upcoming.length || recent.length) {
+                return {
+                    trending: filterContentList(trending, hideAdultContent).map(normalizeHomeMedia),
+                    popular: filterContentList(popular, hideAdultContent).map(normalizeHomeMedia),
+                    top100: filterContentList(popular.slice(0, 10), hideAdultContent).map(normalizeHomeMedia),
+                    seasonal: filterContentList(recent, hideAdultContent).map(normalizeHomeMedia),
+                    movies: [],
+                    upcoming: filterContentList(upcoming, hideAdultContent).map(normalizeHomeMedia),
+                    schedule: scheduleMap,
+                    genres: [],
+                };
+            }
+        } catch (miruroError) {
+            console.error('Error fetching home page data from Miruro fallback:', miruroError);
+        }
         return getFallbackHomePageData();
     }
 };

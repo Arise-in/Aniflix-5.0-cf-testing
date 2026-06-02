@@ -1,0 +1,169 @@
+EPISODE 1 SERVERS ENG:
+[
+  {
+    "server_name": "Zenith",
+    "server_alias": "Zenith",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "allmanga:YeWtc8REZAGKPeb6q:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=ally&miruroEpisodeId=allmanga%3AYeWtc8REZAGKPeb6q%3A1&category=dub&anilistId=130298"
+  },
+  {
+    "server_name": "Titan",
+    "server_alias": "Titan",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animedao:the-eminence-in-shadow:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=bonk&miruroEpisodeId=animedao%3Athe-eminence-in-shadow%3A1&category=dub&anilistId=130298"
+  },
+  {
+    "server_name": "Phantom",
+    "server_alias": "Phantom",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "anikoto:the-eminence-in-shadow-pqsq0:Mk5JUTRMQWNDV1BEL0NjT0lSQmZ6MWJEajlLTmdvRDdqQWsvNXh4YzJZZUMwZGZMS0tuam1UL2xkVUpQV0dVU2RNTTRDaW1pQjZ6VCtJem0yR0wyODhYZk04YTQ3WmEzOWNqNEo3ZFRFU1hDVXU3Nm91QkIzNGtleU1hSVMyUzB4Y1lobHRvM3NpZjVVbWI2Q0lPalZ3PT0",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=bee&miruroEpisodeId=anikoto%3Athe-eminence-in-shadow-pqsq0%3AMk5JUTRMQWNDV1BEL0NjT0lSQmZ6MWJEajlLTmdvRDdqQWsvNXh4YzJZZUMwZGZMS0tuam1UL2xkVUpQV0dVU2RNTTRDaW1pQjZ6VCtJem0yR0wyODhYZk04YTQ3WmEzOWNqNEo3ZFRFU1hDVXU3Nm91QkIzNGtleU1hSVMyUzB4Y1lobHRvM3NpZjVVbWI2Q0lPalZ3PT0&category=dub&anilistId=130298"
+  },
+  {
+    "server_name": "Eclipse",
+    "server_alias": "Eclipse",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animepahe:4927:55713:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=kiwi&miruroEpisodeId=animepahe%3A4927%3A55713%3A1&category=dub&anilistId=130298"
+  },
+  {
+    "server_name": "Hop",
+    "server_alias": "Hop",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "kickassanime:the-eminence-in-shadow-82a6:ep-1-0f002c",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=hop&miruroEpisodeId=kickassanime%3Athe-eminence-in-shadow-82a6%3Aep-1-0f002c&category=dub&anilistId=130298"
+  },
+  {
+    "server_name": "AnimePahe",
+    "server_alias": "Beru",
+    "link": "pahetk:eyJwdXJwb3NlIjoiYW5pbWVwYWhlLWxpbmsiLCJwYXlsb2FkIjp7ImxpbmsiOiJwYWhlOi8vZXBpc29kZT9zZXNzaW9uPWNjYWI2OTBlLTlmODgtNGRkOC0wNzVmLTUxNjQ2NGZhZTU4ZSZlcD02NGUzYjk0MTc3OGJkMzhhOTJmM2RlODYxZjEwYTk0YTMxOGI4Y2VmNTJmZmNjYmRjMmJjMmM4YzAwN2Y4ZjY5JmVwaXNvZGU9MSJ9LCJleHAiOjE3ODA0MDcxNDExNDB9.2-KgG2b0yJIkYVykXNt4AqNfl4-ZxLO3xMqtNP7A4Kc",
+    "m3u8": false,
+    "stream_provider": "animepahe"
+  },
+  {
+    "server_name": "Anikoto",
+    "server_alias": "Iron",
+    "link": "https://megaplay.buzz/stream/ani/130298/1/dub",
+    "m3u8": false,
+    "stream_provider": "anikoto",
+    "is_embed": true
+  }
+]
+
+EPISODE 1 SERVERS JAP:
+[
+  {
+    "server_name": "Zenith",
+    "server_alias": "Zenith",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "allmanga:YeWtc8REZAGKPeb6q:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=ally&miruroEpisodeId=allmanga%3AYeWtc8REZAGKPeb6q%3A1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Dune",
+    "server_alias": "Dune",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animedunya:48316:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=dune&miruroEpisodeId=animedunya%3A48316%3A1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Titan",
+    "server_alias": "Titan",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animedao:the-eminence-in-shadow:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=bonk&miruroEpisodeId=animedao%3Athe-eminence-in-shadow%3A1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Moo",
+    "server_alias": "Moo",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animegg:kage-no-jitsuryokusha-ni-naritakute:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=moo&miruroEpisodeId=animegg%3Akage-no-jitsuryokusha-ni-naritakute%3A1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Phantom",
+    "server_alias": "Phantom",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "anikoto:the-eminence-in-shadow-pqsq0:Mk5JUTRMQWNDV1BEL0NjT0lSQmZ6MWJEajlLTmdvRDdqQWsvNXh4YzJZZUMwZGZMS0tuam1UL2xkVUpQV0dVU2RNTTRDaW1pQjZ6VCtJem0yR0wyODhYZk04YTQ3WmEzOWNqNEo3ZFRFU1hDVXU3Nm91QkIzNGtleU1hSVMyUzB4Y1lobHRvM3NpZjVVbWI2Q0lPalZ3PT0",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=bee&miruroEpisodeId=anikoto%3Athe-eminence-in-shadow-pqsq0%3AMk5JUTRMQWNDV1BEL0NjT0lSQmZ6MWJEajlLTmdvRDdqQWsvNXh4YzJZZUMwZGZMS0tuam1UL2xkVUpQV0dVU2RNTTRDaW1pQjZ6VCtJem0yR0wyODhYZk04YTQ3WmEzOWNqNEo3ZFRFU1hDVXU3Nm91QkIzNGtleU1hSVMyUzB4Y1lobHRvM3NpZjVVbWI2Q0lPalZ3PT0&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Eclipse",
+    "server_alias": "Eclipse",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "animepahe:4927:55713:1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=kiwi&miruroEpisodeId=animepahe%3A4927%3A55713%3A1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "Hop",
+    "server_alias": "Hop",
+    "link": null,
+    "m3u8": false,
+    "stream_provider": "miruro",
+    "lazy": true,
+    "did": "kickassanime:the-eminence-in-shadow-82a6:ep-1-e31eb1",
+    "is_embed": false,
+    "raw_link": "/api/anime/sources?provider=miruro&miruroProvider=hop&miruroEpisodeId=kickassanime%3Athe-eminence-in-shadow-82a6%3Aep-1-e31eb1&category=sub&anilistId=130298"
+  },
+  {
+    "server_name": "AnimePahe",
+    "server_alias": "Beru",
+    "link": "pahetk:eyJwdXJwb3NlIjoiYW5pbWVwYWhlLWxpbmsiLCJwYXlsb2FkIjp7ImxpbmsiOiJwYWhlOi8vZXBpc29kZT9zZXNzaW9uPWNjYWI2OTBlLTlmODgtNGRkOC0wNzVmLTUxNjQ2NGZhZTU4ZSZlcD02NGUzYjk0MTc3OGJkMzhhOTJmM2RlODYxZjEwYTk0YTMxOGI4Y2VmNTJmZmNjYmRjMmJjMmM4YzAwN2Y4ZjY5JmVwaXNvZGU9MSJ9LCJleHAiOjE3ODA0MDcxNDExNDB9.2-KgG2b0yJIkYVykXNt4AqNfl4-ZxLO3xMqtNP7A4Kc",
+    "m3u8": false,
+    "stream_provider": "animepahe"
+  },
+  {
+    "server_name": "Anikoto",
+    "server_alias": "Iron",
+    "link": "https://megaplay.buzz/stream/ani/130298/1/sub",
+    "m3u8": false,
+    "stream_provider": "anikoto",
+    "is_embed": true
+  }
+]

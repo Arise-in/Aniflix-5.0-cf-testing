@@ -46,10 +46,12 @@ import {
   buildServerAvailability,
 } from "@/lib/episodeBundleClient";
 import {
+  buildWatchUrl,
   isHindiServerName,
   isIgrisServerName,
   normalizeServerName,
 } from "@/utils/watchUrl";
+import { useClientRouter } from "@/lib/clientRouter";
 import { fetchDirectAnimeInfoById } from "@/lib/browserAnilist";
 import DOMPurify from 'isomorphic-dompurify';
 import ShareButton from "@/components/ShareButton";
@@ -878,17 +880,41 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       ...servers.filter((s) => s.type === "aniflix"),
       ...servers.filter((s) => s.type === "animepahe"),
       ...servers.filter((s) => s.type === "zoro"),
+      ...servers.filter((s) => s.type === "miruro"),
     ].sort((a, b) => (a.priority || 99) - (b.priority || 99)),
     [servers],
   );
   const grouped = useMemo(() => {
     const out = { hindi: [], eng: [], sub: [] };
+    const seenEng = new Set();
+    const seenSub = new Set();
+    const seenHindi = new Set();
     for (const s of allServers) {
+      const serverKey = s.alias || s.name;
       if (s.language === "hindi") {
-        out.hindi.push(s);
-      } else {
-        out.eng.push(s);
-        out.sub.push(s);
+        if (!seenHindi.has(serverKey)) {
+          seenHindi.add(serverKey);
+          out.hindi.push(s);
+        }
+      } else if (s.type === "zoro" || s.type === "animepahe") {
+        if (!seenEng.has(serverKey)) {
+          seenEng.add(serverKey);
+          out.eng.push(s);
+        }
+        if (!seenSub.has(serverKey)) {
+          seenSub.add(serverKey);
+          out.sub.push(s);
+        }
+      } else if (s.language === "english" || s.language === "eng") {
+        if (!seenEng.has(serverKey)) {
+          seenEng.add(serverKey);
+          out.eng.push(s);
+        }
+      } else if (s.language === "sub") {
+        if (!seenSub.has(serverKey)) {
+          seenSub.add(serverKey);
+          out.sub.push(s);
+        }
       }
     }
     return out;
@@ -1114,13 +1140,38 @@ function MobileServerToast({
     ...servers.filter((s) => s.type === "aniflix"),
     ...servers.filter((s) => s.type === "animepahe"),
     ...servers.filter((s) => s.type === "zoro"),
+    ...servers.filter((s) => s.type === "miruro"),
   ].sort((a, b) => (a.priority || 99) - (b.priority || 99));
   const grouped = { hindi: [], eng: [], sub: [] };
+  const seenEng = new Set();
+  const seenSub = new Set();
+  const seenHindi = new Set();
   for (const s of allServers) {
-    if (s.language === "hindi") grouped.hindi.push(s);
-    else {
-      grouped.eng.push(s);
-      grouped.sub.push(s);
+    const serverKey = s.alias || s.name;
+    if (s.language === "hindi") {
+      if (!seenHindi.has(serverKey)) {
+        seenHindi.add(serverKey);
+        grouped.hindi.push(s);
+      }
+    } else if (s.type === "zoro" || s.type === "animepahe") {
+      if (!seenEng.has(serverKey)) {
+        seenEng.add(serverKey);
+        grouped.eng.push(s);
+      }
+      if (!seenSub.has(serverKey)) {
+        seenSub.add(serverKey);
+        grouped.sub.push(s);
+      }
+    } else if (s.language === "english" || s.language === "eng") {
+      if (!seenEng.has(serverKey)) {
+        seenEng.add(serverKey);
+        grouped.eng.push(s);
+      }
+    } else if (s.language === "sub") {
+      if (!seenSub.has(serverKey)) {
+        seenSub.add(serverKey);
+        grouped.sub.push(s);
+      }
     }
   }
   const visible = grouped[category] || [];
@@ -1797,6 +1848,7 @@ export default function WatchInfoSection({
   initialAnizipEpisodes,
 }) {
   const [data, setData] = useState(initialData);
+  const { navigate } = useClientRouter();
   const [liked, setLiked] = useState(false);
   const [disliked, setDisliked] = useState(false);
   const [animeStats, setAnimeStats] = useState({
@@ -2024,8 +2076,69 @@ export default function WatchInfoSection({
   }, [bundle]);
 
   const visibleServers = useMemo(
-    () =>
-      servers.filter((s) => {
+    () => {
+      if (bundleEpisode?.servers) {
+        const localHexToRgb = (hex) => {
+          const normalized = String(hex || "#ef4444").replace("#", "");
+          const parsed = parseInt(
+            normalized.length === 3
+              ? normalized.split("").map((char) => char + char).join("")
+              : normalized,
+            16,
+          );
+          return `${(parsed >> 16) & 255},${(parsed >> 8) & 255},${parsed & 255}`;
+        };
+
+        const result = [];
+        const colors = ["#4CC9F0", "#8B5CF6", "#EF4444", "#14B8A6", "#3b82f6", "#a855f7", "#22c55e", "#ffc107", "#e91e63"];
+        let colorIndex = 0;
+        
+        const processGroup = (groupName, language, typeDefault) => {
+          const list = bundleEpisode.servers[groupName] || [];
+          for (const s of list) {
+            const name = s.server_name || s.server_alias;
+            const streamProvider = s.stream_provider || "";
+            
+            let type = typeDefault;
+            if (streamProvider === "miruro") {
+              type = "miruro";
+            } else if (streamProvider === "desidub") {
+              type = "aniflix";
+            } else if (streamProvider === "animepahe") {
+              type = "animepahe";
+            }
+            
+            const theme = colors[colorIndex % colors.length];
+            colorIndex++;
+            const rgb = localHexToRgb(theme);
+
+            result.push({
+              name,
+              alias: s.server_alias || name,
+              type,
+              stream_provider: streamProvider,
+              language,
+              priority: s.desidub_server_index ?? (streamProvider === "miruro" ? 2 + colorIndex * 0.1 : 10),
+              icon: s.icon || null,
+              theme,
+              accentBg: `rgba(${rgb},0.18)`,
+              accentBorder: `rgba(${rgb},0.45)`,
+              accentText: theme,
+              mode: s.is_embed ? "iframe" : "direct",
+              raw_link: s.raw_link || s.link,
+              did: s.did,
+            });
+          }
+        };
+
+        processGroup("hindi", "hindi", "aniflix");
+        processGroup("eng", "english", "miruro");
+        processGroup("jap", "sub", "miruro");
+
+        return result.sort((a, b) => (a.priority || 99) - (b.priority || 99));
+      }
+
+      return servers.filter((s) => {
         if (!bundleEpisode) {
           if (s.type === "zoro" || s.type === "animepahe") return true;
           if (s.type === "aniflix") {
@@ -2056,7 +2169,8 @@ export default function WatchInfoSection({
             serverAvailability[s.name] === true
           );
         return false;
-      }),
+      });
+    },
     [servers, bundleEpisode, prefetchDone, serverAvailability],
   );
 
@@ -3006,6 +3120,13 @@ export default function WatchInfoSection({
           type: "dub",
           server: server.alias || server.name || "Bellion",
         });
+        const targetUrl = buildWatchUrl({
+          animeId,
+          episodeNumber: currentEpNum,
+          type: "dub",
+          server: server.alias || server.name || "Bellion",
+        });
+        navigate(targetUrl, { shallow: true });
         return;
       }
 
@@ -3023,6 +3144,37 @@ export default function WatchInfoSection({
           type: nextType,
           server: server.alias || server.name || "Beru",
         });
+        const targetUrl = buildWatchUrl({
+          animeId,
+          episodeNumber: currentEpNum,
+          type: nextType,
+          server: server.alias || server.name || "Beru",
+        });
+        navigate(targetUrl, { shallow: true });
+        return;
+      }
+
+      if (server.type === "miruro") {
+        const nextLang = server.language === "english" ? "english" : "sub";
+        const nextRouteType = nextLang === "english" ? "dub" : "sub";
+        setActiveDubLang(nextLang);
+        setSubtype(nextRouteType);
+        setSelectedServer({ name: server.name, type: server.type, stream_provider: "miruro" });
+        setDubLanguage(nextLang);
+        setWatchRoute({
+          animeId,
+          epNum: String(currentEpNum || 1),
+          epId: null,
+          type: nextRouteType,
+          server: server.alias || server.name,
+        });
+        const targetUrl = buildWatchUrl({
+          animeId,
+          episodeNumber: currentEpNum,
+          type: nextRouteType,
+          server: server.alias || server.name,
+        });
+        navigate(targetUrl, { shallow: true });
         return;
       }
 
@@ -3052,6 +3204,13 @@ export default function WatchInfoSection({
         type: nextRouteType,
         server: server.alias || server.name,
       });
+      const targetUrl = buildWatchUrl({
+        animeId,
+        episodeNumber: currentEpNum,
+        type: nextRouteType,
+        server: server.alias || server.name,
+      });
+      navigate(targetUrl, { shallow: true });
     },
     [
       activeDubLang,
@@ -3062,6 +3221,7 @@ export default function WatchInfoSection({
       setSubtype,
       setWatchRoute,
       setManualHindiServer,
+      navigate,
     ],
   );
 
@@ -3090,6 +3250,13 @@ export default function WatchInfoSection({
             type: "hindi",
             server: hindiServer.alias || hindiServer.name,
           });
+          const targetUrl = buildWatchUrl({
+            animeId,
+            episodeNumber: currentEpNum,
+            type: "hindi",
+            server: hindiServer.alias || hindiServer.name,
+          });
+          navigate(targetUrl, { shallow: true });
         }
       } else {
         const englishServer =
@@ -3120,6 +3287,16 @@ export default function WatchInfoSection({
             englishServer.name ||
             preferredEnglishServerName,
         });
+        const targetUrl = buildWatchUrl({
+          animeId,
+          episodeNumber: currentEpNum,
+          type: nextType,
+          server:
+            englishServer.alias ||
+            englishServer.name ||
+            preferredEnglishServerName,
+        });
+        navigate(targetUrl, { shallow: true });
       }
     },
     [
@@ -3134,6 +3311,7 @@ export default function WatchInfoSection({
       preferredHindiServer,
       preferredEnglishServerName,
       setManualHindiServer,
+      navigate,
     ],
   );
 

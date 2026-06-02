@@ -2,11 +2,13 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
+import { fetchMiruroEpisodes, flattenMiruroEpisodes } from "@/lib/miruro";
+import { getMiruroServerAlias } from "@/lib/serverAliases";
 import { buildPaheEpisodeLink } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { findAniflixMatchByAnilistId, findAniflixMatchByTitles } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
-import { DESIDUB_SERVER_NAMES, fetchDesiDubAnime, fetchMALTitle, getDesiDubEpisodeByNumber, malToDesidubSlug } from "@/utils/desidubProvider";
+import { DESIDUB_SERVER_NAMES, fetchDesiDubAnime, fetchDesiDubServers, fetchMALTitle, getDesiDubEpisodeByNumber, malToDesidubSlug } from "@/utils/desidubProvider";
 import { findAnimeKaiInfoByTitles } from "@/utils/animeKaiFetcher";
 import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
@@ -27,7 +29,8 @@ const ZORO_EPISODES_TIMEOUT = 3000; // Reduced from 3500
 const MAX_ZORO_SEARCH_TITLES = 4;
 const MAX_FETCH_TIME_MS = 8000; // Reduced from 9000 (leaving 2s buffer for response)
 const DEFAULT_EPISODE_THUMBNAIL = "/default-banner.svg";
-const ANIFLIX_FETCH_TIMEOUT = 2000; // Add timeout for Aniflix fetches
+const ANIFLIX_FETCH_TIMEOUT = 2000;
+const MIRURO_FETCH_TIMEOUT = 4500; // Add timeout for Aniflix fetches
 
 const SERVER_CANONICAL = {
   igris: "Filemoon",
@@ -619,7 +622,7 @@ export async function GET(req) {
       malId = effectiveMalId;
     }
 
-    const cacheKey = `anime:bundle:v19:${effectiveAnilistId || anilistId}:${effectiveMalId || "nomal"}:ep:${requestedEpisodeNumber || "all"}`;
+    const cacheKey = `anime:bundle:v28:${effectiveAnilistId || anilistId}:${effectiveMalId || "nomal"}:ep:${requestedEpisodeNumber || "all"}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
@@ -803,6 +806,14 @@ export async function GET(req) {
       ? withTiming("Jikan Filler Data", () => fetchAllJikanEpisodes(finalMalId))
       : Promise.resolve(new Map());
 
+    const miruroPromise = withTiming(
+      "Miruro episode list",
+      () => effectiveAnilistId ? fetchMiruroEpisodes(effectiveAnilistId).then(data => flattenMiruroEpisodes(data)).catch((err) => {
+        console.error("[Miruro Route Error]", err);
+        return [];
+      }) : Promise.resolve([])
+    );
+
     const providerResults = await Promise.allSettled([
       aniflixMatchPromise,
       bellionPromise,
@@ -812,6 +823,7 @@ export async function GET(req) {
       aniflixEpisodesPromise,
       trueMalTitlePromise,
       jikanPromise,
+      miruroPromise,
     ]);
 
     const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
@@ -821,6 +833,7 @@ export async function GET(req) {
     const desidubResult = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
     const trueMalTitle = providerResults[6].status === 'fulfilled' ? providerResults[6].value : null;
     const jikanData = providerResults[7].status === 'fulfilled' ? providerResults[7].value : new Map();
+    const miruroEpisodes = providerResults[8] && providerResults[8].status === 'fulfilled' ? providerResults[8].value : [];
 
     if (providerResults.some(r => r.status === 'rejected')) {
       providerResults.forEach((r, i) => {
@@ -837,12 +850,20 @@ export async function GET(req) {
       zoroEpisodes: zoroEpisodes?.length || 0,
       beruEpisodes: beruResult?.episodes?.length || 0,
       desidubEpisodes: desidubResult?.episodes?.length || 0,
+      miruroEpisodes: miruroEpisodes?.length || 0,
     });
 
     if (!bellionInfo) {
       logRouteEvent(traceId, "warn", "Bellion info lookup returned no match", {
         titleVariants: titleVariants.slice(0, 4),
       });
+    }
+
+    const miruroByNumber = new Map();
+    for (const ep of miruroEpisodes) {
+      const epNum = Number(ep.number);
+      if (!miruroByNumber.has(epNum)) miruroByNumber.set(epNum, []);
+      miruroByNumber.get(epNum).push(ep);
     }
 
     const bellionByNumber = new Map();
@@ -898,6 +919,7 @@ export async function GET(req) {
     collectEpisodeNumbers(zoroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
     collectEpisodeNumbers(beruEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
     collectEpisodeNumbers(desidubResult?.episodes || [], (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
+    collectEpisodeNumbers(miruroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
     if (numbers.size === 0) {
       for (const eps of Object.values(aniflixEpisodesByServer)) {
         collectEpisodeNumbers(eps, (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
@@ -1042,6 +1064,28 @@ export async function GET(req) {
             );
             rawHindiDownloads.push({ embedUrl: ep.embedUrl });
           }
+        }
+
+        // Add miruro servers
+        const miruroEntries = miruroByNumber.get(num) || [];
+        for (const miruroEntry of miruroEntries) {
+          const category = String(miruroEntry.category || "sub").toLowerCase();
+          const bucket = category.includes("dub") ? "eng" : "jap";
+          const providerKey = String(miruroEntry.provider || "").trim();
+          if (!providerKey || !miruroEntry.episodeId) continue;
+
+          const sourceApi = `/api/anime/sources?provider=miruro&miruroProvider=${encodeURIComponent(providerKey)}&miruroEpisodeId=${encodeURIComponent(miruroEntry.episodeId)}&category=${encodeURIComponent(category)}&anilistId=${encodeURIComponent(effectiveAnilistId)}`;
+          servers[bucket].push({
+            server_name: getMiruroServerAlias(providerKey),
+            server_alias: getMiruroServerAlias(providerKey),
+            link: null,
+            m3u8: false,
+            stream_provider: "miruro",
+            lazy: true,
+            did: miruroEntry.episodeId,
+            is_embed: miruroEntry.playbackMode === "embed",
+            raw_link: sourceApi,
+          });
         }
 
         const desidubEpisode = getDesiDubEpisodeByNumber(desidubResult, num);
