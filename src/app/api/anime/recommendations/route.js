@@ -366,8 +366,8 @@ export async function GET(request) {
           .filter(Boolean)
           .map((media) => sanitizeRecommendation(media))
           .filter(Boolean);
-      } catch (error) {
-        console.warn('[recommendations] AniList recommendations failed:', error);
+      } catch {
+        // ignore error
       }
 
       try {
