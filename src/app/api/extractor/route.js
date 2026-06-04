@@ -69,7 +69,6 @@ export async function GET(req) {
       if (token) {
         const payload = await verifySignedPlaybackToken(token, "media");
         if (payload && payload.url) {
-          console.log(`[api/extractor] Successfully decoded HLSProxy token:`, payload.url);
           const playlistReferer = payload.referer || null;
           const playlistCookie = payload.cookie || null;
           const proxiedStreamUrl = await buildProtectedMediaUrl(payload.url, playlistReferer, playlistCookie, payload.headers);
