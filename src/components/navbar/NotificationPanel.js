@@ -333,9 +333,6 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
       transition={{ duration: 0.2, ease: "easeOut" }}
       className={styles.panelWrapper}
     >
-      {/* FIX 2: The blur panel now uses the CSS module which includes -webkit-backdrop-filter
-          for Safari/Chrome. The overflow-hidden is kept here (not on the wrapper) so the
-          backdrop-filter composites correctly against the content behind it. */}
       <div className={styles.blurPanel}>
         <div className={`h-0.5 bg-gradient-to-r ${
           accentColor === 'green' ? 'from-green-500 via-green-400 to-emerald-500' :
