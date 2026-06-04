@@ -686,7 +686,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         const fullPath = window.location.pathname + window.location.search;
         if (fullPath !== currentUrl) {
             // ✅ FIX: Spread the existing window.history.state to preserve Next.js metadata keys!
-            const nextJsState = typeof window.history.state === 'object' ? window.history.state : {};
+            const nextJsState = typeof window.history.state === 'object' && window.history.state !== null ? window.history.state : {};
             window.history.replaceState({ ...nextJsState, watch: true }, '', currentUrl);
         }
     }, [id, epNum, subdub, provider, isRouteForCurrentAnime]);
@@ -1303,7 +1303,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (typeof window !== 'undefined' && isInstant && id && epNum) {
             const cleanUrl = `/anime/watch/${id}/${epNum}/${currentSubdub || 'sub'}/${routeServerHint || 'beru'}`;
             if (window.location.pathname.includes('/instant/')) {
-                window.history.replaceState({ ...window.history.state, as: cleanUrl, url: cleanUrl }, '', cleanUrl);
+                const nextJsState = typeof window.history.state === 'object' && window.history.state !== null ? window.history.state : {};
+                window.history.replaceState({ ...nextJsState, as: cleanUrl, url: cleanUrl }, '', cleanUrl);
             }
         }
     }, [isInstant, id, epNum, currentSubdub, routeServerHint]);
