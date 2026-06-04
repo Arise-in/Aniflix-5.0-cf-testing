@@ -1284,14 +1284,6 @@ export async function resolveSource({
       return { type: "zoro", data: bellionData, serverName: "Bellion" };
     }
 
-    console.warn("[Source] Bellion unavailable", {
-      zoroEpisodeId,
-      zoroCategory,
-      language,
-      server,
-      excludeBellionLinkIds,
-    });
-
     const data = await getZoroSources(
       zoroEpisodeId,
       zoroCategory,
