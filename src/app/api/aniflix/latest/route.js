@@ -189,8 +189,8 @@ export async function GET(req) {
       {
         method: "GET",
         headers: {
-          "Accept": "application/json",
-          "User-Agent": "Mozilla/5.0 (compatible; AniflixBot/1.0)",
+          "Accept": "application/json, text/plain, */*",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 AniflixBot/1.0",
         },
       },
       12000, // increased to 12s for Cloudflare edge cold starts
