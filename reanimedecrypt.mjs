@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
+import JSON5 from "json5";
 
 function sha256hex(s) {
     return crypto.createHash("sha256").update(s).digest("hex");
@@ -73,7 +74,7 @@ async function main() {
         html = readFileSync(arg, "utf8");
     }
 
-    const data = eval("(" + extractSsrObj(html) + ")");
+    const data = JSON5.parse(extractSsrObj(html));
     const seed = data.obfuscation_seed;
     const fields = le(seed);
     const ocd = data.obfuscated_crypto_data;
