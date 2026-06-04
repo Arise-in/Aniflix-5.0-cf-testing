@@ -12,7 +12,8 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-const EpisodeCard = memo(function EpisodeCard({ episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect }) {
+const EpisodeCard = memo(function EpisodeCard(props) {
+  const { episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect } = props;
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage?.extraLarge);
   const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
   const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
@@ -100,7 +101,8 @@ const EpisodeCard = memo(function EpisodeCard({ episode, data, defaultProvider, 
   )
 });
 
-function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpisodeSelect = null }) {
+function EpImageList(props) {
+  const { data, epdata, defaultProvider, subtype, progress, epnum, onEpisodeSelect = null } = props;
   const containerRef = React.useRef(null);
 
   const handleWheel = (e) => {
@@ -138,7 +140,8 @@ function EpImageList({ data, epdata, defaultProvider, subtype, progress, onEpiso
         Item: ({ children, ...props }) => <div {...props}>{children}</div>
       }}
       itemContent={(index, episode) => {
-        const isWatched = parseInt(progress) >= episode.number;
+        const watchProgress = progress !== undefined ? progress : epnum;
+        const isWatched = parseInt(watchProgress) >= episode.number;
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased = nextEp ? episode.number < nextEp : true;
         return (
