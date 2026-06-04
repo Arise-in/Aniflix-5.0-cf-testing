@@ -212,8 +212,7 @@ async function fetchInfo(finalId, hideAdultContent) {
         { timeoutMs: JIKAN_TIMEOUT_MS, attempts: JIKAN_MAX_ATTEMPTS },
       );
       data = mergeMalIntoAnilist(data, jikanPayload);
-    } catch (error) {
-      console.warn('[anime info] MAL enrich failed:', error);
+    } catch {
     }
   }
 
