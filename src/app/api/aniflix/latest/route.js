@@ -199,13 +199,6 @@ export async function GET(req) {
 
     const upstreamData = await upstreamResponse.json();
 
-    /* ─── DIAGNOSTIC: log what the upstream actually returned ─── */
-    // Remove in production after confirming fix
-    console.log(
-      "[/api/aniflix/latest] upstream msg:", upstreamData?.msg,
-      "files count:", upstreamData?.result?.files?.length ?? "N/A"
-    );
-
     const files = Array.isArray(upstreamData?.result?.files)
       ? upstreamData.result.files
       : [];
