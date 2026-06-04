@@ -2086,7 +2086,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         saveIframeHistory(srvAlias); setLoading(false); return;
                     }
                     // ✅ FIX: Don't auto-fallback if the user explicitly clicked/routed to this server
-                    if (prefersHindiRoute && !isIgrisActiveServer && !isManualHindiSelected && routeServerHint !== normalizedCurrentServer) {
+                    if (prefersHindiRoute && !isIgrisActiveServer && !isManualHindiSelected && !isExplicitCurrentServerRoute) {
                         const fallback = allServers.find(s => s.type === 'aniflix' && s.name !== serverName && avail[s.name] === true);
                         if (fallback) { setSelectedServer(fallback, id); setLoading(false); return; }
                         setSelectedServer(null, id); setDubLanguage('sub'); setCurrentSubdub('sub');
