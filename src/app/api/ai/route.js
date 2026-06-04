@@ -36,7 +36,6 @@ export async function POST(request) {
     let authState = await verifyFirebaseGoogleIdToken(idToken);
 
     if (!authState.ok && process.env.NODE_ENV === "development") {
-      console.warn("[/api/ai] Auth failed in dev mode, mocking user session to prevent 401.");
       authState = {
         ok: true,
         user: {
