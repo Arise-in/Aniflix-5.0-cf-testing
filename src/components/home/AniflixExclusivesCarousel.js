@@ -641,7 +641,9 @@ export default function AniflixExclusivesCarousel() {
                     opacity,
                     pointerEvents: !isSkeleton && inWindow ? 'auto' : 'none',
                     filter: !isSkeleton && distance > 0.2 && perf.allowCarouselMotion ? 'saturate(0.85) brightness(0.9)' : 'none',
+                    WebkitFilter: !isSkeleton && distance > 0.2 && perf.allowCarouselMotion ? 'saturate(0.85) brightness(0.9)' : 'none',
                     transition: perf.allowCarouselMotion ? undefined : 'none',
+                    WebkitTransition: perf.allowCarouselMotion ? undefined : 'none',
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden',
                   }}
