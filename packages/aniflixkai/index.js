@@ -321,7 +321,7 @@ export class AnimeKai {
 
     for (const baseUrl of this.getOrderedCandidates("watch")) {
       try {
-        console.log(`[Anikai] Fetching server list from: ${baseUrl}/ajax/links/list?token=${token}`);
+        console.log(`[Anikai] Fetching server list from: ${baseUrl}/ajax/links/list?token=[REDACTED]`);
         const ajaxToken = await this.generateToken(token);
         const serverData = await fetchJson(
           `${baseUrl}/ajax/links/list?token=${token}&_=${ajaxToken}`,
