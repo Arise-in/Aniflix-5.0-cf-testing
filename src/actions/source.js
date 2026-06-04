@@ -1257,9 +1257,6 @@ export async function resolveSource({
     }
 
     // Hindi completely failed — fall through to Zoro sub
-    console.warn(
-      `[Source] Aniflix/Hindi exhausted ep${episodeNumber}, trying Zoro sub`,
-    );
   }
 
   // ── C. English / Zoro path ─────────────────────────────────────────────────
