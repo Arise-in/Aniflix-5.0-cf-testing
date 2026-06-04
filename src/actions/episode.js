@@ -332,32 +332,35 @@ async function resolveHindiEpisodes(aniflixMatch) {
         });
 
         const fetchPromises = orderedEntries.map(async ([cname, folderId]) => {
-          try {
-            const fetched = await fetchAniflixEpisodes(cname, folderId);
-            return { cname, fetched };
-          } catch {
-            return { cname, fetched: [] };
+          const fetched = await fetchAniflixEpisodes(cname, folderId);
+          let hasValidEpisode = false;
+          if (fetched && Array.isArray(fetched)) {
+            for (const ep of fetched) {
+              const episodeNumber = parseInt(ep?.episodeNumber, 10);
+              if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
+                hasValidEpisode = true;
+                break;
+              }
+            }
           }
+          if (!hasValidEpisode) {
+            throw new Error(`No valid episodes found for ${cname}`);
+          }
+          return { cname, fetched };
         });
 
-        for (const promise of fetchPromises) {
-          const { cname, fetched } = await promise;
-
-          if (!list && fetched.length > 0) {
-            list = fetched;
-            providerName = fetched[0]?.serverName || cname;
-          }
-
+        try {
+          const { cname, fetched } = await Promise.any(fetchPromises);
+          list = fetched;
+          providerName = fetched[0]?.serverName || cname;
           for (const ep of fetched) {
             const episodeNumber = parseInt(ep?.episodeNumber, 10);
             if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
               episodeNumbers.add(episodeNumber);
             }
           }
-
-          if (episodeNumbers.size > 0) {
-            break;
-          }
+        } catch {
+          // All providers failed or returned empty/invalid lists
         }
       }
     } catch {
