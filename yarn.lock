@@ -4302,6 +4302,11 @@
   resolved "https://registry.npmjs.org/@nextui-org/shared-utils/-/shared-utils-2.1.2.tgz"
   integrity sha512-5n0D+AGB4P9lMD1TxwtdRSuSY0cWgyXKO9mMU11Xl3zoHNiAz/SbCSTc4VBJdQJ7Y3qgNXvZICzf08+bnjjqqA==
 
+"@nextui-org/shared-utils@^2.1.2":
+  version "2.1.2"
+  resolved "https://registry.yarnpkg.com/@nextui-org/shared-utils/-/shared-utils-2.1.2.tgz#ab35095d17a2fd53afa29558e03464c2a6b89466"
+  integrity sha512-5n0D+AGB4P9lMD1TxwtdRSuSY0cWgyXKO9mMU11Xl3zoHNiAz/SbCSTc4VBJdQJ7Y3qgNXvZICzf08+bnjjqqA==
+
 "@nextui-org/skeleton@2.2.5":
   version "2.2.5"
   resolved "https://registry.npmjs.org/@nextui-org/skeleton/-/skeleton-2.2.5.tgz"
