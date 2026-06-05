@@ -41,9 +41,7 @@ export function HindiAvailabilityProvider({ children }) {
   const value = useMemo(() => ({ ready, lookup }), [lookup, ready]);
 
   return (
-    <HindiAvailabilityContext.Provider value={value}>
-      {children}
-    </HindiAvailabilityContext.Provider>
+    React.createElement(HindiAvailabilityContext.Provider, { value }, children)
   );
 }
 
