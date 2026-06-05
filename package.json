@@ -57,11 +57,16 @@
     "zustand": "^4.5.2"
   },
   "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/preset-env": "^7.29.7",
+    "@babel/preset-react": "^7.29.7",
+    "@babel/register": "^7.29.7",
     "@cloudflare/next-on-pages": "^1.13.16",
     "@types/node": "^20.11.16",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.0.1",
+    "babel-plugin-module-resolver": "^5.0.3",
     "eslint": "^8",
     "eslint-config-next": "^14.2.13",
     "playwright": "^1.60.0",
