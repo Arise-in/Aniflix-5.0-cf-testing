@@ -85,16 +85,19 @@ export class IgrisExtractor extends BaseExtractor {
     let lastError: Error | null = null;
     let parserStage = "mirror_discovery";
 
-    // 3. Probing details endpoint to find active rotated domain
+    // 3. Probing details endpoint to find active rotated domain with retry backoff
     for (const origin of candidateOrigins) {
-      try {
-        const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
-        const res = await fetch(detailsUrl, {
-          headers: makeHeaders(url),
-          signal: AbortSignal.timeout(5000),
-          cache: "no-store"
-        });
-        if (res.ok) {
+      let retryCount = 0;
+      let success = false;
+      while (retryCount < 3 && !success) {
+        try {
+          const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
+          const res = await fetch(detailsUrl, {
+            headers: makeHeaders(url),
+            signal: AbortSignal.timeout(5000),
+            cache: "no-store"
+          });
+          if (res.ok) {
           detailsData = await res.json();
           if (detailsData && (detailsData.embed_frame_url || detailsData.code)) {
             apiDomain = origin;
@@ -103,13 +106,18 @@ export class IgrisExtractor extends BaseExtractor {
               apiDomain = new URL(embedFrameUrl).origin;
             }
             cachedIgrisOrigin = origin; // Cache discovered mirror
+            success = true;
             break;
           }
+          throw new Error(`HTTP status ${res.status}`);
+        } catch (err) {
+          const errorObj = err instanceof Error ? err : new Error(String(err));
+          lastError = errorObj;
+          retryCount++;
+          if (retryCount < 3) await new Promise(r => setTimeout(r, 1000 * Math.pow(2, retryCount - 1)));
         }
-        throw new Error(`HTTP status ${res.status}`);
-      } catch (err: any) {
-        lastError = err instanceof Error ? err : new Error(String(err));
       }
+      if (success) break;
     }
 
     if (!apiDomain) {
@@ -136,13 +144,15 @@ export class IgrisExtractor extends BaseExtractor {
       } as any;
     }
 
-    // 4. Fetch the playback payload config
+    // 4. Fetch the playback payload config with retry backoff
     parserStage = "playback_handshake";
     let pbData: any = null;
-    try {
-      const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-      const pbRes = await fetch(playbackUrl, { 
-        method: 'POST',
+    let pbRetryCount = 0;
+    while (pbRetryCount < 3 && !pbData) {
+      try {
+        const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
+        const pbRes = await fetch(playbackUrl, {
+          method: 'POST',
         headers: {
           ...makeHeaders(embedFrameUrl, apiDomain),
           "Content-Type": "application/json",
@@ -158,12 +168,15 @@ export class IgrisExtractor extends BaseExtractor {
         signal: AbortSignal.timeout(6000)
       });
       
-      if (!pbRes.ok) {
-        throw new Error(`HTTP ${pbRes.status}`);
-      }
-      pbData = await pbRes.json();
-    } catch (err: any) {
-      const resolutionTime = Date.now() - startTime;
+        if (!pbRes.ok) {
+          throw new Error(`HTTP ${pbRes.status}`);
+        }
+        pbData = await pbRes.json();
+      } catch (err: any) {
+        pbRetryCount++;
+        if (pbRetryCount < 3) await new Promise(r => setTimeout(r, 1000 * Math.pow(2, pbRetryCount - 1)));
+        else {
+          const resolutionTime = Date.now() - startTime;
       console.error("[IgrisExtractor] FAILED: Playback request failed", {
         stage: parserStage,
         duration: resolutionTime,
@@ -181,9 +194,10 @@ export class IgrisExtractor extends BaseExtractor {
         skipIntro: null,
         skipOutro: null,
         status: 'RETRY',
-        errorMessage: `Playback request failed: ${err.message}`,
-        resolutionTimeMs: resolutionTime
-      } as any;
+          errorMessage: `Playback request failed: ${err.message}`,
+          resolutionTimeMs: resolutionTime
+        } as any;
+      }
     }
 
     if (!pbData || !pbData.playback) {
