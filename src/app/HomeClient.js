@@ -273,14 +273,6 @@ function HomeContent({ hindiIds }) {
 
 export default function HomeClient({ initialData, hindiIds }) {
     useEffect(() => {
-        return () => {
-            useHomeLayoutEditor.getState().close();
-        };
-    }, []);
-
-    useEffect(() => {
-        if (typeof window === 'undefined') return;
-
         const scrollToHash = (hash) => {
             if (!hash) return false;
             const id = hash.replace('#', '');
@@ -312,6 +304,7 @@ export default function HomeClient({ initialData, hindiIds }) {
         window.addEventListener('hashchange', onHashChange);
         window.addEventListener('popstate', onHashChange);
         return () => {
+            useHomeLayoutEditor.getState().close();
             window.removeEventListener('hashchange', onHashChange);
             window.removeEventListener('popstate', onHashChange);
         };
