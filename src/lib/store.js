@@ -175,7 +175,7 @@ export const useServerConfig = create(
                 ? state.currentAnimeId
                 : String(animeId);
 
-            const resolvedLang = lang || (selectedServer?.language === 'hindi' ? 'hindi' : (selectedServer?.type === 'animepahe' || selectedServer?.type === 'zoro' || selectedServer?.type === 'reanime' ? 'eng' : 'sub'));
+            const resolvedLang = lang || (selectedServer?.language === 'hindi' ? 'hindi' : (selectedServer?.type === 'zoro' ? 'eng' : 'sub'));
 
             const currentLangServer = state.selectedServers?.[resolvedLang] || null;
 

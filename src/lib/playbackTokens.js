@@ -153,7 +153,7 @@ export async function buildProtectedMediaUrl(
   if (isBeruMediaUrl(targetUrl)) {
     console.log({
       stage: "media-token-created",
-      provider: "animepahe",
+
       mediaUrl: targetUrl,
       referer,
       tokenCreated: true,
@@ -165,7 +165,7 @@ export async function buildProtectedMediaUrl(
 
 export async function buildProtectedAnimePaheLink(link, ttlSeconds = 1800) {
   const token = await createSignedPlaybackToken(
-    "animepahe-link",
+
     { link },
     ttlSeconds,
   );
@@ -179,7 +179,7 @@ export async function unwrapProtectedAnimePaheLink(value) {
 
   const payload = await verifySignedPlaybackToken(
     rawValue.slice("pahetk:".length),
-    "animepahe-link",
+
   );
   return payload?.link || null;
 }

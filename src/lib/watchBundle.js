@@ -1,18 +1,3 @@
-import { cache } from "react";
-import { redis } from "@/lib/rediscache";
-import { AnimeInfoAnilist } from "@/lib/anilist/watch";
-import {
-  findAniflixMatchByTitles,
-  findAniflixMatchByAnilistId,
-  getAniflixDataById,
-} from "@/utils/aniflixFetcher";
-import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
-import {
-  findAnimePaheMatch,
-  getAnimePaheEpisodeSession,
-  getAnimePaheSources,
-  resolveAnimePaheEpisodeNumber,
-} from "@/utils/animePaheFetcher";
 import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
 import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/protectedPlayback";
@@ -206,7 +191,7 @@ export async function resolveAnilistId(rawId) {
   }
 }
 
-export const getAnizipEpisodes = cache(async (anilistId) => {
+export const getAnizipEpisodes = (async (anilistId) => {
   if (!anilistId) return [];
   const cacheKey = `anizip:${anilistId}`;
   try {
@@ -228,7 +213,7 @@ export const getAnizipEpisodes = cache(async (anilistId) => {
   }
 });
 
-export const getAnilistInfo = cache(async (anilistId) => {
+export const getAnilistInfo = (async (anilistId) => {
   if (!anilistId) return null;
   try {
     const cacheKey = `info_v2:${anilistId}`;
