@@ -223,69 +223,6 @@ export async function GET(req) {
       }
     }
 
-    const unwrappedLinks = await Promise.all(
-      []
-    );
-    logSourceRoute(traceId, "log", "beru diagnostics", {
-      stage: "pahetk-unwrapped",
-      serverAlias: "Beru",
-
-
-    });
-    const parsedLinks = unwrappedLinks
-
-      .filter(Boolean);
-
-    logSourceRoute(traceId, "log", "parsed links", {
-      parsedLinkCount: parsedLinks.length,
-      cacheable: parsedLinks.length > 0,
-    });
-
-    if (parsedLinks.length === 0) {
-      return NextResponse.json(
-        { error: "No valid links provided" },
-        { status: 400, headers: { "X-Debug-Request-Id": traceId } }
-      );
-    }
-
-    const cacheSuffix =
-      parsedLinks
-        .map((item) => item.episodeSession || item.episodeNumber)
-        .filter(Boolean)
-        .join(",") || "nolink";
-    const cacheKey = `anime:sources:v12:${anilistId || "na"}:${Number.isFinite(episode) ? episode : "na"}:${cacheSuffix}`;
-
-    if (redis) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          logSourceRoute(traceId, "log", "cache hit", {
-            cacheKey,
-            bytes: typeof cached === "string" ? cached.length : null,
-          });
-          return NextResponse.json(JSON.parse(cached), {
-            status: 200,
-            headers: {
-              "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
-              "X-Debug-Request-Id": traceId,
-            },
-          });
-        }
-      } catch (error) {
-        logSourceRoute(traceId, "warn", "cache read failed", {
-          cacheKey,
-          error: serializeError(error),
-        });
-      }
-    }
-
-    return NextResponse.json(null, {
-      status: 200,
-      headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=900",
-        "X-Debug-Request-Id": traceId,
-      },
-    });
   } catch (error) {
     logSourceRoute(traceId, "error", "unhandled failure", {
       anilistId,

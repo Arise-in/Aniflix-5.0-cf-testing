@@ -430,22 +430,3 @@ function decodeBase64(value) {
     return "";
   }
 }
-
-          }
-        }
-      }
-    } catch {
-      // Fall through to basic checks if decoding fails
-    }
-  }
-
-  if (/pahe\.win/i.test(v)) return false;
-  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(v)) return false;
-  return (
-    /\.m3u8($|\?)/i.test(v) ||
-    /\.mp4($|\?)/i.test(v) ||
-    /\/mp4\//i.test(v) ||
-    /owocdn\.top/i.test(v) ||
-    /\/api\/player\/frame\b/i.test(v)
-  );
-}
