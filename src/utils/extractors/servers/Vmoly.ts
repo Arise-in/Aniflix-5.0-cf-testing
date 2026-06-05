@@ -36,7 +36,8 @@ export class VmolyExtractor extends BaseExtractor {
       Referer: `${new URL(targetUrl).origin}/`,
       "User-Agent":
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      Accept:
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
       "Accept-Language": "en-US,en;q=0.9",
     });
 
@@ -45,33 +46,51 @@ export class VmolyExtractor extends BaseExtractor {
     let lastError: Error | null = null;
     let parserStage = "mirror_discovery";
 
-    // 2. Fetch HTML from mirror chain
-    for (const candidateUrl of candidateUrls) {
-      try {
-        const htmlRes = await fetch(candidateUrl, {
-          headers: makeHeaders(candidateUrl),
-          signal: AbortSignal.timeout(8000),
-          cache: "no-store",
-        });
-        if (!htmlRes.ok) {
-          throw new Error(`HTTP status ${htmlRes.status}`);
-        }
-        html = await htmlRes.text();
-        resolvedUrl = candidateUrl;
-        cachedVmolyMirror = new URL(candidateUrl).hostname; // Cache working mirror
-        break;
-      } catch (error: any) {
+    // 2. Fetch HTML from mirror chain concurrently
+    try {
+      const result = await Promise.any(
+        candidateUrls.map(async (candidateUrl) => {
+          const htmlRes = await fetch(candidateUrl, {
+            headers: makeHeaders(candidateUrl),
+            signal: AbortSignal.timeout(8000),
+            cache: "no-store",
+          });
+          if (!htmlRes.ok) {
+            throw new Error(`HTTP status ${htmlRes.status}`);
+          }
+          const text = await htmlRes.text();
+          if (!text) {
+            throw new Error("Empty response body");
+          }
+          return { text, url: candidateUrl };
+        }),
+      );
+      html = result.text;
+      resolvedUrl = result.url;
+      cachedVmolyMirror = new URL(resolvedUrl).hostname; // Cache working mirror
+    } catch (error: any) {
+      if (error instanceof AggregateError) {
+        // Use the last error as representative, or a generic message
         lastError =
-          error instanceof Error ? error : new Error(String(error || "Unknown Vmoly fetch error"));
+          error.errors[error.errors.length - 1] ||
+          new Error("All Vmoly mirror fetches failed");
+      } else {
+        lastError =
+          error instanceof Error
+            ? error
+            : new Error(String(error || "Unknown Vmoly fetch error"));
       }
     }
 
     if (!html) {
       const duration = Date.now() - startTime;
-      console.error("[VmolyExtractor] FAILED: Could not fetch HTML from any mirror", {
-        duration,
-        reason: lastError?.message
-      });
+      console.error(
+        "[VmolyExtractor] FAILED: Could not fetch HTML from any mirror",
+        {
+          duration,
+          reason: lastError?.message,
+        },
+      );
       return {
         serverName: "Vmoly",
         streamUrl: "",
@@ -84,8 +103,9 @@ export class VmolyExtractor extends BaseExtractor {
         skipIntro: null,
         skipOutro: null,
         status: "FAILED",
-        errorMessage: lastError?.message || "Failed to fetch Vmoly HTML from any mirror",
-        resolutionTimeMs: duration
+        errorMessage:
+          lastError?.message || "Failed to fetch Vmoly HTML from any mirror",
+        resolutionTimeMs: duration,
       } as any;
     }
 
@@ -96,14 +116,18 @@ export class VmolyExtractor extends BaseExtractor {
 
     const tryParseStream = (text: string): boolean => {
       // Priority 1: Direct .m3u8 match
-      const m3u8Match = text.match(/(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i);
+      const m3u8Match = text.match(
+        /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i,
+      );
       if (m3u8Match && m3u8Match[1]) {
         streamUrl = m3u8Match[1];
         return true;
       }
 
       // Priority 2: Direct .mp4 match
-      const mp4Match = text.match(/(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i);
+      const mp4Match = text.match(
+        /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i,
+      );
       if (mp4Match && mp4Match[1]) {
         streamUrl = mp4Match[1];
         return true;
@@ -121,8 +145,15 @@ export class VmolyExtractor extends BaseExtractor {
             streamUrl = config.file || config.file_link;
             return true;
           }
-          if (config.sources && Array.isArray(config.sources) && config.sources[0]) {
-            streamUrl = config.sources[0].file || config.sources[0].src || config.sources[0].url;
+          if (
+            config.sources &&
+            Array.isArray(config.sources) &&
+            config.sources[0]
+          ) {
+            streamUrl =
+              config.sources[0].file ||
+              config.sources[0].src ||
+              config.sources[0].url;
             return true;
           }
         } catch (e) {}
@@ -190,7 +221,7 @@ export class VmolyExtractor extends BaseExtractor {
     if (!streamUrl) {
       console.error("[VmolyExtractor] FAILED: No stream URL could be parsed", {
         duration,
-        stage: parserStage
+        stage: parserStage,
       });
       return {
         serverName: "Vmoly",
@@ -204,8 +235,9 @@ export class VmolyExtractor extends BaseExtractor {
         skipIntro: null,
         skipOutro: null,
         status: "FAILED",
-        errorMessage: "Failed to find stream URL in Vmoly HTML or unpacked JS payload",
-        resolutionTimeMs: duration
+        errorMessage:
+          "Failed to find stream URL in Vmoly HTML or unpacked JS payload",
+        resolutionTimeMs: duration,
       } as any;
     }
 
@@ -213,7 +245,7 @@ export class VmolyExtractor extends BaseExtractor {
       host: "Vmoly",
       domain: new URL(resolvedUrl).hostname,
       stage: parserStage,
-      duration
+      duration,
     });
 
     return {
@@ -230,7 +262,7 @@ export class VmolyExtractor extends BaseExtractor {
       skipIntro: null,
       skipOutro: null,
       status: "RESOLVED",
-      resolutionTimeMs: duration
+      resolutionTimeMs: duration,
     } as any;
   }
 }
@@ -240,7 +272,8 @@ export class VmolyExtractor extends BaseExtractor {
  */
 function unpackPacker(html: string): string {
   // Balanced regex to safely match the tail call of the eval block without getting tripped by internals
-  const packerRegex = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[^)]+\)\s*\{[\s\S]+?return\s+p;?\s*\}[\s\S]*?\(\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\.split\(\s*['"]\|['"]\s*\)/gi;
+  const packerRegex =
+    /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[^)]+\)\s*\{[\s\S]+?return\s+p;?\s*\}[\s\S]*?\(\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\.split\(\s*['"]\|['"]\s*\)/gi;
 
   let unpackedHtml = html;
   let match;
@@ -252,20 +285,24 @@ function unpackPacker(html: string): string {
       const p = eval(match[1]); // packed string
       const a = parseInt(match[2], 10); // base
       const c = parseInt(match[3], 10); // count
-      const k = eval(match[4]).split('|'); // array of words
+      const k = eval(match[4]).split("|"); // array of words
 
       let unpacked = p;
       const baseFn = (val: number): string => {
-        const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        if (val < a) return chars[val] || '';
-        return baseFn(Math.floor(val / a)) + (chars[val % a] || '');
+        const chars =
+          "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        if (val < a) return chars[val] || "";
+        return baseFn(Math.floor(val / a)) + (chars[val % a] || "");
       };
 
       for (let i = c - 1; i >= 0; i--) {
         if (k[i]) {
           const word = k[i];
           const code = baseFn(i);
-          unpacked = unpacked.replace(new RegExp('\\b' + code + '\\b', 'g'), word);
+          unpacked = unpacked.replace(
+            new RegExp("\\b" + code + "\\b", "g"),
+            word,
+          );
         }
       }
 
