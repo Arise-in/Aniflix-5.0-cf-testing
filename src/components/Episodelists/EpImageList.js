@@ -12,8 +12,8 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
-const EpisodeCard = memo(function EpisodeCard(props) {
-  const { episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect } = props;
+const EpisodeCard = memo(function EpisodeCard({ episode, data, options, onEpisodeSelect }) {
+  const { defaultProvider, subtype, isWatched, isReleased } = options || {};
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage?.extraLarge);
   const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
   const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype);
@@ -99,6 +99,18 @@ const EpisodeCard = memo(function EpisodeCard(props) {
       />
     </Link>
   )
+}, (prevProps, nextProps) => {
+  if (prevProps.episode !== nextProps.episode) return false;
+  if (prevProps.data !== nextProps.data) return false;
+  if (prevProps.onEpisodeSelect !== nextProps.onEpisodeSelect) return false;
+
+  const prevOpt = prevProps.options || {};
+  const nextOpt = nextProps.options || {};
+
+  return prevOpt.defaultProvider === nextOpt.defaultProvider &&
+         prevOpt.subtype === nextOpt.subtype &&
+         prevOpt.isWatched === nextOpt.isWatched &&
+         prevOpt.isReleased === nextOpt.isReleased;
 });
 
 function EpImageList(props) {
@@ -149,10 +161,12 @@ function EpImageList(props) {
             key={`${data.id}-${episode.number}`}
             episode={episode}
             data={data}
-            defaultProvider={defaultProvider}
-            subtype={subtype}
-            isWatched={isWatched}
-            isReleased={isReleased}
+            options={{
+              defaultProvider,
+              subtype,
+              isWatched,
+              isReleased,
+            }}
             onEpisodeSelect={onEpisodeSelect}
           />
         );
