@@ -12,6 +12,19 @@ function formatEpisodeRating(rating) {
 
 const BADGE_CLASS = "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
+/**
+ * EpisodeCard displays a single episode thumbnail with metadata and play button.
+ * Props are passed as a single object to avoid the "too many parameters" anti-pattern in the function signature.
+ *
+ * @param {Object} props
+ * @param {Object} props.episode - Episode data
+ * @param {Object} props.data - Anime data
+ * @param {string} props.defaultProvider - Default provider to use
+ * @param {string} props.subtype - e.g., 'sub' or 'dub'
+ * @param {boolean} props.isWatched - Whether the user has watched this episode
+ * @param {boolean} props.isReleased - Whether the episode is available
+ * @param {Function} props.onEpisodeSelect - Callback when episode is clicked
+ */
 const EpisodeCard = memo(function EpisodeCard(props) {
   const { episode, data, defaultProvider, subtype, isWatched, isReleased, onEpisodeSelect } = props;
   const [imgSrc, setImgSrc] = useState(episode?.img || episode?.image || data?.bannerImage || data?.coverImage?.extraLarge);
