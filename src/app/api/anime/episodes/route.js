@@ -514,7 +514,6 @@ async function fetchZoroEpisodes(anilistId, animeTitle, titleVariants = [], trac
   }
 }
 
-}
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
     return blockedInspectionResponse();
