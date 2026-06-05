@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-function stripMarkdownToText(value) {
+export function stripMarkdownToText(value) {
   return String(value || "")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
@@ -12,7 +12,7 @@ function stripMarkdownToText(value) {
     .trim();
 }
 
-function chooseVoice(voices, languageCode) {
+export function chooseVoice(voices, languageCode) {
   if (!voices.length) return null;
 
   const languageHints = {
