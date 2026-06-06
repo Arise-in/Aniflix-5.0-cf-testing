@@ -14,7 +14,6 @@ import {
 } from "@/utils/serverRuntimeConfig";
 import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
 import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
-import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
 import { ExtractorFactory } from "@/utils/extractors/ExtractorFactory";
 import {

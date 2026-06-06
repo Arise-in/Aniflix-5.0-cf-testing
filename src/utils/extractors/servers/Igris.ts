@@ -141,7 +141,7 @@ export class IgrisExtractor extends BaseExtractor {
     let pbData: any = null;
     try {
       const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-      const pbRes = await fetch(playbackUrl, { 
+      const pbRes = await fetch(playbackUrl, {
         method: 'POST',
         headers: {
           ...makeHeaders(embedFrameUrl, apiDomain),

@@ -3,7 +3,6 @@ import { isZoroEnabled } from "@/utils/serverConfig";
 import { getRandomServer } from "@/utils/serverRuntimeConfig";
 import { GetRecentEpisodeExtrasByIdsAnilist } from "@/lib/Anilistfunctions";
 import { fetchAnilistJson } from "@/lib/anilistFetch";
-import { getPaheExternalIds } from "@/lib/pahe";
 
 const TITLE_SEARCH_QUERY = `
 query ($search: String) {

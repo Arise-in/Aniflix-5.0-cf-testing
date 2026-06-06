@@ -22,11 +22,8 @@ async function buildProxyUrl(target, referer, headers) {
 function isAllowed(hostname) {
   if (/^vault-[\w]+\.uwucdn\.top$/.test(hostname)) return true;
   if (/^vault-[\w]+\.owocdn\.top$/.test(hostname)) return true;
-  if (/^vault-[\w-]+\.kwik\.cx$/i.test(hostname)) return true;
-  if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
-  if (hostname === 'kwik.cx') return true;
-  if (hostname === 'pahe.win') return true;
-  if (hostname === 'bysedikamoum.com') return true;
+    if (hostname === 'uwucdn.top' || hostname === 'owocdn.top') return true;
+      if (hostname === 'bysedikamoum.com') return true;
   if (hostname === 'aniflix.rpmvip.com') return true;
   if (hostname === 'aniflix.rpmvip.com') return true;
   if (hostname === 'aniflix.rpmvid.com') return true;
@@ -112,9 +109,9 @@ export async function GET(request) {
   }
 
   // Determine the best Referer to send:
-  // 1. If caller passed ?referer=<kwik-embed-url>, use that
-  // 2. Otherwise default to https://kwik.cx/
-  const refererHeader = payloadHeaders?.Referer || payloadHeaders?.referer || embedUrl || 'https://kwik.cx/';
+  // 1. If caller passed ?referer=<embed-url>, use that
+  // 2. Otherwise default to https://miruro.bz/
+  const refererHeader = payloadHeaders?.Referer || payloadHeaders?.referer || embedUrl || 'https://miruro.bz/';
 
   const isMegaplaySession = token && (
     /megaplay/i.test(refererHeader) ||
@@ -129,7 +126,7 @@ export async function GET(request) {
   }
 
   const originHeader = (() => {
-    try { return new URL(refererHeader).origin; } catch { return 'https://kwik.cx'; }
+    try { return new URL(refererHeader).origin; } catch { return 'https://miruro.bz'; }
   })();
   const rangeHeader = request.headers.get('range');
   const clientUserAgent = request.headers.get('user-agent') || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -171,7 +168,7 @@ export async function GET(request) {
     const contentType = upstream.headers.get('content-type') || '';
     console.log({
       stage: 'hlsproxy-response',
-      provider: token ? 'animepahe' : 'direct',
+      provider: 'direct',
       mediaUrl: targetUrl,
       proxyResponse: {
         status: upstream.status,

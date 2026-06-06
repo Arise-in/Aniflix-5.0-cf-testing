@@ -4,13 +4,11 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { fetchMiruroEpisodes, flattenMiruroEpisodes } from "@/lib/miruro";
 import { getMiruroServerAlias } from "@/lib/serverAliases";
-import { buildPaheEpisodeLink } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { findAniflixMatchByAnilistId, findAniflixMatchByTitles } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
 import { DESIDUB_SERVER_NAMES, fetchDesiDubAnime, fetchDesiDubServers, fetchMALTitle, getDesiDubEpisodeByNumber, malToDesidubSlug } from "@/utils/desidubProvider";
 import { findAnimeKaiInfoByTitles } from "@/utils/animeKaiFetcher";
-import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
@@ -953,9 +951,9 @@ export async function GET(req) {
         const aniMeta = getAniZipMeta(ani);
         const beruThumb = nullableString(beruByNumber.get(requestedEpisodeNumber)?.[0]?.img);
         const aniThumb = nullableString(aniMeta?.thumbnail);
-        
+
         const thumbCandidate = beruThumb && !isDefaultImage(beruThumb) ? beruThumb : aniThumb;
-        
+
         if (!thumbCandidate || isDefaultImage(thumbCandidate)) {
            tmdbMeta = await withTiming(
              "TMDB targeted thumbnail fallback",
@@ -983,7 +981,7 @@ export async function GET(req) {
         const animepaheThumb = nullableString(beruEntry?.img);
         const anizipThumb = nullableString(meta?.thumbnail);
         const graphifyTmdbThumb = nullableString(tmdb?.thumbnail);
-        
+
         let thumbnail = animepaheThumb && !isDefaultImage(animepaheThumb) ? animepaheThumb : null;
         if (!thumbnail) thumbnail = anizipThumb && !isDefaultImage(anizipThumb) ? anizipThumb : null;
         if (!thumbnail) thumbnail = graphifyTmdbThumb && !isDefaultImage(graphifyTmdbThumb) ? graphifyTmdbThumb : null;
@@ -1007,7 +1005,7 @@ export async function GET(req) {
         const rawHindiDownloads = [];
 
         const absoluteBeruNum = beruByNumber.get(num)?.[0]?.absoluteNumber || null;
-        
+
         const findAniflixEpisode = (entries = []) => {
           const targets = [
             ani?.episodeNumber,
@@ -1281,10 +1279,10 @@ export async function GET(req) {
       animeTitle
     ].filter(Boolean);
 
-    const bestTitle = trueMalTitle || 
-                     desidubResult?.title || 
-                     anizipData?.titles?.rj || 
-                     anizipData?.titles?.en || 
+    const bestTitle = trueMalTitle ||
+                     desidubResult?.title ||
+                     anizipData?.titles?.rj ||
+                     anizipData?.titles?.en ||
                      animeTitle;
 
     const responsePayload = {

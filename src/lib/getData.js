@@ -1,5 +1,4 @@
 "use server";
-import { fetchPaheAiringPage } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { isZoroEnabled } from "@/utils/serverConfig";
 import { getRandomServer, getZoroServers } from "@/utils/serverRuntimeConfig";
@@ -174,46 +173,6 @@ function mapRecentAnimeItem(i) {
     bannerImage,
     latestEpisode: latestEpId ? `${i.id}?ep=${latestEpId}` : "",
     source: i?.source || "zoro",
-  };
-}
-
-function mapAnimePaheAiringItem(item) {
-  if (!item) return null;
-  const episodeNumber =
-    parseInt(
-      item.episode ?? item.episode2 ?? item.ep ?? item.episodeNumber,
-      10,
-    ) || 0;
-  const title =
-    item.anime_title || item.animeTitle || item.title || item.name || "";
-  const snapshot = item.snapshot || item.image || item.thumbnail || null;
-  const proxiedSnapshot = buildImageProxyUrl(snapshot);
-  const createdAt = item.created_at || item.createdAt || null;
-
-  return {
-    id: item.id,
-    anilistId: null,
-    title: {
-      romaji: title,
-      english: title,
-    },
-    name: title,
-    currentEpisode: episodeNumber || 0,
-    episodes: { sub: episodeNumber || 0, dub: 0 },
-    coverImage: proxiedSnapshot,
-    poster: proxiedSnapshot,
-    bannerImage: proxiedSnapshot,
-    animePaheEpisodeImage: proxiedSnapshot,
-    animePaheEpisodeImageRaw: snapshot,
-    animePaheAbsoluteEpisode: episodeNumber || 0,
-    createdAt,
-    animePaheAnimeId: item.anime_id ?? item.animeId ?? null,
-    animePaheEpisodeId: item.id ?? null,
-    animePaheSession: item.anime_session ?? null,
-    animePaheEpisodeSession: item.session ?? null,
-    animePaheFansub: item.fansub ?? null,
-    animePaheFiller: item.filler ?? null,
-    source: "animepahe",
   };
 }
 
