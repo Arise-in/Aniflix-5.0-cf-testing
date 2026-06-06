@@ -1,5 +1,4 @@
 const ANIKAI_CANONICAL_NAME = "Anikai";
-const ANIMEPAHE_CANONICAL_NAME = "AnimePahe";
 
 const ANIKAI_SERVER_SLUGS = new Set([
   "zoro",
@@ -44,9 +43,7 @@ const SERVER_SLUG_TO_NAME = {
   animekai: ANIKAI_CANONICAL_NAME,
   aniflixkai: ANIKAI_CANONICAL_NAME,
   bellion: ANIKAI_CANONICAL_NAME,
-  beru: ANIMEPAHE_CANONICAL_NAME,
-  animepahe: ANIMEPAHE_CANONICAL_NAME,
-  anikoto: "Anikoto",
+      anikoto: "Anikoto",
   iron: "Anikoto",
 
   // Miruro provider mappings
@@ -97,9 +94,7 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   animekai: "bellion",
   aniflixkai: "bellion",
   bellion: "bellion",
-  animepahe: "beru",
-  beru: "beru",
-  anikoto: "iron",
+      anikoto: "iron",
   iron: "iron",
 
   // Miruro aliases mapping
@@ -331,8 +326,6 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
   const queryEpisodeId = decodeSegment(getQueryParam(searchParams, "epid"));
 
   const isInstant = segments[0] === "instant";
-  let animepaheanimesession = null;
-  let animepaheepisodesession = null;
 
   let animeId = null;
   let episodeNumber = null;
@@ -341,12 +334,10 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
   let format = "legacy";
 
   if (isInstant) {
-    animepaheanimesession = segments[1] || null;
-    animepaheepisodesession = segments[2] || null;
-    animeId = segments[3] || queryId || null;
-    episodeNumber = segments[4] || null;
-    rawType = segments[5] || null;
-    routeTarget = segments[6] || null;
+            animeId = segments[1] || queryId || null;
+    episodeNumber = segments[2] || null;
+    rawType = segments[3] || null;
+    routeTarget = segments[4] || null;
     format = "instant";
   } else {
     animeId = segments[0] || queryId || null;
@@ -389,7 +380,7 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
       const resolvedProvider = resolvedRouteTarget || provider;
       // If Hindi is requested but the target is an English server, do not force
       // Filemoon. Leave it unset so the player can honor current availability.
-      if (resolvedProvider === ANIKAI_CANONICAL_NAME || resolvedProvider === ANIMEPAHE_CANONICAL_NAME) {
+      if (resolvedProvider === ANIKAI_CANONICAL_NAME ) {
         provider =
           provider &&
           provider !== ANIKAI_CANONICAL_NAME &&
@@ -420,9 +411,7 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
     target: routeTarget,
     format,
     isInstant,
-    animepaheanimesession,
-    animepaheepisodesession,
-  };
+          };
 }
 
 function decodeBase64(value) {
@@ -440,41 +429,4 @@ function decodeBase64(value) {
   } catch {
     return "";
   }
-}
-
-export function isAnimePahePlayableUrl(url) {
-  let v = String(url || "");
-  if (!v) return false;
-
-  if (/\/api\/hlsproxy\b/i.test(v)) {
-    try {
-      const urlObj = new URL(v, typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
-      const token = urlObj.searchParams.get("token");
-      if (token) {
-        const [encodedBody] = token.split(".");
-        if (encodedBody) {
-          const decodedStr = decodeBase64(encodedBody);
-          if (decodedStr) {
-            const parsed = JSON.parse(decodedStr);
-            const targetUrl = parsed?.payload?.url;
-            if (targetUrl) {
-              v = String(targetUrl);
-            }
-          }
-        }
-      }
-    } catch {
-      // Fall through to basic checks if decoding fails
-    }
-  }
-
-  if (/pahe\.win/i.test(v)) return false;
-  if (/https?:\/\/kwik\.[^/]+\/[ef]\//i.test(v)) return false;
-  return (
-    /\.m3u8($|\?)/i.test(v) ||
-    /\.mp4($|\?)/i.test(v) ||
-    /\/mp4\//i.test(v) ||
-    /owocdn\.top/i.test(v) ||
-    /\/api\/player\/frame\b/i.test(v)
-  );
 }

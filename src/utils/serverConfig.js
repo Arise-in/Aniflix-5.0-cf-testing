@@ -40,26 +40,6 @@ export function isBellionEnabled() {
   return isAnikaiEnabled();
 }
 
-let cachedAnimePaheKeys = null;
-
-export function getAnimePaheKeys() {
-  if (cachedAnimePaheKeys) return cachedAnimePaheKeys;
-
-  cachedAnimePaheKeys = Array.from(
-    new Set([
-      "https://animepahe.pw",
-      "https://animepahe.org"
-    ]),
-  );
-
-  return cachedAnimePaheKeys;
-}
-
-export function getRandomAnimePaheKey() {
-  const keys = getAnimePaheKeys();
-  return keys[Math.floor(Math.random() * keys.length)];
-}
-
 export function getServers() {
   const servers = [];
 
@@ -144,23 +124,6 @@ export function getServers() {
     }
   }
 
-  if (isServerEnabled("SERVER_BERU_ENABLED", true)) {
-    const theme = (process.env.NEXT_PUBLIC_SERVER_5_THEME || "#a855f7").replace(/"/g, "");
-    const rgb = hexToRgb(theme);
-    servers.push({
-      name: "AnimePahe",
-      alias: process.env.NEXT_PUBLIC_SERVER_5_NAME || "Beru",
-      type: "animepahe",
-      language: "english",
-      priority: 4,
-      icon: SERVER_5_ICON || null,
-      theme,
-      accentBg: `rgba(${rgb},0.14)`,
-      accentBorder: `rgba(${rgb},0.4)`,
-      accentText: theme,
-    });
-  }
-
   // Bellion visibility is decided by the episode bundle availability.
   // Keep the server config present even if an env flag drifts in prod.
   const theme = (process.env.NEXT_PUBLIC_SERVER_4_THEME || process.env.NEXT_PUBLIC_ZORO_THEME || "#e1a023").replace(
@@ -209,10 +172,6 @@ export function getAniflixServers() {
 
 export function getZoroServer() {
   return getServers().find((server) => server.type === "zoro") || null;
-}
-
-export function getAnimePaheServer() {
-  return getServers().find((server) => server.type === "animepahe") || null;
 }
 
 export const getMyServerAlias = () => process.env.NEXT_PUBLIC_MY_SERVER_ALIAS || "me";

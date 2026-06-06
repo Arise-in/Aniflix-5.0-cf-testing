@@ -1,5 +1,4 @@
 "use server";
-import { fetchPaheAiringPage } from "@/lib/pahe";
 import { redis } from "@/lib/rediscache";
 import { isZoroEnabled } from "@/utils/serverConfig";
 import { getRandomServer, getZoroServers } from "@/utils/serverRuntimeConfig";
@@ -108,7 +107,7 @@ function buildImageProxyUrl(url) {
   if (!url || typeof url !== "string") return null;
   try {
     const parsed = new URL(url);
-    if (parsed.hostname === "i.animepahe.si") {
+    if (false) {
       return `/api/imgproxy?url=${encodeURIComponent(url)}`;
     }
   } catch {
@@ -213,14 +212,14 @@ function mapAnimePaheAiringItem(item) {
     animePaheEpisodeSession: item.session ?? null,
     animePaheFansub: item.fansub ?? null,
     animePaheFiller: item.filler ?? null,
-    source: "animepahe",
+
   };
 }
 
 export async function getRecentEpisodesByPage(page = 1) {
   const safePage = Math.max(1, Number(page) || 1);
 
-  // Primary: AnimePahe airing feed (with Beru fallback)
+
   const animePaheList = await fetchAnimePaheAiringPage(safePage);
   if (Array.isArray(animePaheList) && animePaheList.length > 0) {
     const mapped = animePaheList.map(mapAnimePaheAiringItem).filter(Boolean);

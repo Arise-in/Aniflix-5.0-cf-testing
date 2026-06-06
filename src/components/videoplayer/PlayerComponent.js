@@ -4,8 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { resolveSource } from '@/actions/source';
 import Player from './VidstackPlayer/player';
-import BeruPlayer from './BeruPlayer';
 import { toast } from 'sonner';
+import UnifiedPlayer from './UnifiedPlayer';
 import {
     useTitle, useNowPlaying, useDataInfo, useServerConfig,
     useSettings, useServerAvailability, useWatchRoute,
@@ -47,14 +47,14 @@ const ANIMEPAHE_RETRY_COOLDOWN_MS = 15000;
 // ─────────────────────────────────────────────────────────────────────────────
 
 const _serverBuffer = {};
-const _animePaheBuffer = {};
+const _miruroBuffer = {};
 const _prefetchPromises = {};
-const _animePahePrefetchPromises = {};
+const _miruroPrefetchPromises = {};
 
 const MAX_BUFFER_SIZE = 50;
 
 function clearStaleBuffers() {
-    const buffers = [_serverBuffer, _animePaheBuffer, _prefetchPromises, _animePahePrefetchPromises];
+    const buffers = [_serverBuffer, _miruroBuffer, _prefetchPromises, _miruroPrefetchPromises];
     buffers.forEach(buf => {
         const keys = Object.keys(buf);
         if (keys.length > MAX_BUFFER_SIZE) {
@@ -142,7 +142,7 @@ function extractZoroEpisodeId(entry) {
     return null;
 }
 
-function extractAnimePaheSourceHint(entry) {
+function extractMiruroSourceHint(entry) {
     if (!entry) return null;
     const hinted = Array.isArray(entry?.animepahe_links) ? entry.animepahe_links.filter(Boolean) : [];
     const ids = entry?.animepahe_ids || (entry?.animepahe_mal_id ? { mal_id: entry.animepahe_mal_id } : null);
@@ -151,7 +151,7 @@ function extractAnimePaheSourceHint(entry) {
     const links = []; const seen = new Set();
     for (const srv of lists) {
         const c = normalizeServerName(srv?.server_name || srv?.server_alias || srv?.name);
-        if (c === "AnimePahe" && srv?.link) {
+        if (c === "Miruro" && srv?.link) {
             const raw = String(srv.link);
             if (raw.includes('session=') && raw.includes('ep=') && !seen.has(raw)) { seen.add(raw); links.push(raw); }
         }
@@ -160,7 +160,7 @@ function extractAnimePaheSourceHint(entry) {
     return { links, ids, malId: ids?.mal_id || null };
 }
 
-function mergeAnimePaheIds(primary, fallback) {
+function mergeMiruroIds(primary, fallback) {
     if (!primary && !fallback) return null;
     const left = primary && typeof primary === 'object' ? primary : {};
     const right = fallback && typeof fallback === 'object' ? fallback : {};
@@ -173,12 +173,12 @@ function mergeAnimePaheIds(primary, fallback) {
     return merged;
 }
 
-function inferAnimePaheMediaType(url) {
+function inferMiruroMediaType(url) {
     if (!url) return 'video/mp4';
     return /\.m3u8($|\?)/i.test(url) ? 'application/x-mpegurl' : 'video/mp4';
 }
 
-function isAnimePahePlayableUrl(url) {
+function isMiruroPlayableUrl(url) {
     const v = String(url || '');
     if (!v) return false;
     if (/\/api\/hlsproxy\b/i.test(v)) return true;
@@ -187,18 +187,18 @@ function isAnimePahePlayableUrl(url) {
     return /\.m3u8($|\?)/i.test(v) || /\.mp4($|\?)/i.test(v) || /\/mp4\//i.test(v) || /owocdn\.top/i.test(v) || /uwucdn\.top/i.test(v);
 }
 
-function getAnimePahePreferredDirect(entry) {
+function getMiruroPreferredDirect(entry) {
     if (entry?.isPlayable === false) return null;
-    return [entry?.mp4, entry?.streamUrl, entry?.download, entry?.link].find(isAnimePahePlayableUrl) || null;
+    return [entry?.mp4, entry?.streamUrl, entry?.download, entry?.link].find(isMiruroPlayableUrl) || null;
 }
 
-function getAnimePaheSourcePriority(entry) {
+function getMiruroSourcePriority(entry) {
     if (entry?.isPlayable === false) return 0;
-    const direct = getAnimePahePreferredDirect(entry);
+    const direct = getMiruroPreferredDirect(entry);
     let score = 0;
-    if (entry?.mp4 && isAnimePahePlayableUrl(entry.mp4)) score += 200;
-    if (entry?.streamUrl && isAnimePahePlayableUrl(entry.streamUrl)) score += 120;
-    if (entry?.download && isAnimePahePlayableUrl(entry.download)) score += 60;
+    if (entry?.mp4 && isMiruroPlayableUrl(entry.mp4)) score += 200;
+    if (entry?.streamUrl && isMiruroPlayableUrl(entry.streamUrl)) score += 120;
+    if (entry?.download && isMiruroPlayableUrl(entry.download)) score += 60;
     if (entry?.url || entry?.proxiedUrl) score += 40;
     if (entry?.embed) score += 10;
     if (/kwik\.cx/i.test(direct || '')) score += 50;
@@ -206,20 +206,20 @@ function getAnimePaheSourcePriority(entry) {
     return score;
 }
 
-function sortAnimePahePlayableSources(items = []) {
+function sortMiruroPlayableSources(items = []) {
     return [...items].sort((a, b) => {
-        const d = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
+        const d = getMiruroSourcePriority(b) - getMiruroSourcePriority(a);
         return d !== 0 ? d : (parseInt(b?.resolution, 10) || 0) - (parseInt(a?.resolution, 10) || 0);
     });
 }
 
-function mergeAnimePaheSourceEntry(map, entry) {
-    const playableDownload = entry?.isPlayable !== false && isAnimePahePlayableUrl(entry?.download);
+function mergeMiruroSourceEntry(map, entry) {
+    const playableDownload = entry?.isPlayable !== false && isMiruroPlayableUrl(entry?.download);
     if (!entry?.streamUrl && !entry?.embed && !playableDownload) return;
     const key = [entry?.isDub === true ? 'dub' : 'sub', entry?.resolution || '', entry?.fanSub || entry?.fansub || ''].join('|');
     const existing = map.get(key);
     if (!existing) { map.set(key, entry); return; }
-    const preferNext = getAnimePaheSourcePriority(entry) > getAnimePaheSourcePriority(existing);
+    const preferNext = getMiruroSourcePriority(entry) > getMiruroSourcePriority(existing);
     const preferred = preferNext ? entry : existing;
     const fallback = preferNext ? existing : entry;
     map.set(key, {
@@ -228,17 +228,17 @@ function mergeAnimePaheSourceEntry(map, entry) {
         url: preferred?.url || fallback?.url || existing?.url || entry?.url || null,
         proxiedUrl: preferred?.proxiedUrl || fallback?.proxiedUrl || existing?.proxiedUrl || entry?.proxiedUrl || null,
         mp4: preferred?.mp4 || fallback?.mp4 || existing?.mp4 || entry?.mp4 || null,
-        streamUrl: getAnimePahePreferredDirect(preferred) || getAnimePahePreferredDirect(fallback) || null,
+        streamUrl: getMiruroPreferredDirect(preferred) || getMiruroPreferredDirect(fallback) || null,
         download: entry?.download || existing?.download || preferred?.download || fallback?.download || preferred?.mp4 || fallback?.mp4 || null,
-        type: preferred?.type || entry?.type || existing?.type || inferAnimePaheMediaType(getAnimePahePreferredDirect(preferred) || existing?.embed || null),
+        type: preferred?.type || entry?.type || existing?.type || inferMiruroMediaType(getMiruroPreferredDirect(preferred) || existing?.embed || null),
     });
 }
 
-function normalizeAnimePahePrefetchPayload(json) {
+function normalizeMiruroPrefetchPayload(json) {
     if (!json) return null;
     const normalizeSource = (source, forcedDub = null) => {
         const candidateUrl = source?.mp4 || source?.streamUrl || source?.download || source?.proxiedUrl || source?.url || source?.src || null;
-        const isPlayable = source?.isPlayable !== false && isAnimePahePlayableUrl(candidateUrl);
+        const isPlayable = source?.isPlayable !== false && isMiruroPlayableUrl(candidateUrl);
         const streamUrl = isPlayable ? candidateUrl : null;
         return {
             embed: source?.embed || null, proxiedUrl: source?.proxiedUrl || null,
@@ -248,7 +248,7 @@ function normalizeAnimePahePrefetchPayload(json) {
             fanSub: source?.fanSub || source?.fansub || null,
             download: source?.download || source?.link || source?.mp4 || null,
             isPlayable,
-            type: source?.type || inferAnimePaheMediaType(streamUrl || source?.embed || null),
+            type: source?.type || inferMiruroMediaType(streamUrl || source?.embed || null),
         };
     };
     const groupedSources = [
@@ -263,7 +263,7 @@ function normalizeAnimePahePrefetchPayload(json) {
     const normalizeDownload = (dl, forcedDub = null) => {
         const isDub = forcedDub === null ? dl?.isDub === true : forcedDub;
         const candidateUrl = dl?.mp4 || dl?.download || dl?.link || null;
-        const isPlayable = dl?.isPlayable !== false && isAnimePahePlayableUrl(candidateUrl);
+        const isPlayable = dl?.isPlayable !== false && isMiruroPlayableUrl(candidateUrl);
         const streamUrl = isPlayable ? candidateUrl : null;
         return {
             name: dl?.name || null, quality: dl?.quality || null, resolution: dl?.resolution || null,
@@ -273,7 +273,7 @@ function normalizeAnimePahePrefetchPayload(json) {
             download: dl?.download || dl?.link || dl?.mp4 || null,
             link: dl?.download || dl?.link || dl?.mp4 || null,
             embed: dl?.embed || null, mp4: streamUrl || null,
-            streamUrl, type: inferAnimePaheMediaType(streamUrl), isPlayable,
+            streamUrl, type: inferMiruroMediaType(streamUrl), isPlayable,
         };
     };
     const groupedDownloads = [
@@ -287,21 +287,21 @@ function normalizeAnimePahePrefetchPayload(json) {
         : [];
     const mergedSourceMap = new Map();
     for (const s of [...groupedMp4Sources, ...(flatSources.length > 0 ? flatSources : groupedSources)]) {
-        mergeAnimePaheSourceEntry(mergedSourceMap, s);
+        mergeMiruroSourceEntry(mergedSourceMap, s);
     }
     for (const d of flatDownloads) {
-        mergeAnimePaheSourceEntry(mergedSourceMap, {
+        mergeMiruroSourceEntry(mergedSourceMap, {
             embed: d?.embed || null, resolution: d?.resolution || null,
             isDub: d?.isDub === true, fanSub: d?.fanSub || d?.fansub || null,
             download: d?.download || d?.link || null, mp4: d?.mp4 || null,
             streamUrl: d?.streamUrl || d?.mp4 || null, isPlayable: d?.isPlayable !== false,
-            type: d?.type || inferAnimePaheMediaType(d?.streamUrl || d?.mp4 || null),
+            type: d?.type || inferMiruroMediaType(d?.streamUrl || d?.mp4 || null),
         });
     }
     const allSources = [...mergedSourceMap.values()]
         .filter(s => (s?.isPlayable !== false) && (s?.streamUrl || s?.embed || s?.download))
         .sort((a, b) => {
-            const d = getAnimePaheSourcePriority(b) - getAnimePaheSourcePriority(a);
+            const d = getMiruroSourcePriority(b) - getMiruroSourcePriority(a);
             return d !== 0 ? d : (parseInt(b.resolution, 10) || 0) - (parseInt(a.resolution, 10) || 0);
         });
     const fallbackDownloads = flatDownloads.length > 0 ? flatDownloads :
@@ -312,7 +312,7 @@ function normalizeAnimePahePrefetchPayload(json) {
             embed: s.embed || null, language: s.isDub === true ? 'eng' : 'jap',
             mp4: s.mp4 || s.download || s.streamUrl || null,
             streamUrl: s.streamUrl || s.download || null,
-            type: s.type || inferAnimePaheMediaType(s.streamUrl || s.download || null),
+            type: s.type || inferMiruroMediaType(s.streamUrl || s.download || null),
         }));
     const bestSub = allSources.find(s => s.isDub !== true && (s.streamUrl || s.embed)) || null;
     const bestDub = allSources.find(s => s.isDub === true && (s.streamUrl || s.embed)) || null;
@@ -462,7 +462,7 @@ function buildDirectPlaybackPayload({
     };
 }
 
-function buildAnimePaheBufferEntry(normalized) {
+function buildMiruroBufferEntry(normalized) {
     if (!normalized?.available || (!normalized.embed && normalized.allSources.length === 0)) {
         return { available: false, checkedAt: Date.now() };
     }
@@ -477,13 +477,13 @@ function buildAnimePaheBufferEntry(normalized) {
     };
 }
 
-function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = []) {
+function fetchMiruroFromSourceApi(epNum, animeId, anilistId = null, links = []) {
     const dedupedLinks = [...new Set((links || []).filter(Boolean))];
     if (dedupedLinks.length === 0) return Promise.resolve(null);
     const key = getPrefetchKey(animeId, epNum);
-    if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
-    const buffered = _animePaheBuffer[key] || null;
-    if (buffered?.available) return Promise.resolve(_animePaheBuffer[key]);
+    if (_miruroPrefetchPromises[key]) return _miruroPrefetchPromises[key];
+    const buffered = _miruroBuffer[key] || null;
+    if (buffered?.available) return Promise.resolve(_miruroBuffer[key]);
     if (buffered?.checkedAt && (Date.now() - buffered.checkedAt) < ANIMEPAHE_RETRY_COOLDOWN_MS) return Promise.resolve(buffered);
     const params = new URLSearchParams();
     params.set('episode', String(epNum));
@@ -494,23 +494,23 @@ function fetchAnimePaheFromSourceApi(epNum, animeId, anilistId = null, links = [
     const promise = fetch(apiUrl)
         .then(r => r.ok ? r.json() : null)
         .then(json => {
-            const normalized = normalizeAnimePahePrefetchPayload(json);
-            const entry = buildAnimePaheBufferEntry(normalized);
-            _animePaheBuffer[key] = entry;
+            const normalized = normalizeMiruroPrefetchPayload(json);
+            const entry = buildMiruroBufferEntry(normalized);
+            _miruroBuffer[key] = entry;
             return entry.available ? entry : normalized;
         })
-        .catch(() => { _animePaheBuffer[key] = { available: false, checkedAt: Date.now() }; return null; })
-        .finally(() => { delete _animePahePrefetchPromises[key]; });
-    _animePahePrefetchPromises[key] = promise;
+        .catch(() => { _miruroBuffer[key] = { available: false, checkedAt: Date.now() }; return null; })
+        .finally(() => { delete _miruroPrefetchPromises[key]; });
+    _miruroPrefetchPromises[key] = promise;
     return promise;
 }
 
-function prefetchAnimePaheViaLibrary(_titles, epNum, animeId, anilistId = null) {
+function prefetchMiruroViaLibrary(_titles, epNum, animeId, anilistId = null) {
     const titles = [...new Set((_titles || []).filter(Boolean))];
     if (titles.length === 0) return Promise.resolve(null);
     const key = getPrefetchKey(animeId, epNum);
-    if (_animePahePrefetchPromises[key]) return _animePahePrefetchPromises[key];
-    const buffered = _animePaheBuffer[key] || null;
+    if (_miruroPrefetchPromises[key]) return _miruroPrefetchPromises[key];
+    const buffered = _miruroBuffer[key] || null;
     if (buffered?.available) return Promise.resolve(buffered);
     if (buffered?.checkedAt && (Date.now() - buffered.checkedAt) < ANIMEPAHE_RETRY_COOLDOWN_MS) return Promise.resolve(buffered);
     const params = new URLSearchParams();
@@ -520,26 +520,26 @@ function prefetchAnimePaheViaLibrary(_titles, epNum, animeId, anilistId = null) 
     const promise = fetch(`/api/animepahe/prefetch?${params.toString()}`)
         .then(r => r.ok ? r.json() : null)
         .then(json => {
-            const normalized = normalizeAnimePahePrefetchPayload(json);
-            const entry = buildAnimePaheBufferEntry(normalized);
-            _animePaheBuffer[key] = entry;
+            const normalized = normalizeMiruroPrefetchPayload(json);
+            const entry = buildMiruroBufferEntry(normalized);
+            _miruroBuffer[key] = entry;
             return entry.available ? entry : normalized;
         })
-        .catch(() => { _animePaheBuffer[key] = { available: false, checkedAt: Date.now() }; return null; })
-        .finally(() => { delete _animePahePrefetchPromises[key]; });
-    _animePahePrefetchPromises[key] = promise;
+        .catch(() => { _miruroBuffer[key] = { available: false, checkedAt: Date.now() }; return null; })
+        .finally(() => { delete _miruroPrefetchPromises[key]; });
+    _miruroPrefetchPromises[key] = promise;
     return promise;
 }
 
-function prefetchAnimePaheOnDemand(titles, epNum, animeId, anilistId = null, sourceHint = null) {
+function prefetchMiruroOnDemand(titles, epNum, animeId, anilistId = null, sourceHint = null) {
     const links = Array.isArray(sourceHint?.links) ? sourceHint.links.filter(Boolean) : [];
-    if (links.length > 0) return fetchAnimePaheFromSourceApi(epNum, animeId, anilistId, links);
-    return prefetchAnimePaheViaLibrary(titles, epNum, animeId, anilistId);
+    if (links.length > 0) return fetchMiruroFromSourceApi(epNum, animeId, anilistId, links);
+    return prefetchMiruroViaLibrary(titles, epNum, animeId, anilistId);
 }
 
-function getBufferedAnimePahe(animeId, epNum) {
+function getBufferedMiruro(animeId, epNum) {
     const key = getPrefetchKey(animeId, epNum);
-    return _animePaheBuffer[key] || null;
+    return _miruroBuffer[key] || null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -657,7 +657,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const subdub = shouldUseRouteState ? (routeType ?? propSubdub) : propSubdub;
     const bundle = useEpisodeBundleStore(s => s.bundle);
     const bundleEpisode = useMemo(() => getBundleEpisode(bundle, epNum), [bundle, epNum]);
-    const animePaheSourceHint = useMemo(() => extractAnimePaheSourceHint(bundleEpisode), [bundleEpisode]);
+    const miruroSourceHint = useMemo(() => extractMiruroSourceHint(bundleEpisode), [bundleEpisode]);
     const isAniflixOnlyId = typeof id === 'string' && id.startsWith('a') && !isNaN(id.slice(1));
 
     // ── Seed route from props ONLY on mount or when switching anime ──
@@ -765,13 +765,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [aniflixEmbedUrl, setAniflixEmbedUrl] = useState(null);
     const [aniflixServerName, setAniflixServerName] = useState(null);
     const [cloudioMode, setCloudioMode] = useState(false);
-    const [animePaheEmbedUrl, setAnimePaheEmbedUrl] = useState(null);
-    const [animePaheSources, setAnimePaheSources] = useState([]);
-    const animePaheHasDirectSource = useMemo(() => animePaheSources.some(s => s?.streamUrl), [animePaheSources]);
-    const [animePaheQuality, setAnimePaheQuality] = useState(null);
+    const [miruroEmbedUrl, setMiruroEmbedUrl] = useState(null);
+    const [miruroSources, setMiruroSources] = useState([]);
+    const miruroHasDirectSource = useMemo(() => miruroSources.some(s => s?.streamUrl), [miruroSources]);
+    const [miruroQuality, setMiruroQuality] = useState(null);
     const [showQualityMenu, setShowQualityMenu] = useState(false);
-    const [animePaheDownloads, setAnimePaheDownloads] = useState([]);
-    const [animePaheIds, setAnimePaheIds] = useState(null);
+    const [miruroDownloads, setMiruroDownloads] = useState([]);
+    const [miruroIds, setMiruroIds] = useState(null);
     const [directSources, setDirectSources] = useState([]);
     const [directDownloads, setDirectDownloads] = useState([]);
     const [directServerLabel, setDirectServerLabel] = useState(null);
@@ -783,7 +783,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (isAniflixOnlyId) return 'aniflix';
         if (isInstant) return 'animepahe';
         const normalizedPropProvider = normalizeServerName(propProvider || null);
-        if (normalizedPropProvider === 'AnimePahe' || normalizedPropProvider === 'Beru') {
+        if (normalizedPropProvider === 'Miruro' || normalizedPropProvider === 'Miruro') {
             return 'animepahe';
         }
         return 'zoro';
@@ -813,7 +813,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         } else {
             setIsIntroSkipVisible(false);
         }
-    }, [introSkip, aniflixEmbedUrl, animePaheEmbedUrl]);
+    }, [introSkip, aniflixEmbedUrl, miruroEmbedUrl]);
 
     useEffect(() => {
         if (isIntroSkipVisible) {
@@ -826,27 +826,27 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const [prefetchDone, setPrefetchDone] = useState(false);
     const [aniflixMatch, setAniflixMatch] = useState(null);
     const isDirectSharedPlayerMode = playerMode === 'direct';
-    const hasSharedBeruSource = useMemo(
-        () => (playerMode === 'animepahe' && animePaheHasDirectSource) || (playerMode === 'direct' && directSources.length > 0),
-        [animePaheHasDirectSource, directSources.length, playerMode],
+    const hasSharedMiruroSource = useMemo(
+        () => (playerMode === 'animepahe' && miruroHasDirectSource) || (playerMode === 'direct' && directSources.length > 0),
+        [miruroHasDirectSource, directSources.length, playerMode],
     );
-    const sharedBeruTrack = useMemo(
+    const sharedMiruroTrack = useMemo(
         () => (isDirectSharedPlayerMode ? normalizeDirectTrack(currentSubdub) : (currentSubdub === 'dub' ? 'dub' : 'sub')),
         [currentSubdub, isDirectSharedPlayerMode],
     );
-    const sharedBeruSources = useMemo(
-        () => (isDirectSharedPlayerMode ? directSources : animePaheSources),
-        [animePaheSources, directSources, isDirectSharedPlayerMode],
+    const sharedMiruroSources = useMemo(
+        () => (isDirectSharedPlayerMode ? directSources : miruroSources),
+        [miruroSources, directSources, isDirectSharedPlayerMode],
     );
-    const sharedBeruDownloads = useMemo(
-        () => (isDirectSharedPlayerMode ? directDownloads : animePaheDownloads),
-        [animePaheDownloads, directDownloads, isDirectSharedPlayerMode],
+    const sharedMiruroDownloads = useMemo(
+        () => (isDirectSharedPlayerMode ? directDownloads : miruroDownloads),
+        [miruroDownloads, directDownloads, isDirectSharedPlayerMode],
     );
-    const sharedBeruSubtitles = useMemo(
+    const sharedMiruroSubtitles = useMemo(
         () => (isDirectSharedPlayerMode ? (subtitles || []) : []),
         [isDirectSharedPlayerMode, subtitles],
     );
-    const sharedBeruThumbnails = useMemo(
+    const sharedMiruroThumbnails = useMemo(
         () => (isDirectSharedPlayerMode ? thumbnails : null),
         [isDirectSharedPlayerMode, thumbnails],
     );
@@ -857,7 +857,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         setPlayerMode('direct');
         setSrc(null);
         setAniflixEmbedUrl(null);
-        setAnimePaheEmbedUrl(null);
+        setMiruroEmbedUrl(null);
         setCloudioMode(false);
         setDirectSources(payload.sources || []);
         setDirectDownloads(payload.downloads || []);
@@ -903,7 +903,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const autoSwitchedRef = useRef(null);
     const lastFetchKeyRef = useRef(null);
     const lastResolvedRef = useRef(null);
-    const lastAnimePaheLoadRef = useRef(null);
+    const lastMiruroLoadRef = useRef(null);
     const zoroRetryRef = useRef(0);
     const zoroRetryInFlightRef = useRef(false);
     const lastZoroKeyRef = useRef(null);
@@ -920,7 +920,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         const iframeSource =
             playerMode === 'aniflix'
                 ? aniflixEmbedUrl
-                : (playerMode === 'animepahe' && !animePaheHasDirectSource ? animePaheEmbedUrl : null);
+                : (playerMode === 'animepahe' && !miruroHasDirectSource ? miruroEmbedUrl : null);
 
         if (!iframeSource) return;
 
@@ -932,13 +932,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     currentTime: 0,
                     duration: 0,
                     paused: false,
-                    variant: playerMode === 'aniflix' ? 'aniflix-iframe' : 'beru-iframe',
+                    variant: playerMode === 'aniflix' ? 'aniflix-iframe' : 'miruro-iframe',
                 },
             }),
         );
     }, [
-        animePaheEmbedUrl,
-        animePaheHasDirectSource,
+        miruroEmbedUrl,
+        miruroHasDirectSource,
         aniflixEmbedUrl,
         currentSubdub,
         isPlayerReady,
@@ -1002,7 +1002,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         isIgrisServerName(routeServerHint)
     );
     const aniflixServerDisplayName = effectiveServer?.alias || serverName || 'Aniflix';
-    const sharedBeruServerLabel = isDirectSharedPlayerMode
+    const sharedMiruroServerLabel = isDirectSharedPlayerMode
         ? (directServerLabel || aniflixServerDisplayName)
         : undefined;
     const iframeKey = useMemo(() => `${playerMode}-${serverName}-${aniflixEmbedUrl}`, [playerMode, serverName, aniflixEmbedUrl]);
@@ -1019,8 +1019,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (effectiveServer?.language === 'english') return true;
         return isManualHindiSelected;
     }, [effectiveServer, serverName, prefetchDone, serverAvailability, isManualHindiSelected, isIgrisActiveServer]);
-    const isAnimePaheServer = effectiveServer?.type === 'animepahe';
-    const animePaheServerConfig = useMemo(() => servers.find(s => s.type === 'animepahe') || { name: 'AnimePahe', type: 'animepahe' }, [servers]);
+    const isMiruroServer = effectiveServer?.type === 'animepahe';
+    const miruroServerConfig = useMemo(() => servers.find(s => s.type === 'animepahe') || { name: 'Miruro', type: 'animepahe' }, [servers]);
     const zoroServerConfig = useMemo(() => servers.find(s => s.type === 'zoro') || null, [servers]);
 
     const activeServerTheme = effectiveServer?.theme || '#ef4444';
@@ -1035,8 +1035,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     const routeTypeParam = normalizeWatchType(routeType || searchParams?.get('type') || subdub || 'sub');
     const wantsHindiRoute = routeTypeParam === 'hindi';
     const isExplicitNonHindiRoute = !wantsHindiRoute && Boolean(routeServerHint);
-    const isExplicitAnimePaheRoute = !wantsHindiRoute && (routeServerHint === 'AnimePahe' || routeServerHint === 'Beru');
-    const isAnimePaheRoute = isAnimePaheServer || isExplicitAnimePaheRoute;
+    const isExplicitMiruroRoute = !wantsHindiRoute && (routeServerHint === 'Miruro' || routeServerHint === 'Miruro');
+    const isMiruroRoute = isMiruroServer || isExplicitMiruroRoute;
     const prefersHindiRoute = wantsHindiRoute || (effectiveServer?.type === 'aniflix' && isHindiServerName(serverName));
 
     const loadingMessage = playerMode === 'aniflix'
@@ -1044,7 +1044,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         : playerMode === 'direct'
             ? `Loading ${directServerLabel || aniflixServerDisplayName}...`
             : playerMode === 'animepahe'
-                ? 'Loading Beru...'
+                ? 'Loading Miruro...'
                 : cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
 
     const titles = useMemo(() => {
@@ -1059,18 +1059,18 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         !isPlayerReady ||
         (playerMode === 'zoro' && !src) ||
         (playerMode === 'direct' && directSources.length === 0) ||
-        (playerMode === 'animepahe' && !animePaheHasDirectSource && !animePaheEmbedUrl);
+        (playerMode === 'animepahe' && !miruroHasDirectSource && !miruroEmbedUrl);
 
-    // ── animePaheMalId: read only from stable sources, NOT from animePaheIds state ──
-    const animePaheMalIdRef = useRef(null);
-    const animePaheMalId = useMemo(() => {
-        const raw = animePaheIds?.mal_id || animePaheSourceHint?.malId || animePaheSourceHint?.ids?.mal_id ||
+    // ── miruroMalId: read only from stable sources, NOT from miruroIds state ──
+    const miruroMalIdRef = useRef(null);
+    const miruroMalId = useMemo(() => {
+        const raw = miruroIds?.mal_id || miruroSourceHint?.malId || miruroSourceHint?.ids?.mal_id ||
             bundleEpisode?.animepahe_mal_id || bundleEpisode?.animepahe_ids?.mal_id;
         const parsed = Number.parseInt(raw, 10);
         const result = Number.isFinite(parsed) ? parsed : null;
-        animePaheMalIdRef.current = result;
+        miruroMalIdRef.current = result;
         return result;
-    }, [animePaheIds, animePaheSourceHint, bundleEpisode]);
+    }, [miruroIds, miruroSourceHint, bundleEpisode]);
 
     const canUseZoroForEpisode = Boolean(zoroServerConfig && resolvedEpId);
 
@@ -1097,12 +1097,12 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             serverAvailabilityRef.current[srv.name] === true
         );
         if (next) { setSelectedServer(next, id); setLoading(false); return; }
-        if (serverAvailabilityRef.current['AnimePahe'] === true) {
-            setSelectedServer(animePaheServerConfig, id); setDubLanguage('english'); setCurrentSubdub('dub'); setLoading(false); return;
+        if (serverAvailabilityRef.current['Miruro'] === true) {
+            setSelectedServer(miruroServerConfig, id); setDubLanguage('english'); setCurrentSubdub('dub'); setLoading(false); return;
         }
         triggerError("Aniflix player failed to load. The stream may be restricted or expired.");
         setLoading(false);
-    }, [animePaheServerConfig, clearAniflixIframeTimeout, id, isIgrisActiveServer, serverName, setDubLanguage, setSelectedServer, triggerError]);
+    }, [miruroServerConfig, clearAniflixIframeTimeout, id, isIgrisActiveServer, serverName, setDubLanguage, setSelectedServer, triggerError]);
 
     // ── Aniflix iframe watchdog ──
     useEffect(() => {
@@ -1152,7 +1152,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // ── Global skip times (AniSkip fallback) ──
     const skipTimesFetchedRef = useRef(null);
     useEffect(() => {
-        const malId = data?.idMal || animePaheMalIdRef.current;
+        const malId = data?.idMal || miruroMalIdRef.current;
         const skipKey = `${malId}:${epNum}`;
         if (!malId || !epNum) {
             if (skipTimesFetchedRef.current !== `${epNum}:none`) {
@@ -1237,8 +1237,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         try { UpdateVideoProgress(String(id), historyData); } catch { }
     }, [userProfile, session, id, epNum, data, animetitle, resolvedEpId, thumbnail, currentSubdub, UpdateVideoProgress]);
 
-    // ── AnimePahe track sync (called by BeruPlayer on sub/dub toggle) ──
-    const syncAnimePaheTrack = useCallback((nextTrack) => {
+    // ── Miruro track sync (called by UnifiedPlayer on sub/dub toggle) ──
+    const syncMiruroTrack = useCallback((nextTrack) => {
         const track = nextTrack === 'dub' ? 'dub' : 'sub';
         setCurrentSubdub(track);
         setDubLanguage(track === 'dub' ? 'english' : 'sub');
@@ -1246,25 +1246,25 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         useNowPlaying.setState(state => ({
             nowPlaying: {
                 ...(state?.nowPlaying || {}),
-                provider: 'Beru', subtype: track,
+                provider: 'Miruro', subtype: track,
                 epNum: epNum || null, epId: resolvedEpId || epId || null,
-                downloads: animePaheDownloads, allSources: animePaheSources,
-                ids: animePaheIds || animePaheSourceHint?.ids || null, isAnimePahe: true,
+                downloads: miruroDownloads, allSources: miruroSources,
+                ids: miruroIds || miruroSourceHint?.ids || null, isMiruro: true,
             },
         }));
-        if (effectiveServer?.type !== 'animepahe') setSelectedServer(animePaheServerConfig, id);
-    }, [animePaheDownloads, animePaheIds, animePaheServerConfig, animePaheSourceHint?.ids,
-        animePaheSources, epId, epNum, id, resolvedEpId, effectiveServer?.type,
+        if (effectiveServer?.type !== 'animepahe') setSelectedServer(miruroServerConfig, id);
+    }, [miruroDownloads, miruroIds, miruroServerConfig, miruroSourceHint?.ids,
+        miruroSources, epId, epNum, id, resolvedEpId, effectiveServer?.type,
         setDubLanguage, setSelectedServer, setSubtype]);
 
-    // ── Beru episode complete / auto-next ──
-    const handleBeruEpisodeComplete = useCallback(() => {
+    // ── Miruro episode complete / auto-next ──
+    const handleMiruroEpisodeComplete = useCallback(() => {
         if (!settings?.autonext) return;
         const next = groupedEp?.nextep?.number;
         if (!next) return;
         const watchType = normalizeWatchType(currentSubdub || 'sub');
-        const srv = routeServerHint === 'AnimePahe'
-            ? (effectiveServer?.alias || effectiveServer?.name || 'Beru') : null;
+        const srv = routeServerHint === 'Miruro'
+            ? (effectiveServer?.alias || effectiveServer?.name || 'Miruro') : null;
         const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: next, type: watchType, server: srv });
         setWatchRoute({ animeId: data?.id || id, epNum: String(next), epId: null, type: watchType, server: srv });
         if (typeof window !== 'undefined') window.history.pushState({ watch: true }, '', nextUrl);
@@ -1272,26 +1272,26 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
     // ── Prefetch seed apply ──
     const applyPrefetchSeed = useCallback((key) => {
-        if (!prefetchSeed) return { seededAniflix: false, seededAnimePahe: false, aniflixSeed: null, animePaheSeed: null };
-        if (prefetchSeed.key && prefetchSeed.key !== key) return { seededAniflix: false, seededAnimePahe: false, aniflixSeed: null, animePaheSeed: null };
+        if (!prefetchSeed) return { seededAniflix: false, seededMiruro: false, aniflixSeed: null, miruroSeed: null };
+        if (prefetchSeed.key && prefetchSeed.key !== key) return { seededAniflix: false, seededMiruro: false, aniflixSeed: null, miruroSeed: null };
         const aniflixSeed = prefetchSeed.aniflix || null;
-        const rawAnimePaheSeed = prefetchSeed.animePahe || null;
-        let animePaheSeed = null, seededAniflix = false, seededAnimePahe = false;
+        const rawMiruroSeed = prefetchSeed.miruro || null;
+        let miruroSeed = null, seededAniflix = false, seededMiruro = false;
         if (aniflixSeed?.results) {
             _serverBuffer[key] = aniflixSeed.results || {};
             _prefetchPromises[key] = Promise.resolve(aniflixSeed);
             if (aniflixSeed.match) { aniflixMatchRef.current = aniflixSeed.match; setAniflixMatch(aniflixSeed.match); }
             seededAniflix = true;
         }
-        if (rawAnimePaheSeed) {
-            const normalized = normalizeAnimePahePrefetchPayload(rawAnimePaheSeed);
-            const entry = buildAnimePaheBufferEntry(normalized);
-            _animePaheBuffer[key] = entry;
-            animePaheSeed = entry.available ? entry : null;
-            _animePahePrefetchPromises[key] = Promise.resolve(animePaheSeed);
-            seededAnimePahe = entry.available;
+        if (rawMiruroSeed) {
+            const normalized = normalizeMiruroPrefetchPayload(rawMiruroSeed);
+            const entry = buildMiruroBufferEntry(normalized);
+            _miruroBuffer[key] = entry;
+            miruroSeed = entry.available ? entry : null;
+            _miruroPrefetchPromises[key] = Promise.resolve(miruroSeed);
+            seededMiruro = entry.available;
         }
-        return { seededAniflix, seededAnimePahe, aniflixSeed, animePaheSeed };
+        return { seededAniflix, seededMiruro, aniflixSeed, miruroSeed };
     }, [prefetchSeed]);
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1301,7 +1301,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
     // Rewrite long instant URLs to clean URLs immediately
     useEffect(() => {
         if (typeof window !== 'undefined' && isInstant && id && epNum) {
-            const cleanUrl = `/anime/watch/${id}/${epNum}/${currentSubdub || 'sub'}/${routeServerHint || 'beru'}`;
+            const cleanUrl = `/anime/watch/${id}/${epNum}/${currentSubdub || 'sub'}/${routeServerHint || 'miruro'}`;
             if (window.location.pathname.includes('/instant/')) {
                 const nextJsState = typeof window.history.state === 'object' && window.history.state !== null ? window.history.state : {};
                 window.history.replaceState({ ...nextJsState, as: cleanUrl, url: cleanUrl }, '', cleanUrl);
@@ -1309,28 +1309,28 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         }
     }, [isInstant, id, epNum, currentSubdub, routeServerHint]);
 
-    // Clear stale AnimePahe selection when route no longer points to AnimePahe
+    // Clear stale Miruro selection when route no longer points to Miruro
     useEffect(() => {
         if (!isRouteForCurrentAnime) return;
-        if (isExplicitAnimePaheRoute) return;
+        if (isExplicitMiruroRoute) return;
         if (effectiveServer?.type !== 'animepahe') return;
-        lastAnimePaheLoadRef.current = null;
+        lastMiruroLoadRef.current = null;
         setSelectedServer(null, id);
         setCurrentSubdub(routeTypeParam === 'sub' ? 'sub' : 'dub');
         setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
         setPlayerMode('zoro');
-        setAnimePaheEmbedUrl(null); setAnimePaheSources([]); setAnimePaheQuality(null);
-        setAnimePaheDownloads([]); setAnimePaheIds(null);
-    }, [isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, effectiveServer?.type, id, setDubLanguage, setSelectedServer]);
+        setMiruroEmbedUrl(null); setMiruroSources([]); setMiruroQuality(null);
+        setMiruroDownloads([]); setMiruroIds(null);
+    }, [isExplicitMiruroRoute, isRouteForCurrentAnime, routeTypeParam, effectiveServer?.type, id, setDubLanguage, setSelectedServer]);
 
-    // Honour explicit AnimePahe routes immediately
+    // Honour explicit Miruro routes immediately
     useEffect(() => {
-        if (!isRouteForCurrentAnime || !isExplicitAnimePaheRoute || effectiveServer?.type === 'animepahe' || !animePaheServerConfig) return;
-        setSelectedServer(animePaheServerConfig, id);
+        if (!isRouteForCurrentAnime || !isExplicitMiruroRoute || effectiveServer?.type === 'animepahe' || !miruroServerConfig) return;
+        setSelectedServer(miruroServerConfig, id);
         setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
         setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
         setPlayerMode('animepahe');
-    }, [animePaheServerConfig, isExplicitAnimePaheRoute, isRouteForCurrentAnime, routeTypeParam, effectiveServer?.type, id, setDubLanguage, setSelectedServer]);
+    }, [miruroServerConfig, isExplicitMiruroRoute, isRouteForCurrentAnime, routeTypeParam, effectiveServer?.type, id, setDubLanguage, setSelectedServer]);
 
     // Explicit English routes such as /eng/bellion or /eng/iron must win over any stale Hindi selection.
     useEffect(() => {
@@ -1390,13 +1390,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         clearManualHindiServer();
         setDubLanguage(routeTypeParam === 'dub' ? 'english' : 'sub');
         setCurrentSubdub(routeTypeParam === 'dub' ? 'dub' : 'sub');
-        setPlayerMode(isExplicitAnimePaheRoute ? 'animepahe' : 'zoro');
+        setPlayerMode(isExplicitMiruroRoute ? 'animepahe' : 'zoro');
         setAniflixEmbedUrl(null);
         setAniflixServerName(null);
     }, [
         clearManualHindiServer,
         id,
-        isExplicitAnimePaheRoute,
+        isExplicitMiruroRoute,
         isExplicitNonHindiRoute,
         isRouteForCurrentAnime,
         manualHindiServer,
@@ -1536,7 +1536,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const prev = prefetchKeyRef.current;
             if (prev && prev !== key) {
                 delete _prefetchPromises[prev]; delete _serverBuffer[prev];
-                delete _animePahePrefetchPromises[prev]; delete _animePaheBuffer[prev];
+                delete _miruroPrefetchPromises[prev]; delete _miruroBuffer[prev];
             }
             prefetchKeyRef.current = key;
         }
@@ -1576,20 +1576,20 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         const prev = prefetchKeyRef.current;
         if (prev && prev !== key) {
             delete _prefetchPromises[prev]; delete _serverBuffer[prev];
-            delete _animePahePrefetchPromises[prev]; delete _animePaheBuffer[prev];
+            delete _miruroPrefetchPromises[prev]; delete _miruroBuffer[prev];
         }
         prefetchKeyRef.current = key;
         autoSwitchedRef.current = null;
-        lastAnimePaheLoadRef.current = null;
+        lastMiruroLoadRef.current = null;
         lastFetchKeyRef.current = null;
 
         // Reset player state
         setError(false); setLoading(true); setIsPlayerReady(false);
-        setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
-        setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
-        setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
-        const willBeAnimePahe = isInstant || isAnimePaheRoute;
-        setPlayerMode(willBeAnimePahe ? 'animepahe' : 'zoro'); setPrefetchDone(false);
+        setSrc(null); setAniflixEmbedUrl(null); setMiruroEmbedUrl(null);
+        setMiruroSources([]); setMiruroQuality(null); setShowQualityMenu(false);
+        setMiruroDownloads([]); setMiruroIds(null); setCloudioMode(false);
+        const willBeMiruro = isInstant || isMiruroRoute;
+        setPlayerMode(willBeMiruro ? 'animepahe' : 'zoro'); setPrefetchDone(false);
         const freshAvail = {};
         serverAvailabilityRef.current = freshAvail;
         setServerAvailability(freshAvail);
@@ -1599,15 +1599,15 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         let p1;
         if (isInstant && animepaheanimesession && animepaheepisodesession) {
             const instantLink = `pahe://episode?session=${animepaheanimesession}&ep=${animepaheepisodesession}&episode=${epNum}`;
-            p1 = fetchAnimePaheFromSourceApi(parseInt(epNum), id, id, [instantLink]);
-            _animePahePrefetchPromises[key] = p1;
+            p1 = fetchMiruroFromSourceApi(parseInt(epNum), id, id, [instantLink]);
+            _miruroPrefetchPromises[key] = p1;
         } else {
-            p1 = Promise.resolve(seedResult.animePaheSeed || null);
+            p1 = Promise.resolve(seedResult.miruroSeed || null);
         }
         const p2 = (isInstant || seedResult.seededAniflix) ? Promise.resolve(seedResult.aniflixSeed || null) : prefetchAllServers(titles, parseInt(epNum), id);
 
-        // Fetching AnimePahe, Aniflix, and resolving Bellion sources concurrently
-        Promise.all([p1, p2]).then(([animePaheJson, aniflixJson]) => {
+        // Fetching Miruro, Aniflix, and resolving Bellion sources concurrently
+        Promise.all([p1, p2]).then(([miruroJson, aniflixJson]) => {
             if (prefetchKeyRef.current !== key) return;
             if (aniflixJson?.match) { aniflixMatchRef.current = aniflixJson.match; setAniflixMatch(aniflixJson.match); }
             const availability = {};
@@ -1615,7 +1615,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 availability[sName] = entry.available === true;
             }
             availability.Filemoon = true;
-            if (animePaheJson?.available) availability['AnimePahe'] = true;
+            if (miruroJson?.available) availability['Miruro'] = true;
             serverAvailabilityRef.current = availability;
             setServerAvailability(availability);
             setGlobalAvailability(availability);
@@ -1679,7 +1679,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setZoroVideoUrl('');
                 setM3u8Url(null);
                 setZoroSubtitles([]);
-                setBeruData(directStreamData);
+                setMiruroData(directStreamData);
                 setLoading(false);
                 setIsBuffering(false);
                 useNowPlaying.setState({ nowPlaying: { download: null, skiptimes: [], epId: resolvedEpId, provider: directStreamData.provider, epNum: epNum, subtype: currentSubdub } });
@@ -1712,11 +1712,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             const avail = serverAvailabilityRef.current;
             const hindiCandidates = availabilityReady ? getServers().filter(s => s.type === 'aniflix' && (isIgrisServerName(s.name) || isIgrisServerName(s.alias) || avail[s.name] === true)) : [];
             const hasHindiAvailable = hindiCandidates.length > 0;
-            const hasAnimePaheAvailable = availabilityReady && avail['AnimePahe'] === true;
+            const hasMiruroAvailable = availabilityReady && avail['Miruro'] === true;
 
             // ── No Zoro + no explicit server: try to auto-pick ──
             const isMiruroServer = effectiveServer?.stream_provider === 'miruro' || effectiveServer?.type === 'miruro';
-            if (!isAniflixServer && !isAnimePaheRoute && !isMiruroServer && !canUseZoroForEpisode && availabilityReady) {
+            if (!isAniflixServer && !isMiruroRoute && !isMiruroServer && !canUseZoroForEpisode && availabilityReady) {
                 if (!resolvedEpId) { setLoading(true); return; }
                 const manualHint = normalizeServerName(manualHindiServer);
                 const preferredHindi =
@@ -1734,13 +1734,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         return;
                     }
                 }
-                if (hasAnimePaheAvailable && !failedFallbackRef.current?.has('AnimePahe')) {
-                    const beruServer = getServers().find(s => s.type === 'animepahe');
-                    if (beruServer && effectiveServer?.name !== beruServer.name) {
-                        setSelectedServer(beruServer, id);
+                if (hasMiruroAvailable && !failedFallbackRef.current?.has('Miruro')) {
+                    const miruroServer = getServers().find(s => s.type === 'animepahe');
+                    if (miruroServer && effectiveServer?.name !== miruroServer.name) {
+                        setSelectedServer(miruroServer, id);
                         setDubLanguage(typeParam === 'dub' ? 'english' : 'sub');
                         setCurrentSubdub(typeParam === 'dub' ? 'dub' : 'sub');
-                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: typeParam === 'dub' ? 'dub' : 'sub', server: beruServer.alias || beruServer.name });
+                        setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: typeParam === 'dub' ? 'dub' : 'sub', server: miruroServer.alias || miruroServer.name });
                         return;
                     }
                 }
@@ -1751,9 +1751,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
             // ── Miruro path ──
             if (isMiruroServer) {
                 setError(false); setLoading(true); setIsPlayerReady(false);
-                setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
-                setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
-                setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
+                setSrc(null); setAniflixEmbedUrl(null); setMiruroEmbedUrl(null);
+                setMiruroSources([]); setMiruroQuality(null); setShowQualityMenu(false);
+                setMiruroDownloads([]); setMiruroIds(null); setCloudioMode(false);
 
                 const activeSrvName = effectiveServer.name;
                 const activeSrvAlias = effectiveServer.alias || activeSrvName;
@@ -1820,7 +1820,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         if (embedSource) {
                             const embedUrl = embedSource.embed || embedSource.iframe;
                             setPlayerMode('animepahe');
-                            setAnimePaheEmbedUrl(embedUrl);
+                            setMiruroEmbedUrl(embedUrl);
                             setCurrentSubdub(resolvedTrack);
                             setDubLanguage(resolvedIsDub ? 'english' : 'sub');
                             setIsPlayerReady(true);
@@ -1879,36 +1879,36 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 }
             }
 
-            // ── AnimePahe path ──
-            const animePaheLoadKey = `${id}:${epNum}:${typeParam}:${routeServerHint || 'none'}`;
+            // ── Miruro path ──
+            const miruroLoadKey = `${id}:${epNum}:${typeParam}:${routeServerHint || 'none'}`;
 
-            if (isAnimePaheRoute) {
-                if (lastAnimePaheLoadRef.current === animePaheLoadKey) {
+            if (isMiruroRoute) {
+                if (lastMiruroLoadRef.current === miruroLoadKey) {
                     setLoading(prev => (prev ? false : prev));
                     return;
                 }
-                lastAnimePaheLoadRef.current = animePaheLoadKey;
+                lastMiruroLoadRef.current = miruroLoadKey;
 
-                if (!canUseZoroForEpisode && !hasAnimePaheAvailable && availabilityReady) {
-                    triggerError("AnimePahe source unavailable."); setLoading(false); return;
+                if (!canUseZoroForEpisode && !hasMiruroAvailable && availabilityReady) {
+                    triggerError("Miruro source unavailable."); setLoading(false); return;
                 }
 
                 setError(false); setLoading(true); setIsPlayerReady(false);
                 setSrc(null); setAniflixEmbedUrl(null);
-                setAnimePaheEmbedUrl(null); setAnimePaheSources([]); setAnimePaheQuality(null);
-                setShowQualityMenu(false); setAnimePaheDownloads([]); setAnimePaheIds(null);
+                setMiruroEmbedUrl(null); setMiruroSources([]); setMiruroQuality(null);
+                setShowQualityMenu(false); setMiruroDownloads([]); setMiruroIds(null);
                 setCloudioMode(false); setPlayerMode('animepahe');
 
                 const wantsDub = typeParam === 'dub';
 
-                const loadAnimePahe = (buf) => {
+                const loadMiruro = (buf) => {
                     const sources = buf.allSources || [];
-                    const subSrcs = sortAnimePahePlayableSources(sources.filter(s => !s.isDub && (s.streamUrl || s.embed)));
-                    const dubSrcs = sortAnimePahePlayableSources(sources.filter(s => s.isDub && (s.streamUrl || s.embed)));
+                    const subSrcs = sortMiruroPlayableSources(sources.filter(s => !s.isDub && (s.streamUrl || s.embed)));
+                    const dubSrcs = sortMiruroPlayableSources(sources.filter(s => s.isDub && (s.streamUrl || s.embed)));
                     const sorted = [...(wantsDub ? dubSrcs : subSrcs), ...(wantsDub ? subSrcs : dubSrcs)];
                     const best = sorted[0] || null;
                     // kwik.cx blocks iframe embedding (X-Frame-Options) so its URLs
-                    // must NEVER be used as animePaheEmbedUrl.  Only truly embeddable
+                    // must NEVER be used as miruroEmbedUrl.  Only truly embeddable
                     // player pages (e.g. owocdn/uwucdn video pages) are safe to iframe.
                     const isEmbeddable = (url) => {
                         if (!url) return false;
@@ -1925,53 +1925,53 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     const resolvedTrack = best?.isDub ? 'dub' : 'sub';
 
                     if (!playUrl && !embedUrl) {
-                        lastAnimePaheLoadRef.current = null;
+                        lastMiruroLoadRef.current = null;
                         const zoroVisible = avail['Anikai'] === true || avail['animekai'] === true || avail['Zoro'] === true;
                         if (zoroVisible && zoroServerConfig) {
                             setWatchRoute({ animeId: id, epNum: String(epNum || 1), epId: null, type: 'sub', server: zoroServerConfig.alias || zoroServerConfig.name || null });
                             setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                             return;
                         }
-                        triggerError("No playable AnimePahe source found."); setLoading(false); return;
+                        triggerError("No playable Miruro source found."); setLoading(false); return;
                     }
 
-                    const resolvedIds = mergeAnimePaheIds(buf.ids, animePaheSourceHint?.ids);
-                    setAnimePaheSources(sorted); setAnimePaheQuality(best);
-                    setAnimePaheEmbedUrl(embedUrl); setAnimePaheDownloads(buf.downloads || []);
-                    setAnimePaheIds(resolvedIds);
+                    const resolvedIds = mergeMiruroIds(buf.ids, miruroSourceHint?.ids);
+                    setMiruroSources(sorted); setMiruroQuality(best);
+                    setMiruroEmbedUrl(embedUrl); setMiruroDownloads(buf.downloads || []);
+                    setMiruroIds(resolvedIds);
                     setCurrentSubdub(prev => prev !== resolvedTrack ? resolvedTrack : prev);
                     setDubLanguage(resolvedTrack === 'dub' ? 'english' : 'sub');
                     setSubtype(resolvedTrack, id);
-                    if (effectiveServer?.type !== 'animepahe') setSelectedServer(animePaheServerConfig, id);
+                    if (effectiveServer?.type !== 'animepahe') setSelectedServer(miruroServerConfig, id);
                     setWatchRoute({
                         animeId: id, epNum: String(epNum || 1), epId: null,
-                        type: resolvedTrack, server: animePaheServerConfig?.alias || animePaheServerConfig?.name || 'Beru',
+                        type: resolvedTrack, server: miruroServerConfig?.alias || miruroServerConfig?.name || 'Miruro',
                     });
                     useNowPlaying.setState({
                         nowPlaying: {
                             download: buf.downloadUrl || null, downloads: buf.downloads || [],
                             allSources: sources, skiptimes: [], epId: epId || null,
-                            provider: 'Beru', epNum: epNum || null, subtype: resolvedTrack,
-                            src: playUrl || embedUrl, isAniflix: false, isAnimePahe: true, ids: resolvedIds,
+                            provider: 'Miruro', epNum: epNum || null, subtype: resolvedTrack,
+                            src: playUrl || embedUrl, isAniflix: false, isMiruro: true, ids: resolvedIds,
                         },
                     });
-                    saveIframeHistory('Beru');
+                    saveIframeHistory('Miruro');
                     setLoading(false);
                 };
 
-                const buffered = getBufferedAnimePahe(id, epNum);
-                if (buffered?.available) { loadAnimePahe(buffered); return; }
+                const buffered = getBufferedMiruro(id, epNum);
+                if (buffered?.available) { loadMiruro(buffered); return; }
 
                 const key = getPrefetchKey(id, epNum);
-                if (!_animePahePrefetchPromises[key]) {
-                    prefetchAnimePaheOnDemand(titles, parseInt(epNum), id, id, animePaheSourceHint);
+                if (!_miruroPrefetchPromises[key]) {
+                    prefetchMiruroOnDemand(titles, parseInt(epNum), id, id, miruroSourceHint);
                 }
-                await (_animePahePrefetchPromises[key] || Promise.resolve(null));
+                await (_miruroPrefetchPromises[key] || Promise.resolve(null));
 
-                const nowBuffered = getBufferedAnimePahe(id, epNum);
-                if (nowBuffered?.available) { loadAnimePahe(nowBuffered); return; }
+                const nowBuffered = getBufferedMiruro(id, epNum);
+                if (nowBuffered?.available) { loadMiruro(nowBuffered); return; }
 
-                lastAnimePaheLoadRef.current = null;
+                lastMiruroLoadRef.current = null;
                 const avail = serverAvailabilityRef.current;
                 const zoroVisible = avail['Anikai'] === true || avail['animekai'] === true || avail['Zoro'] === true;
                 if (zoroVisible && zoroServerConfig) {
@@ -1979,7 +1979,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                     setSelectedServer(zoroServerConfig, id); setDubLanguage('sub'); setCurrentSubdub('sub'); setPlayerMode('zoro');
                     return;
                 }
-                triggerError("AnimePahe source unavailable."); setLoading(false); return;
+                triggerError("Miruro source unavailable."); setLoading(false); return;
             }
 
             // ── Aniflix path ──
@@ -1988,9 +1988,9 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 if (autoSwitchedRef.current === autoKey) return;
 
                 setError(false); setLoading(true); setIsPlayerReady(false);
-                setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
-                setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
-                setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
+                setSrc(null); setAniflixEmbedUrl(null); setMiruroEmbedUrl(null);
+                setMiruroSources([]); setMiruroQuality(null); setShowQualityMenu(false);
+                setMiruroDownloads([]); setMiruroIds(null); setCloudioMode(false);
                 setPlayerMode('aniflix');
 
                 const allServers = getServers();
@@ -2327,11 +2327,11 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                 setLoading(false); return;
             }
 
-            lastAnimePaheLoadRef.current = null;
+            lastMiruroLoadRef.current = null;
             setError(false); setLoading(true); setIsPlayerReady(false);
-            setSrc(null); setAniflixEmbedUrl(null); setAnimePaheEmbedUrl(null);
-            setAnimePaheSources([]); setAnimePaheQuality(null); setShowQualityMenu(false);
-            setAnimePaheDownloads([]); setAnimePaheIds(null); setCloudioMode(false);
+            setSrc(null); setAniflixEmbedUrl(null); setMiruroEmbedUrl(null);
+            setMiruroSources([]); setMiruroQuality(null); setShowQualityMenu(false);
+            setMiruroDownloads([]); setMiruroIds(null); setCloudioMode(false);
             setPlayerMode('zoro');
 
             const zoroTitles = [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean);
@@ -2393,7 +2393,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // Zoro exhausted — try cascading fallback
             // We use failedFallbackRef to keep track of servers that have already failed in this session
-            const fallbackChain = ['AnimePahe', 'DesiDub', 'AniKoto', 'Reanime'];
+            const fallbackChain = ['Miruro', 'DesiDub', 'AniKoto', 'Reanime'];
 
             // Register current server as failed
             if (serverName) {
@@ -2433,7 +2433,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         id, epNum, resolvedEpId, prefetchDone,
         routeTypeParam, routeServerHint, bundleEpisode,
         canUseZoroForEpisode,
-        isAniflixServer, isAnimePaheRoute, isAnimePaheServer, serverName,
+        isAniflixServer, isMiruroRoute, isMiruroServer, serverName,
         isIgrisActiveServer,
         selectedServer?.type, selectedServer?.name,
         epId, manualHindiServer,
@@ -2448,10 +2448,10 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         if (zoroRetryInFlightRef.current) return;
 
         if (zoroRetryRef.current >= MAX_ZORO_RETRIES) {
-            const beruServer = getServers().find(s => s.type === 'animepahe');
-            if (beruServer && serverAvailabilityRef.current['AnimePahe'] === true) {
-                import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to AnimePahe', { duration: 3000, id: 'zoro-failover' }));
-                setSelectedServer(beruServer, id);
+            const miruroServer = getServers().find(s => s.type === 'animepahe');
+            if (miruroServer && serverAvailabilityRef.current['Miruro'] === true) {
+                import('sonner').then(({ toast }) => toast.error('Stream failed. Auto-switching to Miruro', { duration: 3000, id: 'zoro-failover' }));
+                setSelectedServer(miruroServer, id);
                 setDubLanguage(currentSubdub === 'dub' ? 'english' : 'sub');
                 zoroRetryInFlightRef.current = false;
                 zoroRetryRef.current = 0;
@@ -2591,7 +2591,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
         watchSession.blocked && watchSession.controlled &&
         (
             (playerMode === 'zoro' && src) ||
-            hasSharedBeruSource
+            hasSharedMiruroSource
         )
     );
 
@@ -2641,32 +2641,32 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                         </div>
                     )}
 
-                    {/* Shared Beru player surface for Beru + direct-backed servers */}
-                    {!error && (playerMode === 'animepahe' || playerMode === 'direct') && !loading && hasSharedBeruSource && (
+                    {/* Shared Miruro player surface for Miruro + direct-backed servers */}
+                    {!error && (playerMode === 'animepahe' || playerMode === 'direct') && !loading && hasSharedMiruroSource && (
                         <div className="h-full w-full relative overflow-visible rounded-[8px]">
-                            <BeruPlayer variant={settings?.playerUI || 'vidstack'} id={id} dataInfo={data}
+                            <UnifiedPlayer variant={settings?.playerUI || 'vidstack'} id={id} dataInfo={data}
                                 title={currentEpisodeTitle || `Episode ${epNum}`} poster={thumbnail}
                                 groupedEp={groupedEp} session={session} savedep={savedep}
-                                track={sharedBeruTrack}
-                                sources={sharedBeruSources} downloads={sharedBeruDownloads}
-                                subtitles={sharedBeruSubtitles}
-                                thumbnails={sharedBeruThumbnails}
+                                track={sharedMiruroTrack}
+                                sources={sharedMiruroSources} downloads={sharedMiruroDownloads}
+                                subtitles={sharedMiruroSubtitles}
+                                thumbnails={sharedMiruroThumbnails}
                                 skiptimes={skiptimes || []}
-                                serverLabel={sharedBeruServerLabel}
+                                serverLabel={sharedMiruroServerLabel}
                                 forceFramedSkin={isDirectSharedPlayerMode}
-                                onTrackChange={isDirectSharedPlayerMode ? undefined : syncAnimePaheTrack}
-                                onReady={() => setIsPlayerReady(true)} onEnded={handleBeruEpisodeComplete}
+                                onTrackChange={isDirectSharedPlayerMode ? undefined : syncMiruroTrack}
+                                onReady={() => setIsPlayerReady(true)} onEnded={handleMiruroEpisodeComplete}
                                 onPlaybackError={() => setError(true)} />
                         </div>
                     )}
 
-                    {/* AnimePahe iframe fallback */}
-                    {!error && playerMode === 'animepahe' && !loading && !animePaheHasDirectSource && animePaheEmbedUrl && (
+                    {/* Miruro iframe fallback */}
+                    {!error && playerMode === 'animepahe' && !loading && !miruroHasDirectSource && miruroEmbedUrl && (
                         <div className="h-full w-full relative overflow-hidden rounded-[8px]">
-                            <iframe key={animePaheEmbedUrl} src={animePaheEmbedUrl} className="w-full h-full border-0"
+                            <iframe key={miruroEmbedUrl} src={miruroEmbedUrl} className="w-full h-full border-0"
                                 allowFullScreen allow="autoplay; fullscreen; picture-in-picture"
                                 sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts"
-                                title={`Episode ${epNum} - Beru`} onLoad={() => setIsPlayerReady(true)} />
+                                title={`Episode ${epNum} - Miruro`} onLoad={() => setIsPlayerReady(true)} />
                             {isIntroSkipVisible && introSkip && (
                                 <button
                                     type="button"
@@ -2674,13 +2674,13 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         setIsIntroSkipVisible(false);
                                         const startOffset = Math.floor(introSkip.endTime);
                                         try {
-                                            const baseUrl = new URL(animePaheEmbedUrl);
+                                            const baseUrl = new URL(miruroEmbedUrl);
                                             baseUrl.searchParams.set('start', String(startOffset));
                                             baseUrl.searchParams.set('t', String(startOffset));
-                                            setAnimePaheEmbedUrl(baseUrl.toString());
+                                            setMiruroEmbedUrl(baseUrl.toString());
                                         } catch {
-                                            const separator = animePaheEmbedUrl.includes('?') ? '&' : '?';
-                                            setAnimePaheEmbedUrl(`${animePaheEmbedUrl}${separator}start=${startOffset}&t=${startOffset}`);
+                                            const separator = miruroEmbedUrl.includes('?') ? '&' : '?';
+                                            setMiruroEmbedUrl(`${miruroEmbedUrl}${separator}start=${startOffset}&t=${startOffset}`);
                                         }
                                     }}
                                     className="absolute right-4 top-16 z-30 rounded-full border border-white/10 bg-white/8 px-4 py-2 text-[12px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/12 cursor-pointer active:scale-95 flex items-center gap-1.5"
@@ -2690,7 +2690,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                 </button>
                             )}
                             <div className="absolute top-2 left-2 z-20 flex items-center gap-2">
-                                {animePaheSources.length > 0 && (
+                                {miruroSources.length > 0 && (
                                     <div className="relative">
                                         <button onClick={() => setShowQualityMenu(v => !v)}
                                             className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-bold text-white backdrop-blur-sm border transition-all hover:opacity-90 active:scale-95 select-none cursor-pointer"
@@ -2699,8 +2699,8 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                 <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
                                                 <path fillRule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clipRule="evenodd" />
                                             </svg>
-                                            <span>{animePaheQuality?.resolution ? `${animePaheQuality.resolution}p` : 'Quality'}</span>
-                                            {animePaheQuality?.isDub && <span className="opacity-60 text-[10px]">· Dub</span>}
+                                            <span>{miruroQuality?.resolution ? `${miruroQuality.resolution}p` : 'Quality'}</span>
+                                            {miruroQuality?.isDub && <span className="opacity-60 text-[10px]">· Dub</span>}
                                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className={`w-3 h-3 transition-transform ${showQualityMenu ? 'rotate-180' : ''}`}>
                                                 <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z" clipRule="evenodd" />
                                             </svg>
@@ -2708,15 +2708,15 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         {showQualityMenu && (
                                             <div className="absolute top-full left-0 mt-1 min-w-[130px] rounded-lg overflow-hidden border shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
                                                 style={{ background: 'rgba(10,10,14,0.9)', borderColor: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(8px)' }}>
-                                                {animePaheSources.filter(s => !s.isDub).length > 0 && (
+                                                {miruroSources.filter(s => !s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30">Sub</div>
-                                                        {animePaheSources.filter(s => !s.isDub).map((s, i) => (
+                                                        {miruroSources.filter(s => !s.isDub).map((s, i) => (
                                                             <button key={`sub-${s.resolution}-${i}`}
-                                                                onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
+                                                                onClick={() => { setMiruroQuality(s); setMiruroEmbedUrl(s.embed); setShowQualityMenu(false); }}
                                                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
                                                                 <span>{s.resolution}p</span>
-                                                                {animePaheQuality?.embed === s.embed && (
+                                                                {miruroQuality?.embed === s.embed && (
                                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
                                                                         <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
                                                                     </svg>
@@ -2725,15 +2725,15 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                                         ))}
                                                     </>
                                                 )}
-                                                {animePaheSources.filter(s => s.isDub).length > 0 && (
+                                                {miruroSources.filter(s => s.isDub).length > 0 && (
                                                     <>
                                                         <div className="px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white/30 border-t border-white/5">Dub</div>
-                                                        {animePaheSources.filter(s => s.isDub).map((s, i) => (
+                                                        {miruroSources.filter(s => s.isDub).map((s, i) => (
                                                             <button key={`dub-${s.resolution}-${i}`}
-                                                                onClick={() => { setAnimePaheQuality(s); setAnimePaheEmbedUrl(s.embed); setShowQualityMenu(false); }}
+                                                                onClick={() => { setMiruroQuality(s); setMiruroEmbedUrl(s.embed); setShowQualityMenu(false); }}
                                                                 className="w-full text-left px-3 py-2 text-[12px] font-medium text-white/80 hover:bg-white/10 transition-colors flex items-center justify-between gap-3 cursor-pointer">
                                                                 <span>{s.resolution}p · Dub</span>
-                                                                {animePaheQuality?.embed === s.embed && (
+                                                                {miruroQuality?.embed === s.embed && (
                                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-green-400 flex-shrink-0">
                                                                         <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143z" clipRule="evenodd" />
                                                                     </svg>
@@ -2746,7 +2746,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
                                         )}
                                     </div>
                                 )}
-                                <DownloadMenu downloads={animePaheDownloads} sources={animePaheSources} />
+                                <DownloadMenu downloads={miruroDownloads} sources={miruroSources} />
                             </div>
                         </div>
                     )}

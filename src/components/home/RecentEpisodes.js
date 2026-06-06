@@ -234,9 +234,7 @@ function resolveRecentWatchAnimeId(item) {
     return anilistId;
   }
 
-  if (item?.source === 'animepahe') {
-    return null;
-  }
+
 
   return item?.id || null;
 }

@@ -283,7 +283,7 @@ export function classifyWatchSource({
   );
 
   const paidServers = new Set([
-    'AnimePahe',
+
     'Anikai',
     'Vmoly',
     'Mirror',
@@ -297,9 +297,9 @@ export function classifyWatchSource({
 
   const sourceType =
     selectedServer?.type ||
-    (nowPlaying?.isAnimePahe ? 'animepahe' : null) ||
+
     (nowPlaying?.isAniflix ? 'aniflix' : null) ||
-    (normalizedProvider === 'AnimePahe' ? 'animepahe' : null) ||
+
     (normalizedProvider === 'Anikai' ? 'zoro' : null) ||
     (['Filemoon', 'Cloudio', 'RpmShare', 'Anikoto'].includes(normalizedProvider) ? 'aniflix' : null) ||
     null;
@@ -317,7 +317,7 @@ export function classifyWatchSource({
     !isIgris &&
     (
       (normalizedProvider && paidServers.has(normalizedProvider) && !freeServers.has(normalizedProvider)) ||
-      sourceType === 'animepahe' ||
+
       sourceType === 'zoro'
     );
 

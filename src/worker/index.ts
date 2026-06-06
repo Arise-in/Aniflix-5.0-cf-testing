@@ -71,7 +71,7 @@ function getTtlForPath(pathname: string): { redis: number; kv: number } {
   if (pathname.includes('/api/search')) return TTL.SEARCH;
   if (pathname.includes('/api/aniflix/episodes')) return TTL.EPISODES;
   if (pathname.includes('/api/anime/episodes')) return TTL.EPISODES;
-  if (pathname.includes('/api/animepahe')) return TTL.EPISODES;
+
   if (pathname.includes('/api/schedule')) return TTL.SCHEDULE;
   if (pathname.includes('/api/aniflix/match')) return TTL.METADATA;
   return TTL.DEFAULT;
@@ -599,7 +599,7 @@ export default {
     const routesToWarm = [
       '/api/schedule',
       '/api/aniflix/prefetch',
-      '/api/animepahe/prefetch',
+
     ];
 
     const origin = env.ORIGIN_URL;
