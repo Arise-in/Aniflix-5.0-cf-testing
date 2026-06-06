@@ -1,3 +1,4 @@
+import JSON5 from "json5";
 import { BaseExtractor } from "../BaseExtractor";
 import { ExtractorResult } from "../types";
 
@@ -282,10 +283,10 @@ function unpackPacker(html: string): string {
 
   while ((match = packerRegex.exec(html)) !== null) {
     try {
-      const p = eval(match[1]); // packed string
+      const p = JSON5.parse(match[1]); // packed string
       const a = parseInt(match[2], 10); // base
       const c = parseInt(match[3], 10); // count
-      const k = eval(match[4]).split("|"); // array of words
+      const k = JSON5.parse(match[4]).split('|'); // array of words
 
       let unpacked = p;
       const baseFn = (val: number): string => {
