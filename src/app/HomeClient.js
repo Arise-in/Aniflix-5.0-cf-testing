@@ -279,8 +279,6 @@ export default function HomeClient({ initialData, hindiIds }) {
     }, []);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return;
-
         const scrollToHash = (hash) => {
             if (!hash) return false;
             const id = hash.replace('#', '');
