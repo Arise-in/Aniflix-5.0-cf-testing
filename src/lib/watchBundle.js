@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
 import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/protectedPlayback";
