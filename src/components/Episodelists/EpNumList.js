@@ -44,7 +44,7 @@ function EpNumList({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSel
                         episodeId: episode?.id || episode?.episodeId || null,
                     });
                     const nextEp = data?.nextAiringEpisode?.episode;
-                    const isReleased = nextEp ? episode.number < nextEp : true;
+                    const isReleased = nextEp ? Number(episode.number) < Number(nextEp) : true;
                     return (
                         <Link
                             href={isReleased ? watchHref : '#'}

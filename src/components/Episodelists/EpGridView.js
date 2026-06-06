@@ -55,7 +55,7 @@ function EpGridView({ data, epdata, defaultProvider, subtype, epnum, onEpisodeSe
         const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi ? 'hindi' : subtype)
         const ratingLabel = formatEpisodeRating(episode?.rating)
         const nextEp = data?.nextAiringEpisode?.episode
-        const isReleased = nextEp ? episode.number < nextEp : true
+        const isReleased = nextEp ? Number(episode.number) < Number(nextEp) : true
         const watchHref = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,

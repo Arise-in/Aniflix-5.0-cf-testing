@@ -544,7 +544,7 @@ function EpImgContent(props) {
           const isWatched = parseInt(progress) >= episode.number;
           const isActive = progress >= 0 && episode.number === parseInt(epnum);
           const nextEp = data?.nextAiringEpisode?.episode;
-          const isReleased = nextEp ? episode.number < nextEp : true;
+          const isReleased = nextEp ? Number(episode.number) < Number(nextEp) : true;
 
           return (
             <div

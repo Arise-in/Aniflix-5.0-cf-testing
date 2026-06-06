@@ -155,7 +155,7 @@ function EpImageList(props) {
         const watchProgress = progress !== undefined ? progress : epnum;
         const isWatched = parseInt(watchProgress) >= episode.number;
         const nextEp = data?.nextAiringEpisode?.episode;
-        const isReleased = nextEp ? episode.number < nextEp : true;
+        const isReleased = nextEp ? Number(episode.number) < Number(nextEp) : true;
         return (
           <EpisodeCard
             key={`${data.id}-${episode.number}`}
