@@ -113,18 +113,7 @@ const BADGE_CLASS =
   "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
 
 const EpisodeContentCard = memo(function EpisodeContentCard(props) {
-  const {
-    episode,
-    data,
-    defaultProvider,
-    subtype,
-    epnum,
-    isWatched,
-    isReleased,
-    getProxiedUrl,
-    compact,
-    onEpisodeSelect,
-  } = props;
+  const { episode, data, defaultProvider, subtype, epnum, isWatched, isReleased, getProxiedUrl, compact, onEpisodeSelect } = props;
   const settings = useSettings((state) => state.settings);
   const collapseLanguageUI = settings?.collapseLanguageUI ?? true;
   const thumbnailUrl = episode?.img || episode?.image || null;
@@ -451,17 +440,7 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
 });
 
 function EpImgContent(props) {
-  const {
-    data,
-    epdata,
-    defaultProvider,
-    subtype,
-    epnum,
-    progress,
-    compact,
-    onEpisodeSelect = null,
-    autoScroll = true,
-  } = props;
+  const { data, epdata, defaultProvider, subtype, epnum, progress, compact, onEpisodeSelect = null, autoScroll = true } = props;
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(520);
   const containerRef = useRef(null);
