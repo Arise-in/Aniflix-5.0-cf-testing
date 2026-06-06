@@ -771,8 +771,7 @@ export async function GET(req) {
       aniflixMatchPromise,
       bellionPromise,
       zoroPromise,
-      beruPromise,
-      desidubPromise,
+            desidubPromise,
       aniflixEpisodesPromise,
       trueMalTitlePromise,
       jikanPromise,
@@ -782,11 +781,10 @@ export async function GET(req) {
     const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
     const bellionInfo = providerResults[1].status === 'fulfilled' ? providerResults[1].value : null;
     const zoroEpisodes = providerResults[2].status === 'fulfilled' ? providerResults[2].value : [];
-    const beruResult = providerResults[3].status === 'fulfilled' ? providerResults[3].value : null;
-    const desidubResult = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
-    const trueMalTitle = providerResults[6].status === 'fulfilled' ? providerResults[6].value : null;
-    const jikanData = providerResults[7].status === 'fulfilled' ? providerResults[7].value : new Map();
-    const miruroEpisodes = providerResults[8] && providerResults[8].status === 'fulfilled' ? providerResults[8].value : [];
+    const desidubResult = providerResults[3].status === 'fulfilled' ? providerResults[3].value : null;
+    const trueMalTitle = providerResults[5].status === 'fulfilled' ? providerResults[5].value : null;
+    const jikanData = providerResults[6].status === 'fulfilled' ? providerResults[6].value : new Map();
+    const miruroEpisodes = providerResults[7] && providerResults[7].status === 'fulfilled' ? providerResults[7].value : [];
 
     if (providerResults.some(r => r.status === 'rejected')) {
       providerResults.forEach((r, i) => {
@@ -801,8 +799,7 @@ export async function GET(req) {
       aniflixMatch: Boolean(aniflixMatch),
       bellionEpisodes: bellionInfo?.episodes?.length || 0,
       zoroEpisodes: zoroEpisodes?.length || 0,
-      beruEpisodes: beruResult?.episodes?.length || 0,
-      desidubEpisodes: desidubResult?.episodes?.length || 0,
+            desidubEpisodes: desidubResult?.episodes?.length || 0,
       miruroEpisodes: miruroEpisodes?.length || 0,
     });
 
@@ -833,45 +830,13 @@ export async function GET(req) {
       zoroByNumber.set(num, ep);
     }
 
-    const beruEpisodes = beruResult?.episodes || [];
-    const beruAnimeSession = beruResult?.match?.session || null;
-    const rawBeruIds = beruResult?.ids || beruResult?.match?.ids || null;
-    const resolvedBeruMalId = parsePositiveInt(rawBeruIds?.mal_id) || finalMalId || null;
-    const beruIds = rawBeruIds || resolvedBeruMalId
-      ? {
-          ...(rawBeruIds || {}),
-          mal_id: resolvedBeruMalId,
-          myanimelist:
-            rawBeruIds?.myanimelist ||
-            (resolvedBeruMalId ? String(resolvedBeruMalId) : null),
-          anilist_id:
-            parsePositiveInt(rawBeruIds?.anilist_id) ||
-            parsePositiveInt(effectiveAnilistId) ||
-            null,
-          anilist:
-            rawBeruIds?.anilist ||
-            (parsePositiveInt(effectiveAnilistId) ? String(effectiveAnilistId) : null),
-        }
-      : null;
-    const beruSeasonOffset = Number.isFinite(Number(beruResult?.seasonOffset))
-      ? Number(beruResult.seasonOffset)
-      : null;
-    const beruByNumber = new Map();
-    for (const ep of beruEpisodes) {
-      const num = Number.parseInt(ep?.number, 10);
-      if (!Number.isFinite(num)) continue;
-      const existing = beruByNumber.get(num) || [];
-      existing.push(ep);
-      beruByNumber.set(num, existing);
-    }
 
     const anizipEpisodes = anizipData?.episodes ? Object.values(anizipData.episodes) : [];
     const numbers = new Set();
     collectEpisodeNumbers(anizipEpisodes, (e) => e?.number || e?.episode || e?.ep).forEach((n) => numbers.add(n));
     collectEpisodeNumbers(bellionInfo?.episodes || [], (e) => e?.number).forEach((n) => numbers.add(n));
     collectEpisodeNumbers(zoroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
-    collectEpisodeNumbers(beruEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
-    collectEpisodeNumbers(desidubResult?.episodes || [], (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
+        collectEpisodeNumbers(desidubResult?.episodes || [], (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
     collectEpisodeNumbers(miruroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
     if (numbers.size === 0) {
       for (const eps of Object.values(aniflixEpisodesByServer)) {
@@ -1197,6 +1162,7 @@ export async function GET(req) {
       },
     });
   } catch (error) {
+    console.error("DEBUG ERROR IN ROUTE:", error);
     logRouteEvent(traceId, "error", "unhandled failure", {
       anilistId,
       animeTitle,
