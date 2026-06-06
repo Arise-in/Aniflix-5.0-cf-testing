@@ -1,3 +1,4 @@
+export const runtime = 'edge';
 import PlayerComponent from "@/components/videoplayer/PlayerComponent";
 
 export default function InstantWatchPage({ searchParams }) {
