@@ -199,7 +199,7 @@ export function mapAniflixEntryToAniListMedia(item, options = {}) {
       ? {
           airingAt: null,
           timeUntilAiring: null,
-          episode: episodes || 1,
+          episode: episodes ? Number(episodes) + 1 : null,
         }
       : null,
     trailer: item?.trailer?.[0]
