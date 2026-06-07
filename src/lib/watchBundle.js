@@ -13,7 +13,7 @@ import {
   getAnimePaheSources,
   resolveAnimePaheEpisodeNumber,
 } from "@/utils/animePaheFetcher";
-import { buildProtectedAnimePaheLink, buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
+import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
 import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/protectedPlayback";
 
@@ -348,105 +348,6 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
   };
 }
 
-export async function prefetchAnimePahe({ titles = [], anilistId = null, epNum = 1 }) {
-  if (!titles.length) {
-    return { match: null, available: false, src: null, downloadUrl: null };
-  }
-
-  let match = null;
-  try {
-    match = await findAnimePaheMatch(titles, anilistId ? parseInt(anilistId, 10) : null);
-  } catch (e) {
-    console.error("[watch bundle] animepahe match error:", e.message);
-  }
-
-  if (!match) {
-    return { match: null, available: false, src: null, downloadUrl: null };
-  }
-
-  let episodeSession = null;
-  try {
-    const animePaheEpisodeNumber = await resolveAnimePaheEpisodeNumber(epNum, anilistId);
-    const epResult = await getAnimePaheEpisodeSession(match.session, animePaheEpisodeNumber);
-    episodeSession = epResult?.episodeSession || null;
-  } catch (e) {
-    console.error("[watch bundle] animepahe episode session error:", e.message);
-  }
-
-  if (!episodeSession) {
-    return {
-      match: { session: null, title: match.title, animeId: match.animeId },
-      available: false,
-      src: null,
-      downloadUrl: null,
-      episodeSession: null,
-    };
-  }
-
-  let sources = null;
-  try {
-    console.log("[DEBUG-ANIMEPAHE] Calling getAnimePaheSources for session:", match.session, episodeSession);
-    sources = await getAnimePaheSources(match.session, episodeSession);
-    console.log("[DEBUG-ANIMEPAHE] getAnimePaheSources returned:", JSON.stringify(sources, null, 2));
-  } catch (e) {
-    console.error("[watch bundle] animepahe sources error:", e.message);
-  }
-
-  if (!sources?.embed && !sources?.src && !(sources?.allSources || []).length) {
-    return {
-      match: { session: null, title: match.title, animeId: match.animeId },
-      available: false,
-      src: null,
-      downloadUrl: null,
-      episodeSession,
-    };
-  }
-
-  const proxiedSrc = shouldProtectMedia(sources.src, sources.isPlayable) ? await buildProtectedMediaUrl(sources.src, sources.embed || null) : sources.src || null;
-  const proxiedAllSources = await Promise.all(
-    (sources.allSources || []).map(async (source) => ({
-      ...source,
-      embed: source?.embed ? await buildProtectedFrameUrl(source.embed) : null,
-      proxiedUrl: shouldProtectMedia(source?.url, source?.isPlayable) ? await buildProtectedMediaUrl(source.url, source.embed || null) : source?.url || null,
-      download: shouldProtectMedia(source?.download, source?.isPlayable)
-        ? await buildProtectedMediaUrl(source.download, source.embed || null)
-        : source?.download || null,
-      mp4: shouldProtectMedia(source?.mp4, source?.isPlayable) ? await buildProtectedMediaUrl(source.mp4, source.embed || null) : source?.mp4 || null,
-    })),
-  );
-  const protectedDownloads = await Promise.all(
-    (sources.downloads || []).map(async (download) => ({
-      ...download,
-      download: shouldProtectMedia(download?.download, download?.isPlayable)
-        ? await buildProtectedMediaUrl(download.download, download.embed || null)
-        : download?.download || null,
-      link: shouldProtectMedia(download?.link, download?.isPlayable) ? await buildProtectedMediaUrl(download.link, download.embed || null) : download?.link || null,
-      mp4: shouldProtectMedia(download?.mp4, download?.isPlayable) ? await buildProtectedMediaUrl(download.mp4, download.embed || null) : download?.mp4 || null,
-      embed: download?.embed ? await buildProtectedFrameUrl(download.embed) : null,
-    })),
-  );
-
-  return {
-    match: { session: null, title: match.title, animeId: match.animeId },
-    available: true,
-    src: proxiedSrc,
-    embed: sources.embed && !isKwikEmbed(sources.embed) ? await buildProtectedFrameUrl(sources.embed) : null,
-    isM3U8: sources.isM3U8,
-    downloadUrl: shouldProtectMedia(sources.downloadUrl, sources.isPlayable)
-      ? await buildProtectedMediaUrl(sources.downloadUrl, sources.embed || null)
-      : sources.downloadUrl || null,
-    resolution: sources.resolution,
-    isDub: sources.isDub,
-    allSources: proxiedAllSources,
-    downloads: protectedDownloads,
-    ids: sources.ids || null,
-    anilistId: sources.anilistId || null,
-    episodeSession: await buildProtectedAnimePaheLink(
-      `pahe://episode?session=${encodeURIComponent(match.session)}&ep=${encodeURIComponent(episodeSession)}`,
-    ),
-  };
-}
-
 function buildEpisodeMeta(episodes, epNum) {
   if (!Array.isArray(episodes) || !epNum) return { title: null, description: null };
   const match = episodes.find(
@@ -461,7 +362,7 @@ function buildEpisodeMeta(episodes, epNum) {
   };
 }
 
-export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefetch = true, includeAnimePahe = true } = {}) {
+export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefetch = true, includeAnimePahe = false } = {}) {
   const rawId = String(animeId || "");
   if (!rawId) return { ok: false, error: "Missing anime id" };
 
@@ -490,14 +391,7 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
       displayData?.title?.native,
     ].filter(Boolean);
 
-    const [aniflixPrefetch, animePahePrefetch] = includePrefetch
-      ? await Promise.all([
-          prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 }),
-          includeAnimePahe
-            ? prefetchAnimePahe({ titles, anilistId, epNum: Number(episodeNumber) || 1 })
-            : Promise.resolve(null),
-        ])
-      : [null, null];
+    const aniflixPrefetch = includePrefetch ? await prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 }) : null;
 
     return {
       ok: true,
@@ -512,7 +406,7 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
         ? {
             key: `${rawId}:${episodeNumber || 1}`,
             aniflix: aniflixPrefetch,
-            animePahe: animePahePrefetch,
+
           }
         : null,
     };
@@ -534,22 +428,7 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
     anilist?.title?.native,
   ].filter(Boolean);
 
-  const [aniflixPrefetch, animePahePrefetch] = includePrefetch
-    ? await Promise.all([
-        prefetchAniflix({
-          titles,
-          anilistId: resolvedId,
-          epNum: Number(episodeNumber) || 1,
-        }),
-        includeAnimePahe
-          ? prefetchAnimePahe({
-              titles,
-              anilistId: resolvedId,
-              epNum: Number(episodeNumber) || 1,
-            })
-          : Promise.resolve(null),
-      ])
-    : [null, null];
+  const aniflixPrefetch = includePrefetch ? await prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 }) : null;
 
   return {
     ok: true,
@@ -563,7 +442,7 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
       ? {
           key: `${rawId}:${episodeNumber || 1}`,
           aniflix: aniflixPrefetch,
-          animePahe: animePahePrefetch,
+
         }
       : null,
   };

@@ -67,7 +67,7 @@ const PlayerComponentWithCache = dynamic(() => import("@/components/videoplayer/
   ),
 });
 
-async function getWatchBundleWithRetry(options) {
+async function fetchWatchBundle(options) {
   let bundle = null;
 
   for (const delayMs of WATCH_BUNDLE_RETRY_DELAYS_MS) {
@@ -122,7 +122,7 @@ export async function generateMetadata({ params, searchParams }) {
     };
   }
 
-  const bundle = await getWatchBundleWithRetry({
+  const bundle = await fetchWatchBundle({
     animeId: rawId,
     episodeNumber: epnum,
     includePrefetch: false,
@@ -181,7 +181,7 @@ async function AnimeWatchContent({ params, searchParams }) {
 
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
-    const bundle = await getWatchBundleWithRetry({
+    const bundle = await fetchWatchBundle({
       animeId: rawId,
       episodeNumber: epNum,
       includePrefetch: !isInstant,
@@ -283,7 +283,7 @@ async function AnimeWatchContent({ params, searchParams }) {
     );
   }
 
-  const bundle = await getWatchBundleWithRetry({
+  const bundle = await fetchWatchBundle({
     animeId: rawId,
     episodeNumber: epNum,
     includePrefetch: !isInstant,
