@@ -17,7 +17,7 @@ import { normalizeServerName } from "@/utils/watchUrl";
 import { isDefaultImage } from "@/utils/EpisodeFunctions";
 import { fetchAllJikanEpisodes } from "@/utils/jikanFallback";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
-import { protectAnimePaheLinks, protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
+import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
 const CACHE_TTL = 60 * 30; // 30 minutes

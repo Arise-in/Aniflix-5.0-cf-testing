@@ -3,10 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { redis } from "@/lib/rediscache";
-import { fetchPaheEpisodeDataByLink, parsePaheEpisodeLink } from "@/lib/pahe";
-import { inferAnimePaheIsDub } from "@/utils/animePaheFetcher";
 import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
-import { protectAnimePahePayload } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl, unwrapProtectedAnimePaheLink } from "@/lib/playbackTokens";
 import { collectMiruroPlayableEntries, fetchMiruroSources, getMiruroProviderStreamType } from "@/lib/miruro";
 
