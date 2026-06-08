@@ -17,7 +17,6 @@ const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
 /**
  * UnifiedPlayer - Supports multiple server types:
  * - Igris (Filemoon)
- * - Iron (Anikoto, Megaplay)
  * - Vmoly (Vidmoly)
  * - Animepahe/Beru
  * - Anikai/Bellion
@@ -56,7 +55,6 @@ export default function UnifiedPlayer({
     const apiUrl = prefetchApiUrl || 
       {
         igris: `/api/igris/prefetch?url=${encodeURIComponent(embedUrl)}`,
-        iron: `/api/iron/prefetch?url=${encodeURIComponent(embedUrl)}`,
         vmoly: `/api/vmoly/prefetch?url=${encodeURIComponent(embedUrl)}`,
       }[server.toLowerCase()];
 

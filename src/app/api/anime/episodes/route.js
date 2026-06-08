@@ -36,8 +36,6 @@ const SERVER_CANONICAL = {
   tank: "Cloudio",
   zoro: "Zoro",
   reanime: "Reanime",
-  iron: "Anikoto",
-  anikoto: "Anikoto",
 };
 
 const SERVER_ALIASES = {
@@ -45,7 +43,6 @@ const SERVER_ALIASES = {
   RpmShare: process.env.NEXT_PUBLIC_SERVER_2_NAME || "Tusk",
   Cloudio: "Tank",
   Reanime: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
-  Anikoto: "Iron",
   Vmoly: "Vmoly",
   Mirror: "Mirror",
 
@@ -591,7 +588,7 @@ export async function GET(req) {
       malId = effectiveMalId;
     }
 
-    const cacheKey = `anime:bundle:v28:${effectiveAnilistId || anilistId}:${effectiveMalId || "nomal"}:ep:${requestedEpisodeNumber || "all"}`;
+    const cacheKey = `anime:bundle:v29:${effectiveAnilistId || anilistId}:${effectiveMalId || "nomal"}:ep:${requestedEpisodeNumber || "all"}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
@@ -1080,25 +1077,6 @@ export async function GET(req) {
           }
         }
 
-        const anikotoAnilistId = anilistId;
-        if (toggles.anikoto && anikotoAnilistId && num) {
-          const anikotoSubUrl = `https://megaplay.buzz/stream/ani/${anikotoAnilistId}/${num}/sub`;
-          const anikotoDubUrl = `https://megaplay.buzz/stream/ani/${anikotoAnilistId}/${num}/dub`;
-
-          servers.jap.push(
-            mapServerEntry("Anikoto", anikotoSubUrl, false, {
-              stream_provider: "anikoto",
-              is_embed: true,
-            }),
-          );
-          servers.eng.push(
-            mapServerEntry("Anikoto", anikotoDubUrl, false, {
-              stream_provider: "anikoto",
-              is_embed: true,
-            }),
-          );
-        }
-
         const availableCount = countAvailableServers(servers);
 
         const downloads = {
@@ -1132,9 +1110,7 @@ export async function GET(req) {
           // API endpoints for direct streaming
           api: {
             igris: servers.jap.find(s => s.stream_provider === "igris" || s.server_name === "Igris")?.prefetch_api || null,
-            iron: servers.jap.find(s => s.stream_provider === "iron" || s.server_name === "Iron")?.prefetch_api || null,
             vmoly: servers.jap.find(s => s.stream_provider === "vmoly" || s.server_name === "Vmoly")?.prefetch_api || null,
-            anikoto: servers.jap.find(s => s.server_name === "Anikoto")?.link ? `/api/iron/prefetch?url=${encodeURIComponent(servers.jap.find(s => s.server_name === "Anikoto").link)}` : null,
           },
           desidub: desidubEpisode
             ? {

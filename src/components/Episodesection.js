@@ -196,7 +196,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       return episodes.filter((ep) => {
         if (ep?.isEng !== undefined) return ep.isEng === true;
         return ep?.isHindi !== true;
-      });
+      }).map(ep => ({ ...ep, isHindi: false, showEngBadge: true }));
     }
     return episodes;
   }, [currentEpisodes, epLangFilter]);
@@ -559,7 +559,7 @@ function Episodesection({ data, id, progress, setUrl }) {
 
             {/* Desktop Search Bar */}
             {!loading && currentEpisodes?.length > 10 && (
-              <div className={`${styles2.searchBar} hidden md:flex`}>
+              <div className={`${styles2.searchBar} !hidden md:!flex`}>
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
                 </svg>

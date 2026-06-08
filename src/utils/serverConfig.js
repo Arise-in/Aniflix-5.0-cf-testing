@@ -148,23 +148,6 @@ export function getServers() {
     accentText: theme,
   });
   
-  // Anikoto (Iron) - Server 6
-  const anikotoTheme = (process.env.NEXT_PUBLIC_SERVER_6_THEME || "#ff0000").replace(/"/g, "");
-  const anikotoRgb = hexToRgb(anikotoTheme);
-  servers.push({
-    name: "Anikoto",
-    alias: process.env.NEXT_PUBLIC_SERVER_6_NAME || "Iron",
-    type: "aniflix",
-    language: "english",
-    priority: 5,
-    icon: SERVER_6_ICON || null,
-    theme: anikotoTheme,
-    accentBg: `rgba(${anikotoRgb},0.14)`,
-    accentBorder: `rgba(${anikotoRgb},0.4)`,
-    accentText: anikotoTheme,
-    mode: "iframe",
-  });
-
   return servers;
 }
 

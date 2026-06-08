@@ -118,10 +118,13 @@ const EpisodeCard = memo(
         )}
 
         {episode?.isHindi && (
-          <span
-            className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}
-          >
+          <span className={`absolute bottom-1 right-1 z-20 ${BADGE_CLASS}`}>
             हिंदी
+          </span>
+        )}
+        {episode?.showEngBadge && (
+          <span className={`absolute bottom-1 right-1 z-20 ${BADGE_CLASS}`}>
+            ENG
           </span>
         )}
 

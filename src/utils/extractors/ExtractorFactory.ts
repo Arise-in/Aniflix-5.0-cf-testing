@@ -1,5 +1,4 @@
 import { BaseExtractor } from "./BaseExtractor";
-import { IronExtractor } from "./servers/Iron";
 import { VmolyExtractor } from "./servers/Vmoly";
 import { MirrorExtractor } from "./servers/Mirror";
 import { CloudExtractor } from "./servers/Cloud";
@@ -10,9 +9,6 @@ import { ReanimeExtractor } from "./servers/Reanime";
 export class ExtractorFactory {
   static getExtractor(alias: string): BaseExtractor | null {
     switch (alias.toLowerCase()) {
-      case "iron":
-      case "anikoto":
-        return new IronExtractor();
       case "reanime":
         return new ReanimeExtractor();
       case "vmoly":

@@ -149,6 +149,14 @@ function EpGridView({
                   </span>
                 )}
 
+                {episode?.showEngBadge && (
+                  <span
+                    className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}
+                  >
+                    ENG
+                  </span>
+                )}
+
                 {isActive && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                     <svg

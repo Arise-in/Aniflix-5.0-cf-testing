@@ -59,9 +59,8 @@ function isAllowed(hostname) {
   if (/vmwesa/i.test(hostname)) return true;
   if (/vidmoly/i.test(hostname)) return true;
   
-  // Megaplay / Buzz / Iron hosts
-  if (/megaplay/i.test(hostname)) return true;
-  if (/mewstream/i.test(hostname)) return true;
+  // Igris / Filemoon hosts
+  if (/filemoon|smashystream/i.test(hostname)) return true;
   if (/\.buzz$/i.test(hostname)) return true;
   if (/orbitra/i.test(hostname)) return true;
   if (/\.click$/i.test(hostname)) return true;
@@ -179,12 +178,7 @@ export async function GET(request) {
   // 2. Otherwise default to https://kwik.cx/
   const refererHeader = payloadHeaders?.Referer || payloadHeaders?.referer || embedUrl || 'https://kwik.cx/';
 
-  const isMegaplaySession = token && (
-    /megaplay/i.test(refererHeader) ||
-    /mewstream/i.test(refererHeader) ||
-    /lostproject/i.test(refererHeader) ||
-    /orbitra/i.test(refererHeader)
-  );
+  const isMegaplaySession = false;
 
   const hasValidToken = Boolean(payload);
 

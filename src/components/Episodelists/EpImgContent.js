@@ -402,6 +402,30 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
             </span>
           </span>
         )}
+        {episode?.showEngBadge && (
+          <span
+            className={`absolute bottom-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS} ${collapseLanguageUI ? "hindi-collapsed" : ""}`}
+          >
+            <span
+              className="lang-icon"
+              aria-label="English"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 16,
+                height: 16,
+                borderRadius: 4,
+                background: "rgba(255,255,255,0.4)",
+              }}
+            >
+              E
+            </span>
+            <span className="lang-text" style={{ marginLeft: 6 }}>
+              ENG
+            </span>
+          </span>
+        )}
         {isWatched && (
           <span
             className="absolute bottom-0 left-0 right-0 h-0.5 rounded-xl z-10"

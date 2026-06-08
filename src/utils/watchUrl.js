@@ -45,9 +45,6 @@ const SERVER_SLUG_TO_NAME = {
   aniflixkai: ANIKAI_CANONICAL_NAME,
   bellion: ANIKAI_CANONICAL_NAME,
 
-  anikoto: "Anikoto",
-  iron: "Anikoto",
-
   // Miruro provider mappings
   zenith: "Zenith",
   ally: "Zenith",
@@ -96,9 +93,6 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   animekai: "bellion",
   aniflixkai: "bellion",
   bellion: "bellion",
-
-  anikoto: "iron",
-  iron: "iron",
 
   // Miruro aliases mapping
   zenith: "zenith",
