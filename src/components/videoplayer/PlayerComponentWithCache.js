@@ -27,7 +27,7 @@ import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchTy
 import PlayerComponent from './PlayerComponent';
 import PlayerErrorBoundary from './PlayerErrorBoundary';
 import { useEpisodeBundleStore, useServerConfig, useSubtype, useWatchRoute } from '@/lib/store';
-import { fetchEpisodeBundle, getBundleEpisode, isEpisodeTokenExpired } from '@/lib/episodeBundleClient';
+import { fetchEpisodeBundle, getBundleEpisode, shouldRefreshBundleForEpisode } from '@/lib/episodeBundleClient';
 
 function isMiruroServerName(name) {
   if (!name) return false;
@@ -157,8 +157,7 @@ export function PlayerComponentWithCache({
           if (cancelled) return;
 
           const targetEp = propEpNum || 1;
-          const cachedEp = cachedBundle ? getBundleEpisode(cachedBundle, targetEp) : null;
-          const isExpired = cachedEp ? isEpisodeTokenExpired(cachedEp) : true;
+          const isExpired = cachedBundle ? shouldRefreshBundleForEpisode(cachedBundle, targetEp) : true;
 
           if (cachedBundle?.anime?.episodes?.length && !isExpired) {
             setBundle(id, cachedBundle);
