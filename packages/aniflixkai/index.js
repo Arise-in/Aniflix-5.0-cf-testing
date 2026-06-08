@@ -75,7 +75,7 @@ function buildTitleVariants(titles = []) {
 function normalizeForScore(value) {
   return String(value || "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
     .trim();
 }
 

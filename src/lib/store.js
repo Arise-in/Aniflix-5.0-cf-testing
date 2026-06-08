@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
     playbackPriority: 'hindi-english-sub',
     collapseLanguageUI: true,
     hideAdultContent: false,
+    hindiOnlyMode: 'all', // 'all' | 'hin' — global content language filter
     homeLayoutMode: 'default', // 'default' | 'custom'
     homeLayoutOrder: [],
     homeLayoutHidden: {},

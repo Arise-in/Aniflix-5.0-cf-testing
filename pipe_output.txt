@@ -1,0 +1,164 @@
+﻿
+======================================
+FETCHING PROVIDER: ally
+======================================
+Encoded request: eyJwYXRoIjoic291cmNlcyIsIm1ldGhvZCI6IkdFVCIsInF1ZXJ5Ijp7ImVwaXNvZGVJZCI6IllXeHNiV0Z1WjJFNlIyTnZkVE0yYmtJNGMzVXpTMWRZY25JNk1RIiwicHJvdmlkZXIiOiJhbGx5IiwiY2F0ZWdvcnkiOiJkdWIiLCJhbmlsaXN0SWQiOjE4MjMwMH0sImJvZHkiOm51bGwsInZlcnNpb24iOiIwLjEuMCJ9
+Response status: 200
+Response text length: 3392
+Keys: [ 'streams', 'thumbnail', 'download' ]
+Sources: [
+  {
+    "url": "https://tools.fast4speed.rsvp/media9/videos/Gcou36nB8su3KWXrr/dub/1_1777195455967?Authorization=3_20260607000304_b6f2fd627c2abad0e6d11c09_01e29ec82fadb9dab9258dc4a5554b005b6f5865_000_20260610000304_0055_dnld",
+    "type": "mp4",
+    "server": "Yt-mp4",
+    "referer": "https://allmanga.to/"
+  },
+  {
+    "url": "https://ok.ru/videoembed/13880083155602",
+    "type": "embed",
+    "server": "Ok",
+    "referer": "https://ok.ru/"
+  },
+  {
+    "url": "https://bysekoze.com/e/xltndu3ju7io",
+    "type": "embed",
+    "server": "Fm-Hls",
+    "referer": "https://bysekoze.com/"
+  },
+  {
+    "url": "https://allanime.uns.bio/#u8t5x8",
+    "type": "embed",
+    "server": "Uni",
+    "referer": "https://allanime.uns.bio/"
+  },
+  {
+    "url": "https://a4.mp4upload.com:183/d/xkxyul5dz3b4quuoykrueiauixymo53dug4zxdamop7muzfx6mnsquzfxkngrjsh4oydiwtd/video.mp4",
+    "type": "mp4",
+    "server": "Mp4",
+    "referer": "https://mp4upload.com/"
+  },
+  {
+    "url": "https://mp4upload.com/embed-cpcibt0mn8k3.html",
+    "type": "embed",
+    "server": "Mp4",
+    "referer": "https://mp4upload.com/"
+  }
+]
+
+======================================
+FETCHING PROVIDER: pewe
+======================================
+Encoded request: eyJwYXRoIjoic291cmNlcyIsIm1ldGhvZCI6IkdFVCIsInF1ZXJ5Ijp7ImVwaXNvZGVJZCI6IllXNXBaR0poY0hBNk5qRXdOVG96TnpjM09BIiwicHJvdmlkZXIiOiJwZXdlIiwiY2F0ZWdvcnkiOiJzdWIiLCJhbmlsaXN0SWQiOjE4MjMwMH0sImJvZHkiOm51bGwsInZlcnNpb24iOiIwLjEuMCJ9
+Response status: 200
+Response text length: 363
+Keys: [ 'streams' ]
+Sources: [
+  {
+    "url": "https://hls.anidb.app/stream/7pEhDfC4vcfV3yCmIHgcmgJYnU8IaZuNW_qT_wIAl862vPSF06ee4DpVDu-xnqQd/master.m3u8",
+    "type": "hls",
+    "referer": "https://anidb.app/",
+    "server": "AniDBApp",
+    "default": true,
+    "isActive": true
+  },
+  {
+    "url": "https://anidb.app/embed/j-TMA7BLSBXrfKgJKDgs8XVDze7rw8pmPu7uyBrpgfY2OFbxJat9Vg2GcqbzB1sb",
+    "type": "embed",
+    "referer": "https://anidb.app/",
+    "server": "AniDBApp"
+  }
+]
+
+======================================
+FETCHING PROVIDER: kiwi
+======================================
+Encoded request: eyJwYXRoIjoic291cmNlcyIsIm1ldGhvZCI6IkdFVCIsInF1ZXJ5Ijp7ImVwaXNvZGVJZCI6IllXNXBiV1Z3WVdobE9qWTJNems2TnpVMk5UQTZNUSIsInByb3ZpZGVyIjoia2l3aSIsImNhdGVnb3J5IjoiZHViIiwiYW5pbGlzdElkIjoxODIzMDB9LCJib2R5IjpudWxsLCJ2ZXJzaW9uIjoiMC4xLjAifQ
+Response status: 200
+Response text length: 602
+Keys: [ 'streams', 'download' ]
+Sources: [
+  {
+    "url": "https://vault-16.owocdn.top/stream/16/09/24af453213da43f59e27b6a3f5b21cb68c3ace1f949f5af15876d4136bd89feb/uwu.m3u8",
+    "type": "hls",
+    "quality": "1080p",
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  },
+  {
+    "url": "https://kwik.cx/e/Vp4akEZWVYXV",
+    "type": "embed",
+    "quality": "1080p",
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  },
+  {
+    "url": "https://vault-16.owocdn.top/stream/16/09/7db1b00e26d546975e68d723146aa21123f373f5c8ac246a5890a065e2b90953/uwu.m3u8",
+    "type": "hls",
+    "quality": "720p",
+    "resolution": {
+      "width": 1280,
+      "height": 720
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  },
+  {
+    "url": "https://kwik.cx/e/orXMeBAEeaUk",
+    "type": "embed",
+    "quality": "720p",
+    "resolution": {
+      "width": 1280,
+      "height": 720
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  },
+  {
+    "url": "https://vault-16.owocdn.top/stream/16/09/6f0c2c0ed73d68a75d5d1d3eef7afd553d9ada7d2e7e7dd39d2aae8af4a5ec12/uwu.m3u8",
+    "type": "hls",
+    "quality": "360p",
+    "resolution": {
+      "width": 640,
+      "height": 360
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  },
+  {
+    "url": "https://kwik.cx/e/Es6kJNlu7ZC8",
+    "type": "embed",
+    "quality": "360p",
+    "resolution": {
+      "width": 640,
+      "height": 360
+    },
+    "codec": "h264",
+    "audio": "dub",
+    "fansub": "Yameii",
+    "isActive": false,
+    "referer": "https://kwik.cx/"
+  }
+]

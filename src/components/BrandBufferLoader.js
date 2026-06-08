@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { BRAND_ICON_SRC } from '@/lib/themeBrand';
-import DOMPurify from 'isomorphic-dompurify';
 
 // ✅ Start fetching immediately when the module is first imported
 // This runs before any component mounts, so by the time React renders,
@@ -69,7 +68,7 @@ export default function BrandBufferLoader({
             <div
               className="brand-buffer-logo"
               suppressHydrationWarning
-              dangerouslySetInnerHTML={{ __html: typeof window !== 'undefined' ? DOMPurify.sanitize(svgMarkup) : '' }}
+              dangerouslySetInnerHTML={{ __html: svgMarkup }}
             />
           ) : (
             <div className="brand-buffer-logo brand-buffer-logo--placeholder" />

@@ -121,19 +121,22 @@ function loadJwPlayer() {
 
 function guessMediaType(url) {
   if (!url) return "video/mp4";
-  const resolved = (() => {
-    try {
-      const parsed = new URL(
-        url,
-        typeof window !== "undefined" ? window.location.href : "http://localhost",
-      );
-      return parsed.searchParams.get("url") || url;
-    } catch {
-      return url;
+  const str = String(url);
+  try {
+    const parsed = new URL(str, typeof window !== "undefined" ? window.location.href : "http://localhost");
+    const queryType = parsed.searchParams.get("type");
+    if (queryType === "hls" || queryType === "m3u8") {
+      return "application/x-mpegurl";
     }
-  })();
-
-  return /\.m3u8($|\?)/i.test(resolved) ? "application/x-mpegurl" : "video/mp4";
+    const targetUrl = parsed.searchParams.get("url");
+    if (targetUrl && (/\.m3u8($|\?)/i.test(targetUrl) || /[?&]type=hls\b/i.test(targetUrl))) {
+      return "application/x-mpegurl";
+    }
+  } catch {}
+  if (/\.m3u8($|\?)/i.test(str) || /[?&]type=hls\b/i.test(str) || /[?&]mediaType=hls\b/i.test(str)) {
+    return "application/x-mpegurl";
+  }
+  return "video/mp4";
 }
 
 function isDomElement(value) {

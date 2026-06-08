@@ -10,14 +10,7 @@ const TOKEN_SECRET =
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-function isBeruMediaUrl(value) {
-  try {
-    const hostname = new URL(value).hostname;
-    return /kwik|uwucdn|owocdn/i.test(hostname);
-  } catch {
-    return false;
-  }
-}
+
 
 function toBase64(bytes) {
   if (typeof Buffer !== "undefined") {
@@ -150,36 +143,8 @@ export async function buildProtectedMediaUrl(
     },
     ttlSeconds,
   );
-  if (isBeruMediaUrl(targetUrl)) {
-    console.log({
-      stage: "media-token-created",
-      provider: "animepahe",
-      mediaUrl: targetUrl,
-      referer,
-      tokenCreated: true,
-      mediaType: isHls ? "hls" : "media",
-    });
-  }
+
   return `/api/hlsproxy?token=${encodeURIComponent(token)}${isHls ? "&type=hls" : ""}`;
 }
 
-export async function buildProtectedAnimePaheLink(link, ttlSeconds = 1800) {
-  const token = await createSignedPlaybackToken(
-    "animepahe-link",
-    { link },
-    ttlSeconds,
-  );
-  return `pahetk:${token}`;
-}
 
-export async function unwrapProtectedAnimePaheLink(value) {
-  const rawValue = String(value || "").trim();
-  if (!rawValue) return null;
-  if (!rawValue.startsWith("pahetk:")) return rawValue;
-
-  const payload = await verifySignedPlaybackToken(
-    rawValue.slice("pahetk:".length),
-    "animepahe-link",
-  );
-  return payload?.link || null;
-}

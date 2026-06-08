@@ -167,7 +167,8 @@
 .epright{
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
 .selectStyle{
@@ -188,8 +189,9 @@
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
     padding: 7px 12px;
-    margin-top: 10px;
     transition: border-color 0.2s ease;
+    flex: 1;
+    min-width: 0;
 }
 
 .searchBar:focus-within {
@@ -306,5 +308,123 @@
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+@media(max-width: 640px) {
+    .episodetitle {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+    .epleft {
+        flex-shrink: 0;
+    }
+    .epright {
+        gap: 7px;
+        flex: 1;
+        justify-content: flex-end;
+        min-width: 0;
+    }
+    /* Shrink view-toggle icons on mobile */
+    .epright span svg,
+    .epright .cursor-pointer svg {
+        width: 18px !important;
+        height: 18px !important;
+    }
+    /* Keep search bar as a flex item */
+    .searchBar {
+        padding: 5px 8px;
+    }
+}
+
+/* ── Lang Filter Toggle (HIN | ALL | ENG) ───────────────────────────────── */
+
+.langFilterToggle {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 50px;
+    padding: 3px;
+    gap: 2px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07);
+    position: relative;
+}
+
+.langFilterBtn {
+    position: relative;
+    z-index: 1;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 13px;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: color 0.25s ease;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.langFilterBtn:hover {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.langFilterBtn.langFilterActive {
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.langFilterPill {
+    position: absolute;
+    top: 3px;
+    height: calc(100% - 6px);
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* ── Mobile compact filter button (cycle icon) ─────────────────────────── */
+.mobileFilterBtn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 4px 8px;
+    color: rgba(255,255,255,0.85);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s ease, color 0.2s ease;
+    line-height: 1;
+}
+
+.mobileFilterBtn:active {
+    background: rgba(255,255,255,0.15);
+}
+
+@media(max-width: 640px) {
+    .langFilterToggle {
+        display: none !important;
+    }
+    .mobileFilterBtn {
+        display: flex;
     }
 }

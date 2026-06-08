@@ -126,7 +126,6 @@ export async function generateMetadata({ params, searchParams }) {
     animeId: rawId,
     episodeNumber: epnum,
     includePrefetch: false,
-    includeAnimePahe: false,
   });
   const data = sanitizeAnilistMedia(
     bundle?.anilist || buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId }),
@@ -173,8 +172,6 @@ async function AnimeWatchContent({ params, searchParams }) {
   const epId = route?.episodeId;
   const subdub = route?.type;
   const isInstant = route?.isInstant || false;
-  const animepaheanimesession = route?.animepaheanimesession || null;
-  const animepaheepisodesession = route?.animepaheepisodesession || null;
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
@@ -185,7 +182,6 @@ async function AnimeWatchContent({ params, searchParams }) {
       animeId: rawId,
       episodeNumber: epNum,
       includePrefetch: !isInstant,
-      includeAnimePahe: !isInstant,
     });
     const af = bundle?.aniflix || await getAniflixInfo(aid);
     if (!af || (hideAdultContent && isAdultContent(af))) {
@@ -215,10 +211,8 @@ async function AnimeWatchContent({ params, searchParams }) {
               savedep={null}
               prefetchSeed={bundle?.prefetch || null}
               isInstant={isInstant}
-              animepaheanimesession={animepaheanimesession}
-              animepaheepisodesession={animepaheepisodesession}
             />
-            <div className="lg:px-0 mt-0 relative">
+            <div className="lg:px-0 mt-0 relative z-20">
               <WatchInfoSection
                 data={data}
                 epNum={epNum}
@@ -287,7 +281,6 @@ async function AnimeWatchContent({ params, searchParams }) {
     animeId: rawId,
     episodeNumber: epNum,
     includePrefetch: !isInstant,
-    includeAnimePahe: !isInstant,
   });
   let data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
 
@@ -316,14 +309,12 @@ async function AnimeWatchContent({ params, searchParams }) {
               savedep={null}
               prefetchSeed={bundle?.prefetch || null}
               isInstant={isInstant}
-              animepaheanimesession={animepaheanimesession}
-              animepaheepisodesession={animepaheepisodesession}
             />
           </Suspense>
 
           {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
 
-          <div className="lg:px-0 mt-0 relative">
+          <div className="lg:px-0 mt-0 relative z-20">
             <Suspense fallback={<Skeleton height={160} className="w-full rounded-xl border border-white/[0.05] mt-4" />}>
               <WatchInfoSection
                 data={data}

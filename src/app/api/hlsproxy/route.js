@@ -74,9 +74,72 @@ function isAllowed(hostname) {
   if (/owphbf24/i.test(hostname)) return true;
   
   // Miruro proxy-backed CDN hosts
-  if (/(?:fast4speed\.rsvp|vibeplayer\.site|cimovix\.(?:store|xyz)|workers\.dev|animegg\.org|bysekoze\.com|mp4upload\.com|otakuhg\.site|otakuvid\.online|ibyteimg\.com|byteimg\.com|mewcdn\.online|vidcache\.net)$/i.test(hostname)) return true;
+  if (/(?:fast4speed\.rsvp|vibeplayer\.site|cimovix\.(?:store|xyz)|workers\.dev|animegg\.org|bysekoze\.com|mp4upload\.com|otakuhg\.site|otakuvid\.online|ibyteimg\.com|byteimg\.com|mewcdn\.online|vidcache\.net|anidb\.app)$/i.test(hostname)) return true;
   
   return false;
+}
+
+async function fetchWithFallback(targetUrl, requestHeaders, originHeader) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 6000); // 6 seconds timeout for direct fetch
+
+  try {
+    let upstream = await fetch(targetUrl, {
+      cache: 'no-store',
+      headers: requestHeaders,
+      signal: controller.signal,
+    });
+    clearTimeout(id);
+
+    if (!upstream.ok && originHeader && (upstream.status === 403 || upstream.status === 404)) {
+      const retryHeaders = { ...requestHeaders };
+      delete retryHeaders.Origin;
+      const retryController = new AbortController();
+      const retryId = setTimeout(() => retryController.abort(), 6000);
+      try {
+        const retried = await fetch(targetUrl, {
+          cache: 'no-store',
+          headers: retryHeaders,
+          signal: retryController.signal,
+        });
+        clearTimeout(retryId);
+        upstream = retried;
+      } catch (err) {
+        clearTimeout(retryId);
+        console.warn(`[hlsproxy] Direct retry failed for ${targetUrl}:`, err.message || err);
+      }
+    }
+
+    if (upstream.ok || upstream.status === 404 || upstream.status === 403) {
+      return upstream;
+    }
+  } catch (err) {
+    clearTimeout(id);
+    console.warn(`[hlsproxy] Direct fetch failed for ${targetUrl}:`, err.message || err);
+  }
+
+  // Fallback to worker proxy
+  const workerProxy = process.env.NEXT_PUBLIC_PROXY_URI || 'https://m3u8.arise22k.workers.dev/api/v1/streamingProxy?url=';
+  const proxyTarget = `${workerProxy}${encodeURIComponent(targetUrl)}`;
+  console.log(`[hlsproxy] Attempting fallback proxy fetch for target: ${targetUrl}`);
+
+  const proxyController = new AbortController();
+  const proxyTimeoutId = setTimeout(() => proxyController.abort(), 12000);
+  try {
+    const upstream = await fetch(proxyTarget, {
+      cache: 'no-store',
+      headers: {
+        ...requestHeaders,
+      },
+      signal: proxyController.signal,
+    });
+    clearTimeout(proxyTimeoutId);
+    return upstream;
+  } catch (err) {
+    clearTimeout(proxyTimeoutId);
+    console.error(`[hlsproxy] Fallback proxy fetch failed for ${targetUrl}:`, err.message || err);
+    throw err;
+  }
 }
 
 export async function GET(request) {
@@ -123,7 +186,9 @@ export async function GET(request) {
     /orbitra/i.test(refererHeader)
   );
 
-  if (!isAllowed(parsed.hostname) && !isMegaplaySession) {
+  const hasValidToken = Boolean(payload);
+
+  if (!hasValidToken && !isAllowed(parsed.hostname) && !isMegaplaySession) {
     console.warn('[hlsproxy] forbidden host:', parsed.hostname, 'target=', targetUrl);
     return new NextResponse('Forbidden host: ' + parsed.hostname, { status: 403 });
   }
@@ -148,20 +213,7 @@ export async function GET(request) {
   };
 
   try {
-    let upstream = await fetch(targetUrl, {
-      cache: 'no-store',
-      headers: requestHeaders,
-    });
-
-    if (!upstream.ok && originHeader && (upstream.status === 403 || upstream.status === 404)) {
-      const retryHeaders = { ...requestHeaders };
-      delete retryHeaders.Origin;
-      const retried = await fetch(targetUrl, {
-        cache: 'no-store',
-        headers: retryHeaders,
-      });
-      upstream = retried;
-    }
+    let upstream = await fetchWithFallback(targetUrl, requestHeaders, originHeader);
 
     if (!upstream.ok) {
       console.error(`[hlsproxy] Upstream error: HTTP ${upstream.status} for targetUrl=${targetUrl}`);

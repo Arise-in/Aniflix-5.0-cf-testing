@@ -1,10 +1,49 @@
 import { NextResponse } from 'next/server';
-import { getRecentEpisodesByPage } from '@/lib/getData';
+import { fetchMiruroRecent } from '@/lib/miruro';
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from '@/lib/contentFilter';
-import { enrichRecentEpisodes } from '@/lib/recentEpisodesEnrichment';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
+
+function mapMiruroRecentToEpisodeItem(media) {
+  if (!media) return null;
+
+  let currentEpisode = 1;
+  if (typeof media.releasedEpisode === 'number') {
+    currentEpisode = media.releasedEpisode;
+  } else if (media.nextAiringEpisode && typeof media.nextAiringEpisode.episode === 'number') {
+    currentEpisode = Math.max(1, media.nextAiringEpisode.episode - 1);
+  } else if (typeof media.episodes === 'number') {
+    currentEpisode = media.episodes;
+  }
+
+  const poster = media.coverImage?.extraLarge || media.coverImage?.large || null;
+  const bannerImage = media.bannerImage || poster;
+
+  return {
+    ...media,
+    id: media.id,
+    anilistId: media.id,
+    title: {
+      romaji: media.title?.romaji || '',
+      english: media.title?.english || '',
+      native: media.title?.native || '',
+    },
+    name: media.title?.english || media.title?.romaji || '',
+    currentEpisode,
+    episodes: { sub: currentEpisode, dub: 0 },
+    coverImage: poster,
+    poster,
+    bannerImage,
+    source: 'miruro',
+    format: media.format,
+    status: media.status,
+    genres: media.genres || [],
+    duration: media.duration,
+    anilistExtra: media,
+    airedAt: media.airingAt || null,
+  };
+}
 
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
@@ -13,20 +52,11 @@ export async function GET(req) {
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   try {
-    let items = await getRecentEpisodesByPage(page);
-    if (!Array.isArray(items)) items = [];
+    const response = await fetchMiruroRecent(page, 30);
+    const results = response?.results || [];
 
-    if (items.length > 0) {
-      const resolveLimit = items.length;
-      const extrasLimit = items.length;
-      const anizipLimit = items.length;
-      items = await enrichRecentEpisodes(items, {
-        maxResolve: resolveLimit,
-        maxExtras: extrasLimit,
-        maxAnizip: anizipLimit,
-      });
-      items = filterContentList(items, hideAdultContent);
-    }
+    let items = results.map(mapMiruroRecentToEpisodeItem).filter(Boolean);
+    items = filterContentList(items, hideAdultContent);
 
     return NextResponse.json(
       { success: true, data: items },

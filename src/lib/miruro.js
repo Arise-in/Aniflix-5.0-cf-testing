@@ -300,6 +300,7 @@ async function miruroAnilistQuery(query, variables) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    cache: 'no-store',
   });
   if (!res.ok) throw new Error('AniList query failed');
   let json = await res.json();
@@ -357,7 +358,40 @@ export async function fetchMiruroUpcoming(page = 1, perPage = 20) {
 }
 
 export async function fetchMiruroRecent(page = 1, perPage = 20) {
-  return fetchMiruroCollection('START_DATE_DESC', 'RELEASING', page, perPage);
+  let gql = `
+    query ($page: Int, $perPage: Int) {
+      Page(page: $page, perPage: $perPage) {
+        pageInfo { total currentPage lastPage hasNextPage perPage }
+        airingSchedules(notYetAired: false, sort: TIME_DESC) {
+          episode
+          airingAt
+          media {
+            ${LIST_FIELDS}
+          }
+        }
+      }
+    }
+  `;
+  let data = await miruroAnilistQuery(gql, { page, perPage });
+  let pd = data.Page || {};
+  let pi = pd.pageInfo || {};
+  let results = [];
+  for (let item of pd.airingSchedules || []) {
+    if (!item.media) continue;
+    let entry = {
+      ...item.media,
+      releasedEpisode: item.episode,
+      airingAt: item.airingAt,
+    };
+    results.push(entry);
+  }
+  return {
+    page: pi.currentPage || page,
+    perPage: pi.perPage || perPage,
+    total: pi.total || 0,
+    hasNextPage: pi.hasNextPage || false,
+    results,
+  };
 }
 
 export async function fetchMiruroSchedule(page = 1, perPage = 20) {

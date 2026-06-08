@@ -12,7 +12,7 @@ export function normalizeHindiTitle(value) {
   text = text.replace(/\bcour\s*\d+\b/g, " ");
   text = text.replace(/\bfinal\s+season\b/g, " ");
   text = text.replace(/\b(tv|ova|ona|movie|special|dub|dubbed|hindi)\b/g, " ");
-  text = text.replace(/[^a-z0-9]+/g, " ");
+  text = text.replace(/[^\p{L}\p{N}\s]+/gu, " ");
   text = text.replace(/\s{2,}/g, " ").trim();
   return text;
 }

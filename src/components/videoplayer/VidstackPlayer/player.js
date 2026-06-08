@@ -27,18 +27,36 @@ import { VisualEngine } from './components/AmbientCanvas';
 
 function guessMediaType(url) {
   if (!url) return "video/mp4";
-  return /\.m3u8($|\?)/i.test(url) ? "application/x-mpegurl" : "video/mp4";
+  const str = String(url);
+  try {
+    const parsed = new URL(str, typeof window !== "undefined" ? window.location.href : "http://localhost");
+    const queryType = parsed.searchParams.get("type");
+    if (queryType === "hls" || queryType === "m3u8") {
+      return "application/x-mpegurl";
+    }
+  } catch {}
+  if (/\.m3u8($|\?)/i.test(str) || /[?&]type=hls\b/i.test(str) || /[?&]mediaType=hls\b/i.test(str)) {
+    return "application/x-mpegurl";
+  }
+  return "video/mp4";
 }
 
 function normalizeMediaSources(value) {
   if (!value) return null;
+
+  const normalizeType = (type, url) => {
+    let t = type || guessMediaType(url);
+    if (t === "hls" || t === "m3u8") return "application/x-mpegurl";
+    if (t === "mp4") return "video/mp4";
+    return t;
+  };
 
   if (Array.isArray(value)) {
     const normalized = value
       .map((entry) => {
         if (!entry) return null;
         if (typeof entry === "string") {
-          return { src: entry, type: guessMediaType(entry) };
+          return { src: entry, type: normalizeType(null, entry) };
         }
 
         const src =
@@ -55,7 +73,7 @@ function normalizeMediaSources(value) {
         return {
           ...entry,
           src,
-          type: entry.type || guessMediaType(src),
+          type: normalizeType(entry.type, src),
         };
       })
       .filter(Boolean);
@@ -77,14 +95,14 @@ function normalizeMediaSources(value) {
     return {
       ...value,
       src,
-      type: value.type || guessMediaType(src),
+      type: normalizeType(value.type, src),
     };
   }
 
   if (typeof value === "string") {
     return {
       src: value,
-      type: guessMediaType(value),
+      type: normalizeType(null, value),
     };
   }
 

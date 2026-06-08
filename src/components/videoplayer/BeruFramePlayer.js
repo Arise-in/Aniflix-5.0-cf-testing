@@ -11,17 +11,17 @@ import {
   serializeSkipWindows,
 } from "@/utils/playerSkipUtils";
 import { VisualEngine } from "./VidstackPlayer/components/AmbientCanvas";
-import { isAnimePahePlayableUrl } from "@/utils/watchUrl";
+import { isDirectPlayableUrl } from "@/utils/watchUrl";
 
 const frameDocCache = new Map();
 const frameDocPromises = new Map();
 
 function buildSerializableSources(sources = []) {
   return sources.map((entry) => {
-    const mp4 = entry?.mp4 && isAnimePahePlayableUrl(entry.mp4) ? entry.mp4 : null;
-    const streamUrl = entry?.streamUrl && isAnimePahePlayableUrl(entry.streamUrl) ? entry.streamUrl : null;
-    const download = entry?.download && isAnimePahePlayableUrl(entry.download) ? entry.download : null;
-    const link = entry?.link && isAnimePahePlayableUrl(entry.link) ? entry.link : null;
+    const mp4 = entry?.mp4 && isDirectPlayableUrl(entry.mp4) ? entry.mp4 : null;
+    const streamUrl = entry?.streamUrl && isDirectPlayableUrl(entry.streamUrl) ? entry.streamUrl : null;
+    const download = entry?.download && isDirectPlayableUrl(entry.download) ? entry.download : null;
+    const link = entry?.link && isDirectPlayableUrl(entry.link) ? entry.link : null;
     return {
       resolution: entry?.resolution || null,
       isDub: entry?.isDub === true,
@@ -42,7 +42,7 @@ function toResolutionNumber(value) {
 function getDirectUrl(entry) {
   const url = entry?.streamUrl || entry?.mp4 || entry?.download || entry?.link || null;
   if (!url) return null;
-  if (!isAnimePahePlayableUrl(url)) return null;
+  if (!isDirectPlayableUrl(url)) return null;
   return url;
 }
 

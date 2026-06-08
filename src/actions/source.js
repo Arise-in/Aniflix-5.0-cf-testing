@@ -14,7 +14,6 @@ import {
 } from "@/utils/serverRuntimeConfig";
 import { isAnikaiServerName, normalizeServerName } from "@/utils/watchUrl";
 import { getAniflixEpisodeEntry } from "@/utils/aniflixEpisodeFetcher";
-import { resolveAnimePaheSource } from "@/utils/animePaheFetcher";
 import { scrapeRpmVideo } from "rpm-edge-scraper";
 import { ExtractorFactory } from "@/utils/extractors/ExtractorFactory";
 import {
@@ -868,42 +867,7 @@ export async function getAniflixSource(
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// AnimePahe source fetching
-// ---------------------------------------------------------------------------
 
-/**
- * Fetch AnimePahe m3u8 source for a given episode.
- * Returns { type: 'animepahe', src, downloadUrl, resolution, serverName } or null.
- */
-export async function getAnimePaheSource(titles, episodeNumber) {
-  if (!titles?.length) return null;
-  try {
-    const result = await resolveAnimePaheSource(titles, episodeNumber);
-    const playUrl = result?.src || result?.downloadUrl || null;
-    if (!playUrl) return null;
-
-    // Apply proxy if configured
-    const src = await buildProtectedMediaUrl(playUrl, result.embed || null);
-    const downloadUrl = result?.downloadUrl || playUrl;
-
-    return {
-      type: "animepahe",
-      src,
-      rawSrc: null,
-      downloadUrl: downloadUrl
-        ? await buildProtectedMediaUrl(downloadUrl, result.embed || null)
-        : null,
-      resolution: result.resolution || "720",
-      isDub: result.isDub ?? false,
-      isM3U8: result.isM3U8 ?? /\.m3u8($|\?)/i.test(String(playUrl || "")),
-      serverName: "AnimePahe",
-    };
-  } catch (e) {
-    console.error("[getAnimePaheSource] error:", e.message);
-    return null;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Bellion / AnimeKai source fetching
@@ -1202,13 +1166,6 @@ export async function resolveSource({
     preferredDesiDubDid,
   });
 
-  // ── A. AnimePahe (Beru) path ───────────────────────────────────────
-  if (isAnimePaheServer) {
-    const result = await getAnimePaheSource(titles, episodeNumber);
-    if (result) return result;
-    // fallthrough to Zoro
-  }
-
   const isAniflixServer = resolveAniflixServerConfig(server) !== null || isDesiDubServerName(server);
 
   // ── B. Hindi/Aniflix path: user wants Hindi dub or Aniflix servers ─────────
@@ -1293,10 +1250,7 @@ export async function resolveSource({
     }
   }
 
-  if (!isZoroServer && !isAnimePaheServer) {
-    const result = await getAnimePaheSource(titles, episodeNumber);
-    if (result) return result;
-  }
+
 
   return null;
 }

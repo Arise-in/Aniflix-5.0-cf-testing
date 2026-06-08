@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Select, SelectItem, Tooltip } from "@nextui-org/react";
 import styles from '../styles/Episodesection.module.css'
@@ -13,6 +13,7 @@ import { useSubtype, useEpisodeStore, useEpisodeBundleStore } from '@/lib/store'
 import { useStore } from 'zustand';
 import { buildWatchUrl, resolveEpisodeWatchType } from "@/utils/watchUrl";
 import BrandSpinner from '@/components/BrandSpinner';
+import styles2 from '../styles/PlayerEpisodeList.module.css';
 
 // Skeleton widths for title and description lines to make them look organic
 const SKELETON_ROWS = [
@@ -149,6 +150,36 @@ function Episodesection({ data, id, progress, setUrl }) {
   const [episodeData, setEpisodeData] = useState([]);
   const [dubcount, setDubcount] = useState(0);
   const [currentEpisodes, setCurrentEpisodes] = useState(null);
+
+  // HIN | ALL | ENG filter
+  const [epLangFilter, setEpLangFilter] = useState('all');
+  const langFilterBtnRefs = useRef([null, null, null]);
+  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0 });
+  const LANG_FILTERS = useMemo(() => [
+    { id: 'hin', label: 'HIN' },
+    { id: 'all', label: 'ALL' },
+    { id: 'eng', label: 'ENG' },
+  ], []);
+  // Measure pill position synchronously before paint (no initial flash)
+  useLayoutEffect(() => {
+    const idx = LANG_FILTERS.findIndex((f) => f.id === epLangFilter);
+    const btn = langFilterBtnRefs.current[idx];
+    if (!btn) return;
+    setPillStyle({ left: btn.offsetLeft, width: btn.offsetWidth });
+  }, [epLangFilter, LANG_FILTERS]);
+
+  const langFilteredEpisodes = useMemo(() => {
+    const episodes = currentEpisodes || [];
+    if (epLangFilter === 'hin') return episodes.filter((ep) => ep?.isHindi === true);
+    if (epLangFilter === 'eng') return episodes.filter((ep) => ep?.isHindi !== true);
+    return episodes;
+  }, [currentEpisodes, epLangFilter]);
+
+  // Only show filter when Hindi episodes exist
+  const hasHindiEps = useMemo(
+    () => Array.isArray(currentEpisodes) && currentEpisodes.some((ep) => ep?.isHindi === true),
+    [currentEpisodes]
+  );
 
   const bundleEpisodeList = useMemo(() => {
     const bundleMatch = bundle?.anime?.anilist_id != null
@@ -318,7 +349,7 @@ function Episodesection({ data, id, progress, setUrl }) {
     setCurrentEpisodes(filteredEp ?? []);
   }, [bundleEpisodeList, subtype, episodeData, defaultProvider, dubcount]);
 
-  const totalEpisodes = currentEpisodes?.length || 0;
+  const totalEpisodes = langFilteredEpisodes?.length || 0;
 
   const episodeRangeOptions = useMemo(() => {
     const options = [];
@@ -341,30 +372,30 @@ function Episodesection({ data, id, progress, setUrl }) {
   };
 
   useEffect(() => {
-    if (currentEpisodes) {
+    if (langFilteredEpisodes) {
       const BATCH_SIZE = 100;
       const [start, end] = selectedRange.split('-').map(Number);
       
       if (searchTerm) {
         const lowerSearch = searchTerm.toLowerCase();
-        const searched = currentEpisodes.filter(ep => 
+        const searched = langFilteredEpisodes.filter(ep => 
           String(ep.number).includes(lowerSearch) || 
           ep.title?.toLowerCase().includes(lowerSearch)
         );
         setFilteredEpisodes(searched);
-      } else if (start <= currentEpisodes.length) {
-        const selectedEpisodes = currentEpisodes.slice(start - 1, end);
+      } else if (start <= langFilteredEpisodes.length) {
+        const selectedEpisodes = langFilteredEpisodes.slice(start - 1, end);
         setFilteredEpisodes(selectedEpisodes);
       } else {
-        const initialEpisodes = currentEpisodes.slice(0, Math.min(BATCH_SIZE, currentEpisodes.length));
+        const initialEpisodes = langFilteredEpisodes.slice(0, Math.min(BATCH_SIZE, langFilteredEpisodes.length));
         setFilteredEpisodes(initialEpisodes || null);
-        const newRange = currentEpisodes.length > 0 ? (currentEpisodes.length <= BATCH_SIZE ? `1-${currentEpisodes.length}` : `1-${BATCH_SIZE}`) : `1-${BATCH_SIZE}`;
+        const newRange = langFilteredEpisodes.length > 0 ? (langFilteredEpisodes.length <= BATCH_SIZE ? `1-${langFilteredEpisodes.length}` : `1-${BATCH_SIZE}`) : `1-${BATCH_SIZE}`;
         if (newRange !== selectedRange) {
           setSelectedRange(newRange);
         }
       }
     }
-  }, [currentEpisodes, selectedRange, searchTerm]);
+  }, [langFilteredEpisodes, selectedRange, searchTerm]);
 
   const reverseOrder = () => {
     setReversed(!reversed)
@@ -468,7 +499,42 @@ function Episodesection({ data, id, progress, setUrl }) {
         </div>
         {!loading && (
           <div className={styles.epright}>
-            <div className={styles.epchangeicons}>
+              <div className={styles.epchangeicons}>
+                {hasHindiEps && (
+                  <>
+                    {/* Desktop: full 3-button glass toggle (hidden on mobile) */}
+                    <div className={styles2.langFilterToggle} style={{ position: 'relative', marginRight: '4px' }}>
+                      <div className={styles2.langFilterPill} style={{ left: pillStyle.left, width: pillStyle.width }} />
+                      {LANG_FILTERS.map((f, idx) => (
+                        <button
+                          key={f.id}
+                          ref={(el) => { langFilterBtnRefs.current[idx] = el; }}
+                          className={`${styles2.langFilterBtn}${epLangFilter === f.id ? ` ${styles2.langFilterActive}` : ''}`}
+                          onClick={() => { setEpLangFilter(f.id); setSelectedRange('1-100'); }}
+                          type="button"
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    {/* Mobile: compact cycle button */}
+                    <button
+                      type="button"
+                      className={styles2.mobileFilterBtn}
+                      onClick={() => {
+                        const cycle = { hin: 'all', all: 'eng', eng: 'hin' };
+                        setEpLangFilter((cur) => cycle[cur]);
+                        setSelectedRange('1-100');
+                      }}
+                      title="Filter by language"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{width:'11px',height:'11px',flexShrink:0}}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+                      </svg>
+                      {epLangFilter.toUpperCase()}
+                    </button>
+                  </>
+                )}
               {/* Desktop Search Bar */}
               {!loading && currentEpisodes?.length > 10 && (
                 <div className={`${styles.searchWrapper} hidden md:flex items-center mr-4`}>

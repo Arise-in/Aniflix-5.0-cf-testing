@@ -83,7 +83,7 @@ const PlayerEpisodeList = dynamic(() => import("./PlayerEpisodeList"), {
 function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
   if (!isOpen) return null;
 
-  const isAnimePahe = !!nowPlaying?.isAnimePahe;
+
   const isHindi = nowPlaying?.subtype === "hindi" || !!nowPlaying?.isAniflix;
   const downloads = nowPlaying?.downloads || [];
   const fallbackUrl = nowPlaying?.download || null;
@@ -208,134 +208,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               </div>
             )}
 
-            {/* AnimePahe: show sub + dub quality options */}
-            {isAnimePahe && downloads.length > 0 && (
-              <>
-                {subDownloads.length > 0 && (
-                  <div>
-                    <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">
-                      Sub · Japanese
-                    </p>
-                    <div className="space-y-1.5">
-                      {subDownloads.map((d, i) => (
-                        <a
-                          key={i}
-                          href={d.mp4 || d.download}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
-                          style={{
-                            background: "rgba(255,255,255,0.04)",
-                            border: "1px solid rgba(255,255,255,0.07)",
-                          }}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div
-                              className="w-7 h-7 rounded-lg flex items-center justify-center"
-                              style={{
-                                background: "rgba(168,85,247,0.15)",
-                                border: "1px solid rgba(168,85,247,0.3)",
-                              }}
-                            >
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                className="w-3.5 h-3.5 text-red-400"
-                              >
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                <polyline points="7 10 12 15 17 10" />
-                                <line x1="12" y1="15" x2="12" y2="3" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="text-[13px] font-semibold text-white leading-tight">
-                                {d.resolution}p
-                              </p>
-                              <p className="text-[11px] text-white/40">
-                                {d.fansub} · {d.filesize}
-                              </p>
-                            </div>
-                          </div>
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"
-                          >
-                            <path d="M5 12h14M12 5l7 7-7 7" />
-                          </svg>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
-                {dubDownloads.length > 0 && (
-                  <div>
-                    <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2 mt-1">
-                      Eng Dub
-                    </p>
-                    <div className="space-y-1.5">
-                      {dubDownloads.map((d, i) => (
-                        <a
-                          key={i}
-                          href={d.mp4 || d.download}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-white/8 transition-colors group"
-                          style={{
-                            background: "rgba(255,255,255,0.04)",
-                            border: "1px solid rgba(255,255,255,0.07)",
-                          }}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div
-                              className="w-7 h-7 rounded-lg flex items-center justify-center"
-                              style={{
-                                background: "rgba(234,179,8,0.12)",
-                                border: "1px solid rgba(234,179,8,0.3)",
-                              }}
-                            >
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                className="w-3.5 h-3.5 text-yellow-400"
-                              >
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                <polyline points="7 10 12 15 17 10" />
-                                <line x1="12" y1="15" x2="12" y2="3" />
-                              </svg>
-                            </div>
-                            <div>
-                              <p className="text-[13px] font-semibold text-white leading-tight">
-                                {d.resolution}p · Eng Dub
-                              </p>
-                              <p className="text-[11px] text-white/40">
-                                {d.fansub} · {d.filesize}
-                              </p>
-                            </div>
-                          </div>
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            className="w-4 h-4 text-white/30 group-hover:text-white/70 transition-colors"
-                          >
-                            <path d="M5 12h14M12 5l7 7-7 7" />
-                          </svg>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
 
             {/* Hindi Dub (aniflix/cloudio) → redirect to byse */}
             {isHindi && (
@@ -395,7 +268,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               </div>
             )}
 
-            {!isAnimePahe && !isHindi && directDownloads.length > 0 && (
+            {!isHindi && directDownloads.length > 0 && (
               <div>
                 <p className="text-[10px] font-bold text-white/30 uppercase tracking-widest mb-2">
                   Download
@@ -469,8 +342,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
             )}
 
             {/* Zoro/generic fallback */}
-            {!isAnimePahe &&
-              !isHindi &&
+            {!isHindi &&
               directDownloads.length === 0 &&
               fallbackUrl && (
                 <div>
@@ -530,7 +402,7 @@ function DownloadModal({ isOpen, onClose, nowPlaying, animeTitle, epNum }) {
               )}
 
             {/* Nothing available */}
-            {!isAnimePahe && !isHindi && !fallbackUrl && (
+            {!isHindi && !fallbackUrl && (
               <p className="text-[13px] text-white/40 text-center py-4">
                 No download available for this episode
               </p>
@@ -832,7 +704,6 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const isPremiumServer = (s) => {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
-      "AnimePahe",
       "Reanime",
       "Vmoly",
       "Mirror",
@@ -878,7 +749,6 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const allServers = useMemo(
     () => [
       ...servers.filter((s) => s.type === "aniflix"),
-      ...servers.filter((s) => s.type === "animepahe"),
       ...servers.filter((s) => s.type === "zoro"),
       ...servers.filter((s) => s.type === "miruro"),
     ].sort((a, b) => (a.priority || 99) - (b.priority || 99)),
@@ -896,7 +766,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
           seenHindi.add(serverKey);
           out.hindi.push(s);
         }
-      } else if (s.type === "zoro" || s.type === "animepahe") {
+      } else if (s.type === "zoro") {
         if (!seenEng.has(serverKey)) {
           seenEng.add(serverKey);
           out.eng.push(s);
@@ -926,7 +796,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     Cloudio: "Hindi · HLS stream",
     Reanime: "Bellion · English dub / sub",
     Anikai: "Bellion · English dub / sub",
-    AnimePahe: "English · High speed",
+
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
@@ -1091,7 +961,6 @@ function MobileServerToast({
   const isPremiumServer = (s) => {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
-      "AnimePahe",
       "Reanime",
       "Vmoly",
       "Mirror",
@@ -1138,7 +1007,6 @@ function MobileServerToast({
 
   const allServers = [
     ...servers.filter((s) => s.type === "aniflix"),
-    ...servers.filter((s) => s.type === "animepahe"),
     ...servers.filter((s) => s.type === "zoro"),
     ...servers.filter((s) => s.type === "miruro"),
   ].sort((a, b) => (a.priority || 99) - (b.priority || 99));
@@ -1153,7 +1021,7 @@ function MobileServerToast({
         seenHindi.add(serverKey);
         grouped.hindi.push(s);
       }
-    } else if (s.type === "zoro" || s.type === "animepahe") {
+    } else if (s.type === "zoro") {
       if (!seenEng.has(serverKey)) {
         seenEng.add(serverKey);
         grouped.eng.push(s);
@@ -1181,7 +1049,7 @@ function MobileServerToast({
     Cloudio: "Hindi · HLS stream",
     Reanime: "Bellion · English dub / sub",
     Anikai: "Bellion · English dub / sub",
-    AnimePahe: "English · High speed",
+
     Anikoto: "English · Multi quality",
     Tank: "Hindi · Fast Server",
     Tusk: "Hindi · Backup Server",
@@ -1950,9 +1818,7 @@ export default function WatchInfoSection({
   const nowPlayingProvider = useNowPlaying(
     (s) => s.nowPlaying?.provider ?? null,
   );
-  const nowPlayingIsAnimePahe = useNowPlaying(
-    (s) => s.nowPlaying?.isAnimePahe === true,
-  );
+  const nowPlayingIsAnimePahe = false;
   const nowPlayingIsAniflix = useNowPlaying(
     (s) => s.nowPlaying?.isAniflix === true,
   );
@@ -2104,10 +1970,8 @@ export default function WatchInfoSection({
               type = "miruro";
             } else if (streamProvider === "desidub") {
               type = "aniflix";
-            } else if (streamProvider === "animepahe") {
-              type = "animepahe";
             }
-            
+
             const theme = colors[colorIndex % colors.length];
             colorIndex++;
             const rgb = localHexToRgb(theme);
@@ -2140,9 +2004,9 @@ export default function WatchInfoSection({
 
       return servers.filter((s) => {
         if (!bundleEpisode) {
-          if (s.type === "zoro" || s.type === "animepahe") return true;
+          if (s.type === "zoro") return true;
           if (s.type === "aniflix") {
-            if (!prefetchDone) return true;
+            if (!prefetchDone) return false;
             return (
               isIgrisServerName(s.name) ||
               isIgrisServerName(s.alias) ||
@@ -2160,8 +2024,7 @@ export default function WatchInfoSection({
             serverAvailability.Bellion === true
           );
         }
-        if (s.type === "animepahe")
-          return serverAvailability.AnimePahe === true;
+
         if (s.type === "aniflix")
           return (
             isIgrisServerName(s.name) ||
@@ -2214,18 +2077,22 @@ export default function WatchInfoSection({
       (availableHindi.length ? availableHindi[0] : null)
     );
   }, [visibleServers, manualHindiServer, watchRouteServer, selectedServer]);
+
   const visibleServerNames = useMemo(
     () => new Set(visibleServers.map((server) => server.name)),
     [visibleServers],
   );
+
   const preferredEnglishServerName = useMemo(() => {
     const zoroServer =
       visibleServers.find((server) => server.type === "zoro") || null;
     if (zoroServer) return zoroServer.name;
-    const animePaheServer =
-      visibleServers.find((server) => server.type === "animepahe") || null;
-    if (animePaheServer) return animePaheServer.name;
-    return zoroServer?.name || null;
+
+    const miruroServer =
+      visibleServers.find((server) => server.type === "miruro") || null;
+    if (miruroServer) return miruroServer.name;
+    const anyServer = visibleServers[0] || null;
+    return anyServer?.name || null;
   }, [visibleServers]);
 
   const economySource = useMemo(
@@ -2359,10 +2226,7 @@ export default function WatchInfoSection({
 
   const safeSelectedServer = selectedServer;
 
-  const selectedAnimePaheName =
-    safeSelectedServer?.type === "animepahe" && safeSelectedServer?.name && visibleServerNames.has(safeSelectedServer.name)
-      ? safeSelectedServer.name
-      : null;
+  const selectedAnimePaheName = null;
 
   const selectedHindiName =
     safeSelectedServer?.type === "aniflix" && safeSelectedServer?.name && isHindiServerName(safeSelectedServer.name) && visibleServerNames.has(safeSelectedServer.name)
@@ -2385,14 +2249,7 @@ export default function WatchInfoSection({
       setActiveDubLang("sub");
       setDubLanguage("sub");
     }
-    if (
-      selectedServer?.type === "animepahe" &&
-      !visibleServers.some((server) => server.type === "animepahe")
-    ) {
-      setSelectedServer(null);
-      setActiveDubLang("sub");
-      setDubLanguage("sub");
-    }
+
     if (
       selectedServer?.type === "zoro" &&
       !visibleServers.some((server) => server.type === "zoro")
@@ -3130,29 +2987,7 @@ export default function WatchInfoSection({
         return;
       }
 
-      if (server.type === "animepahe") {
-        const nextLang = activeDubLang === "sub" ? "sub" : "english";
-        const nextType = nextLang === "english" ? "dub" : "sub";
-        setActiveDubLang(nextLang);
-        setSubtype(nextType);
-        setSelectedServer({ name: server.name, type: server.type });
-        setDubLanguage(nextLang === "english" ? "english" : "sub");
-        setWatchRoute({
-          animeId,
-          epNum: String(currentEpNum || 1),
-          epId: null,
-          type: nextType,
-          server: server.alias || server.name || "Beru",
-        });
-        const targetUrl = buildWatchUrl({
-          animeId,
-          episodeNumber: currentEpNum,
-          type: nextType,
-          server: server.alias || server.name || "Beru",
-        });
-        navigate(targetUrl, { shallow: true });
-        return;
-      }
+
 
       if (server.type === "miruro") {
         const nextLang = server.language === "english" ? "english" : "sub";
@@ -3261,7 +3096,7 @@ export default function WatchInfoSection({
       } else {
         const englishServer =
           visibleServers.find((server) => server.type === "zoro") ||
-          visibleServers.find((server) => server.type === "animepahe") ||
+          visibleServers.find((server) => server.type === "miruro") ||
           (preferredEnglishServerName
             ? {
                 name: preferredEnglishServerName,
@@ -3269,13 +3104,8 @@ export default function WatchInfoSection({
               }
             : null);
         if (!englishServer) return;
-        const keepAnimePahe =
-          selectedServer?.type === "animepahe" &&
-          visibleServers.some((server) => server.type === "animepahe");
         const nextType = lang === "english" ? "dub" : "sub";
-        if (!keepAnimePahe) {
-          setSelectedServer(null);
-        }
+        setSelectedServer(null);
         setDubLanguage(lang); // 'english' or 'sub'
         setWatchRoute({
           animeId,

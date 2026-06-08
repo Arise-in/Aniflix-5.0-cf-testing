@@ -609,6 +609,37 @@ function SettingsPage() {
                                 value={settings.hideAdultContent}
                                 onValueChange={handleAdultToggle}
                             />
+
+                            {/* HIN / ALL language content filter */}
+                            <div className="flex items-center justify-between gap-6 py-2">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-base md:text-lg font-semibold text-white/90">Language Content Filter</p>
+                                    <p className="text-xs md:text-sm text-white/50 leading-relaxed mt-1">
+                                        <strong className="text-white/70">HIN</strong> — Show only anime available in Hindi via Aniflix. Works like the 18+ block: non-Hindi anime are hidden across the entire app.<br />
+                                        <strong className="text-white/70">ALL</strong> — Show all anime regardless of Hindi availability. (Default)
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    {['all', 'hin'].map((mode) => {
+                                        const isActive = (settings.hindiOnlyMode || 'all') === mode;
+                                        return (
+                                            <button
+                                                key={mode}
+                                                type="button"
+                                                onClick={() => updateSettings({ hindiOnlyMode: mode })}
+                                                className={cn(
+                                                    'px-5 py-2 rounded-full text-[11px] font-bold uppercase tracking-widest border-none transition-all duration-300',
+                                                    isActive
+                                                        ? 'bg-white text-black shadow-lg shadow-white/10 scale-105'
+                                                        : 'bg-white/8 text-white/40 hover:bg-white/15 hover:text-white/70'
+                                                )}
+                                            >
+                                                {mode.toUpperCase()}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
                         </GlassCard>
                         
                         <div className="rounded-[3rem] overflow-hidden shadow-2xl">

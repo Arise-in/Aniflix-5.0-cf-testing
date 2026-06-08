@@ -11,7 +11,6 @@ import {
   findAniflixMatchByName,
 } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
-import { fetchAnimePaheEpisodesByTitles } from "@/utils/animePaheFetcher";
 
 async function fetchWithTracking(url, serverName) {
   const startTime = Date.now();
@@ -549,47 +548,7 @@ export const getEpisodes = async (
         }
       }
 
-      if (episodes.length === 0) {
-        const animePaheTitles = [
-          searchTitle,
-          title,
-          aniflixMatch?.name,
-          aniflixMatch?.jname,
-        ].filter(Boolean);
-        const animePaheId = !isNaN(id) ? parseInt(id, 10) : null;
-        try {
-          const animePaheFallback = await fetchAnimePaheEpisodesByTitles(
-            animePaheTitles,
-            animePaheId,
-          );
-          if (animePaheFallback?.episodes?.length) {
-            const animePaheEpisodes = animePaheFallback.episodes
-              .map((ep) => {
-                const episodeNumber = parseInt(ep?.number, 10);
-                if (!Number.isFinite(episodeNumber) || episodeNumber <= 0)
-                  return null;
-                return {
-                  number: episodeNumber,
-                  title: ep.title || `Episode ${episodeNumber}`,
-                  id: null,
-                  img: ep.img || null,
-                  description: "",
-                };
-              })
-              .filter(Boolean);
 
-            if (animePaheEpisodes.length > 0) {
-              episodes.push({
-                episodes: animePaheEpisodes,
-                providerId: "AnimePahe",
-              });
-              debugLogs.fallbackProvider = "animepahe";
-            }
-          }
-        } catch {
-          // ignore AnimePahe fallback errors
-        }
-      }
     }
 
     // Identify TMDB ID and Season Map early

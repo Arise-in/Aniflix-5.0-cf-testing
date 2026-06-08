@@ -40,7 +40,7 @@ const JWPLAYER_SCRIPT = "https://ssl.p.jwpcdn.com/player/v/8.33.2/jwplayer.js";
 const JWPLAYER_KEY = "cLGMn8T20tGvW+0eXPhq4NNmLB57TrscPjd1IyJF84o=";
 
 
-export function isAnimePahePlayableUrl(url) {
+export function isDirectPlayableUrl(url) {
   if (!url) return false;
   const v = String(url);
   if (/pahe\.win/i.test(v)) return false;
@@ -56,11 +56,11 @@ export function isAnimePahePlayableUrl(url) {
 
 export function getDirectUrl(entry) {
   if (!entry) return null;
-  if (isAnimePahePlayableUrl(entry.embed)) return entry.embed;
-  if (isAnimePahePlayableUrl(entry.proxiedUrl)) return entry.proxiedUrl;
-  if (isAnimePahePlayableUrl(entry.streamUrl)) return entry.streamUrl;
-  if (isAnimePahePlayableUrl(entry.mp4)) return entry.mp4;
-  if (isAnimePahePlayableUrl(entry.url)) return entry.url;
+  if (isDirectPlayableUrl(entry.embed)) return entry.embed;
+  if (isDirectPlayableUrl(entry.proxiedUrl)) return entry.proxiedUrl;
+  if (isDirectPlayableUrl(entry.streamUrl)) return entry.streamUrl;
+  if (isDirectPlayableUrl(entry.mp4)) return entry.mp4;
+  if (isDirectPlayableUrl(entry.url)) return entry.url;
   return entry.embed || entry.proxiedUrl || entry.streamUrl || entry.mp4 || entry.url || entry.src || entry.link || entry.file || entry.download || null;
 }
 
@@ -86,7 +86,18 @@ function loadJwPlayer() {
 
 function guessMediaType(url) {
   if (!url) return "video/mp4";
-  return /\.m3u8($|\?)/i.test(url) ? "application/x-mpegurl" : "video/mp4";
+  const str = String(url);
+  try {
+    const parsed = new URL(str, typeof window !== "undefined" ? window.location.href : "http://localhost");
+    const queryType = parsed.searchParams.get("type");
+    if (queryType === "hls" || queryType === "m3u8") {
+      return "application/x-mpegurl";
+    }
+  } catch {}
+  if (/\.m3u8($|\?)/i.test(str) || /[?&]type=hls\b/i.test(str) || /[?&]mediaType=hls\b/i.test(str)) {
+    return "application/x-mpegurl";
+  }
+  return "video/mp4";
 }
 
 function toResolutionNumber(value) {

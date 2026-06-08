@@ -9,7 +9,6 @@ import SectionHeading from './SectionHeading';
 import styles from '../../styles/RecentEpisodes.module.css';
 import { buildWatchUrl, resolvePreferredWatchType } from '@/utils/watchUrl';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 import { searchDirectAniListByTitle } from '@/lib/browserAnilist';
 
 let youtubeApiPromise;
@@ -928,7 +927,6 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
   const loadMoreInFlightRef = useRef(false);
   const refreshShouldRunRef = useRef(false);
   const initialRefreshDoneRef = useRef(false);
-  const getRecentCacheKey = useCallback((page) => `recently_updated_${page}`, []);
 
   const dedupeEpisodes = useCallback((list = []) => {
     const seen = new Set();
@@ -955,16 +953,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       return;
     }
 
-    setCacheItem(getRecentCacheKey(1), seeded, CACHE_TTL.HOME_PAGE, 'home').catch(() => {});
-
     const detectedPageSize = seeded.length >= 30 ? 40 : DEFAULT_RECENT_PAGE_SIZE;
     setPageSize(detectedPageSize);
 
-    // Estimate next page from currently seeded content (AnimePahe = 12, Zoro fallback = 40).
     const estimatedLoadedPages = Math.max(1, Math.ceil(seeded.length / detectedPageSize));
     setNextPage(estimatedLoadedPages + 1);
     setHasMore(true);
-  }, [propData, dedupeEpisodes, getRecentCacheKey]);
+  }, [propData, dedupeEpisodes]);
 
   useEffect(() => {
     return () => {
@@ -991,10 +986,9 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
         if (fresh.length > 0) {
           setItems((prev) => dedupeEpisodes([...fresh, ...prev]));
-          await setCacheItem(getRecentCacheKey(1), fresh, CACHE_TTL.HOME_PAGE, 'home').catch(() => {});
         }
       } catch {
-        // Ignore refresh errors; the cached view is still usable.
+        // Ignore refresh errors.
       } finally {
         if (!cancelled) {
           initialRefreshDoneRef.current = true;
@@ -1007,7 +1001,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
     return () => {
       cancelled = true;
     };
-  }, [dedupeEpisodes, getRecentCacheKey, items.length]);
+  }, [dedupeEpisodes, items.length]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || items.length === 0) return undefined;
@@ -1098,35 +1092,24 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
 
     try {
       let incoming = null;
-      const cacheKey = getRecentCacheKey(nextPage);
-      const cached = await getCacheItem(cacheKey);
-      if (cached) {
-        incoming = Array.isArray(cached) ? cached : [];
-        if (nextPage === 1) {
-          refreshShouldRunRef.current = true;
-        }
-      }
 
-      if (!cached) {
-        for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
-          try {
-            const resp = await fetch(`/api/recently-updated?page=${nextPage}`, {
-              cache: 'no-store',
-            });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      for (let attempt = 1; attempt <= LOAD_RETRY_ATTEMPTS; attempt += 1) {
+        try {
+          const resp = await fetch(`/api/recently-updated?page=${nextPage}`, {
+            cache: 'no-store',
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
-            const json = await resp.json();
-            if (!json?.success) throw new Error('Request failed');
-            incoming = Array.isArray(json?.data) ? json.data : [];
-            await setCacheItem(cacheKey, incoming, CACHE_TTL.HOME_PAGE, 'home');
+          const json = await resp.json();
+          if (!json?.success) throw new Error('Request failed');
+          incoming = Array.isArray(json?.data) ? json.data : [];
+          break;
+        } catch {
+          if (attempt === LOAD_RETRY_ATTEMPTS) {
+            incoming = null;
             break;
-          } catch {
-            if (attempt === LOAD_RETRY_ATTEMPTS) {
-              incoming = null;
-              break;
-            }
-            await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS * attempt));
           }
+          await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS * attempt));
         }
       }
 
@@ -1153,7 +1136,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       setLoadingMore(false);
       loadMoreInFlightRef.current = false;
     }
-  }, [dedupeEpisodes, getRecentCacheKey, hasMore, loadingMore, nextPage, pageSize]);
+  }, [dedupeEpisodes, hasMore, loadingMore, nextPage, pageSize]);
 
   useEffect(() => {
     if (items.length === 0 && !loadingMore && hasMore && !loadError) {
@@ -1191,13 +1174,13 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
       const watchUrl = isPaheInstant
         ? `/anime/watch/instant/${item.animePaheSession}/${item.animePaheEpisodeSession}/${item.anilistId}/${currentEpisode}/${watchType === 'dub' ? 'eng' : 'jap'}/beru`
         : (animeId
-            ? buildWatchUrl({
-                animeId,
-                episodeNumber: currentEpisode,
-                type: watchType,
-                server: watchType === 'hindi' ? 'filemoon' : null,
-              })
-            : null);
+          ? buildWatchUrl({
+            animeId,
+            episodeNumber: currentEpisode,
+            type: watchType,
+            server: watchType === 'hindi' ? 'filemoon' : null,
+          })
+          : null);
       const trailerCandidate =
         item?.episodeTrailer || item?.anizipEpisodeTrailer || item?.trailer || item?.anilistExtra?.trailer || null;
       const trailerId = extractYouTubeId(trailerCandidate);

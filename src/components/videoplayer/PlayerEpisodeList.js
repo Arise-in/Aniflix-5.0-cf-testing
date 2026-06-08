@@ -1,5 +1,5 @@
 "use client"
-import React, { useDeferredValue, useEffect, useState, useCallback, useRef, useMemo } from "react";
+import React, { useDeferredValue, useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from "react";
 import styles from '../../styles/PlayerEpisodeList.module.css'
 import { ProvidersMap } from "@/utils/EpisodeFunctions";
 import { useRouter } from 'next-nprogress-bar';
@@ -42,12 +42,10 @@ import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchTy
 
 // UI server definitions
 const ENGLISH_PRIMARY_SERVER = 'Reanime';
-const ENGLISH_SECONDARY_SERVER = 'AnimePahe';
 const UI_SERVERS = [
   { name: 'Filemoon', alias: 'Igris', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00' },
   { name: 'Cloudio', alias: 'Tank', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff' },
   { name: 'RpmShare', alias: 'Tusk', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#22c55e' },
-  { name: 'AnimePahe', alias: 'Beru', type: 'animepahe', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#a855f7' },
   { name: ENGLISH_PRIMARY_SERVER, alias: 'Bellion', type: 'zoro', language: 'english', description: 'Sub/Dub (English), Multi quality', theme: '#ff0000' },
   { name: 'Anikoto', alias: 'Iron', type: 'aniflix', language: 'english', description: 'Sub/Dub (English)', theme: '#ff0000' },
 ];
@@ -161,6 +159,10 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 35;
+  // HIN | ALL | ENG episode language filter
+  const [epLangFilter, setEpLangFilter] = useState('all'); // 'hin' | 'all' | 'eng'
+  const langFilterBtnRefs = useRef([null, null, null]);
+  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, ready: false });
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const normalizedSearchQuery = deferredSearchQuery.trim().toLowerCase();
 
@@ -226,9 +228,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     const list = [...(bundleEpisode?.servers?.jap || []), ...(bundleEpisode?.servers?.eng || [])];
     return list.some((entry) => normalizeServerName(entry.server_name || entry.server_alias || entry.name) === ENGLISH_PRIMARY_SERVER);
   }, [bundleEpisode]);
-  const bundleHasAnimePahe = useMemo(() => {
-    return Boolean(bundleEpisode?.animepahe_links?.length);
-  }, [bundleEpisode]);
+
   const enabledServerNames = useMemo(
     () => new Set(getServers().map((server) => server.name)),
     [],
@@ -264,10 +264,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       if (s.type === 'zoro') {
         return bundleEpisode ? bundleHasZoro : true;
       }
-      if (s.type === 'animepahe') {
-        if (langMode === LANG_DUB_HI) return false;
-        return bundleEpisode ? bundleHasAnimePahe : true;
-      }
       if (s.type === 'aniflix') {
         if (s.language === 'hindi') {
           if (langMode !== LANG_DUB_HI) return false;
@@ -278,19 +274,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       }
       return false;
     });
-  }, [bundleEpisode, bundleHasZoro, bundleHasAnimePahe, enabledServerNames, langMode, hindiServerNames]);
+  }, [bundleEpisode, bundleHasZoro, enabledServerNames, langMode, hindiServerNames]);
   const preferredEnglishServer = useMemo(() => {
     if (availableServers.some((server) => server.type === 'zoro')) {
       return ENGLISH_PRIMARY_SERVER;
     }
-    if (availableServers.some((server) => server.type === 'animepahe')) {
-      return ENGLISH_SECONDARY_SERVER;
-    }
     if (enabledServerNames.has(ENGLISH_PRIMARY_SERVER)) {
       return ENGLISH_PRIMARY_SERVER;
-    }
-    if (enabledServerNames.has(ENGLISH_SECONDARY_SERVER)) {
-      return ENGLISH_SECONDARY_SERVER;
     }
     return ENGLISH_PRIMARY_SERVER;
   }, [availableServers, enabledServerNames]);
@@ -301,12 +291,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   }, [activeUIServer, availableServers, isAniflixOnlyInit, langMode, preferredEnglishServer, setActiveUIServerSafely]);
   useEffect(() => {
     if (!selectedServer?.type) return;
-    if (selectedServer.type === 'animepahe' && !availableServers.some((server) => server.type === 'animepahe')) {
-      setSelectedServer(null);
-      setDubLanguage('sub');
-      setSubtype('sub');
-      return;
-    }
+
     if (selectedServer.type === 'zoro' && !availableServers.some((server) => server.type === 'zoro')) {
       setSelectedServer(null);
       setDubLanguage('sub');
@@ -317,12 +302,12 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     return UI_SERVERS.filter((server) => {
       if (!enabledServerNames.has(server.name)) return false;
       if (type === 'hindi') return server.type === 'aniflix' && server.language === 'hindi';
-      return server.type === 'zoro' || server.type === 'animepahe' || (server.type === 'aniflix' && server.language === 'english');
+      return server.type === 'zoro' || (server.type === 'aniflix' && server.language === 'english');
     }).map((server) => server.name);
   }, [enabledServerNames]);
   const getPreferredHindiServer = useCallback((candidate = null) => {
     const resolvedCandidate =
-      candidate && candidate !== ENGLISH_PRIMARY_SERVER && candidate !== ENGLISH_SECONDARY_SERVER
+      candidate && candidate !== ENGLISH_PRIMARY_SERVER
         ? candidate
         : null;
     const fallbackHindi = hindiServerNames.size ? Array.from(hindiServerNames)[0] : 'Filemoon';
@@ -411,8 +396,20 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   ]);
 
   // ── Pagination ─────────────────────────────────────────────────────────────
-  const filteredEpisodes = useMemo(() => {
+  // Apply HIN|ALL|ENG filter on top of currentEpisodes
+  const langFilteredEpisodes = useMemo(() => {
     const episodes = currentEpisodes || [];
+    if (epLangFilter === 'hin') {
+      return episodes.filter((ep) => ep?.isHindi === true);
+    }
+    if (epLangFilter === 'eng') {
+      return episodes.filter((ep) => ep?.isHindi !== true);
+    }
+    return episodes;
+  }, [currentEpisodes, epLangFilter]);
+
+  const filteredEpisodes = useMemo(() => {
+    const episodes = langFilteredEpisodes;
     if (!normalizedSearchQuery) {
       return episodes;
     }
@@ -422,7 +419,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       const episodeTitle = episode?.title?.toLowerCase() || '';
       return episodeNumber.includes(normalizedSearchQuery) || episodeTitle.includes(normalizedSearchQuery);
     });
-  }, [currentEpisodes, normalizedSearchQuery]);
+  }, [langFilteredEpisodes, normalizedSearchQuery]);
 
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(filteredEpisodes.length / itemsPerPage)),
@@ -666,12 +663,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       return;
     }
 
-    if (selectedServer?.type === 'animepahe') {
-      if (activeUIServer !== ENGLISH_SECONDARY_SERVER) {
-        setActiveUIServerSafely(ENGLISH_SECONDARY_SERVER);
-      }
-      return;
-    }
+
   }, [activeUIServer, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServerSafely, syncWatchRoute, watchRouteServer, watchRouteType]);
 
   useEffect(() => {
@@ -706,8 +698,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       } else {
         toast.error('Hindi server unavailable. Trying sub stream.');
       }
-    } else if (routeServer === ENGLISH_SECONDARY_SERVER) {
-      setSelectedServer({ name: ENGLISH_SECONDARY_SERVER, type: 'animepahe' });
+
     } else if (selectedServer?.type === 'aniflix') {
       // Avoid stale Hindi selection leaking into non-Hindi episode clicks.
       setSelectedServer(null);
@@ -785,15 +776,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       clearManualHindiServer();
       toast.info('Switched to Bellion');
       syncWatchRoute('dub', ENGLISH_PRIMARY_SERVER);
-    } else if (server.type === 'animepahe') {
-      const nextLang = langMode === LANG_SUB ? LANG_SUB : LANG_DUB_EN;
-      setLangModeSafely(nextLang);
-      setSubtype(nextLang === LANG_SUB ? 'sub' : 'dub');
-      setDubLanguage(nextLang === LANG_SUB ? 'sub' : 'english');
-      setSelectedServer({ name: ENGLISH_SECONDARY_SERVER, type: 'animepahe' });
-      clearManualHindiServer();
-      toast.info('Switched to Beru');
-      syncWatchRoute(nextLang === LANG_SUB ? 'sub' : 'dub', ENGLISH_SECONDARY_SERVER);
+
     } else {
       // Aniflix server
       if (server.language === 'english') {
@@ -863,6 +846,27 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     setCurrentEpisodes((prev) => [...prev].reverse());
   };
 
+  // ── Lang filter pill positioning ─────────────────────────────────────────
+  const LANG_FILTERS = useMemo(() => [
+    { id: 'hin', label: 'HIN' },
+    { id: 'all', label: 'ALL' },
+    { id: 'eng', label: 'ENG' },
+  ], []);
+
+  // Measure pill position synchronously before paint (no initial flash)
+  useLayoutEffect(() => {
+    const idx = LANG_FILTERS.findIndex((f) => f.id === epLangFilter);
+    const btn = langFilterBtnRefs.current[idx];
+    if (!btn) return;
+    setPillStyle({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+  }, [epLangFilter, LANG_FILTERS]);
+
+  // Only show filter when episodes are loaded and at least one Hindi ep exists
+  const hasHindiEps = useMemo(
+    () => Array.isArray(currentEpisodes) && currentEpisodes.some((ep) => ep?.isHindi === true),
+    [currentEpisodes]
+  );
+
   // ── Render ────────────────────────────────────────────────────────────────
 
   const isDubMode = langMode === LANG_DUB_EN || langMode === LANG_DUB_HI;
@@ -923,6 +927,49 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                         })}
                       </Select>
                     )}
+                    {/* Lang filter — only shown when Hindi episodes exist */}
+                    {hasHindiEps && (
+                      <>
+                        {/* Desktop: full 3-button glass toggle (hidden on mobile) */}
+                        <div className={styles.langFilterToggle} style={{ position: 'relative', marginRight: '4px' }}>
+                          <div
+                            className={styles.langFilterPill}
+                            style={{
+                              left: pillStyle.left,
+                              width: pillStyle.width,
+                              transition: pillStyle.ready ? undefined : 'none',
+                            }}
+                          />
+                          {LANG_FILTERS.map((f, idx) => (
+                            <button
+                              key={f.id}
+                              ref={(el) => { langFilterBtnRefs.current[idx] = el; }}
+                              className={`${styles.langFilterBtn}${epLangFilter === f.id ? ` ${styles.langFilterActive}` : ''}`}
+                              onClick={() => { setEpLangFilter(f.id); setCurrentPage(1); }}
+                              type="button"
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                        {/* Mobile: compact cycle button — tap to cycle HIN→ALL→ENG (hidden on desktop) */}
+                        <button
+                          type="button"
+                          className={styles.mobileFilterBtn}
+                          onClick={() => {
+                            const cycle = { hin: 'all', all: 'eng', eng: 'hin' };
+                            setEpLangFilter((cur) => cycle[cur]);
+                            setCurrentPage(1);
+                          }}
+                          title="Filter by language"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{width:'11px',height:'11px',flexShrink:0}}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+                          </svg>
+                          {epLangFilter.toUpperCase()}
+                        </button>
+                      </>
+                    )}
                     {/* Sort / reverse */}
                     <span onClick={reversetoggle} className="cursor-pointer text-white/50 hover:text-white transition-colors">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
@@ -947,29 +994,28 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
                       </svg>
                     </span>
-                  </div>
-                </div>
-
-                {/* Search bar */}
-                <div className={styles.searchBar}>
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
-                  </svg>
-                  <input
-                    type="text"
-                    placeholder="Search Episode"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={styles.searchInput}
-                  />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="text-white/40 hover:text-white/80 transition-colors flex-shrink-0">
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    {/* Search bar - inside epright for single-row layout */}
+                    <div className={styles.searchBar}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
                       </svg>
-                    </button>
-                  )}
-                </div>
+                      <input
+                        type="text"
+                        placeholder="Search Episode"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className={styles.searchInput}
+                      />
+                      {searchQuery && (
+                        <button onClick={() => setSearchQuery('')} className="text-white/40 hover:text-white/80 transition-colors flex-shrink-0">
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>{/* end epright */}
+                </div>{/* end episodetitle */}
 
                 {/* Views */}
                 {(() => {

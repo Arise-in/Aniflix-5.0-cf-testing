@@ -38,7 +38,7 @@ function normalizeComparableTitle(title) {
   return String(title || '')
     .toLowerCase()
     .replace(/\b&\b/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

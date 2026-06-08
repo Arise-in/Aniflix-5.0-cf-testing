@@ -1,5 +1,5 @@
 const ANIKAI_CANONICAL_NAME = "Anikai";
-const ANIMEPAHE_CANONICAL_NAME = "AnimePahe";
+
 
 const ANIKAI_SERVER_SLUGS = new Set([
   "zoro",
@@ -44,8 +44,7 @@ const SERVER_SLUG_TO_NAME = {
   animekai: ANIKAI_CANONICAL_NAME,
   aniflixkai: ANIKAI_CANONICAL_NAME,
   bellion: ANIKAI_CANONICAL_NAME,
-  beru: ANIMEPAHE_CANONICAL_NAME,
-  animepahe: ANIMEPAHE_CANONICAL_NAME,
+
   anikoto: "Anikoto",
   iron: "Anikoto",
 
@@ -97,8 +96,7 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   animekai: "bellion",
   aniflixkai: "bellion",
   bellion: "bellion",
-  animepahe: "beru",
-  beru: "beru",
+
   anikoto: "iron",
   iron: "iron",
 
@@ -138,8 +136,8 @@ const WATCH_TYPE_ALIASES = {
 
 const DEFAULT_SERVER_SEGMENT_BY_TYPE = {
   hindi: "igris",
-  dub: "beru",
-  sub: "beru",
+  dub: "bellion",
+  sub: "bellion",
 };
 
 function firstValue(value) {
@@ -330,50 +328,37 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
   const queryServer = decodeSegment(getQueryParam(searchParams, "server"));
   const queryEpisodeId = decodeSegment(getQueryParam(searchParams, "epid"));
 
-  const isInstant = segments[0] === "instant";
-  let animepaheanimesession = null;
-  let animepaheepisodesession = null;
 
-  let animeId = null;
+
+  let animeId = segments[0] || queryId || null;
   let episodeNumber = null;
   let rawType = null;
   let routeTarget = null;
   let format = "legacy";
 
-  if (isInstant) {
-    animepaheanimesession = segments[1] || null;
-    animepaheepisodesession = segments[2] || null;
-    animeId = segments[3] || queryId || null;
-    episodeNumber = segments[4] || null;
-    rawType = segments[5] || null;
-    routeTarget = segments[6] || null;
-    format = "instant";
-  } else {
-    animeId = segments[0] || queryId || null;
-    if (segments.length >= 4) {
-      // /anime/watch/:animeId/:epNum/:lang/:target
+  if (segments.length >= 4) {
+    // /anime/watch/:animeId/:epNum/:lang/:target
+    episodeNumber = segments[1];
+    rawType = segments[2];
+    routeTarget = segments[3];
+    format = "compact-v2";
+  } else if (segments.length === 3) {
+    if (isLanguageToken(segments[1])) {
+      // Optional compatibility: /anime/watch/:animeId/:lang/:target
+      rawType = segments[1];
+      routeTarget = segments[2];
+      episodeNumber = isEpisodeNumberLike(routeTarget) ? routeTarget : queryEp;
+      format = "compact-v1";
+    } else {
+      // /anime/watch/:animeId/:epNum/:lang
       episodeNumber = segments[1];
       rawType = segments[2];
-      routeTarget = segments[3];
       format = "compact-v2";
-    } else if (segments.length === 3) {
-      if (isLanguageToken(segments[1])) {
-        // Optional compatibility: /anime/watch/:animeId/:lang/:target
-        rawType = segments[1];
-        routeTarget = segments[2];
-        episodeNumber = isEpisodeNumberLike(routeTarget) ? routeTarget : queryEp;
-        format = "compact-v1";
-      } else {
-        // /anime/watch/:animeId/:epNum/:lang
-        episodeNumber = segments[1];
-        rawType = segments[2];
-        format = "compact-v2";
-      }
-    } else if (segments.length >= 2) {
-      // /anime/watch/:animeId/:epNum
-      episodeNumber = segments[1];
-      format = "legacy";
     }
+  } else if (segments.length >= 2) {
+    // /anime/watch/:animeId/:epNum
+    episodeNumber = segments[1];
+    format = "legacy";
   }
 
   if (!episodeNumber) episodeNumber = queryEp || null;
@@ -389,11 +374,10 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
       const resolvedProvider = resolvedRouteTarget || provider;
       // If Hindi is requested but the target is an English server, do not force
       // Filemoon. Leave it unset so the player can honor current availability.
-      if (resolvedProvider === ANIKAI_CANONICAL_NAME || resolvedProvider === ANIMEPAHE_CANONICAL_NAME) {
+      if (resolvedProvider === ANIKAI_CANONICAL_NAME) {
         provider =
           provider &&
-          provider !== ANIKAI_CANONICAL_NAME &&
-          provider !== ANIMEPAHE_CANONICAL_NAME
+          provider !== ANIKAI_CANONICAL_NAME
             ? provider
             : null;
         episodeId = null;
@@ -419,9 +403,7 @@ export function parseWatchRoute({ watchSegments = [], searchParams = null } = {}
     episodeId,
     target: routeTarget,
     format,
-    isInstant,
-    animepaheanimesession,
-    animepaheepisodesession,
+    isInstant: false,
   };
 }
 
@@ -442,7 +424,7 @@ function decodeBase64(value) {
   }
 }
 
-export function isAnimePahePlayableUrl(url) {
+export function isDirectPlayableUrl(url) {
   let v = String(url || "");
   if (!v) return false;
 

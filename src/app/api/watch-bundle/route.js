@@ -14,7 +14,6 @@ export async function GET(request) {
   const animeId = searchParams.get("id") || searchParams.get("animeId");
   const epNum = Number(searchParams.get("ep") || 1);
   const includePrefetch = searchParams.get("prefetch") !== "0";
-  const includeAnimePahe = searchParams.get("animepahe") !== "0";
 
   if (!animeId) {
     return NextResponse.json(
@@ -28,7 +27,6 @@ export async function GET(request) {
       animeId,
       episodeNumber: Number.isFinite(epNum) ? epNum : 1,
       includePrefetch,
-      includeAnimePahe,
     });
 
     return NextResponse.json(bundle, {

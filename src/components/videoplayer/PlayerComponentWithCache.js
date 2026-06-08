@@ -58,17 +58,7 @@ function deriveScopedDefaults(animeId, provider, subdub) {
     };
   }
 
-  if (canonicalProvider === 'AnimePahe') {
-    return {
-      subtype: routeType === 'sub' ? 'sub' : 'dub',
-      serverConfig: {
-        currentAnimeId: animeId == null ? null : String(animeId),
-        selectedServer: { name: 'AnimePahe', type: 'animepahe' },
-        dubLanguage: routeType === 'dub' ? 'english' : 'sub',
-        manualHindiServer: null,
-      },
-    };
-  }
+
 
   if (provider && isMiruroServerName(provider)) {
     const canonicalName = provider.charAt(0).toUpperCase() + provider.slice(1).toLowerCase();
@@ -118,10 +108,7 @@ export function PlayerComponentWithCache({
   session,
   savedep,
   prefetchSeed,
-  directStreamData,
   isInstant,
-  animepaheanimesession,
-  animepaheepisodesession,
 }) {
   const clientRouter = getRouter();
   const episodeDataRef = useRef(initialEpisodeData || null);
@@ -428,10 +415,7 @@ export function PlayerComponentWithCache({
         session={session}
         savedep={savedep}
         prefetchSeed={prefetchSeed}
-        directStreamData={directStreamData}
         isInstant={isInstant}
-        animepaheanimesession={animepaheanimesession}
-        animepaheepisodesession={animepaheepisodesession}
         // Additional cache-aware props
         onEpisodeChange={handleEpisodeChange}
         onPlayerStateChange={savePlayerState}
