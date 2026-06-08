@@ -1,10 +1,11 @@
-.episodelist{
+.episodelist {
     margin: 0;
     padding: 0;
     min-height: 0;
     width: 100%;
 }
-.episodetop{
+
+.episodetop {
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -17,7 +18,8 @@
     border: 1px solid transparent;
     position: relative;
 }
-.episodetopleft{
+
+.episodetopleft {
     display: flex;
     flex-direction: column;
     width: 200px;
@@ -30,14 +32,17 @@
     cursor: pointer;
     flex-shrink: 0;
 }
+
 .episodetopleft:hover {
     filter: brightness(1.2);
 }
-.episodetopleft.fillerEpisode{
+
+.episodetopleft.fillerEpisode {
     background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
     box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
 }
-.episodetopright{
+
+.episodetopright {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -45,11 +50,14 @@
     padding: 10px 0;
     cursor: default;
 }
-.episodesub, .episodedub{
+
+.episodesub,
+.episodedub {
     display: flex;
     gap: 15px;
     align-items: center;
 }
+
 .providerContainer {
     display: flex;
     gap: 8px;
@@ -57,7 +65,8 @@
     align-items: center;
     flex: 1;
 }
-.episodetypes{
+
+.episodetypes {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -67,7 +76,8 @@
     min-width: 55px;
     text-transform: uppercase;
 }
-.provider{
+
+.provider {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -84,11 +94,13 @@
     min-width: 80px;
     white-space: nowrap;
 }
-.provider:hover{
+
+.provider:hover {
     border-color: rgba(77, 20, 140, 0.5);
     transform: translateY(-1px);
 }
-.providerselected{
+
+.providerselected {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -105,6 +117,7 @@
     white-space: nowrap;
     border: none;
 }
+
 .serverIcon {
     width: 24px;
     height: 24px;
@@ -114,10 +127,12 @@
     flex-shrink: 0;
     transition: all 0.3s ease;
 }
+
 .serverIcon svg {
     width: 100%;
     height: 100%;
 }
+
 .collapseicon {
     margin-right: 20px;
     transition: all 0.3s ease;
@@ -126,52 +141,61 @@
     padding: 10px;
     border-radius: 50%;
 }
+
 .collapseicon:hover {
     background-color: rgba(255, 255, 255, 0.05);
     color: white;
 }
+
 .collapsed {
     transform: rotate(-90deg);
 }
+
 .episodebottom {
     margin: 0;
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
+
 .hidden {
     max-height: 0;
     opacity: 0;
     margin: 0;
     pointer-events: none;
 }
-.episodetitle{
+
+.episodetitle {
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
-.epleft{
+
+.epleft {
     display: flex;
     align-items: center;
     margin-left: 5px;
 }
-.epheading{
+
+.epheading {
     font-size: 22px;
     font-weight: 600;
 }
-.refresh{
+
+.refresh {
     border: none;
     outline: none;
     margin-left: 10px;
 }
-.epright{
+
+.epright {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
     flex-shrink: 0;
 }
 
-.selectStyle{
+.selectStyle {
     padding: 7px 2px;
     outline: none;
     font-size: 13px;
@@ -186,16 +210,16 @@
     align-items: center;
     gap: 8px;
     background-color: #0d0d0d;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    padding: 7px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 50px;
+    padding: 7px 14px;
     transition: border-color 0.2s ease;
     flex: 1;
     min-width: 0;
 }
 
 .searchBar:focus-within {
-    border-color: rgba(255,255,255,0.25);
+    border-color: rgba(255, 255, 255, 0.25);
 }
 
 .searchInput {
@@ -209,54 +233,63 @@
 }
 
 .searchInput::placeholder {
-    color: rgba(255,255,255,0.3);
+    color: rgba(255, 255, 255, 0.3);
 }
 
-@media(max-width:1024px){
+@media(max-width:1024px) {
     .providerContainer {
         flex-wrap: wrap;
     }
 }
 
-@media(max-width:768px){
-    .episodetopleft{
+@media(max-width:768px) {
+    .episodetopleft {
         width: 180px;
     }
-    .episodetop{
+
+    .episodetop {
         gap: 15px;
     }
 }
 
-@media(max-width:640px){
+@media(max-width:640px) {
     .episodetop {
         flex-direction: column;
         align-items: stretch;
         gap: 0;
     }
+
     .episodetopleft {
         width: 100%;
         border-radius: 10px 10px 0 0;
         padding: 0.8rem;
     }
+
     .episodetopright {
         padding: 15px;
     }
+
     .providerContainer {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
         gap: 10px;
         width: 100%;
     }
-    .provider, .providerselected {
+
+    .provider,
+    .providerselected {
         width: 100%;
         min-width: 0;
     }
-    .episodesub, .episodedub {
+
+    .episodesub,
+    .episodedub {
         flex-direction: column;
         align-items: flex-start;
         gap: 10px;
         margin-bottom: 10px;
     }
+
     .collapseicon {
         position: absolute;
         top: 10px;
@@ -305,6 +338,7 @@
         opacity: 0;
         transform: translateY(-10px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -317,23 +351,27 @@
         flex-direction: row;
         align-items: center;
         flex-wrap: nowrap;
-        gap: 6px;
+        gap: 8px;
     }
+
     .epleft {
         flex-shrink: 0;
     }
+
     .epright {
-        gap: 7px;
+        gap: 8px;
         flex: 1;
         justify-content: flex-end;
         min-width: 0;
     }
+
     /* Shrink view-toggle icons on mobile */
     .epright span svg,
     .epright .cursor-pointer svg {
         width: 18px !important;
         height: 18px !important;
     }
+
     /* Keep search bar as a flex item */
     .searchBar {
         padding: 5px 8px;
@@ -352,7 +390,7 @@
     border-radius: 50px;
     padding: 3px;
     gap: 2px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.07);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     position: relative;
 }
 
@@ -389,7 +427,7 @@
     background: rgba(255, 255, 255, 0.12);
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 50px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.15);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
     transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
     z-index: 0;
@@ -401,11 +439,11 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
     padding: 4px 8px;
-    color: rgba(255,255,255,0.85);
+    color: rgba(255, 255, 255, 0.85);
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -417,13 +455,14 @@
 }
 
 .mobileFilterBtn:active {
-    background: rgba(255,255,255,0.15);
+    background: rgba(255, 255, 255, 0.15);
 }
 
 @media(max-width: 640px) {
     .langFilterToggle {
         display: none !important;
     }
+
     .mobileFilterBtn {
         display: flex;
     }

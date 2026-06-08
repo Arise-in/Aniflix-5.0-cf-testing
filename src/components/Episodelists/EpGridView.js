@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import React, { useRef, useEffect, useState, memo } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -108,10 +108,15 @@ function EpGridView({
                 />
 
                 {!isReleased && (
-                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+                  <div className="absolute inset-0 z-10 flex flex-col gap-1 items-center justify-center bg-black/55 backdrop-blur-[2px]">
                     <span className="rounded-md border border-white/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90">
                       Not Released
                     </span>
+                    {episode?.airedAt && new Date(episode.airedAt) > new Date() && (
+                      <span className="text-[10px] font-medium text-white/70">
+                        {new Date(episode.airedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    )}
                   </div>
                 )}
 

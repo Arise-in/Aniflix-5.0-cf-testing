@@ -348,10 +348,15 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
           </div>
         )}
         {!isReleased && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px] transition-all duration-300">
+          <div className="absolute inset-0 z-30 flex flex-col gap-1 items-center justify-center bg-black/55 backdrop-blur-[2px] transition-all duration-300">
             <span className="rounded-md border border-white/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/90">
               Not Released
             </span>
+            {episode?.airedAt && new Date(episode.airedAt) > new Date() && (
+              <span className="text-[10px] font-medium text-white/70">
+                {new Date(episode.airedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+              </span>
+            )}
           </div>
         )}
         <span

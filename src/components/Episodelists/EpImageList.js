@@ -82,10 +82,15 @@ const EpisodeCard = memo(
                 </svg>
               </div>
             ) : (
-              <div className="hidden group-hover:flex items-center justify-center inset-0 z-30 bg-black/60 backdrop-blur-[2px] transition-all duration-300">
+              <div className="hidden group-hover:flex flex-col gap-1 items-center justify-center inset-0 z-30 bg-black/60 backdrop-blur-[2px] transition-all duration-300">
                 <span className="text-[10px] font-bold text-white/90 uppercase tracking-wider px-2 py-1 border border-white/20 rounded-md">
                   Not Released
                 </span>
+                {episode?.airedAt && new Date(episode.airedAt) > new Date() && (
+                  <span className="text-[10px] font-medium text-white/70">
+                    {new Date(episode.airedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  </span>
+                )}
               </div>
             )}
           </div>

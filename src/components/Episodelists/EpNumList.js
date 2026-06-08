@@ -76,7 +76,7 @@ function EpNumList({
                 ? "cursor-not-allowed pointer-events-none opacity-55"
                 : ""
             }
-            title={!isReleased ? "Episode not released yet" : undefined}
+            title={!isReleased ? (episode?.airedAt && new Date(episode.airedAt) > new Date() ? `Releases on: ${new Date(episode.airedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : "Episode not released yet") : undefined}
           >
             <div
               ref={parseInt(epnum) === episode.number ? activeRef : null}
