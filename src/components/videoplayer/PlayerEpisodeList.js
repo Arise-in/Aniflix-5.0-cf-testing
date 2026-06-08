@@ -41,7 +41,7 @@ import { buildWatchUrl, isHindiServerName, normalizeServerName, normalizeWatchTy
  */
 
 // UI server definitions
-const ENGLISH_PRIMARY_SERVER = 'Reanime';
+const ENGLISH_PRIMARY_SERVER = 'AniKoto';
 const UI_SERVERS = [
   { name: 'Filemoon', alias: 'Igris', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#e68a00' },
   { name: 'Cloudio', alias: 'Tank', type: 'aniflix', language: 'hindi', description: 'Dub, Hindi', theme: '#1a8fff' },

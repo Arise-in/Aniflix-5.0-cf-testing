@@ -704,7 +704,6 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
   const isPremiumServer = (s) => {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
-      "Reanime",
       "Vmoly",
       "Mirror",
 
@@ -794,7 +793,6 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
     Filemoon: "Hindi · Fast CDN",
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
-    Reanime: "Bellion · English dub / sub",
     Anikai: "Bellion · English dub / sub",
 
     Anikoto: "English · Multi quality",
@@ -961,7 +959,6 @@ function MobileServerToast({
   const isPremiumServer = (s) => {
     if (isIgrisServerName(s?.alias) || isIgrisServerName(s?.name)) return false;
     const paidServers = new Set([
-      "Reanime",
       "Vmoly",
       "Mirror",
 
@@ -1047,7 +1044,6 @@ function MobileServerToast({
     Filemoon: "Hindi · Fast CDN",
     RpmShare: "Hindi · Multi quality",
     Cloudio: "Hindi · HLS stream",
-    Reanime: "Bellion · English dub / sub",
     Anikai: "Bellion · English dub / sub",
 
     Anikoto: "English · Multi quality",
@@ -1132,9 +1128,9 @@ function MobileServerToast({
                   style={
                     active && !isLocked
                       ? {
-                          background: `linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)), ${s.accentBg}`,
-                          boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 8px 24px rgba(0,0,0,0.3)`,
-                        }
+                        background: `linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0)), ${s.accentBg}`,
+                        boxShadow: `inset 0 0 0 1px ${s.accentBorder}, 0 8px 24px rgba(0,0,0,0.3)`,
+                      }
                       : {}
                   }
                 >
@@ -1554,9 +1550,9 @@ const WatchOverviewCard = memo(function WatchOverviewCard({
                   style={
                     dc
                       ? {
-                          background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
-                          boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
-                        }
+                        background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
+                        boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
+                      }
                       : { background: "rgba(255,255,255,0.20)" }
                   }
                 >
@@ -1958,13 +1954,13 @@ export default function WatchInfoSection({
         const result = [];
         const colors = ["#4CC9F0", "#8B5CF6", "#EF4444", "#14B8A6", "#3b82f6", "#a855f7", "#22c55e", "#ffc107", "#e91e63"];
         let colorIndex = 0;
-        
+
         const processGroup = (groupName, language, typeDefault) => {
           const list = bundleEpisode.servers[groupName] || [];
           for (const s of list) {
             const name = s.server_name || s.server_alias;
             const streamProvider = s.stream_provider || "";
-            
+
             let type = typeDefault;
             if (streamProvider === "miruro") {
               type = "miruro";
@@ -2016,9 +2012,8 @@ export default function WatchInfoSection({
           return false;
         }
 
-        if (s.type === "zoro" || s.type === "reanime") {
+        if (s.type === "zoro") {
           return (
-            serverAvailability.Reanime === true ||
             serverAvailability.Zoro === true ||
             serverAvailability.Anikai === true ||
             serverAvailability.Bellion === true
@@ -2502,9 +2497,9 @@ export default function WatchInfoSection({
       }
       return Number(
         profile?.points ??
-          profile?.wallet?.points ??
-          profile?.stats?.points ??
-          0,
+        profile?.wallet?.points ??
+        profile?.stats?.points ??
+        0,
       );
     };
     const getUnlimitedUntil = () => {
@@ -2956,7 +2951,7 @@ export default function WatchInfoSection({
         const [h, s, l] = toHSL(dr, dg, db);
         // Store raw HSL — cardBg and accents will clamp independently
         setDominantColor({ h, s, l });
-      } catch {}
+      } catch { }
     };
   }, [coverImage]);
 
@@ -3099,9 +3094,9 @@ export default function WatchInfoSection({
           visibleServers.find((server) => server.type === "miruro") ||
           (preferredEnglishServerName
             ? {
-                name: preferredEnglishServerName,
-                alias: preferredEnglishServerName,
-              }
+              name: preferredEnglishServerName,
+              alias: preferredEnglishServerName,
+            }
             : null);
         if (!englishServer) return;
         const nextType = lang === "english" ? "dub" : "sub";
@@ -3292,12 +3287,12 @@ export default function WatchInfoSection({
   // Cinematic solid card background:
   const cardBg = dc
     ? {
-        background: `hsl(${dc.h.toFixed(1)}, ${Math.max(55, dc.s).toFixed(1)}%, 11.5%)`,
-        transition: "all 0.8s cubic-bezier(0.4, 0, 0.2, 1)",
-      }
+      background: `hsl(${dc.h.toFixed(1)}, ${Math.max(55, dc.s).toFixed(1)}%, 11.5%)`,
+      transition: "all 0.8s cubic-bezier(0.4, 0, 0.2, 1)",
+    }
     : {
-        background: "hsl(225, 20%, 10%)",
-      };
+      background: "hsl(225, 20%, 10%)",
+    };
 
   const description = data?.description?.replace(/<[^>]*>?/gm, "") || "";
   const genres = data?.genres || [];
@@ -3310,16 +3305,16 @@ export default function WatchInfoSection({
 
   const episodeData = currentEpNum
     ? {
-        epNum: currentEpNum,
-        epId: null,
-        title: epTitle || `Episode ${currentEpNum}`,
-        image:
-          currentEpisode?.img ||
-          currentEpisode?.image ||
-          currentEpisode?.thumbnail ||
-          null,
-        description: epDescription,
-      }
+      epNum: currentEpNum,
+      epId: null,
+      title: epTitle || `Episode ${currentEpNum}`,
+      image:
+        currentEpisode?.img ||
+        currentEpisode?.image ||
+        currentEpisode?.thumbnail ||
+        null,
+      description: epDescription,
+    }
     : null;
   const displayViews = currentEpNum
     ? episodeViewsLoaded
@@ -3454,14 +3449,14 @@ export default function WatchInfoSection({
           {(nowPlayingDownload ||
             nowPlayingIsAnimePahe ||
             nowPlayingIsAniflix) && (
-            <button
-              onClick={() => setShowDownloadModal(true)}
-              title="Download episode"
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
-            >
-              <DownloadIcon />
-            </button>
-          )}
+              <button
+                onClick={() => setShowDownloadModal(true)}
+                title="Download episode"
+                className="flex items-center justify-center w-9 h-9 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+              >
+                <DownloadIcon />
+              </button>
+            )}
         </div>
 
         {/* ── Mobile action row ── */}
@@ -3547,10 +3542,10 @@ export default function WatchInfoSection({
                   style={
                     mobileActiveObj
                       ? {
-                          background: mobileActiveObj.accentBg,
-                          border: `1px solid ${mobileActiveObj.accentBorder}`,
-                          color: mobileActiveObj.accentText,
-                        }
+                        background: mobileActiveObj.accentBg,
+                        border: `1px solid ${mobileActiveObj.accentBorder}`,
+                        color: mobileActiveObj.accentText,
+                      }
                       : { background: "rgba(255,255,255,0.10)", color: "#fff" }
                   }
                 >
@@ -3587,14 +3582,14 @@ export default function WatchInfoSection({
             {(nowPlayingDownload ||
               nowPlayingIsAnimePahe ||
               nowPlayingIsAniflix) && (
-              <button
-                onClick={() => setShowDownloadModal(true)}
-                title="Download episode"
-                className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
-              >
-                <DownloadIcon />
-              </button>
-            )}
+                <button
+                  onClick={() => setShowDownloadModal(true)}
+                  title="Download episode"
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/20 hover:text-red-400 transition-colors text-white/65 flex-shrink-0"
+                >
+                  <DownloadIcon />
+                </button>
+              )}
           </div>
         </div>
       </div>
@@ -3804,9 +3799,9 @@ export default function WatchInfoSection({
                         style={
                           dc
                             ? {
-                                background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
-                                boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
-                              }
+                              background: `hsl(${dc.h.toFixed(1)}, ${Math.min(100, Math.max(80, dc.s * 1.4)).toFixed(1)}%, 50%)`,
+                              boxShadow: `0 6px 20px hsl(${dc.h.toFixed(1)}, ${dc.s.toFixed(1)}%, 15%, 0.5)`,
+                            }
                             : { background: "rgba(255,255,255,0.20)" }
                         }
                       >

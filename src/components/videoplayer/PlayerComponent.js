@@ -1914,7 +1914,7 @@ function PlayerComponent({ id, epId: propEpId, provider: propProvider, epNum: pr
 
             // Zoro exhausted — try cascading fallback
             // We use failedFallbackRef to keep track of servers that have already failed in this session
-            const fallbackChain = ['DesiDub', 'AniKoto', 'Reanime'];
+            const fallbackChain = ['DesiDub', 'AniKoto'];
 
             // Register current server as failed
             if (serverName) {

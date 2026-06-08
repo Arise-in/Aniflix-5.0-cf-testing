@@ -600,7 +600,7 @@ export async function getAniflixSource(
 
   const getExtractorName = (value) => {
     const canonical = getCanonicalName(value);
-    if (canonical === "Filemoon" || canonical === "Cloudio") return "Reanime";
+    if (canonical === "Filemoon" || canonical === "Cloudio") return "Aniflix";
     return canonical;
   };
 

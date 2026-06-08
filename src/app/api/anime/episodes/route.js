@@ -35,14 +35,13 @@ const SERVER_CANONICAL = {
   tusk: "RpmShare",
   tank: "Cloudio",
   zoro: "Zoro",
-  reanime: "Reanime",
+  zoro: "Zoro",
 };
 
 const SERVER_ALIASES = {
   Filemoon: process.env.NEXT_PUBLIC_SERVER_1_NAME || "Igris",
   RpmShare: process.env.NEXT_PUBLIC_SERVER_2_NAME || "Tusk",
   Cloudio: "Tank",
-  Reanime: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
   Vmoly: "Vmoly",
   Mirror: "Mirror",
 
@@ -291,10 +290,7 @@ async function fetchAniZipEpisodes(anilistId, traceId = "na") {
 }
 
 function mapServerEntry(name, link, m3u8, extra = null) {
-  const resolvedName =
-    extra?.stream_provider === "reanime" || extra?.stream_provider === "animekai" || extra?.stream_provider === "anikai"
-      ? "Reanime"
-      : name;
+  const resolvedName = name;
 
   return {
     server_name: resolvedName,
@@ -1059,12 +1055,12 @@ export async function GET(req) {
 
             if (surfaceBellionSub) {
               servers.jap.push(
-                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
+                mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
               );
             }
             if (surfaceBellionDub) {
               servers.eng.push(
-                mapServerEntry("Reanime", englishProviderId, true, { stream_provider: "reanime" }),
+                mapServerEntry("Anikai", englishProviderId, true, { stream_provider: "animekai" }),
               );
             }
           } else if (toggles.zoro && zoro?.id) {

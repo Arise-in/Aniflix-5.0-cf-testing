@@ -4,13 +4,10 @@ import { MirrorExtractor } from "./servers/Mirror";
 import { CloudExtractor } from "./servers/Cloud";
 import { IgrisExtractor } from "./servers/Igris";
 import { AniflixExtractor } from "./servers/Aniflix";
-import { ReanimeExtractor } from "./servers/Reanime";
 
 export class ExtractorFactory {
   static getExtractor(alias: string): BaseExtractor | null {
     switch (alias.toLowerCase()) {
-      case "reanime":
-        return new ReanimeExtractor();
       case "vmoly":
         return new VmolyExtractor();
       case "mirror":
