@@ -13,8 +13,8 @@ export function OverviewSkeleton() {
                 <div className="skel h-4 w-20 rounded-md opacity-40" />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[7fr_3fr] gap-6 items-start">
-                <div className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-[7fr_3fr] gap-6 items-stretch">
+                <div className="flex flex-col gap-4">
                     {/* Top Bar Skeleton */}
                     <div className="bg-[#0d0d0d] rounded-xl p-3 flex justify-between items-center border border-white/5">
                          <div className="flex gap-2">
@@ -25,7 +25,7 @@ export function OverviewSkeleton() {
                     </div>
                     
                     {/* Synopsis card skeleton */}
-                    <div className="bg-[#0d0d0d] rounded-[16px] p-5 sm:p-6 space-y-4 shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
+                    <div className="bg-[#0d0d0d] rounded-[16px] p-5 sm:p-6 space-y-4 shadow-[0_12px_30px_rgba(0,0,0,0.35)] flex-1">
                         <div className="flex items-center gap-2 mb-1">
                             <div className="skel h-4 w-24 rounded-md opacity-40" />
                         </div>
@@ -39,7 +39,7 @@ export function OverviewSkeleton() {
                 </div>
 
                 {/* Sidebar skeleton */}
-                <div className="bg-[#0d0d0d] rounded-[16px] p-4 sm:p-5 space-y-5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] self-start w-full">
+                <div className="bg-[#0d0d0d] rounded-[16px] p-4 sm:p-5 space-y-5 shadow-[0_12px_30px_rgba(0,0,0,0.35)] h-full w-full">
                     {[1, 2, 3, 4, 5].map((i) => (
                         <div key={i} className="space-y-3">
                             <div className="flex items-center gap-2">

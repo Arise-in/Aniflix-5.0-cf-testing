@@ -541,7 +541,7 @@ function Episodesection({ data, id, progress, setUrl }) {
                 {/* Mobile: compact cycle button */}
                 <button
                   type="button"
-                  className={styles2.mobileFilterBtn}
+                  className={`${styles2.mobileFilterBtn} md:!hidden`}
                   onClick={() => {
                     const cycle = { hin: 'all', all: 'eng', eng: 'hin' };
                     setEpLangFilter((cur) => cycle[cur]);

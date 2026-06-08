@@ -916,7 +916,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   const isZoroActive = activeUIServer === ENGLISH_PRIMARY_SERVER;
 
   return (
-    <div className={styles.episodelist}>
+    <div className={`${styles.episodelist} pt-2`}>
       {/* ── Episode list ──────────────────────────────────────────────────── */}
       <div className={styles.episodebottom}>
         {currentEpisodes?.length === 0 && !loading ? (
@@ -1028,7 +1028,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
 
                 {/* Full Width Search Bar */}
                 {showMobileSearch && (
-                  <div className="flex w-full px-2 mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="flex w-full px-2 mt-4 mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
                     <div className="relative w-full">
                       <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
