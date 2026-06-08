@@ -969,68 +969,28 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                         })}
                       </Select>
                     )}
-                    {/* Lang filter — only shown when Hindi episodes exist */}
+                    {/* Lang filter — compact cycle button for all screen sizes */}
                     {hasHindiEps && (
-                      <>
-                        {/* Desktop: full 3-button glass toggle (hidden on mobile) */}
-                        <div className={styles.langFilterToggle} style={{ position: 'relative', marginRight: '4px' }}>
-                          <div
-                            className={styles.langFilterPill}
-                            style={{ left: pillStyle.left, width: pillStyle.width }}
-                          />
-                          {LANG_FILTERS.map((f, idx) => (
-                            <button
-                              key={f.id}
-                              ref={(el) => { langFilterBtnRefs.current[idx] = el; }}
-                              className={`${styles.langFilterBtn}${epLangFilter === f.id ? ` ${styles.langFilterActive}` : ''}`}
-                              onClick={() => handleLangFilterChange(f.id)}
-                              type="button"
-                            >
-                              {f.label}
-                            </button>
-                          ))}
-                        </div>
-                        {/* Mobile: compact cycle button — tap to cycle HIN→ALL→ENG (hidden on desktop) */}
-                        <button
-                          type="button"
-                          className={styles.mobileFilterBtn}
-                          onClick={() => {
-                            const cycle = { hin: 'all', all: 'eng', eng: 'hin' };
-                            handleLangFilterChange(cycle[epLangFilter]);
-                          }}
-                          title="Filter by language"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{width:'11px',height:'11px',flexShrink:0}}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
-                          </svg>
-                          {epLangFilter.toUpperCase()}
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className={styles.mobileFilterBtn}
+                        onClick={() => {
+                          const cycle = { hin: 'all', all: 'eng', eng: 'hin' };
+                          handleLangFilterChange(cycle[epLangFilter]);
+                        }}
+                        title="Filter by language"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{width:'11px',height:'11px',flexShrink:0}}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
+                        </svg>
+                        {epLangFilter.toUpperCase()}
+                      </button>
                     )}
-                    {/* Search bar - inside epright for single-row layout */}
-                    <div className={`${styles.searchBar} !hidden md:!flex`}>
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-white/40 flex-shrink-0">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803a7.5 7.5 0 0 0 10.607 0Z" />
-                      </svg>
-                      <input
-                        type="text"
-                        placeholder="Search Episode"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className={styles.searchInput}
-                      />
-                      {searchQuery && (
-                        <button onClick={() => setSearchQuery('')} className="text-white/40 hover:text-white/80 transition-colors flex-shrink-0">
-                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
 
-                    {/* Mobile Search Toggle */}
+
+                    {/* Search Toggle */}
                     <button 
-                      className="flex md:hidden items-center justify-center text-white/70 hover:text-white"
+                      className="flex items-center justify-center text-white/70 hover:text-white"
                       onClick={() => setShowMobileSearch(!showMobileSearch)}
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
@@ -1038,12 +998,37 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                       </svg>
                     </button>
 
+                    {/* Sort / reverse */}
+                    <span onClick={reversetoggle} className="cursor-pointer text-white/50 hover:text-white transition-colors flex items-center">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+                      </svg>
+                    </span>
+                    {/* Grid view */}
+                    <span className={`cursor-pointer transition-colors flex items-center ${eplisttype === 1 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(1)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+                      </svg>
+                    </span>
+                    {/* Card view */}
+                    <span className={`cursor-pointer transition-colors flex items-center ${eplisttype === 2 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(2)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 6.878V6a2.25 2.25 0 0 1 2.25-2.25h7.5A2.25 2.25 0 0 1 18 6v.878m-12 0c.235-.083.487-.128.75-.128h10.5c.263 0 .515.045.75.128m-12 0A2.25 2.25 0 0 0 4.5 9v.878m13.5-3A2.25 2.25 0 0 1 19.5 9v.878m0 0a2.246 2.246 0 0 0-.75-.128H5.25c-.263 0-.515.045-.75.128m15 0A2.25 2.25 0 0 1 21 12v6a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 18v-6c0-.98.626-1.813 1.5-2.122" />
+                      </svg>
+                    </span>
+                    {/* Number list view */}
+                    <span className={`cursor-pointer transition-colors flex items-center ${eplisttype === 3 ? 'text-red-500' : 'text-white/50 hover:text-white'}`} onClick={() => handleOptionClick(3)}>
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                      </svg>
+                    </span>
+
                   </div>{/* end epright */}
                 </div>{/* end episodetitle */}
 
-                {/* Full Width Mobile Search Bar */}
+                {/* Full Width Search Bar */}
                 {showMobileSearch && (
-                  <div className="flex md:hidden w-full px-2 mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="flex w-full px-2 mb-4 animate-in fade-in slide-in-from-top-2 duration-300">
                     <div className="relative w-full">
                       <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
