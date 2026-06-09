@@ -5,7 +5,7 @@ import styles from '../../styles/Schedule.module.css';
 import Link from 'next/link';
 import SectionHeading from './SectionHeading';
 import { useSWR } from '@/lib/swrCache';
-import { setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
+import { getCacheItem, setCacheItem, CACHE_TTL } from '@/lib/cacheManager';
 import { fetchDirectSchedule } from '@/lib/browserAnilist';
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -46,6 +46,17 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
 
     const fetchSchedule = useCallback(async () => {
         if (!formattedDate) return [];
+
+        const key = `schedule_${formattedDate}`;
+        try {
+            const cached = await getCacheItem(key);
+            if (cached && cached.length > 0) {
+                return cached;
+            }
+        } catch (e) {
+            // ignore cache read errors
+        }
+
         const tzOffset = new Date().getTimezoneOffset();
         try {
             const response = await fetch(`/api/schedule?date=${formattedDate}&tzOffset=${tzOffset}`);
