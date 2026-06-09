@@ -5,7 +5,7 @@ import { useDraggable } from 'react-use-draggable-scroll';
 import { Popover, PopoverTrigger, PopoverContent } from "@nextui-org/react";
 import { useRouter } from 'next-nprogress-bar';
 import { toast } from 'sonner'
-import Skeleton from "react-loading-skeleton";
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { deleteEpisodes, getWatchHistory } from '@/lib/EpHistoryfunctions';
 import SectionHeading from './SectionHeading';
@@ -254,7 +254,7 @@ function ContinueWatching() {
                             className="relative w-60 sm:w-64 md:w-80 aspect-video transition-opacity duration-300 ease-in-out"
                         >
                             <div className="w-full">
-                                <Skeleton className="w-fit aspect-video" />
+                                <div className="w-fit aspect-video skel" />
                             </div>
                         </div>
                     ))

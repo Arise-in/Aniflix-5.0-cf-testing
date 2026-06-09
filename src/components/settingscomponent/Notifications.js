@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Usernotifications } from '@/lib/AnilistUser';
 import Image from 'next/image';
 import { NotificationTime, formatTimeStamp } from '@/utils/TimeFunctions';
-import Skeleton from "react-loading-skeleton";
+
 import Link from "next/link";
 import { useRouter } from 'next/navigation';
 const signIn = (provider) => { window.location.href = `/api/auth/signin?callbackUrl=${encodeURIComponent(window.location.href)}`; };
