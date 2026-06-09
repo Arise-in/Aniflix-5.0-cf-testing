@@ -66,10 +66,25 @@ function getAnonymousViewerId() {
     const existing = window.localStorage.getItem(storageKey);
     if (existing) return existing;
 
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let generated;
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+    ) {
+      generated = crypto.randomUUID();
+    } else if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.getRandomValues === "function"
+    ) {
+      const array = new Uint8Array(16);
+      crypto.getRandomValues(array);
+      const hex = Array.from(array, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      generated = `${Date.now()}-${hex}`;
+    } else {
+      generated = `${Date.now()}-${Date.now().toString(36)}`;
+    }
     window.localStorage.setItem(storageKey, generated);
     return generated;
   } catch {
@@ -257,10 +272,21 @@ export const firestoreService = {
   generateShortId(length = 6) {
     const characters = "abcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
-    for (let i = 0; i < length; i++) {
-      result += characters.charAt(
-        Math.floor(Math.random() * characters.length),
-      );
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.getRandomValues === "function"
+    ) {
+      const array = new Uint8Array(length);
+      crypto.getRandomValues(array);
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(array[i] % characters.length);
+      }
+    } else {
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(
+          Math.floor((Date.now() + i) % characters.length),
+        );
+      }
     }
     return result;
   },
@@ -608,15 +634,19 @@ export const firestoreService = {
     try {
       const usersRef = collection(db, "users");
       const usersSnap = await getDocs(usersRef);
-      const admins = usersSnap.docs.filter(doc => {
+      const admins = usersSnap.docs.filter((doc) => {
         const r = doc.data().role;
         return r === "admin" || r === "super_admin";
       });
-      
-      const title = type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
-      const message = type === "NEW_ANIME"
-        ? `Studio "${studioName}" requested to add a new anime: "${data.title || 'Unknown'}".`
-        : `Studio "${studioName}" submitted Ep ${data.episodeNumber || '?'} for "${data.animeName || 'Unknown'}".`;
+
+      const title =
+        type === "NEW_ANIME"
+          ? "New Anime Submission Request"
+          : "New Episode Upload Request";
+      const message =
+        type === "NEW_ANIME"
+          ? `Studio "${studioName}" requested to add a new anime: "${data.title || "Unknown"}".`
+          : `Studio "${studioName}" submitted Ep ${data.episodeNumber || "?"} for "${data.animeName || "Unknown"}".`;
 
       const notificationPromises = admins.map((adminDoc) => {
         const notifRef = collection(db, "users", adminDoc.id, "notifications");
@@ -630,13 +660,16 @@ export const firestoreService = {
             requestId: docRef.id,
             requestType: type,
             studioName,
-            link: "/creator/dashboard"
-          }
+            link: "/creator/dashboard",
+          },
         });
       });
       await Promise.all(notificationPromises);
     } catch (err) {
-      console.error("[submitAdminApproval] Failed to dispatch admin notifications:", err);
+      console.error(
+        "[submitAdminApproval] Failed to dispatch admin notifications:",
+        err,
+      );
     }
 
     return { id: docRef.id, ...payload };
@@ -645,13 +678,13 @@ export const firestoreService = {
   async clearApprovalHistory() {
     const queueRef = collection(db, "admin_approval_queue");
     const approvalsSnap = await getDocs(queueRef);
-    const historyDocs = approvalsSnap.docs.filter(docSnap => {
+    const historyDocs = approvalsSnap.docs.filter((docSnap) => {
       const data = docSnap.data();
       return data.status === "APPROVED" || data.status === "REJECTED";
     });
-    
+
     if (historyDocs.length === 0) return true;
-    
+
     const batch = writeBatch(db);
     historyDocs.forEach((docSnap) => {
       batch.delete(docSnap.ref);
@@ -662,7 +695,11 @@ export const firestoreService = {
 
   async getPendingApprovals() {
     const queueRef = collection(db, "admin_approval_queue");
-    const q = query(queueRef, where("status", "==", "PENDING"), orderBy("createdAt", "desc"));
+    const q = query(
+      queueRef,
+      where("status", "==", "PENDING"),
+      orderBy("createdAt", "desc"),
+    );
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   },
@@ -1737,17 +1774,13 @@ export const firestoreService = {
 
   async getGlobalBroadcasts(limitCount = 50) {
     const globalRef = collection(db, "notifications");
-    const q = query(
-      globalRef,
-      orderBy("createdAt", "desc"),
-      limit(limitCount)
-    );
+    const q = query(globalRef, orderBy("createdAt", "desc"), limit(limitCount));
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
-        type: 'broadcast',
+        type: "broadcast",
         isGlobal: true,
         title: data.title || "Announcement",
         message: data.message || "",

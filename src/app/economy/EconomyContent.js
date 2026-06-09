@@ -16,7 +16,10 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthContext";
 import { useAuthModal } from "@/components/AuthModal";
-import { EconomyStatusPill, useUnlimitedCountdown } from "@/components/economy/EconomyWidgets";
+import {
+  EconomyStatusPill,
+  useUnlimitedCountdown,
+} from "@/components/economy/EconomyWidgets";
 import { useEconomyStore } from "@/lib/store";
 import {
   formatWatchCountdown,
@@ -43,10 +46,23 @@ const UNLOCK_PROVIDERS = [
 ];
 
 function makeFlowId(prefix) {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
+  } else if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    const array = new Uint8Array(8);
+    crypto.getRandomValues(array);
+    const hex = Array.from(array, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return `${prefix}-${Date.now()}-${hex}`;
   }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${prefix}-${Date.now()}-${Date.now().toString(36)}`;
 }
 
 function getReadableUrl(value) {
@@ -66,8 +82,12 @@ function SectionHeader({ eyebrow, title, description, action = null }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-2xl">
-        <p className="text-[11px] uppercase tracking-[0.28em] text-white/35">{eyebrow}</p>
-        <h2 className="mt-2 text-[1.35rem] font-bold tracking-tight sm:text-[1.65rem]">{title}</h2>
+        <p className="text-[11px] uppercase tracking-[0.28em] text-white/35">
+          {eyebrow}
+        </p>
+        <h2 className="mt-2 text-[1.35rem] font-bold tracking-tight sm:text-[1.65rem]">
+          {title}
+        </h2>
         {description && (
           <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-white/60 sm:text-[14px]">
             {description}
@@ -88,10 +108,20 @@ function StatCard({ label, value, hint, tone = "neutral" }) {
   };
 
   return (
-    <div className={`rounded-[22px] bg-[#0b0b0d] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)] ${toneClasses[tone]}`}>
-      <p className="text-[10px] uppercase tracking-[0.22em] text-white/35">{label}</p>
-      <p className={`mt-2 font-black tracking-tight ${value === "∞" ? "text-4xl leading-none" : "text-2xl"}`}>{value}</p>
-      {hint && <p className="mt-2 text-[12px] leading-relaxed text-white/58">{hint}</p>}
+    <div
+      className={`rounded-[22px] bg-[#0b0b0d] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)] ${toneClasses[tone]}`}
+    >
+      <p className="text-[10px] uppercase tracking-[0.22em] text-white/35">
+        {label}
+      </p>
+      <p
+        className={`mt-2 font-black tracking-tight ${value === "∞" ? "text-4xl leading-none" : "text-2xl"}`}
+      >
+        {value}
+      </p>
+      {hint && (
+        <p className="mt-2 text-[12px] leading-relaxed text-white/58">{hint}</p>
+      )}
     </div>
   );
 }
@@ -105,7 +135,9 @@ function FlowPill({ children, tone = "neutral" }) {
   };
 
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${tones[tone]}`}
+    >
       <BadgeCheck className="h-3.5 w-3.5" />
       {children}
     </span>
@@ -118,13 +150,19 @@ export default function EconomyContent() {
   const watchSession = useEconomyStore((state) => state.watchSession);
   const [busyFlow, setBusyFlow] = useState(null);
 
-  const currentPoints = Number(userProfile?.points ?? userProfile?.wallet?.points ?? 0);
-  const unlimitedUntil = userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
+  const currentPoints = Number(
+    userProfile?.points ?? userProfile?.wallet?.points ?? 0,
+  );
+  const unlimitedUntil =
+    userProfile?.unlimitedUntil || userProfile?.wallet?.unlimitedUntil || null;
   const unlimitedActive = isUnlimitedActive(unlimitedUntil);
   const unlimitedCountdown = useUnlimitedCountdown(unlimitedUntil);
-  const unlimitedDisplay = unlimitedCountdown || (unlimitedActive ? "Active" : null);
+  const unlimitedDisplay =
+    unlimitedCountdown || (unlimitedActive ? "Active" : null);
   const watchMinutes = unlimitedDisplay || formatWatchMinutes(currentPoints);
-  const totalWatchMinutes = Math.floor(Number(userProfile?.stats?.totalWatchTimeSeconds || 0) / 60);
+  const totalWatchMinutes = Math.floor(
+    Number(userProfile?.stats?.totalWatchTimeSeconds || 0) / 60,
+  );
   const totalWatchLabel = formatWatchMinutes(totalWatchMinutes);
   const referralCode =
     userProfile?.referralId ||
@@ -133,24 +171,29 @@ export default function EconomyContent() {
     userProfile?.username ||
     user?.uid ||
     null;
-  const referralLink = userProfile?.referralLink || (referralCode ? `/auth/login?ref=${referralCode}` : null);
+  const referralLink =
+    userProfile?.referralLink ||
+    (referralCode ? `/auth/login?ref=${referralCode}` : null);
   const liveCountdown =
-    watchSession.active && watchSession.controlled && watchSession.secondsToNextPoint !== null
+    watchSession.active &&
+    watchSession.controlled &&
+    watchSession.secondsToNextPoint !== null
       ? formatWatchCountdown(watchSession.secondsToNextPoint)
       : null;
-  const liveStatus = watchSession.blocked && watchSession.controlled
-    ? "Blocked"
-    : liveCountdown || unlimitedDisplay || "Idle";
+  const liveStatus =
+    watchSession.blocked && watchSession.controlled
+      ? "Blocked"
+      : liveCountdown || unlimitedDisplay || "Idle";
 
   const [adTimer, setAdTimer] = useState(0);
   const [isAdLoading, setIsAdLoading] = useState(false);
 
   const startAdClickFlow = useCallback(async () => {
     const adUrl = "https://omg10.com/4/10824330";
-    
+
     // Open the ad in a new tab
     window.open(adUrl, "_blank");
-    
+
     // Start the timer
     setIsAdLoading(true);
     setAdTimer(5);
@@ -174,7 +217,9 @@ export default function EconomyContent() {
         });
 
         if (result.success) {
-          toast.success(`+${result.reward} points added! Stay for 3-5s confirmed.`);
+          toast.success(
+            `+${result.reward} points added! Stay for 3-5s confirmed.`,
+          );
           refreshUserProfile?.();
         }
       } catch (error) {
@@ -220,7 +265,11 @@ export default function EconomyContent() {
       const token = makeFlowId(`unlock-${provider.id}`);
       const bridgePath = `/economy/bridge?mode=unlock&provider=${encodeURIComponent(provider.id)}&token=${encodeURIComponent(token)}&returnTo=${encodeURIComponent("/economy")}`;
       const alias = `${provider.id}-${token.slice(0, 8)}`;
-      setBusyFlow({ kind: "unlock", providerId: provider.id, providerLabel: provider.label });
+      setBusyFlow({
+        kind: "unlock",
+        providerId: provider.id,
+        providerLabel: provider.label,
+      });
 
       try {
         const response = await fetch("/api/economy/shorten", {
@@ -237,7 +286,8 @@ export default function EconomyContent() {
         });
 
         const data = await response.json().catch(() => ({}));
-        const targetUrl = response.ok && data?.shortenedUrl ? data.shortenedUrl : bridgePath;
+        const targetUrl =
+          response.ok && data?.shortenedUrl ? data.shortenedUrl : bridgePath;
 
         if (!response.ok || !data?.shortenedUrl) {
           toast.info("Using the direct bridge path.");
@@ -248,7 +298,11 @@ export default function EconomyContent() {
         window.location.assign(targetUrl);
       } catch (error) {
         setBusyFlow(null);
-        toast.error(error instanceof Error ? error.message : "Could not start unlock flow.");
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Could not start unlock flow.",
+        );
       }
     },
     [busyFlow, openAuthModal, user],
@@ -295,13 +349,16 @@ export default function EconomyContent() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-[11px] uppercase tracking-[0.28em] text-white/35">Wallet</p>
+                <p className="text-[11px] uppercase tracking-[0.28em] text-white/35">
+                  Wallet
+                </p>
                 <h1 className="text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
                   Access and points in one simple place.
                 </h1>
                 <p className="max-w-2xl text-[14px] leading-relaxed text-white/65 sm:text-[15px]">
-                  Use a short bridge for 24h access, then come straight back here in the same tab.
-                  Referral and point actions stay button-only, with no raw links on the page.
+                  Use a short bridge for 24h access, then come straight back
+                  here in the same tab. Referral and point actions stay
+                  button-only, with no raw links on the page.
                 </p>
               </div>
 
@@ -327,7 +384,11 @@ export default function EconomyContent() {
                 <StatCard
                   label="Points"
                   value={unlimitedDisplay || `${currentPoints} pts`}
-                  hint={unlimitedActive ? "Unlimited countdown." : "Your current wallet balance."}
+                  hint={
+                    unlimitedActive
+                      ? "Unlimited countdown."
+                      : "Your current wallet balance."
+                  }
                   tone="amber"
                 />
                 <StatCard
@@ -340,7 +401,11 @@ export default function EconomyContent() {
                   label="Live status"
                   value={liveStatus}
                   hint="Updates with the watch session."
-                  tone={watchSession.blocked && watchSession.controlled ? "rose" : "neutral"}
+                  tone={
+                    watchSession.blocked && watchSession.controlled
+                      ? "rose"
+                      : "neutral"
+                  }
                 />
               </div>
             </div>
@@ -351,8 +416,12 @@ export default function EconomyContent() {
               </div>
 
               <div className="rounded-[26px] bg-[#0b0b0d] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
-                <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">Balance</p>
-                <p className={`mt-2 font-black tracking-tight ${unlimitedActive ? "text-7xl leading-tight" : "text-5xl"}`}>
+                <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">
+                  Balance
+                </p>
+                <p
+                  className={`mt-2 font-black tracking-tight ${unlimitedActive ? "text-7xl leading-tight" : "text-5xl"}`}
+                >
                   {unlimitedDisplay || `${currentPoints} pts`}
                 </p>
                 <p className="mt-3 text-[13px] leading-relaxed text-white/62">
@@ -404,7 +473,9 @@ export default function EconomyContent() {
                     <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">
                       {provider.subtitle}
                     </p>
-                    <p className="mt-1 text-[1rem] font-bold text-white">{provider.label}</p>
+                    <p className="mt-1 text-[1rem] font-bold text-white">
+                      {provider.label}
+                    </p>
                     <p className="mt-1 text-[13px] leading-relaxed text-white/58">
                       {provider.description}
                     </p>
@@ -433,7 +504,9 @@ export default function EconomyContent() {
 
             <div className="mt-4 space-y-3">
               <div className="rounded-[22px] bg-[#0b0b0d] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">Reward</p>
+                <p className="text-[11px] uppercase tracking-[0.22em] text-white/35">
+                  Reward
+                </p>
                 <p className="mt-2 text-sm font-bold text-white">
                   Get 10 points per click
                 </p>
@@ -463,7 +536,9 @@ export default function EconomyContent() {
         </section>
 
         <section className="rounded-[24px] bg-[#101114] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
-          <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">Quick rules</p>
+          <p className="text-[11px] uppercase tracking-[0.24em] text-white/35">
+            Quick rules
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {quickRules.map((rule) => (
               <FlowPill key={rule} tone="neutral">

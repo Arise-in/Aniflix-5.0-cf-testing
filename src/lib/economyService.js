@@ -10,12 +10,24 @@ import {
   where,
   updateDoc,
   runTransaction,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { isIgrisServerName, normalizeServerName } from '@/utils/watchUrl';
-import { coerceDate, isUnlimitedActive, formatWatchCountdown, formatUnlimitedCountdown, formatWatchMinutes } from './economyUtils.js';
+} from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { isIgrisServerName, normalizeServerName } from "@/utils/watchUrl";
+import {
+  coerceDate,
+  isUnlimitedActive,
+  formatWatchCountdown,
+  formatUnlimitedCountdown,
+  formatWatchMinutes,
+} from "./economyUtils.js";
 
-export { coerceDate, isUnlimitedActive, formatWatchCountdown, formatUnlimitedCountdown, formatWatchMinutes };
+export {
+  coerceDate,
+  isUnlimitedActive,
+  formatWatchCountdown,
+  formatUnlimitedCountdown,
+  formatWatchMinutes,
+};
 
 export const ECONOMY_RULES = {
   signupReward: 200,
@@ -27,12 +39,12 @@ export const ECONOMY_RULES = {
   unlimitedHours: 24,
 };
 
-const GUEST_WALLET_KEY = 'arise:economy:guest-wallet';
-const GUEST_SESSION_KEY = 'arise:economy:guest-session';
-const GUEST_DEVICE_KEY = 'arise:economy:guest-device-id';
+const GUEST_WALLET_KEY = "arise:economy:guest-wallet";
+const GUEST_SESSION_KEY = "arise:economy:guest-session";
+const GUEST_DEVICE_KEY = "arise:economy:guest-device-id";
 
 function isBrowser() {
-  return typeof window !== 'undefined';
+  return typeof window !== "undefined";
 }
 
 function safeJsonParse(value, fallback = null) {
@@ -44,7 +56,7 @@ function safeJsonParse(value, fallback = null) {
   }
 }
 
-function safeJsonStringify(value, fallback = '{}') {
+function safeJsonStringify(value, fallback = "{}") {
   try {
     return JSON.stringify(value);
   } catch {
@@ -83,29 +95,42 @@ function getTodayKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-
 export function getClientFingerprint() {
   if (!isBrowser()) {
     return {
-      deviceId: 'server',
-      fingerprint: 'server',
+      deviceId: "server",
+      fingerprint: "server",
     };
   }
 
   let deviceId = storageGet(GUEST_DEVICE_KEY);
   if (!deviceId) {
-    deviceId =
-      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+    ) {
+      deviceId = crypto.randomUUID();
+    } else if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.getRandomValues === "function"
+    ) {
+      const array = new Uint8Array(16);
+      crypto.getRandomValues(array);
+      const hex = Array.from(array, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      deviceId = `${Date.now()}-${hex}`;
+    } else {
+      deviceId = `${Date.now()}-${Date.now().toString(36)}`;
+    }
     storageSet(GUEST_DEVICE_KEY, deviceId);
   }
 
   const parts = [
-    navigator.userAgent || '',
-    navigator.language || '',
-    navigator.platform || '',
-    Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+    navigator.userAgent || "",
+    navigator.language || "",
+    navigator.platform || "",
+    Intl.DateTimeFormat().resolvedOptions().timeZone || "",
     String(screen.width || 0),
     String(screen.height || 0),
     String(navigator.hardwareConcurrency || 0),
@@ -116,7 +141,7 @@ export function getClientFingerprint() {
 
   return {
     deviceId,
-    fingerprint: parts.join('|'),
+    fingerprint: parts.join("|"),
   };
 }
 
@@ -136,40 +161,56 @@ export function readGuestWallet() {
   if (!isBrowser()) return fallback;
 
   const raw = safeJsonParse(storageGet(GUEST_WALLET_KEY), null);
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== "object") {
     storageSet(GUEST_WALLET_KEY, safeJsonStringify(fallback));
     return fallback;
   }
 
   const unlimitedUntil = coerceDate(raw.unlimitedUntil);
   const previousTokens = Number(raw.previousTokens);
-  const shouldRestore = Boolean(unlimitedUntil && unlimitedUntil.getTime() <= Date.now() && Number.isFinite(previousTokens));
+  const shouldRestore = Boolean(
+    unlimitedUntil &&
+    unlimitedUntil.getTime() <= Date.now() &&
+    Number.isFinite(previousTokens),
+  );
   const normalized = {
     ...fallback,
     ...raw,
     points: shouldRestore
       ? previousTokens
-      : Number.isFinite(Number(raw.points)) ? Number(raw.points) : fallback.points,
+      : Number.isFinite(Number(raw.points))
+        ? Number(raw.points)
+        : fallback.points,
     unlimitedUntil: shouldRestore ? null : raw.unlimitedUntil || null,
-    previousTokens: Number.isFinite(previousTokens) ? previousTokens : fallback.previousTokens,
-    previousPremiumState: raw.previousPremiumState || fallback.previousPremiumState,
+    previousTokens: Number.isFinite(previousTokens)
+      ? previousTokens
+      : fallback.previousTokens,
+    previousPremiumState:
+      raw.previousPremiumState || fallback.previousPremiumState,
     watchSecondsSpent: Number.isFinite(Number(raw.watchSecondsSpent))
       ? Number(raw.watchSecondsSpent)
       : fallback.watchSecondsSpent,
   };
-  if (shouldRestore) storageSet(GUEST_WALLET_KEY, safeJsonStringify(normalized));
+  if (shouldRestore)
+    storageSet(GUEST_WALLET_KEY, safeJsonStringify(normalized));
   return normalized;
 }
 
 export function writeGuestWallet(nextWallet) {
   if (!isBrowser()) return nextWallet;
   const normalized = {
-    points: Number.isFinite(Number(nextWallet?.points)) ? Number(nextWallet.points) : ECONOMY_RULES.guestHiddenBalance,
+    points: Number.isFinite(Number(nextWallet?.points))
+      ? Number(nextWallet.points)
+      : ECONOMY_RULES.guestHiddenBalance,
     unlimitedUntil: nextWallet?.unlimitedUntil || null,
-    previousTokens: Number.isFinite(Number(nextWallet?.previousTokens)) ? Number(nextWallet.previousTokens) : null,
+    previousTokens: Number.isFinite(Number(nextWallet?.previousTokens))
+      ? Number(nextWallet.previousTokens)
+      : null,
     previousPremiumState: nextWallet?.previousPremiumState || null,
     sessionId: nextWallet?.sessionId || null,
-    watchSecondsSpent: Number.isFinite(Number(nextWallet?.watchSecondsSpent)) ? Number(nextWallet.watchSecondsSpent) : 0,
+    watchSecondsSpent: Number.isFinite(Number(nextWallet?.watchSecondsSpent))
+      ? Number(nextWallet.watchSecondsSpent)
+      : 0,
     active: Boolean(nextWallet?.active),
     blockReason: nextWallet?.blockReason || null,
     lastTickAt: nextWallet?.lastTickAt || null,
@@ -195,10 +236,23 @@ function clearGuestSession() {
 }
 
 function normalizeProfilePoints(profile = {}) {
-  const rawPoints = Number(profile.points ?? profile.tokens ?? profile.wallet?.points ?? profile.stats?.points ?? 0);
-  const previousTokens = Number(profile.wallet?.previousTokens ?? profile.economy?.previousTokens);
-  const unlimitedUntil = profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
-  if (Number.isFinite(previousTokens) && unlimitedUntil && !isUnlimitedActive(unlimitedUntil)) {
+  const rawPoints = Number(
+    profile.points ??
+      profile.tokens ??
+      profile.wallet?.points ??
+      profile.stats?.points ??
+      0,
+  );
+  const previousTokens = Number(
+    profile.wallet?.previousTokens ?? profile.economy?.previousTokens,
+  );
+  const unlimitedUntil =
+    profile.wallet?.unlimitedUntil ?? profile.economy?.unlimitedUntil ?? null;
+  if (
+    Number.isFinite(previousTokens) &&
+    unlimitedUntil &&
+    !isUnlimitedActive(unlimitedUntil)
+  ) {
     return previousTokens;
   }
   return rawPoints;
@@ -207,7 +261,7 @@ function normalizeProfilePoints(profile = {}) {
 function pickReferralRecord(data = {}) {
   return {
     uid: data.uid || null,
-    username: data.username || data.name || data.displayName || 'User',
+    username: data.username || data.name || data.displayName || "User",
     avatarURL: data.avatarURL || data.photoURL || null,
     email: data.email || null,
     referralId: data.referralId || data.shortId || data.customId || null,
@@ -219,19 +273,23 @@ function pickReferralRecord(data = {}) {
 }
 
 async function lookupReferralTarget(referralCode) {
-  const code = String(referralCode || '').trim();
+  const code = String(referralCode || "").trim();
   if (!code) return { valid: false, blocked: false, referrer: null };
 
-  const usersRef = collection(db, 'users');
+  const usersRef = collection(db, "users");
   const lookups = [
-    { field: 'referralId', value: code },
-    { field: 'shortId', value: code },
-    { field: 'customId', value: code },
-    { field: 'username', value: code.toLowerCase() },
+    { field: "referralId", value: code },
+    { field: "shortId", value: code },
+    { field: "customId", value: code },
+    { field: "username", value: code.toLowerCase() },
   ];
 
   for (const lookup of lookups) {
-    const q = query(usersRef, where(lookup.field, '==', lookup.value), limit(1));
+    const q = query(
+      usersRef,
+      where(lookup.field, "==", lookup.value),
+      limit(1),
+    );
     const snap = await getDocs(q);
     if (!snap.empty) {
       const docSnap = snap.docs[0];
@@ -244,12 +302,15 @@ async function lookupReferralTarget(referralCode) {
     }
   }
 
-  const directSnap = await getDoc(doc(db, 'users', code));
+  const directSnap = await getDoc(doc(db, "users", code));
   if (directSnap.exists()) {
     return {
       valid: true,
       blocked: false,
-      referrer: pickReferralRecord({ ...directSnap.data(), uid: directSnap.id }),
+      referrer: pickReferralRecord({
+        ...directSnap.data(),
+        uid: directSnap.id,
+      }),
     };
   }
 
@@ -283,22 +344,24 @@ export function classifyWatchSource({
   );
 
   const paidServers = new Set([
-    'Anikai',
-    'Vmoly',
-    'Mirror',
+    "Anikai",
+    "Vmoly",
+    "Mirror",
 
-    'Kamish',
-    'Jima',
-    'Cloudio',
-    'Anikoto',
+    "Kamish",
+    "Jima",
+    "Cloudio",
+    "Anikoto",
   ]);
-  const freeServers = new Set(['Filemoon']);
+  const freeServers = new Set(["Filemoon"]);
 
   const sourceType =
     selectedServer?.type ||
-    (nowPlaying?.isAniflix ? 'aniflix' : null) ||
-    (normalizedProvider === 'Anikai' ? 'zoro' : null) ||
-    (['Filemoon', 'Cloudio', 'RpmShare', 'Anikoto'].includes(normalizedProvider) ? 'aniflix' : null) ||
+    (nowPlaying?.isAniflix ? "aniflix" : null) ||
+    (normalizedProvider === "Anikai" ? "zoro" : null) ||
+    (["Filemoon", "Cloudio", "RpmShare", "Anikoto"].includes(normalizedProvider)
+      ? "aniflix"
+      : null) ||
     null;
 
   const isIgris = isIgrisServerName(
@@ -312,21 +375,21 @@ export function classifyWatchSource({
 
   const isControlled =
     !isIgris &&
-    (
-      (normalizedProvider && paidServers.has(normalizedProvider) && !freeServers.has(normalizedProvider)) ||
-      sourceType === 'zoro'
-    );
+    ((normalizedProvider &&
+      paidServers.has(normalizedProvider) &&
+      !freeServers.has(normalizedProvider)) ||
+      sourceType === "zoro");
 
   return {
     sourceName: normalizedProvider || null,
     sourceType,
     isControlled,
-    isExternalEmbed: sourceType === 'aniflix',
+    isExternalEmbed: sourceType === "aniflix",
   };
 }
 
 function getUserSessionsCollection(uid) {
-  return collection(db, 'users', uid, 'watch_sessions');
+  return collection(db, "users", uid, "watch_sessions");
 }
 
 export async function startWatchSession({
@@ -351,8 +414,11 @@ export async function startWatchSession({
     const sessionId = existing?.sessionId || `guest-${Date.now()}`;
     const session = writeGuestSession({
       sessionId,
-      animeId: String(episode?.animeId || episode?.id || source?.animeId || ''),
-      episodeNumber: Number(episode?.episodeNumber || episode?.epNum || episode?.number || 0) || null,
+      animeId: String(episode?.animeId || episode?.id || source?.animeId || ""),
+      episodeNumber:
+        Number(
+          episode?.episodeNumber || episode?.epNum || episode?.number || 0,
+        ) || null,
       sourceName: classification.sourceName,
       sourceType: classification.sourceType,
       controlled: classification.isControlled,
@@ -375,8 +441,11 @@ export async function startWatchSession({
   const payload = {
     sessionId: sessionRef.id,
     uid,
-    animeId: String(episode?.animeId || episode?.id || source?.animeId || ''),
-    episodeNumber: Number(episode?.episodeNumber || episode?.epNum || episode?.number || 0) || null,
+    animeId: String(episode?.animeId || episode?.id || source?.animeId || ""),
+    episodeNumber:
+      Number(
+        episode?.episodeNumber || episode?.epNum || episode?.number || 0,
+      ) || null,
     sourceName: classification.sourceName,
     sourceType: classification.sourceType,
     controlled: classification.isControlled,
@@ -388,18 +457,18 @@ export async function startWatchSession({
     lastTickAt: serverTimestamp(),
     deductedMinutes: 0,
     watchedSeconds: 0,
-    status: 'active',
+    status: "active",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
   await setDoc(sessionRef, payload, { merge: true });
 
-  await updateDoc(doc(db, 'users', uid), {
-    'economy.activeWatchSessionId': sessionRef.id,
-    'economy.lastWatchSourceName': classification.sourceName,
-    'economy.lastWatchSourceType': classification.sourceType,
-    'economy.lastWatchTickAt': serverTimestamp(),
+  await updateDoc(doc(db, "users", uid), {
+    "economy.activeWatchSessionId": sessionRef.id,
+    "economy.lastWatchSourceName": classification.sourceName,
+    "economy.lastWatchSourceType": classification.sourceType,
+    "economy.lastWatchTickAt": serverTimestamp(),
     updatedAt: serverTimestamp(),
   }).catch(() => {});
 
@@ -414,7 +483,7 @@ export async function startWatchSession({
 export async function endWatchSession({
   uid = null,
   sessionId = null,
-  reason = 'ended',
+  reason = "ended",
   guest = false,
 }) {
   if (!sessionId) return false;
@@ -432,7 +501,7 @@ export async function endWatchSession({
     return true;
   }
 
-  const sessionRef = doc(db, 'users', uid, 'watch_sessions', sessionId);
+  const sessionRef = doc(db, "users", uid, "watch_sessions", sessionId);
   await setDoc(
     sessionRef,
     {
@@ -444,9 +513,9 @@ export async function endWatchSession({
     { merge: true },
   );
 
-  await updateDoc(doc(db, 'users', uid), {
-    'economy.activeWatchSessionId': null,
-    'economy.lastWatchEndReason': reason,
+  await updateDoc(doc(db, "users", uid), {
+    "economy.activeWatchSessionId": null,
+    "economy.lastWatchEndReason": reason,
     updatedAt: serverTimestamp(),
   }).catch(() => {});
 
@@ -502,7 +571,7 @@ export async function consumeWatchMinute({
       const blockedWallet = writeGuestWallet({
         ...wallet,
         active: false,
-        blockReason: 'points_exhausted',
+        blockReason: "points_exhausted",
         lastTickAt: now,
         sessionId: sessionId || wallet.sessionId || null,
       });
@@ -516,13 +585,16 @@ export async function consumeWatchMinute({
       };
     }
 
-    const nextPoints = Math.max(0, Number(wallet.points || 0) - ECONOMY_RULES.pointsPerWatchMinute);
+    const nextPoints = Math.max(
+      0,
+      Number(wallet.points || 0) - ECONOMY_RULES.pointsPerWatchMinute,
+    );
     const nextWallet = writeGuestWallet({
       ...wallet,
       points: nextPoints,
       active: true,
       sessionId: sessionId || wallet.sessionId || null,
-      blockReason: nextPoints <= 0 ? 'points_exhausted' : null,
+      blockReason: nextPoints <= 0 ? "points_exhausted" : null,
       lastTickAt: now,
       watchSecondsSpent: Number(wallet.watchSecondsSpent || 0) + 60,
       sourceName: classification.sourceName,
@@ -538,14 +610,26 @@ export async function consumeWatchMinute({
     };
   }
 
-  const userRef = doc(db, 'users', uid);
+  const userRef = doc(db, "users", uid);
   let effectiveSessionId = sessionId;
   if (!effectiveSessionId) {
-    const started = await startWatchSession({ uid, source, episode, fingerprint, guest: false });
+    const started = await startWatchSession({
+      uid,
+      source,
+      episode,
+      fingerprint,
+      guest: false,
+    });
     effectiveSessionId = started.sessionId;
   }
 
-  const sessionRef = doc(db, 'users', uid, 'watch_sessions', effectiveSessionId);
+  const sessionRef = doc(
+    db,
+    "users",
+    uid,
+    "watch_sessions",
+    effectiveSessionId,
+  );
   const result = {
     tracked: true,
     deducted: 0,
@@ -559,18 +643,22 @@ export async function consumeWatchMinute({
   await runTransaction(db, async (tx) => {
     const userSnap = await tx.get(userRef);
     if (!userSnap.exists()) {
-      throw new Error('User profile not found');
+      throw new Error("User profile not found");
     }
 
     const userData = userSnap.data() || {};
     const sessionSnap = await tx.get(sessionRef);
     const sessionData = sessionSnap.exists() ? sessionSnap.data() || {} : {};
     const currentPoints = normalizeProfilePoints(userData);
-    const unlimitedUntil = userData.wallet?.unlimitedUntil || userData.economy?.unlimitedUntil || null;
+    const unlimitedUntil =
+      userData.wallet?.unlimitedUntil ||
+      userData.economy?.unlimitedUntil ||
+      null;
     const now = Date.now();
 
     if (isUnlimitedActive(unlimitedUntil, now)) {
-      const nextWatchSeconds = Number(userData.stats?.totalWatchTimeSeconds || 0) + 60;
+      const nextWatchSeconds =
+        Number(userData.stats?.totalWatchTimeSeconds || 0) + 60;
       tx.set(
         sessionRef,
         {
@@ -582,7 +670,7 @@ export async function consumeWatchMinute({
           sourceType: classification.sourceType,
           active: true,
           lastTickAt: serverTimestamp(),
-          status: 'unlimited',
+          status: "unlimited",
           updatedAt: serverTimestamp(),
         },
         { merge: true },
@@ -602,7 +690,8 @@ export async function consumeWatchMinute({
             lastWatchTickAt: serverTimestamp(),
             lastWatchSourceName: classification.sourceName,
             lastWatchSourceType: classification.sourceType,
-            watchSecondsSpent: Number(userData.wallet?.watchSecondsSpent || 0) + 60,
+            watchSecondsSpent:
+              Number(userData.wallet?.watchSecondsSpent || 0) + 60,
             updatedAt: serverTimestamp(),
           },
           economy: {
@@ -611,7 +700,8 @@ export async function consumeWatchMinute({
             lastWatchTickAt: serverTimestamp(),
             lastWatchSourceName: classification.sourceName,
             lastWatchSourceType: classification.sourceType,
-            watchSecondsSpent: Number(userData.economy?.watchSecondsSpent || 0) + 60,
+            watchSecondsSpent:
+              Number(userData.economy?.watchSecondsSpent || 0) + 60,
             updatedAt: serverTimestamp(),
           },
           updatedAt: serverTimestamp(),
@@ -636,8 +726,8 @@ export async function consumeWatchMinute({
           sourceName: classification.sourceName,
           sourceType: classification.sourceType,
           active: false,
-          status: 'blocked',
-          blockReason: 'points_exhausted',
+          status: "blocked",
+          blockReason: "points_exhausted",
           blockedAt: serverTimestamp(),
           lastTickAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -651,7 +741,7 @@ export async function consumeWatchMinute({
           wallet: {
             ...(userData.wallet || {}),
             activeWatchSessionId: effectiveSessionId,
-            blockReason: 'points_exhausted',
+            blockReason: "points_exhausted",
             blockAt: serverTimestamp(),
             lastWatchTickAt: serverTimestamp(),
             lastWatchSourceName: classification.sourceName,
@@ -661,7 +751,7 @@ export async function consumeWatchMinute({
           economy: {
             ...(userData.economy || {}),
             activeWatchSessionId: effectiveSessionId,
-            blockReason: 'points_exhausted',
+            blockReason: "points_exhausted",
             blockAt: serverTimestamp(),
             lastWatchTickAt: serverTimestamp(),
             lastWatchSourceName: classification.sourceName,
@@ -678,9 +768,14 @@ export async function consumeWatchMinute({
       return;
     }
 
-    const nextPoints = Math.max(0, currentPoints - ECONOMY_RULES.pointsPerWatchMinute);
-    const nextWatchSeconds = Number(userData.stats?.totalWatchTimeSeconds || 0) + 60;
-    const nextControlledSeconds = Number(userData.wallet?.controlledWatchSeconds || 0) + 60;
+    const nextPoints = Math.max(
+      0,
+      currentPoints - ECONOMY_RULES.pointsPerWatchMinute,
+    );
+    const nextWatchSeconds =
+      Number(userData.stats?.totalWatchTimeSeconds || 0) + 60;
+    const nextControlledSeconds =
+      Number(userData.wallet?.controlledWatchSeconds || 0) + 60;
 
     tx.set(
       userRef,
@@ -700,8 +795,9 @@ export async function consumeWatchMinute({
           lastWatchSourceType: classification.sourceType,
           activeWatchSessionId: effectiveSessionId,
           controlledWatchSeconds: nextControlledSeconds,
-          watchSecondsSpent: Number(userData.wallet?.watchSecondsSpent || 0) + 60,
-          blockReason: nextPoints <= 0 ? 'points_exhausted' : null,
+          watchSecondsSpent:
+            Number(userData.wallet?.watchSecondsSpent || 0) + 60,
+          blockReason: nextPoints <= 0 ? "points_exhausted" : null,
           updatedAt: serverTimestamp(),
         },
         economy: {
@@ -710,9 +806,11 @@ export async function consumeWatchMinute({
           lastWatchSourceName: classification.sourceName,
           lastWatchSourceType: classification.sourceType,
           activeWatchSessionId: effectiveSessionId,
-          controlledWatchSeconds: Number(userData.economy?.controlledWatchSeconds || 0) + 60,
-          watchSecondsSpent: Number(userData.economy?.watchSecondsSpent || 0) + 60,
-          blockReason: nextPoints <= 0 ? 'points_exhausted' : null,
+          controlledWatchSeconds:
+            Number(userData.economy?.controlledWatchSeconds || 0) + 60,
+          watchSecondsSpent:
+            Number(userData.economy?.watchSecondsSpent || 0) + 60,
+          blockReason: nextPoints <= 0 ? "points_exhausted" : null,
           updatedAt: serverTimestamp(),
         },
         updatedAt: serverTimestamp(),
@@ -726,13 +824,22 @@ export async function consumeWatchMinute({
         ...sessionData,
         sessionId: effectiveSessionId,
         uid,
-        animeId: String(episode?.animeId || episode?.id || source?.animeId || userData?.lastWatchedAnimeId || ''),
-        episodeNumber: Number(episode?.episodeNumber || episode?.epNum || episode?.number || 0) || null,
+        animeId: String(
+          episode?.animeId ||
+            episode?.id ||
+            source?.animeId ||
+            userData?.lastWatchedAnimeId ||
+            "",
+        ),
+        episodeNumber:
+          Number(
+            episode?.episodeNumber || episode?.epNum || episode?.number || 0,
+          ) || null,
         controlled: true,
         active: true,
         sourceName: classification.sourceName,
         sourceType: classification.sourceType,
-        status: nextPoints <= 0 ? 'exhausted' : 'active',
+        status: nextPoints <= 0 ? "exhausted" : "active",
         deductedMinutes: Number(sessionData.deductedMinutes || 0) + 1,
         watchedSeconds: Number(sessionData.watchedSeconds || 0) + 60,
         lastTickAt: serverTimestamp(),
@@ -753,12 +860,18 @@ export async function consumeWatchMinute({
 export async function activateUnlimitedAccess({
   uid = null,
   hours = ECONOMY_RULES.unlimitedHours,
-  source = 'bypass',
+  source = "bypass",
   guest = false,
   sessionId = null,
   fingerprint = null,
 }) {
-  const until = new Date(Date.now() + Math.max(1, Number(hours) || ECONOMY_RULES.unlimitedHours) * 60 * 60 * 1000);
+  const until = new Date(
+    Date.now() +
+      Math.max(1, Number(hours) || ECONOMY_RULES.unlimitedHours) *
+        60 *
+        60 *
+        1000,
+  );
 
   if (guest || !uid) {
     const wallet = readGuestWallet();
@@ -768,7 +881,9 @@ export async function activateUnlimitedAccess({
     const nextWallet = writeGuestWallet({
       ...wallet,
       previousTokens,
-      previousPremiumState: wallet.previousPremiumState || { unlimitedUntil: wallet.unlimitedUntil || null },
+      previousPremiumState: wallet.previousPremiumState || {
+        unlimitedUntil: wallet.unlimitedUntil || null,
+      },
       unlimitedUntil: until.toISOString(),
       active: false,
       blockReason: null,
@@ -782,13 +897,17 @@ export async function activateUnlimitedAccess({
     };
   }
 
-  const userRef = doc(db, 'users', uid);
+  const userRef = doc(db, "users", uid);
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
     const data = snap.exists() ? snap.data() || {} : {};
     const previousTokens = normalizeProfilePoints(data);
     const previousPremiumState = {
-      unlimitedUntil: data.wallet?.unlimitedUntil ?? data.economy?.unlimitedUntil ?? data.unlimitedUntil ?? null,
+      unlimitedUntil:
+        data.wallet?.unlimitedUntil ??
+        data.economy?.unlimitedUntil ??
+        data.unlimitedUntil ??
+        null,
     };
 
     tx.set(
@@ -796,36 +915,36 @@ export async function activateUnlimitedAccess({
       {
         points: previousTokens,
         tokens: previousTokens,
-      wallet: {
-        ...(data.wallet || {}),
-        points: previousTokens,
-        unlimitedUntil: until,
-        previousTokens,
-        previousPremiumState,
-        lastUnlimitedAccessAt: serverTimestamp(),
-        lastUnlimitedAccessSource: source,
-        activeWatchSessionId: sessionId || null,
-        blockReason: null,
+        wallet: {
+          ...(data.wallet || {}),
+          points: previousTokens,
+          unlimitedUntil: until,
+          previousTokens,
+          previousPremiumState,
+          lastUnlimitedAccessAt: serverTimestamp(),
+          lastUnlimitedAccessSource: source,
+          activeWatchSessionId: sessionId || null,
+          blockReason: null,
+          updatedAt: serverTimestamp(),
+        },
+        economy: {
+          ...(data.economy || {}),
+          points: previousTokens,
+          unlimitedUntil: until,
+          previousTokens,
+          previousPremiumState,
+          lastUnlimitedAccessAt: serverTimestamp(),
+          lastUnlimitedAccessSource: source,
+          activeWatchSessionId: sessionId || null,
+          blockReason: null,
+          lastSignupFingerprint: fingerprint || null,
+          updatedAt: serverTimestamp(),
+        },
+        stats: {
+          ...(data.stats || {}),
+          points: previousTokens,
+        },
         updatedAt: serverTimestamp(),
-      },
-      economy: {
-        ...(data.economy || {}),
-        points: previousTokens,
-        unlimitedUntil: until,
-        previousTokens,
-        previousPremiumState,
-        lastUnlimitedAccessAt: serverTimestamp(),
-        lastUnlimitedAccessSource: source,
-        activeWatchSessionId: sessionId || null,
-        blockReason: null,
-        lastSignupFingerprint: fingerprint || null,
-        updatedAt: serverTimestamp(),
-      },
-      stats: {
-        ...(data.stats || {}),
-        points: previousTokens,
-      },
-      updatedAt: serverTimestamp(),
       },
       { merge: true },
     );
@@ -833,9 +952,9 @@ export async function activateUnlimitedAccess({
 
   if (sessionId) {
     await setDoc(
-      doc(db, 'users', uid, 'watch_sessions', sessionId),
+      doc(db, "users", uid, "watch_sessions", sessionId),
       {
-        status: 'unlimited',
+        status: "unlimited",
         unlimitedUntil: until,
         lastTickAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -858,19 +977,19 @@ export async function claimDailyTaskReward({
   meta = {},
   guest = false,
 }) {
-  if (!taskId) throw new Error('Missing task id');
+  if (!taskId) throw new Error("Missing task id");
   if (guest || !uid) {
-    throw new Error('Daily tasks require a signed-in account');
+    throw new Error("Daily tasks require a signed-in account");
   }
 
-  const userRef = doc(db, 'users', uid);
+  const userRef = doc(db, "users", uid);
   const today = getTodayKey();
   const reward = Math.max(0, Number(rewardPoints) || 0);
   let result = { claimed: false, rewardPoints: 0, taskId, dateKey: today };
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
-    if (!snap.exists()) throw new Error('User profile not found');
+    if (!snap.exists()) throw new Error("User profile not found");
 
     const data = snap.data() || {};
     const economy = data.economy || {};
@@ -897,7 +1016,7 @@ export async function claimDailyTaskReward({
       dateKey: today,
       claimedAt: serverTimestamp(),
       rewardPoints: reward,
-      status: 'claimed',
+      status: "claimed",
       updatedAt: serverTimestamp(),
       ...meta,
     };
@@ -953,36 +1072,40 @@ export async function finalizeSignupEconomy({
   uid = null,
   referralCode = null,
   profile = {},
-  source = 'signup',
+  source = "signup",
   fingerprint = null,
   deviceId = null,
 }) {
-  if (!uid) throw new Error('Missing uid');
+  if (!uid) throw new Error("Missing uid");
 
   const antiAbuse = fingerprint || getClientFingerprint();
-  const code = String(referralCode || '').trim();
+  const code = String(referralCode || "").trim();
   const referralTarget = await lookupReferralTarget(code);
   const referrer = referralTarget?.valid ? referralTarget.referrer : null;
   const suspicious = Boolean(
     referrer &&
-      isFingerprintSuspicious(referrer, antiAbuse?.fingerprint || fingerprint || null),
+    isFingerprintSuspicious(
+      referrer,
+      antiAbuse?.fingerprint || fingerprint || null,
+    ),
   );
 
   const referralEligible = Boolean(
-    referrer &&
-      referrer.uid &&
-      referrer.uid !== uid &&
-      !suspicious,
+    referrer && referrer.uid && referrer.uid !== uid && !suspicious,
   );
 
   const rewardAmount = referralEligible
     ? ECONOMY_RULES.referralSignupReward
     : ECONOMY_RULES.signupReward;
 
-  const userRef = doc(db, 'users', uid);
-  const referrerRef = referralEligible ? doc(db, 'users', referrer.uid) : null;
-  const referralRecordRef = referralEligible ? doc(db, 'users', referrer.uid, 'referrals', uid) : null;
-  const referralNotificationRef = referralEligible ? doc(db, 'users', referrer.uid, 'notifications', `referral-${uid}`) : null;
+  const userRef = doc(db, "users", uid);
+  const referrerRef = referralEligible ? doc(db, "users", referrer.uid) : null;
+  const referralRecordRef = referralEligible
+    ? doc(db, "users", referrer.uid, "referrals", uid)
+    : null;
+  const referralNotificationRef = referralEligible
+    ? doc(db, "users", referrer.uid, "notifications", `referral-${uid}`)
+    : null;
 
   let result = {
     applied: false,
@@ -995,7 +1118,7 @@ export async function finalizeSignupEconomy({
   await runTransaction(db, async (tx) => {
     const userSnap = await tx.get(userRef);
     if (!userSnap.exists()) {
-      throw new Error('User profile not found');
+      throw new Error("User profile not found");
     }
 
     const userData = userSnap.data() || {};
@@ -1003,7 +1126,7 @@ export async function finalizeSignupEconomy({
     if (economy.signupRewardAppliedAt || economy.signupRewardAmount) {
       result = {
         applied: true,
-        referralApplied: economy.signupRewardType === 'referral',
+        referralApplied: economy.signupRewardType === "referral",
         rewardAmount: Number(economy.signupRewardAmount || rewardAmount || 0),
         referrerUid: userData.referredBy || null,
         blockedReferral: false,
@@ -1013,8 +1136,18 @@ export async function finalizeSignupEconomy({
 
     const currentPoints = normalizeProfilePoints(userData);
     const nextPoints = currentPoints + rewardAmount;
-    const baseReferralId = userData.referralId || profile.referralId || userData.shortId || profile.shortId || null;
-    const referralLink = userData.referralLink || profile.referralLink || (baseReferralId && isBrowser() ? `${window.location.origin}/auth/login?ref=${baseReferralId}` : null);
+    const baseReferralId =
+      userData.referralId ||
+      profile.referralId ||
+      userData.shortId ||
+      profile.shortId ||
+      null;
+    const referralLink =
+      userData.referralLink ||
+      profile.referralLink ||
+      (baseReferralId && isBrowser()
+        ? `${window.location.origin}/auth/login?ref=${baseReferralId}`
+        : null);
     const safeFingerprint = antiAbuse?.fingerprint || fingerprint || null;
 
     tx.set(
@@ -1022,23 +1155,29 @@ export async function finalizeSignupEconomy({
       {
         points: nextPoints,
         tokens: nextPoints,
-        referredBy: referralEligible ? referrer.uid : (userData.referredBy || null),
+        referredBy: referralEligible
+          ? referrer.uid
+          : userData.referredBy || null,
         referralId: baseReferralId,
         referralLink,
         wallet: {
           ...(userData.wallet || {}),
           points: nextPoints,
           signupRewardAmount: rewardAmount,
-          signupRewardType: referralEligible ? 'referral' : 'standard',
+          signupRewardType: referralEligible ? "referral" : "standard",
           signupRewardAppliedAt: serverTimestamp(),
           lastSignupFingerprint: safeFingerprint,
-          deviceId: deviceId || antiAbuse?.deviceId || userData.wallet?.deviceId || null,
+          deviceId:
+            deviceId ||
+            antiAbuse?.deviceId ||
+            userData.wallet?.deviceId ||
+            null,
           updatedAt: serverTimestamp(),
         },
         economy: {
           ...(economy || {}),
           signupRewardAmount: rewardAmount,
-          signupRewardType: referralEligible ? 'referral' : 'standard',
+          signupRewardType: referralEligible ? "referral" : "standard",
           signupRewardAppliedAt: serverTimestamp(),
           lastSignupFingerprint: safeFingerprint,
           deviceId: deviceId || antiAbuse?.deviceId || economy.deviceId || null,
@@ -1057,7 +1196,7 @@ export async function finalizeSignupEconomy({
 
     if (referralEligible) {
       const refSnap = await tx.get(referrerRef);
-      const refData = refSnap.exists() ? (refSnap.data() || {}) : null;
+      const refData = refSnap.exists() ? refSnap.data() || {} : null;
 
       if (refData) {
         const refCurrentPoints = normalizeProfilePoints(refData);
@@ -1075,13 +1214,15 @@ export async function finalizeSignupEconomy({
             wallet: {
               ...(refData.wallet || {}),
               points: refNextPoints,
-              referralBonusCount: Number(refData.wallet?.referralBonusCount || 0) + 1,
+              referralBonusCount:
+                Number(refData.wallet?.referralBonusCount || 0) + 1,
               lastReferralBonusAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             },
             economy: {
               ...(refData.economy || {}),
-              referralBonusCount: Number(refData.economy?.referralBonusCount || 0) + 1,
+              referralBonusCount:
+                Number(refData.economy?.referralBonusCount || 0) + 1,
               lastReferralBonusAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             },
@@ -1094,12 +1235,12 @@ export async function finalizeSignupEconomy({
           referralRecordRef,
           {
             uid,
-            username: profile.username || userData.username || 'User',
+            username: profile.username || userData.username || "User",
             avatarURL: profile.avatarURL || userData.avatarURL || null,
             email: profile.email || userData.email || null,
             referredBy: referrer.uid,
             joinedAt: serverTimestamp(),
-            status: 'active',
+            status: "active",
             rewardAmount: ECONOMY_RULES.referrerBonus,
             fingerprint: safeFingerprint,
             deviceId: deviceId || antiAbuse?.deviceId || null,
@@ -1113,11 +1254,11 @@ export async function finalizeSignupEconomy({
         tx.set(
           referralNotificationRef,
           {
-            type: 'referral_joined',
+            type: "referral_joined",
             fromUid: uid,
-            fromUsername: profile.username || userData.username || 'A new user',
+            fromUsername: profile.username || userData.username || "A new user",
             fromAvatarURL: profile.avatarURL || userData.avatarURL || null,
-            message: `${profile.username || 'A new user'} joined using your link!`,
+            message: `${profile.username || "A new user"} joined using your link!`,
             read: false,
             createdAt: serverTimestamp(),
             data: {
@@ -1156,12 +1297,12 @@ export async function recordAdClickReward({ uid = null, guest = false }) {
     return { success: true, reward, points: nextWallet.points, guest: true };
   }
 
-  const userRef = doc(db, 'users', uid);
+  const userRef = doc(db, "users", uid);
   let nextPoints = 0;
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(userRef);
-    if (!snap.exists()) throw new Error('User profile not found');
+    if (!snap.exists()) throw new Error("User profile not found");
 
     const data = snap.data() || {};
     const currentPoints = normalizeProfilePoints(data);
