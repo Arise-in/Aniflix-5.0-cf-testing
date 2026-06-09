@@ -42,14 +42,13 @@ export class VmolyExtractor extends BaseExtractor {
       "Accept-Language": "en-US,en;q=0.9",
     });
 
-    let html = "";
     let resolvedUrl = url;
     let lastError: Error | null = null;
-    let parserStage = "mirror_discovery";
+    let finalResult: any = null;
 
-    // 2. Fetch HTML from mirror chain concurrently
+    // 2. Fetch HTML from mirror chain concurrently and parse stream
     try {
-      const result = await Promise.any(
+      finalResult = await Promise.any(
         candidateUrls.map(async (candidateUrl) => {
           const htmlRes = await fetch(candidateUrl, {
             headers: makeHeaders(candidateUrl),
@@ -63,15 +62,135 @@ export class VmolyExtractor extends BaseExtractor {
           if (!text) {
             throw new Error("Empty response body");
           }
-          return { text, url: candidateUrl };
-        }),
+
+          let streamUrl = "";
+          let subtitles: any[] = [];
+          let qualities: any[] = [];
+          let parserStage = "mirror_discovery";
+
+          const tryParseStream = (htmlText: string): boolean => {
+            // Priority 1: Direct .m3u8 match
+            const m3u8Match = htmlText.match(
+              /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i,
+            );
+            if (m3u8Match && m3u8Match[1]) {
+              streamUrl = m3u8Match[1];
+              return true;
+            }
+
+            // Priority 2: Direct .mp4 match
+            const mp4Match = htmlText.match(
+              /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i,
+            );
+            if (mp4Match && mp4Match[1]) {
+              streamUrl = mp4Match[1];
+              return true;
+            }
+
+            // Priority 3: JWPlayer configuration or inline JSON parser
+            const setupMatch = htmlText.match(/setup\s*\(\s*(\{[\s\S]+?\})\s*\)/i);
+            if (setupMatch && setupMatch[1]) {
+              try {
+                const configText = setupMatch[1]
+                  .replace(/([\{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                  .replace(/'/g, '"');
+                const config = JSON.parse(configText);
+                if (config.file || config.file_link) {
+                  streamUrl = config.file || config.file_link;
+                  return true;
+                }
+                if (
+                  config.sources &&
+                  Array.isArray(config.sources) &&
+                  config.sources[0]
+                ) {
+                  streamUrl =
+                    config.sources[0].file ||
+                    config.sources[0].src ||
+                    config.sources[0].url;
+                  qualities = config.sources.map((s: any) => ({
+                    url: s.file || s.src || s.url,
+                    quality: s.label || s.type || '1080p'
+                  }));
+                  return true;
+                }
+              } catch (e) {}
+            }
+
+            // Priority 4: Inline sources list
+            const sourcesMatch = htmlText.match(/sources\s*:\s*(\[[\s\S]+?\])/i);
+            if (sourcesMatch && sourcesMatch[1]) {
+              try {
+                const sourcesText = sourcesMatch[1]
+                  .replace(/([\{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                  .replace(/'/g, '"');
+                const sources = JSON.parse(sourcesText);
+                if (Array.isArray(sources) && sources[0]) {
+                  streamUrl = sources[0].file || sources[0].src || sources[0].url;
+                  qualities = sources.map((s: any) => ({
+                    url: s.file || s.src || s.url,
+                    quality: s.label || s.type || '1080p'
+                  }));
+                  return true;
+                }
+              } catch (e) {}
+            }
+
+            return false;
+          };
+
+          // First try on the raw HTML
+          if (tryParseStream(text)) {
+            parserStage = "direct_unpacked_match";
+          } else {
+            // Try relaxed Dean Edwards Packer unpacking
+            parserStage = "dean_edwards_unpacking";
+            const unpackedHtml = unpackPacker(text);
+            if (tryParseStream(unpackedHtml)) {
+              parserStage = "dean_edwards_unpacked_match";
+            }
+          }
+
+          if (!streamUrl) {
+            throw new Error("No stream URL found in mirror");
+          }
+
+          // Extract subtitles (JWPlayer tracks) from raw or unpacked HTML
+          const extractSubtitles = (htmlText: string) => {
+            const tracksMatch = htmlText.match(/tracks:\s*(\[[^\]]+\])/);
+            if (tracksMatch && tracksMatch[1]) {
+              try {
+                const jsonStr = tracksMatch[1]
+                  .replace(/([\{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                  .replace(/'/g, '"');
+                const tracks = JSON.parse(jsonStr);
+                subtitles = tracks
+                  .filter((t: any) => t.kind === "captions" || t.kind === "subtitles")
+                  .map((t: any) => ({
+                    url: t.file,
+                    lang: t.label || t.lang || "Unknown",
+                  }));
+              } catch (e) {
+                console.warn("[VmolyExtractor] Failed to parse tracks", e);
+              }
+            }
+          };
+
+          extractSubtitles(text);
+          if (subtitles.length === 0) {
+            const unpacked = unpackPacker(text);
+            extractSubtitles(unpacked);
+          }
+
+          return { streamUrl, subtitles, qualities, url: candidateUrl, parserStage };
+        })
       );
-      html = result.text;
-      resolvedUrl = result.url;
+
+      resolvedUrl = finalResult.url;
       cachedVmolyMirror = new URL(resolvedUrl).hostname; // Cache working mirror
+
     } catch (error: any) {
       if (error instanceof AggregateError) {
-        // Use the last error as representative, or a generic message
         lastError =
           error.errors[error.errors.length - 1] ||
           new Error("All Vmoly mirror fetches failed");
@@ -83,146 +202,12 @@ export class VmolyExtractor extends BaseExtractor {
       }
     }
 
-    if (!html) {
-      const duration = Date.now() - startTime;
-      console.error(
-        "[VmolyExtractor] FAILED: Could not fetch HTML from any mirror",
-        {
-          duration,
-          reason: lastError?.message,
-        },
-      );
-      return {
-        serverName: "Vmoly",
-        streamUrl: "",
-        isM3U8: true,
-        headers: {},
-        qualities: [],
-        audios: [],
-        subtitles: [],
-        spritesheet: null,
-        skipIntro: null,
-        skipOutro: null,
-        status: "FAILED",
-        errorMessage:
-          lastError?.message || "Failed to fetch Vmoly HTML from any mirror",
-        resolutionTimeMs: duration,
-      } as any;
-    }
-
-    // 3. Robust Priority-Fallback Stream Parsing
-    parserStage = "stream_parsing";
-    let streamUrl = "";
-    let subtitles: any[] = [];
-
-    const tryParseStream = (text: string): boolean => {
-      // Priority 1: Direct .m3u8 match
-      const m3u8Match = text.match(
-        /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i,
-      );
-      if (m3u8Match && m3u8Match[1]) {
-        streamUrl = m3u8Match[1];
-        return true;
-      }
-
-      // Priority 2: Direct .mp4 match
-      const mp4Match = text.match(
-        /(?:file|file_link|src|url)\s*:\s*['"]([^'"]+\.mp4[^'"]*)['"]/i,
-      );
-      if (mp4Match && mp4Match[1]) {
-        streamUrl = mp4Match[1];
-        return true;
-      }
-
-      // Priority 3: JWPlayer configuration or inline JSON parser
-      const setupMatch = text.match(/setup\s*\(\s*(\{[\s\S]+?\})\s*\)/i);
-      if (setupMatch && setupMatch[1]) {
-        try {
-          const configText = setupMatch[1]
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
-          const config = JSON.parse(configText);
-          if (config.file || config.file_link) {
-            streamUrl = config.file || config.file_link;
-            return true;
-          }
-          if (
-            config.sources &&
-            Array.isArray(config.sources) &&
-            config.sources[0]
-          ) {
-            streamUrl =
-              config.sources[0].file ||
-              config.sources[0].src ||
-              config.sources[0].url;
-            return true;
-          }
-        } catch (e) {}
-      }
-
-      // Priority 4: Inline sources list
-      const sourcesMatch = text.match(/sources\s*:\s*(\[[\s\S]+?\])/i);
-      if (sourcesMatch && sourcesMatch[1]) {
-        try {
-          const sourcesText = sourcesMatch[1]
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
-          const sources = JSON.parse(sourcesText);
-          if (Array.isArray(sources) && sources[0]) {
-            streamUrl = sources[0].file || sources[0].src || sources[0].url;
-            return true;
-          }
-        } catch (e) {}
-      }
-
-      return false;
-    };
-
-    // First try on the raw HTML
-    if (tryParseStream(html)) {
-      parserStage = "direct_unpacked_match";
-    } else {
-      // Try relaxed Dean Edwards Packer unpacking
-      parserStage = "dean_edwards_unpacking";
-      const unpackedHtml = unpackPacker(html);
-      if (tryParseStream(unpackedHtml)) {
-        parserStage = "dean_edwards_unpacked_match";
-      }
-    }
-
-    // Extract subtitles (JWPlayer tracks) from raw or unpacked HTML
-    const extractSubtitles = (text: string) => {
-      const tracksMatch = text.match(/tracks:\s*(\[[^\]]+\])/);
-      if (tracksMatch && tracksMatch[1]) {
-        try {
-          const jsonStr = tracksMatch[1]
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
-          const tracks = JSON.parse(jsonStr);
-          subtitles = tracks
-            .filter((t: any) => t.kind === "captions" || t.kind === "subtitles")
-            .map((t: any) => ({
-              url: t.file,
-              lang: t.label || t.lang || "Unknown",
-            }));
-        } catch (e) {
-          console.warn("[VmolyExtractor] Failed to parse tracks", e);
-        }
-      }
-    };
-
-    extractSubtitles(html);
-    if (subtitles.length === 0) {
-      const unpacked = unpackPacker(html);
-      extractSubtitles(unpacked);
-    }
-
     const duration = Date.now() - startTime;
 
-    if (!streamUrl) {
-      console.error("[VmolyExtractor] FAILED: No stream URL could be parsed", {
+    if (!finalResult || !finalResult.streamUrl) {
+      console.error("[VmolyExtractor] FAILED: Could not parse stream URL from any mirror", {
         duration,
-        stage: parserStage,
+        reason: lastError?.message,
       });
       return {
         serverName: "Vmoly",
@@ -237,7 +222,7 @@ export class VmolyExtractor extends BaseExtractor {
         skipOutro: null,
         status: "FAILED",
         errorMessage:
-          "Failed to find stream URL in Vmoly HTML or unpacked JS payload",
+          lastError?.message || "Failed to find stream URL in Vmoly HTML or unpacked JS payload",
         resolutionTimeMs: duration,
       } as any;
     }
@@ -245,20 +230,20 @@ export class VmolyExtractor extends BaseExtractor {
     console.log("[VmolyExtractor] RESOLVED: Playback successfully extracted", {
       host: "Vmoly",
       domain: new URL(resolvedUrl).hostname,
-      stage: parserStage,
+      stage: finalResult.parserStage,
       duration,
     });
 
     return {
       serverName: "Vmoly",
-      streamUrl,
-      isM3U8: streamUrl.includes(".m3u8"),
+      streamUrl: finalResult.streamUrl,
+      isM3U8: finalResult.streamUrl.includes(".m3u8"),
       headers: {
         Referer: resolvedUrl,
       },
-      qualities: [],
+      qualities: finalResult.qualities,
       audios: [],
-      subtitles,
+      subtitles: finalResult.subtitles,
       spritesheet: null,
       skipIntro: null,
       skipOutro: null,
@@ -274,7 +259,7 @@ export class VmolyExtractor extends BaseExtractor {
 function unpackPacker(html: string): string {
   // Balanced regex to safely match the tail call of the eval block without getting tripped by internals
   const packerRegex =
-    /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[^)]+\)\s*\{[\s\S]+?return\s+p;?\s*\}[\s\S]*?\(\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\.split\(\s*['"]\|['"]\s*\)/gi;
+    /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*[^{]+\)\s*\{[\s\S]+?return\s+p;?\s*\}[\s\S]*?\(\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*((?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"))\.split\(\s*['"]\|['"]\s*\)/gi;
 
   let unpackedHtml = html;
   let match;

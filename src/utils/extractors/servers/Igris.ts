@@ -87,29 +87,37 @@ export class IgrisExtractor extends BaseExtractor {
 
     // 3. Probing details endpoint to find active rotated domain
     for (const origin of candidateOrigins) {
-      try {
-        const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
-        const res = await fetch(detailsUrl, {
-          headers: makeHeaders(url),
-          signal: AbortSignal.timeout(5000),
-          cache: "no-store"
-        });
-        if (res.ok) {
-          detailsData = await res.json();
-          if (detailsData && (detailsData.embed_frame_url || detailsData.code)) {
-            apiDomain = origin;
-            if (detailsData.embed_frame_url) {
-              embedFrameUrl = detailsData.embed_frame_url;
-              apiDomain = new URL(embedFrameUrl).origin;
+      let retries = 2;
+      while (retries >= 0 && !apiDomain) {
+        try {
+          const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
+          const res = await fetch(detailsUrl, {
+            headers: makeHeaders(url),
+            signal: AbortSignal.timeout(6000),
+            cache: "no-store"
+          });
+          if (res.ok) {
+            detailsData = await res.json();
+            if (detailsData && (detailsData.embed_frame_url || detailsData.code)) {
+              apiDomain = origin;
+              if (detailsData.embed_frame_url) {
+                embedFrameUrl = detailsData.embed_frame_url;
+                apiDomain = new URL(embedFrameUrl).origin;
+              }
+              cachedIgrisOrigin = origin; // Cache discovered mirror
+              break;
             }
-            cachedIgrisOrigin = origin; // Cache discovered mirror
-            break;
           }
+          throw new Error(`HTTP status ${res.status}`);
+        } catch (err: any) {
+          lastError = err instanceof Error ? err : new Error(String(err));
+          if (retries > 0) {
+            await new Promise(r => setTimeout(r, 1000 * (3 - retries)));
+          }
+          retries--;
         }
-        throw new Error(`HTTP status ${res.status}`);
-      } catch (err: any) {
-        lastError = err instanceof Error ? err : new Error(String(err));
       }
+      if (apiDomain) break;
     }
 
     if (!apiDomain) {
@@ -139,51 +147,61 @@ export class IgrisExtractor extends BaseExtractor {
     // 4. Fetch the playback payload config
     parserStage = "playback_handshake";
     let pbData: any = null;
-    try {
-      const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-      const pbRes = await fetch(playbackUrl, { 
-        method: 'POST',
-        headers: {
-          ...makeHeaders(embedFrameUrl, apiDomain),
-          "Content-Type": "application/json",
-          "x-embed-parent": url
-        },
-        body: JSON.stringify({
-          fingerprint: {
-            viewer_id: "11ebe1422c374cfca5ed041e56287cff",
-            device_id: "adb0197dd4784099905c41c8589a1bb6",
-            confidence: 0.91
-          }
-        }),
-        signal: AbortSignal.timeout(6000)
-      });
-      
-      if (!pbRes.ok) {
-        throw new Error(`HTTP ${pbRes.status}`);
+    let pbRetries = 2;
+    while (pbRetries >= 0 && !pbData) {
+      try {
+        const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
+        const pbRes = await fetch(playbackUrl, {
+          method: 'POST',
+          headers: {
+            ...makeHeaders(embedFrameUrl, apiDomain),
+            "Content-Type": "application/json",
+            "x-embed-parent": url
+          },
+          body: JSON.stringify({
+            fingerprint: {
+              viewer_id: "11ebe1422c374cfca5ed041e56287cff",
+              device_id: "adb0197dd4784099905c41c8589a1bb6",
+              confidence: 0.91
+            }
+          }),
+          signal: AbortSignal.timeout(6000)
+        });
+
+        if (!pbRes.ok) {
+          throw new Error(`HTTP ${pbRes.status}`);
+        }
+        pbData = await pbRes.json();
+      } catch (err: any) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (pbRetries > 0) {
+          await new Promise(r => setTimeout(r, 1000 * (3 - pbRetries)));
+        }
+        pbRetries--;
+        if (pbRetries < 0) {
+          const resolutionTime = Date.now() - startTime;
+          console.error("[IgrisExtractor] FAILED: Playback request failed", {
+            stage: parserStage,
+            duration: resolutionTime,
+            reason: err?.message
+          });
+          return {
+            serverName: 'Igris',
+            streamUrl: '',
+            isM3U8: false,
+            headers: {},
+            qualities: [],
+            audios: [],
+            subtitles: [],
+            spritesheet: null,
+            skipIntro: null,
+            skipOutro: null,
+            status: 'RETRY',
+            errorMessage: `Playback request failed: ${err.message}`,
+            resolutionTimeMs: resolutionTime
+          } as any;
+        }
       }
-      pbData = await pbRes.json();
-    } catch (err: any) {
-      const resolutionTime = Date.now() - startTime;
-      console.error("[IgrisExtractor] FAILED: Playback request failed", {
-        stage: parserStage,
-        duration: resolutionTime,
-        reason: err?.message
-      });
-      return {
-        serverName: 'Igris',
-        streamUrl: '',
-        isM3U8: false,
-        headers: {},
-        qualities: [],
-        audios: [],
-        subtitles: [],
-        spritesheet: null,
-        skipIntro: null,
-        skipOutro: null,
-        status: 'RETRY',
-        errorMessage: `Playback request failed: ${err.message}`,
-        resolutionTimeMs: resolutionTime
-      } as any;
     }
 
     if (!pbData || !pbData.playback) {
@@ -324,11 +342,18 @@ export class IgrisExtractor extends BaseExtractor {
           url: s.url,
           quality: s.label || s.quality || '1080p'
         })),
-        audios: [],
-        subtitles: (decrypted.tracks || []).map((t: any) => ({
-          url: t.url,
-          lang: t.label || t.lang || 'Unknown'
-        })),
+        audios: (decrypted.tracks || [])
+          .filter((t: any) => t.kind === 'audio')
+          .map((t: any) => ({
+            url: t.url || t.file,
+            lang: t.label || t.lang || 'Unknown'
+          })),
+        subtitles: (decrypted.tracks || [])
+          .filter((t: any) => t.kind !== 'audio')
+          .map((t: any) => ({
+            url: t.url || t.file,
+            lang: t.label || t.lang || 'Unknown'
+          })),
         spritesheet,
         skipIntro: null,
         skipOutro: null,

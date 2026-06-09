@@ -51,6 +51,22 @@ export async function GET(req) {
       }))
     );
 
+    // Build protected qualities
+    const proxiedQualities = await Promise.all(
+      (extracted.qualities || []).map(async (q) => ({
+        url: q.url ? await buildProtectedMediaUrl(q.url, referer, cookie, extracted.headers) : null,
+        quality: q.quality || 'Unknown',
+      }))
+    );
+
+    // Build protected audios
+    const proxiedAudios = await Promise.all(
+      (extracted.audios || []).map(async (a) => ({
+        url: a.url ? await buildProtectedMediaUrl(a.url, referer, cookie, extracted.headers) : null,
+        lang: a.lang || 'Unknown',
+      }))
+    );
+
     return NextResponse.json(
       {
         success: true,
@@ -60,6 +76,8 @@ export async function GET(req) {
         proxiedStreamUrl,
         isM3U8: extracted.isM3U8 !== false,
         subtitles: proxiedSubtitles,
+        qualities: proxiedQualities,
+        audios: proxiedAudios,
         headers: extracted.headers || { Referer: referer },
         spritesheet: extracted.spritesheet || null,
         skipTimes: {
