@@ -677,6 +677,34 @@ export const firestoreService = {
     return true;
   },
 
+  async batchUpdateApprovalStatus(requestIds, status) {
+    if (!requestIds || !Array.isArray(requestIds) || requestIds.length === 0 || !status) {
+      throw new Error("Missing required fields for batch update");
+    }
+
+    const BATCH_LIMIT = 500;
+    const chunks = [];
+
+    for (let i = 0; i < requestIds.length; i += BATCH_LIMIT) {
+      chunks.push(requestIds.slice(i, i + BATCH_LIMIT));
+    }
+
+    const promises = chunks.map(async (chunk) => {
+      const batch = writeBatch(db);
+      chunk.forEach((requestId) => {
+        const docRef = doc(db, "admin_approval_queue", requestId);
+        batch.update(docRef, {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      return batch.commit();
+    });
+
+    await Promise.all(promises);
+    return true;
+  },
+
   async broadcastNotification(actorProfile, payload = {}) {
     if (!actorProfile?.uid) throw new Error("Missing actor");
     const actorRole = normalizeRole(actorProfile.role);

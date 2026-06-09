@@ -264,7 +264,7 @@ function CreatorDashboardContent() {
 
     toast.loading("Processing all approvals...", { id: "approve-all-toast" });
     try {
-      await Promise.all(pending.map(req => firestoreService.updateApprovalStatus(req.id, 'APPROVED')));
+      await firestoreService.batchUpdateApprovalStatus(pending.map(req => req.id), 'APPROVED');
       setAllApprovals(prev => prev.map(req => req.status === 'PENDING' ? { ...req, status: 'APPROVED' } : req));
       toast.success(`Successfully approved all ${pending.length} requests!`, { id: "approve-all-toast" });
     } catch (err) {
@@ -285,7 +285,7 @@ function CreatorDashboardContent() {
 
     toast.loading("Processing all rejections...", { id: "reject-all-toast" });
     try {
-      await Promise.all(pending.map(req => firestoreService.updateApprovalStatus(req.id, 'REJECTED')));
+      await firestoreService.batchUpdateApprovalStatus(pending.map(req => req.id), 'REJECTED');
       setAllApprovals(prev => prev.map(req => req.status === 'PENDING' ? { ...req, status: 'REJECTED' } : req));
       toast.success(`Successfully rejected all ${pending.length} requests!`, { id: "reject-all-toast" });
     } catch (err) {
