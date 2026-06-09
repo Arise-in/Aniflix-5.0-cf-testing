@@ -16,6 +16,7 @@ import type { DotMatrixCommonProps } from "@/lib/dotmatrix-core";
 export type DotmHex4Props = DotMatrixCommonProps;
 
 const ROW_COUNTS = [3, 4, 5, 4, 3] as const;
+const COL_ARRAYS = ROW_COUNTS.map((count) => Array.from({ length: count }, (_, i) => i));
 const BASE_OPACITY = 0.08;
 const MID_OPACITY = 0.36;
 const HIGH_OPACITY = 0.98;
@@ -196,7 +197,7 @@ export function DotmHex4({
       >
         {ROW_COUNTS.map((count, row) => (
           <div key={row} style={{ display: "flex", justifyContent: "center", gap: stylePx(gap) }}>
-            {Array.from({ length: count }).map((_, col) => {
+            {COL_ARRAYS[row].map((col) => {
               const isActive = activePatternIndexes.includes(hexPatternIndex(row, count, col));
               const opacity = isActive ? opacityForCell(row, col, phase) : 0;
 
