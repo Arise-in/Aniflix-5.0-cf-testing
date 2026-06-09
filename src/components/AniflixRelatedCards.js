@@ -23,7 +23,8 @@ export default function AniflixRelatedCards({ aid, section = 'related', title, i
     if (!aid) return [];
     const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
     const apiUrl = workerUrl ? `${workerUrl}/api/aniflix/related?aid=${aid}` : `/api/aniflix/related?aid=${aid}`;
-    const resp = await fetch(apiUrl);
+
+    const resp = await fetch(apiUrl, { cache: 'force-cache' });
     const json = resp.ok ? await resp.json() : { related: [], similar: [] };
     return section === 'similar' ? (json.similar || []) : (json.related || []);
   }, [aid, section]);
