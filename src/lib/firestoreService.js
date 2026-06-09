@@ -66,10 +66,16 @@ function getAnonymousViewerId() {
     const existing = window.localStorage.getItem(storageKey);
     if (existing) return existing;
 
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let generated;
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      generated = crypto.randomUUID();
+    } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const arr = new Uint32Array(3);
+      crypto.getRandomValues(arr);
+      generated = `${Date.now()}-${Array.from(arr).map(x => x.toString(36)).join('')}`;
+    } else {
+      generated = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
     window.localStorage.setItem(storageKey, generated);
     return generated;
   } catch {
@@ -257,10 +263,18 @@ export const firestoreService = {
   generateShortId(length = 6) {
     const characters = "abcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
-    for (let i = 0; i < length; i++) {
-      result += characters.charAt(
-        Math.floor(Math.random() * characters.length),
-      );
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const randomValues = new Uint32Array(length);
+      crypto.getRandomValues(randomValues);
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(randomValues[i] % characters.length);
+      }
+    } else {
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(
+          Math.floor(Math.random() * characters.length),
+        );
+      }
     }
     return result;
   },

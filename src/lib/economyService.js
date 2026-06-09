@@ -94,10 +94,15 @@ export function getClientFingerprint() {
 
   let deviceId = storageGet(GUEST_DEVICE_KEY);
   if (!deviceId) {
-    deviceId =
-      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      deviceId = crypto.randomUUID();
+    } else if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const arr = new Uint32Array(3);
+      crypto.getRandomValues(arr);
+      deviceId = `${Date.now()}-${Array.from(arr).map(x => x.toString(36)).join('')}`;
+    } else {
+      deviceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
     storageSet(GUEST_DEVICE_KEY, deviceId);
   }
 

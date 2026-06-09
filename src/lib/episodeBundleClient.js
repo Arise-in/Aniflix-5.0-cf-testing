@@ -6,10 +6,16 @@ import { normalizeServerName } from "@/utils/watchUrl";
 const inFlight = new Map();
 
 function createTraceId(anilistId) {
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
+  let suffix;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    suffix = crypto.randomUUID().slice(0, 8);
+  } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    suffix = arr[0].toString(36).slice(0, 8).padEnd(8, '0');
+  } else {
+    suffix = Math.random().toString(36).slice(2, 10);
+  }
   return `${anilistId || "na"}:${suffix}`;
 }
 
