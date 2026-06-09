@@ -11,8 +11,8 @@ import { useHomeLayoutEditor, useSettings } from '@/lib/store'
 import { HOME_SECTION_ORDER, normalizeHomeLayoutSettings } from '@/lib/homeLayout'
 import { useStore } from 'zustand'
 
-import Skeleton from 'react-loading-skeleton'
-import 'react-loading-skeleton/dist/skeleton.css'
+
+
 
 const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] skel'
 
@@ -20,16 +20,16 @@ const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
     loading: () => (
         <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-7 overflow-hidden pb-7">
             <div className="mb-3 flex items-center gap-3">
-                <Skeleton className="h-10 w-[6px] rounded-full" />
+                <div className="h-10 w-[6px] rounded-full skel" />
                 <div className="space-y-2">
-                    <Skeleton className="h-6 w-44 rounded-full" />
+                    <div className="h-6 w-44 rounded-full skel" />
                 </div>
             </div>
             <div className="flex gap-4 overflow-x-auto scrollbar-hide">
                 {Array.from({ length: 4 }).map((_, index) => (
                     <div key={index} className="w-[min(78vw,360px)] flex-none sm:w-[330px] lg:w-[350px] xl:w-[370px]">
                         <div className="overflow-hidden rounded-[22px] bg-[#141414] shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
-                            <Skeleton className="relative aspect-[1.94/1] w-full" />
+                            <div className="relative aspect-[1.94/1] w-full skel" />
                         </div>
                     </div>
                 ))}
@@ -42,39 +42,85 @@ const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/Anifli
     ssr: false,
     loading: () => (
         <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4">
-            <Skeleton height={560} className="rounded-[32px] border border-white/5" />
+             <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[240px] h-[360px] rounded-2xl skel" />
+                ))}
+            </div>
+        </div>
         </div>
     ),
 })
 
 const SegmentedAnimeSection = dynamic(() => import('@/components/home/SegmentedAnimeSection'), {
     ssr: false,
-    loading: () => <Skeleton height={560} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {Array.from({ length: 12 }).map((_, i) => (
+                    <div key={i} className="w-full aspect-[2/3] rounded-xl skel" />
+                ))}
+            </div>
+        </div>,
 })
 
 const ContinueWatching = dynamic(() => import('@/components/home/ContinueWatching'), {
     ssr: false,
-    loading: () => <Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>,
 })
 
 const CommunityScheduleSection = dynamic(() => import('@/components/home/CommunityScheduleSection'), {
     ssr: false,
-    loading: () => <Skeleton height={620} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 9 }).map((_, i) => (
+                    <div key={i} className="w-full h-[90px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>,
 })
 
 const MovieCards = dynamic(() => import('@/components/home/MovieCards'), {
     ssr: false,
-    loading: () => <Skeleton height={320} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[280px] h-[160px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>,
 })
 
 const RecentEpisodes = dynamic(() => import('@/components/home/RecentEpisodes'), {
     ssr: false,
-    loading: () => <Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>,
 })
 
 const BentoGrid = dynamic(() => import('@/components/home/BentoGrid'), {
     ssr: false,
-    loading: () => <Skeleton height={920} className="w-full rounded-[28px] border border-white/5" />,
+    loading: () =>  <div className="w-full mt-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="w-full h-[300px] rounded-3xl skel" />
+            ))}
+        </div>,
 })
 
 const MobileContinueWatchingToast = dynamic(() => import('@/components/home/MobileContinueWatchingToast'), {
@@ -138,7 +184,14 @@ function HomeContent({ hindiIds }) {
             <HomeSectionFrame id="exclusives" className="perf-section scroll-mt-[88px]">
                 <DeferredSection
                     rootMargin="160px 0px"
-                    fallback={<Skeleton height={560} className="rounded-[32px] border border-white/5" />}
+                    fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[240px] h-[360px] rounded-2xl skel" />
+                ))}
+            </div>
+        </div>}
                 >
                     <AniflixExclusivesCarousel />
                 </DeferredSection>
@@ -152,7 +205,14 @@ function HomeContent({ hindiIds }) {
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
                     <DeferredSection
                         rootMargin="180px 0px"
-                        fallback={<Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>}
                     >
                         <ContinueWatching />
                     </DeferredSection>
@@ -164,7 +224,14 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<Skeleton height={560} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {Array.from({ length: 12 }).map((_, i) => (
+                    <div key={i} className="w-full aspect-[2/3] rounded-xl skel" />
+                ))}
+            </div>
+        </div>}
                     >
                         <SegmentedAnimeSection
                             trending={heroSorted}
@@ -183,7 +250,14 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<Skeleton height={620} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 9 }).map((_, i) => (
+                    <div key={i} className="w-full h-[90px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>}
                     >
                         <CommunityScheduleSection
                             genreData={genreStripData}
@@ -198,7 +272,14 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="220px 0px"
-                        fallback={<Skeleton height={320} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[280px] h-[160px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>}
                     >
                         <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
                     </DeferredSection>
@@ -210,7 +291,14 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="240px 0px"
-                        fallback={<Skeleton height={360} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
+            <div className="h-6 w-48 rounded-md skel mb-2" />
+            <div className="flex gap-4 overflow-hidden">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
+                ))}
+            </div>
+        </div>}
                     >
                         <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
                     </DeferredSection>
@@ -222,7 +310,11 @@ function HomeContent({ hindiIds }) {
                 <div className="perf-section">
                     <DeferredSection
                         rootMargin="260px 0px"
-                        fallback={<Skeleton height={920} className="w-full rounded-[28px] border border-white/5" />}
+                        fallback={ <div className="w-full mt-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="w-full h-[300px] rounded-3xl skel" />
+            ))}
+        </div>}
                     >
                         <BentoGrid
                             trending={heroSorted}
