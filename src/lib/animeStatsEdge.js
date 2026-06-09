@@ -79,10 +79,16 @@ function getAnonymousViewerId() {
     const existing = window.localStorage.getItem(VIEWER_ID_STORAGE_KEY);
     if (existing) return existing;
 
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let generated;
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      generated = crypto.randomUUID();
+    } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const arr = new Uint32Array(3);
+      crypto.getRandomValues(arr);
+      generated = `${Date.now()}-${Array.from(arr).map(x => x.toString(36)).join('')}`;
+    } else {
+      generated = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
 
     window.localStorage.setItem(VIEWER_ID_STORAGE_KEY, generated);
     return generated;

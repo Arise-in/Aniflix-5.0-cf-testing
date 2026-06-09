@@ -65,7 +65,16 @@ const _serverBuffer = {};
 const _prefetchPromises = {};
 
 // Stable session key: regenerated on module load (survives HMR correctly)
-const _sessionKey = Math.random().toString(36).slice(2);
+const _sessionKey = (() => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    } else if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const arr = new Uint32Array(3);
+        crypto.getRandomValues(arr);
+        return Array.from(arr).map(x => x.toString(36)).join('');
+    }
+    return Math.random().toString(36).slice(2);
+})();
 
 function _makeBufferKey(animeId, epNum) {
     return `${_sessionKey}:${animeId}:${epNum}`;

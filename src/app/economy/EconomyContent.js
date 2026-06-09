@@ -46,6 +46,11 @@ function makeFlowId(prefix) {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`;
   }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const arr = new Uint32Array(3);
+    crypto.getRandomValues(arr);
+    return `${prefix}-${Date.now()}-${Array.from(arr).map(x => x.toString(36)).join('')}`;
+  }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
