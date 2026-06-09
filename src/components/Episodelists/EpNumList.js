@@ -58,6 +58,7 @@ function EpNumList({
           nextEp && Number(nextEp) > 1
             ? Number(episode.number) < Number(nextEp)
             : true;
+        const isActive = parseInt(epnum) === episode.number;
         return (
           <Link
             href={isReleased ? watchHref : "#"}
@@ -80,10 +81,22 @@ function EpNumList({
             title={!isReleased ? (episode?.airedAt && new Date(episode.airedAt) > new Date() ? `Releases on: ${new Date(episode.airedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : "Episode not released yet") : undefined}
           >
             <div
-              ref={parseInt(epnum) === episode.number ? activeRef : null}
-              className={`${episode.isFiller === true ? "bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40" : "bg-[#67686f]/40"} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ""} ${!isReleased ? "saturate-[0.7]" : ""}`}
+              ref={isActive ? activeRef : null}
+              className={`${
+                isActive
+                  ? styles.selectedEpnum
+                  : (episode.isFiller === true ? "bg-yellow-900/40" : "bg-[#67686f]/40")
+              } ${
+                episode.isFiller === true ? "text-yellow-200 ring-1 ring-yellow-500/40" : ""
+              } ${styles.epdiv} ${!isReleased ? "saturate-[0.7]" : ""}`}
             >
-              {String(episode.number).padStart(2, "0")}
+              {isActive ? (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-[18px] h-[18px] text-white">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              ) : (
+                String(episode.number).padStart(2, "0")
+              )}
             </div>
           </Link>
         );

@@ -147,10 +147,10 @@ export default function EconomyContent() {
 
   const startAdClickFlow = useCallback(async () => {
     const adUrl = "https://omg10.com/4/10824330";
-    
+
     // Open the ad in a new tab
     window.open(adUrl, "_blank");
-    
+
     // Start the timer
     setIsAdLoading(true);
     setAdTimer(5);

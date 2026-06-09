@@ -1417,7 +1417,7 @@ const WatchOverviewCard = memo(function WatchOverviewCard({
   const dc = dominantColor;
 
   return (
-    <div className="rounded-xl mx-4 mt-3 overflow-hidden" style={cardBg}>
+    <div className="rounded-xl mx-1 mt-3 overflow-hidden" style={cardBg}>
       <button
         onClick={onToggle}
         className="w-full text-left px-4 pt-4 pb-3 group"
@@ -1686,7 +1686,7 @@ const WatchEconomyBannerBlock = memo(function WatchEconomyBannerBlock({
   );
 
   return (
-    <div className="px-4">
+    <div className="px-1">
       <EconomyWatchBanner
         compact
         className="mt-1"

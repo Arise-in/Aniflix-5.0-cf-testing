@@ -71,7 +71,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     return initialAnizipEpisodes.map((ep) => {
       const num = Number.parseInt(ep?.number || ep?.episode || ep?.ep, 10);
       const safeNum = Number.isFinite(num) ? num : (ep?.number || ep?.episode || ep?.ep);
-      
+
       const resolvedTitle = resolveTitle(ep?.title) || ep?.name || `Episode ${safeNum}`;
       const titleString = typeof resolvedTitle === 'object' ? `Episode ${safeNum}` : String(resolvedTitle);
 
@@ -281,6 +281,9 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     () => UI_SERVERS.find((server) => server.name === activeUIServer) || null,
     [activeUIServer],
   );
+  const themeColor = useMemo(() => {
+    return activeServerDefinition?.theme || '#ff0000';
+  }, [activeServerDefinition]);
   const isEnglishAniflixActive = activeServerDefinition?.type === 'aniflix' && activeServerDefinition?.language === 'english';
 
   // Derive which servers are available based on language mode
@@ -908,7 +911,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   // Measure pill position synchronously before paint (no initial flash)
   useLayoutEffect(() => {
     if (!hasHindiEps) return;
-    
+
     const measure = () => {
       const idx = LANG_FILTERS.findIndex((f) => f.id === epLangFilter);
       const btn = langFilterBtnRefs.current[idx];
@@ -957,7 +960,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   const isZoroActive = activeUIServer === ENGLISH_PRIMARY_SERVER;
 
   return (
-    <div className={`${styles.episodelist} pt-2`}>
+    <div className={`${styles.episodelist} pt-2`} style={{ '--server-theme': themeColor }}>
       {/* ── Episode list ──────────────────────────────────────────────────── */}
       <div className={styles.episodebottom}>
         {currentEpisodes?.length === 0 && !loading ? (
@@ -972,7 +975,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
               <>
                 <div className={styles.episodetitle}>
                   <div className={styles.epleft}>
-                    <h3 className={styles.epheading}>Episodes</h3>
+                    <h3 className={styles.epheading}>Eps</h3>
                     <Tooltip content="Refresh Episodes">
                       <button className={styles.refresh} onClick={refreshEpisodes}>
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={`w-[22px] h-[22px] ${refreshloading ? 'animate-spin' : ''}`}>
@@ -986,15 +989,17 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                       <Select
                         label=""
                         aria-label="Episode Range"
-                        placeholder="Episodes"
+                        placeholder="Eps"
                         labelPlacement="outside"
                         selectedKeys={[currentPage.toString()]}
                         disallowEmptySelection={true}
                         classNames={{
-                          base: "!m-0 !p-0",
-                          mainWrapper: "p-0 m-0 h-[34px]",
-                          trigger: "m-0 !min-h-[30px] w-[120px] pr-0",
-                          listbox: "m-0 p-0",
+                          base: "!m-0 !p-0 w-[92px] sm:w-[115px] min-w-[92px]",
+                          mainWrapper: "p-0 m-0 h-[28px]",
+                          trigger: "m-0 !min-h-[28px] h-[28px] px-2.5 bg-[#1a1a1a]/60 hover:bg-[#222]/80 border border-white/10 rounded-xl transition-all duration-200 backdrop-blur-md text-white shadow-sm",
+                          listbox: "m-0 p-1 bg-transparent text-white",
+                          popoverContent: "bg-[#0c0c0e]/85 backdrop-blur-xl border border-white/10 shadow-2xl rounded-xl text-white",
+                          value: "text-white text-xs font-semibold pl-0",
                         }}
                         radius="sm"
                         onChange={(e) => setCurrentPage(parseInt(e.target.value))}
@@ -1003,7 +1008,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                           const startIdx = (page - 1) * itemsPerPage + 1;
                           const endIdx = Math.min(page * itemsPerPage, filteredEpisodes.length);
                           return (
-                            <SelectItem key={page} value={page}>
+                            <SelectItem key={page} value={page} className="text-white hover:bg-white/10 focus:bg-white/10 data-[selected=true]:bg-white/15 data-[selected=true]:text-white rounded-lg">
                               {`${startIdx}-${endIdx}`}
                             </SelectItem>
                           );
@@ -1021,7 +1026,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                         }}
                         title="Filter by language"
                       >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{width:'11px',height:'11px',flexShrink:0}}>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.2" stroke="currentColor" style={{ width: '11px', height: '11px', flexShrink: 0 }}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" />
                         </svg>
                         {epLangFilter.toUpperCase()}
@@ -1030,7 +1035,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
 
 
                     {/* Search Toggle */}
-                    <button 
+                    <button
                       className="flex items-center justify-center text-white/70 hover:text-white"
                       onClick={() => setShowMobileSearch(!showMobileSearch)}
                     >
@@ -1084,7 +1089,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                         {searchQuery && (
-                          <button 
+                          <button
                             onClick={() => setSearchQuery("")}
                             className="p-1 text-white/40 hover:text-white"
                           >
@@ -1093,7 +1098,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
                             </svg>
                           </button>
                         )}
-                        <button 
+                        <button
                           onClick={() => setShowMobileSearch(false)}
                           className="p-1 text-white/40 hover:text-white bg-white/5 rounded-md"
                         >
