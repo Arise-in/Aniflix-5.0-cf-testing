@@ -73,6 +73,7 @@ export default function AIMessage({ message }) {
     message.content,
     message.isStreaming,
     message.isThinking,
+    router,
   ]);
 
   if (message.isThinking) {
