@@ -267,8 +267,6 @@ export function EpisodeNavigationContainer({
 
       // If shallow routing, update partial content
       if (data.shallow) {
-        console.log('[EpisodeNav] Partial render for episode:', newEpNum);
-
         // Load and render new episode content
         if (renderEpisodeContent) {
           const content = await renderEpisodeContent(newEpNum);
@@ -317,13 +315,6 @@ export async function prefetchAdjacentEpisodes(animeId, currentEpNum, range = 2)
     if (!episodes) return;
 
     // Episodes are already cached, just note that they're available
-    for (let i = -range; i <= range; i++) {
-      if (i === 0) continue;
-      const targetEp = currentEpNum + i;
-      if (targetEp > 0) {
-        console.log(`[EpisodeNav] Episode ${targetEp} is cached and ready`);
-      }
-    }
   } catch (err) {
     console.error('[EpisodeNav] Prefetch error:', err);
   }
