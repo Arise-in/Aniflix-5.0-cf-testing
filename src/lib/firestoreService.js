@@ -1348,7 +1348,6 @@ export const firestoreService = {
       // 1. Check if this specific referral record already exists
       const referralSnap = await getDoc(referralRef);
       if (referralSnap.exists()) {
-        console.log("Referral already recorded");
         return false;
       }
 
