@@ -84,6 +84,8 @@ export default function UnifiedPlayer({
           streamUrl: data.proxiedStreamUrl || data.streamUrl,
           isM3U8: data.isM3U8 !== false,
           subtitles: data.subtitles || [],
+          qualities: data.qualities || [],
+          audios: data.audios || [],
           spritesheet: data.spritesheet || null,
           headers: data.headers || {},
           skipTimes: data.skipTimes || { intro: null, outro: null },
@@ -168,21 +170,41 @@ export default function UnifiedPlayer({
     );
   }
 
+
+  let finalSrc = streamData.streamUrl;
+  if (!streamData.isM3U8 && streamData.qualities && streamData.qualities.length > 0) {
+    finalSrc = streamData.qualities.map(q => ({
+      src: q.url,
+      type: q.url.includes('.m3u8') ? 'application/x-mpegurl' : 'video/mp4',
+      height: parseInt(q.quality) || 1080
+    }));
+  }
+
+  const allTracks = [
+    ...(streamData.subtitles && streamData.subtitles.length > 0
+      ? streamData.subtitles.map((sub) => ({
+          kind: "captions",
+          src: sub.url,
+          srclang: sub.lang?.split("-")[0] || "en",
+          label: sub.label || sub.lang || "Subtitle",
+        }))
+      : []),
+    ...(streamData.audios && streamData.audios.length > 0
+      ? streamData.audios.map((audio) => ({
+          kind: "audio",
+          src: audio.url,
+          srclang: audio.lang?.split("-")[0] || "en",
+          label: audio.lang || "Audio",
+        }))
+      : [])
+  ];
+
   return (
     <VidstackPlayerSurface
-      src={streamData.streamUrl}
+      src={finalSrc}
       title={title}
       poster={null}
-      tracks={
-        streamData.subtitles && streamData.subtitles.length > 0
-          ? streamData.subtitles.map((sub) => ({
-              kind: "captions",
-              src: sub.url,
-              srclang: sub.lang?.split("-")[0] || "en",
-              label: sub.label || sub.lang || "Subtitle",
-            }))
-          : []
-      }
+      tracks={allTracks}
       autoplay={autoplay}
       muted={muted}
       onEnded={onEnded}
