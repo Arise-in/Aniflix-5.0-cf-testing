@@ -61,7 +61,12 @@ function LoginForm() {
   const [validatingReferral, setValidatingReferral] = useState(false);
 
   useEffect(() => {
-    setPosters([...animePosters].sort(() => 0.5 - Math.random()));
+    setPosters([...animePosters].sort(() => {
+      const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+        ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+        : (Date.now() % 1000) / 1000;
+      return 0.5 - rand;
+    }));
   }, []);
 
   useEffect(() => {

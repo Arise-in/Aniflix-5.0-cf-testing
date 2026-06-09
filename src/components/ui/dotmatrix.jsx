@@ -111,8 +111,8 @@ export function DotMatrixVisualizer({
   }, [dots, size]);
 
   // Define dynamic color and gradient
-  const glowFilterId = useMemo(() => `bloom-glow-${Math.random().toString(36).substr(2, 9)}`, []);
-  const gradientId = useMemo(() => `aurora-grad-${Math.random().toString(36).substr(2, 9)}`, []);
+  const glowFilterId = useMemo(() => `bloom-glow-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().split('-')[0] : Date.now().toString(36)}`, []);
+  const gradientId = useMemo(() => `aurora-grad-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().split('-')[0] : Date.now().toString(36)}`, []);
 
   // Compute animations and delay configurations
   const getDotProps = (dot) => {

@@ -65,7 +65,7 @@ const _serverBuffer = {};
 const _prefetchPromises = {};
 
 // Stable session key: regenerated on module load (survives HMR correctly)
-const _sessionKey = Math.random().toString(36).slice(2);
+const _sessionKey = Date.now().toString(36);
 
 function _makeBufferKey(animeId, epNum) {
     return `${_sessionKey}:${animeId}:${epNum}`;
@@ -768,7 +768,12 @@ function PlayerComponent({
     }, [data]);
 
     const randomTip = useMemo(
-        () => PLAYER_TIPS[Math.floor(Math.random() * PLAYER_TIPS.length)],
+        () => {
+            const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+                ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+                : (Date.now() % 1000) / 1000;
+            return PLAYER_TIPS[Math.floor(rand * PLAYER_TIPS.length)];
+        },
         [] // Intentionally empty — one random tip per mount
     );
 

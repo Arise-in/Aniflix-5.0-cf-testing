@@ -69,7 +69,7 @@ function getAnonymousViewerId() {
     const generated =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        : `${Date.now()}-${Date.now().toString(36)}`;
     window.localStorage.setItem(storageKey, generated);
     return generated;
   } catch {
@@ -258,8 +258,11 @@ export const firestoreService = {
     const characters = "abcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
     for (let i = 0; i < length; i++) {
+      const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+        ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+        : (Date.now() % 1000) / 1000;
       result += characters.charAt(
-        Math.floor(Math.random() * characters.length),
+        Math.floor(rand * characters.length),
       );
     }
     return result;
