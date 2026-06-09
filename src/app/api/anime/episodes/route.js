@@ -56,10 +56,18 @@ function createTraceId(anilistId, animeTitle) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 18) || "untitled";
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
+
+  let suffix;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    suffix = crypto.randomUUID().slice(0, 8);
+  } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const buffer = new Uint8Array(4);
+    crypto.getRandomValues(buffer);
+    suffix = Array.from(buffer).map(b => b.toString(16).padStart(2, "0")).join("");
+  } else {
+    suffix = Date.now().toString(36);
+  }
+
   return `${anilistId || "na"}:${titleSlug}:${suffix}`;
 }
 
