@@ -6,8 +6,8 @@ import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
 import RouteProgressOverlay from "@/components/providers/RouteProgressOverlay";
 import PushNotificationsBridge from "@/components/providers/PushNotificationsBridge";
 import NotificationPermissionPrompt from "@/components/NotificationPermissionPrompt";
-import "react-loading-skeleton/dist/skeleton.css";
-import { SkeletonTheme } from "react-loading-skeleton";
+
+
 
 const APP_PROGRESS_STYLE = `
 #nprogress {
@@ -37,9 +37,9 @@ export function FirebaseAuthProvider({ children }) {
             <HindiAvailabilityProvider>
                 <PushNotificationsBridge />
                 <NotificationPermissionPrompt />
-                <SkeletonTheme baseColor="#0d0d0d" highlightColor="#1e1e24" borderRadius={"0.5rem"}>
+
                     {children}
-                </SkeletonTheme>
+
             </HindiAvailabilityProvider>
             <RouteProgressOverlay />
             <ProgressBar
