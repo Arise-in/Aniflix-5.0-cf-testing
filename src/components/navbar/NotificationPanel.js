@@ -414,9 +414,11 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
                   <div className="flex gap-3">
                     <div className="relative shrink-0">
                       {notification.data?.senderAvatar || notification.fromAvatarURL ? (
-                        <img
+                        <Image
                           src={notification.data.senderAvatar || notification.fromAvatarURL}
                           alt="Avatar"
+                          width={40}
+                          height={40}
                           className="w-10 h-10 rounded-xl bg-white/5 object-cover"
                         />
                       ) : (
