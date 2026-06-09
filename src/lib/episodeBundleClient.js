@@ -148,6 +148,37 @@ export function getBundleEpisode(bundle, epNum) {
   return bundle.anime.episodes.find((ep) => Number(ep.ep_no) === target) || null;
 }
 
+export function isEpisodeTokenExpired(episode) {
+  if (!episode?.servers) return false;
+  const allServers = [
+    ...(episode.servers.hindi || []),
+    ...(episode.servers.eng || []),
+    ...(episode.servers.jap || []),
+  ];
+  for (const srv of allServers) {
+    const link = srv.link || srv.raw_link || "";
+    const match = link.match(/[?&]token=([^&]+)/);
+    if (match) {
+      try {
+        const token = decodeURIComponent(match[1]);
+        const [encodedBody] = token.split(".");
+        if (encodedBody) {
+          const base64 = encodedBody.replace(/-/g, "+").replace(/_/g, "/");
+          const json = JSON.parse(atob(base64));
+          if (json && typeof json.exp === "number") {
+            if (json.exp - 15000 < Date.now()) {
+              return true;
+            }
+          }
+        }
+      } catch {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function buildServerAvailability(bundleEpisode) {
   const availability = {};
   if (bundleEpisode?.servers) {

@@ -30,6 +30,10 @@ async function fetchAniflixJson(apiUrl) {
       });
 
       if (!response.ok) {
+        if (response.status === 404) {
+          console.warn(`[AniflixEpisodeFetcher] 404 Not Found (handled gracefully) | URL: ${apiUrl}`);
+          return { files: [] };
+        }
         console.error(`[AniflixEpisodeFetcher] FETCH_ERROR: ${response.status} ${response.statusText} | URL: ${apiUrl}`);
         throw new Error(`HTTP ${response.status}`);
       }

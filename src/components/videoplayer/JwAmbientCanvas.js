@@ -34,9 +34,6 @@ function shouldProxyAmbientUrl(url) {
       /r66nv9ed/i.test(hostname) ||
       /owphbf24/i.test(hostname) ||
       /(^|\.)bysedikamoum\.com$/i.test(hostname) ||
-      /(^|\.)rpmvip\.com$/i.test(hostname) ||
-      /(^|\.)rpmvid\.com$/i.test(hostname) ||
-      /(^|\.)rpmplay\.me$/i.test(hostname) ||
       /megaplay/i.test(hostname) ||
       /mewstream/i.test(hostname) ||
       /\.buzz$/i.test(hostname) ||

@@ -15,13 +15,10 @@ const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
 const ANILIST_INFO_RETRY_DELAYS_MS = [0, 180, 420];
 
-const ANIFLIX_PRIORITY = ["Filemoon", "Cloudio", "RpmShare"];
+const ANIFLIX_PRIORITY = ["Filemoon", "Cloudio"];
 const ANIFLIX_CNAME_ALIAS_MAP = {
   igris: "Filemoon",
   filemoon: "Filemoon",
-  tusk: "RpmShare",
-  rpmshare: "RpmShare",
-  rpmdshare: "RpmShare",
   tank: "Cloudio",
   aniflix: "Cloudio",
   cloudio: "Cloudio",

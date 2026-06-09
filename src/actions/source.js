@@ -1,6 +1,5 @@
 "use server";
 
-import { fetchAnimeKaiStreams } from "@/utils/animeKaiFetcher";
 import {
   DESIDUB_SERVER_NAMES,
   fetchDesiDubServers,
@@ -448,150 +447,7 @@ export async function getAniflixSource(
   episodeNumber,
   preferredServer = null,
 ) {
-  const extractRpmFileCode = (value) => {
-    const raw = String(value || "").trim();
-    if (!raw) return "";
-    if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
-    if (raw.includes("/e/"))
-      return raw.split("/e/")[1].split("/")[0].split("?")[0];
-    if (raw.includes("/d/"))
-      return raw.split("/d/")[1].split("/")[0].split("?")[0];
-    return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
-  };
 
-  const resolveRpmShareSource = async ({
-    fileCode,
-    embedUrl,
-    canonicalName = "RpmShare",
-  } = {}) => {
-    const extractRpmFileCode = (value) => {
-      const raw = String(value || "").trim();
-      if (!raw) return "";
-      if (raw.includes("#")) return raw.split("#").pop().split("?")[0];
-      if (raw.includes("/e/"))
-        return raw.split("/e/")[1].split("/")[0].split("?")[0];
-      if (raw.includes("/d/"))
-        return raw.split("/d/")[1].split("/")[0].split("?")[0];
-      return raw.replace(/^.*\//, "").split("?")[0].split(".")[0];
-    };
-
-    const resolvedFileCode = String(
-      fileCode || extractRpmFileCode(embedUrl),
-    ).trim();
-    if (!resolvedFileCode) return null;
-
-    const rpmData = await scrapeRpmVideo(resolvedFileCode, {
-      embedUrl,
-      viewerHost: getAppHost(),
-    });
-
-    if (!rpmData?.masterPlaylist) return null;
-
-    const playlistReferer = embedUrl || null;
-    const sources = await Promise.all(
-      (rpmData.qualities || []).map(async (q) => {
-        const protectedUrl = q.url
-          ? await buildProtectedMediaUrl(q.url, playlistReferer)
-          : null;
-        return {
-          file: protectedUrl,
-          url: protectedUrl,
-          link: protectedUrl,
-          streamUrl: protectedUrl,
-          directUrl: q.url || null,
-          rawUrl: q.url || null,
-          referer: playlistReferer,
-          embed: embedUrl || null,
-          serverLink: embedUrl || null,
-          directDownload: null,
-          resolution: q.resolution || "auto",
-          quality: q.resolution || "auto",
-          type: "hls",
-          isM3U8: true,
-          isDub: true,
-        };
-      }),
-    );
-
-    if (sources.length === 0) {
-      const protectedMasterPlaylist = await buildProtectedMediaUrl(
-        rpmData.masterPlaylist,
-        playlistReferer,
-      );
-      sources.push({
-        file: protectedMasterPlaylist,
-        url: protectedMasterPlaylist,
-        link: protectedMasterPlaylist,
-        streamUrl: protectedMasterPlaylist,
-        directUrl: rpmData.masterPlaylist,
-        rawUrl: rpmData.masterPlaylist,
-        referer: playlistReferer,
-        embed: embedUrl || null,
-        serverLink: embedUrl || null,
-        directDownload: null,
-        resolution: "auto",
-        quality: "auto",
-        type: "hls",
-        isM3U8: true,
-        isDub: true,
-      });
-    }
-
-    return {
-      type: "aniflix-direct",
-      serverName: canonicalName,
-      sources,
-      subtitles: (
-        await Promise.all(
-          (rpmData.subtitles || []).map(async (s) => {
-            const proxiedUrl = s.url
-              ? await buildProtectedMediaUrl(s.url, playlistReferer)
-              : null;
-            return {
-              file: proxiedUrl,
-              url: proxiedUrl,
-              directUrl: s.url || null,
-              label: s.label || "Unknown",
-              kind: "captions",
-            };
-          }),
-        )
-      ).filter((track) => track?.file || track?.url),
-      thumbnails: rpmData.thumbnail
-        ? [
-            {
-              kind: "thumbnails",
-              file: await buildProtectedMediaUrl(
-                rpmData.thumbnail,
-                playlistReferer,
-              ),
-              url: await buildProtectedMediaUrl(
-                rpmData.thumbnail,
-                playlistReferer,
-              ),
-              directUrl: rpmData.thumbnail,
-              label: "Thumbnails",
-            },
-          ]
-        : [],
-      thumbnail: rpmData.thumbnail
-        ? await buildProtectedMediaUrl(rpmData.thumbnail, playlistReferer)
-        : null,
-      poster: rpmData.poster || null,
-      downloads: rpmData.download
-        ? [
-            {
-              url: await buildProtectedMediaUrl(
-                rpmData.download,
-                playlistReferer,
-              ),
-              directUrl: rpmData.download,
-              quality: "auto",
-            },
-          ]
-        : [],
-    };
-  };
 
   const preferredServerLink = aniflixMatch?.preferredServerLink || null;
   const preferredFileCode = aniflixMatch?.preferredFileCode || null;
@@ -604,19 +460,7 @@ export async function getAniflixSource(
     return canonical;
   };
 
-  if (
-    getCanonicalName(preferredServer || "") === "RpmShare" &&
-    (preferredFileCode || preferredServerLink)
-  ) {
-    const directRpmResult = await resolveRpmShareSource({
-      fileCode: preferredFileCode,
-      embedUrl: preferredServerLink,
-      canonicalName: "RpmShare",
-    });
-    if (directRpmResult) {
-      return directRpmResult;
-    }
-  }
+
 
   if (!aniflixMatch) {
     logSourceDebug("getAniflixSource.noMatch", {
@@ -642,8 +486,7 @@ export async function getAniflixSource(
     return null;
   }
 
-  // Hindi preference order: Igris -> Tank -> Tusk.
-  const PRIORITY_ORDER = ["Filemoon", "Cloudio", "RpmShare"];
+  const PRIORITY_ORDER = ["Filemoon", "Cloudio"];
 
   // Put preferred server first if specified
   let orderedCnames = [...availableCnames];
@@ -878,7 +721,7 @@ export async function getBellionSources(
   category = "sub",
   excludeLinkIds = [],
 ) {
-  if (!episodeId) return null;
+  return null;
   console.log("[Bellion] resolve request", {
     episodeId,
     category,

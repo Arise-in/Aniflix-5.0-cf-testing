@@ -81,6 +81,7 @@ function EpGridView({
           type: effectiveSubtype,
           server: effectiveSubtype === "hindi" ? defaultProvider : null,
           episodeId: episode?.id || episode?.episodeId || null,
+          episode,
         });
         return (
           <Link
@@ -105,6 +106,7 @@ function EpGridView({
                 <EpGridThumb
                   src={thumb}
                   alt={episode?.title || "Episode " + episode?.number}
+                  episodeNum={episode?.number}
                 />
 
                 {!isReleased && (
@@ -120,11 +122,13 @@ function EpGridView({
                   </div>
                 )}
 
-                <span
-                  className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
-                >
-                  EP {episode.number}
-                </span>
+                {Boolean(episode?.img || episode?.image) && !isDefaultBanner(episode?.img || episode?.image) && (
+                  <span
+                    className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
+                  >
+                    EP {episode.number}
+                  </span>
+                )}
 
                 {ratingLabel && (
                   <span
@@ -192,8 +196,31 @@ function EpGridView({
   );
 }
 
-function EpGridThumb({ src, alt }) {
+const isDefaultBanner = (src) => {
+  if (!src) return true;
+  const lower = String(src).toLowerCase();
+  return lower.includes("default-banner.svg") || lower.includes("default_banner.svg");
+};
+
+function EpGridThumb({ src, alt, episodeNum }) {
   const [imgSrc, setImgSrc] = useState(src);
+  const [imgFailed, setImgFailed] = useState(!src || isDefaultBanner(src));
+
+  if (imgFailed) {
+    return (
+      <div
+        className="absolute inset-0 flex items-center justify-center font-extrabold text-white/80"
+        style={{
+          background: "#161619",
+          fontSize: "1.5rem",
+          fontFamily: "var(--font-sans, Inter, sans-serif)",
+        }}
+      >
+        {String(episodeNum || "").padStart(2, "0")}
+      </div>
+    );
+  }
+
   return (
     <Image
       src={imgSrc}
@@ -201,7 +228,9 @@ function EpGridThumb({ src, alt }) {
       fill
       className="object-cover"
       sizes="(max-width: 768px) 50vw, 20vw"
-      onError={() => setImgSrc("/placeholder.png")}
+      onError={() => {
+        setImgFailed(true);
+      }}
     />
   );
 }

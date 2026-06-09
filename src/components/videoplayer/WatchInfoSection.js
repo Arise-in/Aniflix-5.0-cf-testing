@@ -2989,7 +2989,7 @@ export default function WatchInfoSection({
         const nextRouteType = nextLang === "english" ? "dub" : "sub";
         setActiveDubLang(nextLang);
         setSubtype(nextRouteType);
-        setSelectedServer({ name: server.name, type: server.type, stream_provider: "miruro" });
+        setSelectedServer({ name: server.name, type: server.type, language: nextLang, stream_provider: "miruro" });
         setDubLanguage(nextLang);
         setWatchRoute({
           animeId,

@@ -29,15 +29,15 @@ function isServerEnabled(envName, fallback = true) {
 }
 
 export function isZoroEnabled() {
-  return isServerEnabled("SERVER_ZORO_ENABLED", false);
+  return false;
 }
 
 export function isAnikaiEnabled() {
-  return isServerEnabled("SERVER_BELLION_ENABLED", true);
+  return false;
 }
 
 export function isBellionEnabled() {
-  return isAnikaiEnabled();
+  return false;
 }
 
 
@@ -128,26 +128,6 @@ export function getServers() {
 
 
 
-  // Bellion visibility is decided by the episode bundle availability.
-  // Keep the server config present even if an env flag drifts in prod.
-  const theme = (process.env.NEXT_PUBLIC_SERVER_4_THEME || process.env.NEXT_PUBLIC_ZORO_THEME || "#e1a023").replace(
-    /"/g,
-    "",
-  );
-  const rgb = hexToRgb(theme);
-  servers.push({
-    name: "Anikai",
-    alias: process.env.NEXT_PUBLIC_SERVER_4_NAME || "Bellion",
-    type: "zoro",
-    language: "english",
-    priority: 6,
-    icon: SERVER_4_ICON || null,
-    theme,
-    accentBg: `rgba(${rgb},0.14)`,
-    accentBorder: `rgba(${rgb},0.4)`,
-    accentText: theme,
-  });
-  
   return servers;
 }
 
@@ -170,10 +150,5 @@ export function recordServerRequest() {
 }
 
 export function getServerHealth() {
-  return [
-    {
-      name: "Bellion",
-      info: "Anikai-backed English streaming",
-    },
-  ];
+  return [];
 }

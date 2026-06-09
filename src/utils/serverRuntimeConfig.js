@@ -14,17 +14,7 @@ export const ANIFLIX_SERVER_CONFIGS = {
     priority: 1,
     mode: "iframe",
   },
-  RpmShare: {
-    name: "RpmShare",
-    apiUrlTemplate:
-      process.env.ANIFLIX_RPMSHARE_AURL ||
-      "https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}",
-    embedUrl: process.env.ANIFLIX_RPMSHARE_EURL || "https://aniflix.rpmvip.com/#",
-    apiKey: process.env.ANIFLIX_RPMSHARE_API || "",
-    language: "hindi",
-    priority: 2,
-    mode: "direct",
-  },
+
   Cloudio: {
     name: "Cloudio",
     apiUrlTemplate:
@@ -42,9 +32,6 @@ const CNAME_ALIAS_MAP = {
   igris: "Filemoon",
   filemoon: "Filemoon",
   byse: "Filemoon",
-  tusk: "RpmShare",
-  rpmshare: "RpmShare",
-  rpmdshare: "RpmShare",
   tank: "Cloudio",
   aniflix: "Cloudio",
   cloudio: "Cloudio",
@@ -57,19 +44,12 @@ function sanitizeRuntimeUrl(value) {
 function normalizeAniflixEmbedBase(serverConfig) {
   const fallbackByServer = {
     Filemoon: "https://bysedikamoum.com/e/",
-    RpmShare: "https://aniflix.rpmvip.com/#",
     Cloudio: "https://cloudi0.pages.dev/embed/master/",
   };
 
   const rawBase = sanitizeRuntimeUrl(serverConfig?.embedUrl);
   if (!rawBase) return fallbackByServer[serverConfig?.name] || "";
 
-  if (serverConfig?.name === "RpmShare") {
-    if (/aniflix\.rpmvip\.com/i.test(rawBase) || !/\/e\/?#?$/i.test(rawBase)) {
-      return fallbackByServer.RpmShare;
-    }
-    return rawBase.endsWith("#") ? rawBase : `${rawBase}#`;
-  }
 
   if (serverConfig?.name === "Filemoon" && !/\/e\/?$/i.test(rawBase)) {
     return fallbackByServer.Filemoon;

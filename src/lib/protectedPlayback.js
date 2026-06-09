@@ -8,9 +8,6 @@ import {
 const DIRECT_ANIFLIX_FRAME_HOSTS = new Set([
   "bysedikamoum.com",
   "www.bysedikamoum.com",
-  "aniflix.rpmvip.com",
-  "www.aniflix.rpmvip.com",
-  "aniflix.rpmvip.com",
 ]);
 
 function shouldBypassAniflixFrameProtection(embedUrl) {

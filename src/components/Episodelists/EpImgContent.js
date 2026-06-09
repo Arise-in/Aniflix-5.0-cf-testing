@@ -109,8 +109,15 @@ function formatEpisodeRating(rating) {
   return parsed.toFixed(2);
 }
 
+const isDefaultBanner = (src) => {
+  if (!src) return true;
+  const lower = String(src).toLowerCase();
+  return lower.includes("default-banner.svg") || lower.includes("default_banner.svg");
+};
+
 const BADGE_CLASS =
   "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
+
 
 const EpisodeContentCard = memo(function EpisodeContentCard(props) {
   const {
@@ -134,7 +141,7 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
   );
   const resolvedFallbackSrc = getProxiedUrl(fallbackSrc || null);
   const [imgSrc, setImgSrc] = useState(resolvedThumbnailSrc);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgFailed, setImgFailed] = useState(isDefaultBanner(resolvedThumbnailSrc));
   const [hovered, setHovered] = useState(false);
   const [thumbColor, setThumbColor] = useState(null);
 
@@ -170,13 +177,14 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
     type: effectiveSubtype,
     server: effectiveSubtype === "hindi" ? defaultProvider : null,
     episodeId: episode?.id || episode?.episodeId || null,
+    episode,
   });
 
   // Sync imgSrc when episode changes
   useEffect(() => {
     const src = getProxiedUrl(thumbnailUrl || fallbackSrc || null);
     setImgSrc(src || null);
-    setImgFailed(false);
+    setImgFailed(isDefaultBanner(src));
   }, [thumbnailUrl, fallbackSrc, getProxiedUrl]);
 
   const hoverBg = thumbColor
@@ -230,7 +238,7 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
             crossOrigin="anonymous"
             onLoad={handleImgLoad}
             onError={() => {
-              if (imgSrc !== resolvedFallbackSrc && resolvedFallbackSrc) {
+              if (imgSrc !== resolvedFallbackSrc && resolvedFallbackSrc && !isDefaultBanner(resolvedFallbackSrc)) {
                 setImgSrc(resolvedFallbackSrc);
               } else {
                 setImgFailed(true);
@@ -241,23 +249,17 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
           <div
             className={styles.epimgcon}
             style={{
-              background: "#1a1a2e",
+              background: "#161619",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              fontSize: compact ? "1.5rem" : "1.75rem",
+              fontWeight: "800",
+              color: "#ffffffbf",
+              fontFamily: "var(--font-sans, Inter, sans-serif)",
             }}
           >
-            <svg
-              viewBox="0 0 24 24"
-              width="28"
-              height="28"
-              fill="none"
-              stroke="#555"
-              strokeWidth="1.5"
-            >
-              <rect x="2" y="4" width="20" height="16" rx="2" />
-              <path d="M10 9l5 3-5 3V9z" fill="#555" stroke="none" />
-            </svg>
+            {String(episode?.number || "").padStart(2, "0")}
           </div>
         )}
         {hasDownloads && (
@@ -359,11 +361,13 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
             )}
           </div>
         )}
-        <span
-          className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
-        >
-          {"EP " + episode?.number}
-        </span>
+        {imgSrc && !imgFailed && (
+          <span
+            className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
+          >
+            {"EP " + episode?.number}
+          </span>
+        )}
         {ratingLabel && (
           <span
             className={`absolute top-[0.12rem] right-[0.12rem] z-20 ${BADGE_CLASS}`}

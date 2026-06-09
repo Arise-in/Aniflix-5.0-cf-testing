@@ -1,3 +1,4 @@
+"use client";
 import React, { useEffect, useMemo, useState } from "react";
 import styles from "../../../styles/AnimeDetailsBottom.module.css";
 import {
@@ -6,17 +7,14 @@ import {
   ModalContent,
   ModalHeader,
   ModalBody,
-  useDisclosure,
 } from "@nextui-org/react";
 import Link from "next/link";
 import DOMPurify from "isomorphic-dompurify";
 
 function Overview({ data }) {
-  const {
-    isOpen: isTrailerOpen,
-    onOpen: onTrailerOpen,
-    onOpenChange: onTrailerOpenChange,
-  } = useDisclosure();
+  const [isTrailerOpen, setIsTrailerOpen] = useState(false);
+  const onTrailerOpen = () => setIsTrailerOpen(true);
+  const onTrailerOpenChange = (open) => setIsTrailerOpen(open);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [showMoreInfo, setShowMoreInfo] = useState(false);
   const [showMoreSynonyms, setShowMoreSynonyms] = useState(false);

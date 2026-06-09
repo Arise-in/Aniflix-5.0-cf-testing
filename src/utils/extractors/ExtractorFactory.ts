@@ -22,8 +22,6 @@ export class ExtractorFactory {
       case "aniflix":
       case "beru":
       case "animepahe":
-      case "tusk":
-      case "rpmshare":
         return new AniflixExtractor(); // Fallback for other implemented servers
       default:
         return null;

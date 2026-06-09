@@ -214,7 +214,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         number: safeNum,
         title: ep?.ep_title || `Episode ${safeNum}`,
         description: ep?.synopsis || "",
-        img: ep?.thumbnail || null,
+        img: ep?.thumbnail_miruro || ep?.thumbnail_anizip || ep?.thumbnail_tvdb || ep?.thumbnail_default || ep?.thumbnail || null,
         rating: ep?.rating || null,
         isFiller: ep?.is_filler === true,
         isHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
@@ -223,6 +223,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         preferredWatchType,
         id: ep?.zoro_episode_id || null,
         episodeId: ep?.zoro_episode_id || null,
+        servers: ep?.servers || null,
       };
     });
   }, [bundle, id]);
@@ -255,7 +256,7 @@ function Episodesection({ data, id, progress, setUrl }) {
       setDubcount(dubLength);
       setloading(false);
       if (String(id).startsWith('a')) return;
-      if (data?.status !== 'RELEASING') return;
+      if (data?.status !== 'RELEASING' && data?.status !== 'NOT_YET_RELEASED') return;
     }
 
     const fetchepisodes = async () => {
@@ -333,7 +334,7 @@ function Episodesection({ data, id, progress, setUrl }) {
         setloading(false);
       }
     }
-    if (String(id).startsWith('a') || (data?.type !== 'MANGA' && data?.status !== 'NOT_YET_RELEASED')) {
+    if (String(id).startsWith('a') || data?.type !== 'MANGA') {
       fetchepisodes();
     }
   }, [
@@ -509,7 +510,7 @@ function Episodesection({ data, id, progress, setUrl }) {
             <span className={styles.bar}></span>
             <h1 className={styles.headtitle}>Episodes</h1>
           </div>
-          {data?.status !== 'NOT_YET_RELEASED' && data?.type !== 'MANGA' &&
+          {data?.type !== 'MANGA' &&
             <Tooltip content="Refresh Episodes">
               <button className={styles.refresh} onClick={refreshEpisodes}>
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={`w-[22px] h-[22px] ${loading ? 'animate-spin' : ''}`}>
@@ -676,34 +677,26 @@ function Episodesection({ data, id, progress, setUrl }) {
         </div>
       )}
 
-      {loading && (
-        <>
-          {data?.type === 'MANGA' ? (
-            <div className="text-[17px] font-semibold">
-              <p className="text-center mt-4">Coming Soon! </p>
-              <p className="text-center mb-4 ">Cannot Fetch Manga, Feature Coming Soon.</p>
-            </div>
-          ) : data?.status === 'NOT_YET_RELEASED' ? (
-            <div className="text-[17px] font-semibold">
-              <p className="text-center mt-4">Coming Soon! </p>
-              <p className="text-center mb-4">Sorry, this anime isn't out yet. Keep an eye out for updates!</p>
-            </div>
-          ) : (
-            <EpisodeSkeleton />
-          )}
-        </>
-      )}
-
-      {!loading && !filteredEpisodes && !String(id).startsWith('a') && (
+      {data?.type === 'MANGA' ? (
         <div className="text-[17px] font-semibold">
-          <>
+          <p className="text-center mt-4">Coming Soon! </p>
+          <p className="text-center mb-4 ">Cannot Fetch Manga, Feature Coming Soon.</p>
+        </div>
+      ) : loading ? (
+        <EpisodeSkeleton />
+      ) : (!filteredEpisodes || filteredEpisodes.length === 0) ? (
+        data?.status === 'NOT_YET_RELEASED' ? (
+          <div className="text-[17px] font-semibold">
+            <p className="text-center mt-4">Coming Soon! </p>
+            <p className="text-center mb-4">Sorry, this anime isn't out yet. Keep an eye out for updates!</p>
+          </div>
+        ) : (
+          <div className="text-[17px] font-semibold">
             <p className="text-center mt-4">Oh no! </p>
             <p className="text-center mb-4">This anime is currently unavailable. Check back later for updates!</p>
-          </>
-        </div>
-      )}
-
-      {!loading && filteredEpisodes && (
+          </div>
+        )
+      ) : (
         <div className={styles.episodeListWrapper}>
           {eplisttype === 3 && (
             <div className={styles.epnumlist}>

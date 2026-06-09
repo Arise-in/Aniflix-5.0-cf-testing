@@ -191,7 +191,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
         number: safeNum,
         title: ep?.ep_title || `Episode ${safeNum}`,
         description: ep?.synopsis || "",
-        img: ep?.thumbnail || null,
+        img: ep?.thumbnail_miruro || ep?.thumbnail_anizip || ep?.thumbnail_tvdb || ep?.thumbnail_default || ep?.thumbnail || null,
         rating: ep?.rating || null,
         isFiller: ep?.is_filler === true,
         isHindi: Array.isArray(ep?.servers?.hindi) && ep.servers.hindi.length > 0,
@@ -229,6 +229,30 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   const bundleHasZoro = useMemo(() => {
     const list = [...(bundleEpisode?.servers?.jap || []), ...(bundleEpisode?.servers?.eng || [])];
     return list.some((entry) => normalizeServerName(entry.server_name || entry.server_alias || entry.name) === ENGLISH_PRIMARY_SERVER);
+  }, [bundleEpisode]);
+  const bundleRouteServers = useMemo(() => {
+    const byName = new Map();
+    const addServers = (entries = [], type = 'sub') => {
+      for (const entry of entries || []) {
+        const name = entry?.server_name || entry?.server_alias || entry?.name;
+        if (!name) continue;
+        const alias = entry?.server_alias || name;
+        const canonicalName = normalizeServerName(name) || name;
+        const canonicalAlias = normalizeServerName(alias) || alias;
+        const value = {
+          name: canonicalName,
+          alias: canonicalAlias,
+          type,
+        };
+        byName.set(canonicalName, value);
+        byName.set(canonicalAlias, value);
+      }
+    };
+
+    addServers(bundleEpisode?.servers?.hindi, 'hindi');
+    addServers(bundleEpisode?.servers?.eng, 'dub');
+    addServers(bundleEpisode?.servers?.jap, 'sub');
+    return byName;
   }, [bundleEpisode]);
 
   const enabledServerNames = useMemo(
@@ -301,12 +325,19 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     }
   }, [availableServers, selectedServer, setDubLanguage, setSelectedServer, setSubtype]);
   const getAvailableRouteServers = useCallback((type) => {
-    return UI_SERVERS.filter((server) => {
+    const staticServers = UI_SERVERS.filter((server) => {
       if (!enabledServerNames.has(server.name)) return false;
       if (type === 'hindi') return server.type === 'aniflix' && server.language === 'hindi';
       return server.type === 'zoro' || (server.type === 'aniflix' && server.language === 'english');
     }).map((server) => server.name);
-  }, [enabledServerNames]);
+    const bundleServers = [];
+    for (const server of bundleRouteServers.values()) {
+      if (server.type === type && !bundleServers.includes(server.name)) {
+        bundleServers.push(server.name);
+      }
+    }
+    return [...staticServers, ...bundleServers];
+  }, [bundleRouteServers, enabledServerNames]);
   const getPreferredHindiServer = useCallback((candidate = null) => {
     const resolvedCandidate =
       candidate && candidate !== ENGLISH_PRIMARY_SERVER
@@ -323,13 +354,17 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     const canonical = normalizeServerName(candidate) || candidate;
     if (type === 'hindi') return getPreferredHindiServer(canonical);
     if (canonical) {
+      const bundleServer = bundleRouteServers.get(canonical);
+      if (bundleServer && bundleServer.type === type) {
+        return bundleServer.name;
+      }
       const candidateServer = UI_SERVERS.find((server) => server.name === canonical);
       if (candidateServer && enabledServerNames.has(candidateServer.name)) {
         return candidateServer.name;
       }
     }
     return preferredEnglishServer;
-  }, [enabledServerNames, getPreferredHindiServer, preferredEnglishServer]);
+  }, [bundleRouteServers, enabledServerNames, getPreferredHindiServer, preferredEnglishServer]);
 
   // ── Initialise language mode based on subtype store ───────────────────────
   // ── Initialise language mode based on route ──────────────────────────────
@@ -651,7 +686,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     const canonical = normalizeServerName(selectedServer.name) || selectedServer.name;
     const routeServer = normalizeServerName(watchRouteServer) || watchRouteServer;
     if (selectedServer?.type === 'miruro') {
-      const nextType = selectedServer.language === 'hindi' ? 'hindi' : (selectedServer.language === 'sub' ? 'sub' : 'dub');
+      const bundleServer = bundleRouteServers.get(canonical);
+      const nextType =
+        selectedServer.language === 'hindi' ? 'hindi' :
+          selectedServer.language === 'sub' ? 'sub' :
+            selectedServer.language === 'english' ? 'dub' :
+              routeServer === canonical && watchRouteType ? watchRouteType :
+                bundleServer?.type || 'sub';
       if (watchRouteType !== nextType || routeServer !== canonical) {
         syncWatchRoute(nextType, canonical, { navigate: false });
       }
@@ -669,7 +710,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     }
 
 
-  }, [activeUIServer, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServerSafely, syncWatchRoute, watchRouteServer, watchRouteType]);
+  }, [activeUIServer, bundleRouteServers, isRouteForCurrentAnime, langMode, selectedServer, setActiveUIServerSafely, syncWatchRoute, watchRouteServer, watchRouteType]);
 
   useEffect(() => {
     if (typeof router.prefetch !== 'function') return;

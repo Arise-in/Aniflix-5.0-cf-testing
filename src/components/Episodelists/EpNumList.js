@@ -51,6 +51,7 @@ function EpNumList({
           type: effectiveSubtype,
           server: effectiveSubtype === "hindi" ? defaultProvider : null,
           episodeId: episode?.id || episode?.episodeId || null,
+          episode,
         });
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased =
@@ -82,7 +83,7 @@ function EpNumList({
               ref={parseInt(epnum) === episode.number ? activeRef : null}
               className={`${episode.isFiller === true ? "bg-yellow-900/40 text-yellow-200 ring-1 ring-yellow-500/40" : "bg-[#67686f]/40"} ${styles.epdiv} ${parseInt(epnum) === episode.number ? styles.selectedEpnum : ""} ${!isReleased ? "saturate-[0.7]" : ""}`}
             >
-              {episode.number}
+              {String(episode.number).padStart(2, "0")}
             </div>
           </Link>
         );

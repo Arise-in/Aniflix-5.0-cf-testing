@@ -1424,9 +1424,7 @@ function VidstackSurface({
   const playableEntries = useMemo(() => {
     const seen = new Set();
     return [...trackSources, ...trackDownloads].filter((entry) => {
-      console.log('[DEBUG-ANIMEPAHE] evaluating entry:', entry);
       const directUrl = getDirectUrl(entry);
-      console.log('[DEBUG-ANIMEPAHE] entry directUrl:', directUrl);
       if (!directUrl) return false;
 
       const key = `${directUrl}|${entry?.resolution || ""}`;
@@ -1449,7 +1447,6 @@ function VidstackSurface({
     return pickSourceByResolution(playableEntries, currentResolution);
   }, [currentResolution, playableEntries]);
   const directUrl = getDirectUrl(currentSource);
-  console.log('[DEBUG-ANIMEPAHE] Selected directUrl:', directUrl, 'from source:', currentSource);
   const ambientSource = useMemo(
     () => pickAmbientSource(sources, downloads, track),
     [downloads, sources, track],

@@ -10,8 +10,15 @@ function formatEpisodeRating(rating) {
   return parsed.toFixed(2);
 }
 
+const isDefaultBanner = (src) => {
+  if (!src) return true;
+  const lower = String(src).toLowerCase();
+  return lower.includes("default-banner.svg") || lower.includes("default_banner.svg");
+};
+
 const BADGE_CLASS =
   "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-white bg-black/30 backdrop-blur-sm shadow-sm";
+
 
 const EpisodeCard = memo(
   function EpisodeCard({ episode, data, options, onEpisodeSelect }) {
@@ -22,6 +29,7 @@ const EpisodeCard = memo(
         data?.bannerImage ||
         data?.coverImage?.extraLarge,
     );
+    const [imgFailed, setImgFailed] = useState(!imgSrc || isDefaultBanner(imgSrc));
     const fallbackSrc = data?.bannerImage || data?.coverImage?.extraLarge;
     const effectiveSubtype =
       episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype);
@@ -32,6 +40,7 @@ const EpisodeCard = memo(
       type: effectiveSubtype,
       server: effectiveSubtype === "hindi" ? defaultProvider : null,
       episodeId: episode?.id || episode?.episodeId || null,
+      episode,
     });
 
     return (
@@ -53,20 +62,35 @@ const EpisodeCard = memo(
         <div
           className={`relative w-full flex-1 rounded-lg overflow-hidden aspect-video ${isWatched ? "opacity-60" : ""} ${episode?.isFiller === true ? "bg-yellow-900/30" : "bg-[#0d0d0d]"}`}
         >
-          <Image
-            src={imgSrc}
-            width={200}
-            height={200}
-            alt={episode?.title}
-            className="bg-[#0d0d0d] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
-            sizes="(max-width: 768px) 50vw, 20vw"
-            quality={100}
-            onError={() => {
-              if (imgSrc !== fallbackSrc) {
-                setImgSrc(fallbackSrc);
-              }
-            }}
-          />
+          {!imgFailed && imgSrc ? (
+            <Image
+              src={imgSrc}
+              width={200}
+              height={200}
+              alt={episode?.title}
+              className="bg-[#0d0d0d] h-full w-full object-cover aspect-w-16 aspect-h-9 rounded-lg transition-all duration-300 transform group-hover:scale-105 group-hover:opacity-60"
+              sizes="(max-width: 768px) 50vw, 20vw"
+              quality={100}
+              onError={() => {
+                if (imgSrc !== fallbackSrc && fallbackSrc && !isDefaultBanner(fallbackSrc)) {
+                  setImgSrc(fallbackSrc);
+                } else {
+                  setImgFailed(true);
+                }
+              }}
+            />
+          ) : (
+            <div
+              className="absolute inset-0 flex items-center justify-center font-extrabold text-white/80"
+              style={{
+                background: "#161619",
+                fontSize: "1.75rem",
+                fontFamily: "var(--font-sans, Inter, sans-serif)",
+              }}
+            >
+              {String(episode?.number || "").padStart(2, "0")}
+            </div>
+          )}
           <div className="absolute inset-0 flex items-center justify-center">
             {isReleased ? (
               <div className="hidden group-hover:flex items-center justify-center opacity-0 bg-white bg-opacity-40 hover:bg-[#4d148c] rounded-full shadow group-hover:opacity-90 w-12 h-12">
@@ -96,11 +120,13 @@ const EpisodeCard = memo(
           </div>
         </div>
 
-        <span
-          className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
-        >
-          {"EP " + episode?.number}
-        </span>
+        {imgSrc && !imgFailed && (
+          <span
+            className={`absolute bottom-[0.12rem] left-[0.12rem] z-20 ${BADGE_CLASS}`}
+          >
+            {"EP " + episode?.number}
+          </span>
+        )}
 
         {ratingLabel && (
           <span

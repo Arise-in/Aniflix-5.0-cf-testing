@@ -75,14 +75,13 @@ query ($ids: [Int]) {
 `;
 
 const SIMILARITY_QUERY = `
-query ($genres: [String], $tags: [String], $studioIds: [Int]) {
+query ($genres: [String], $tags: [String]) {
   Page(page: 1, perPage: 30) {
     media(
       type: ANIME,
       sort: [POPULARITY_DESC, SCORE_DESC],
       genre_in: $genres,
       tag_in: $tags,
-      studio_in: $studioIds,
       isAdult: false
     ) {
       id
@@ -487,7 +486,6 @@ export async function GET(request) {
           variables: {
             genres: genres.length > 0 ? genres.slice(0, 3) : null,
             tags: tags.length > 0 ? tags.slice(0, 5) : null,
-            studioIds: studioIds.length > 0 ? studioIds.slice(0, 3) : null,
           },
           cacheKey: `anilist:recommendations:similarity:${numericId}`,
           ttlSeconds: 60 * 60 * 24,

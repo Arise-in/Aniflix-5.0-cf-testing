@@ -755,6 +755,27 @@ function buildAudioTracks() {
   }
 }
 
+function useNativePlayback(pos = 0) {
+  const url = getUrl();
+  console.log("[s2.html] Using native HTML5 video player fallback, url:", url, "pos:", pos);
+  if (hlsInstance) {
+    console.log("[s2.html] destroying previous hlsInstance");
+    hlsInstance.destroy();
+    hlsInstance = null;
+  }
+  vid.src = url;
+  vid.load();
+  
+  function handleCanPlay() {
+    vid.removeEventListener("canplay", handleCanPlay);
+    if (pos > 2) vid.currentTime = pos;
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    vid.play().catch(function(e){ console.warn("[s2.html] play fail on canplay:", e); });
+    buildAudioTracks();
+  }
+  vid.addEventListener("canplay", handleCanPlay);
+}
+
 function loadVideo(pos=0){
   const url = getUrl();
   console.log("[s2.html] loadVideo called with url:", url, "pos:", pos);
@@ -768,8 +789,8 @@ function loadVideo(pos=0){
   if (isHlsUrl(url) && typeof Hls !== 'undefined' && Hls.isSupported()) {
     console.log("[s2.html] Hls.js supported. Initializing Hls...");
     hlsInstance = new Hls({
-      enableWorker: true,
-      lowLatencyMode: true
+      enableWorker: false,
+      lowLatencyMode: false
     });
     hlsInstance.loadSource(url);
     hlsInstance.attachMedia(vid);
@@ -797,20 +818,27 @@ function loadVideo(pos=0){
       buildAudioTracks();
     });
     
+    let mediaErrorRecoveries = 0;
     hlsInstance.on(Hls.Events.ERROR, function(event, data) {
       console.error("[s2.html] Hls Error:", data.type, data.details, "fatal:", data.fatal);
+      if (data.fatal) {
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          mediaErrorRecoveries++;
+          if (mediaErrorRecoveries <= 2) {
+            console.log("[s2.html] Fatal media error, attempting recovery...", mediaErrorRecoveries);
+            hlsInstance.recoverMediaError();
+          } else {
+            console.warn("[s2.html] Fatal media error recovery failed multiple times, falling back to native playback");
+            useNativePlayback(vid.currentTime);
+          }
+        } else {
+          console.warn("[s2.html] Fatal non-media error, falling back to native playback");
+          useNativePlayback(vid.currentTime);
+        }
+      }
     });
   } else {
-    console.log("[s2.html] Using native HTML5 video player fallback");
-    vid.src = url;
-    vid.load();
-    vid.addEventListener("canplay", function h() {
-      vid.removeEventListener("canplay", h);
-      if (pos > 2) vid.currentTime = pos;
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-      vid.play().catch(function(e){ console.warn("[s2.html] play fail on canplay:", e); });
-      buildAudioTracks();
-    });
+    useNativePlayback(pos);
   }
 }
 loadVideo();

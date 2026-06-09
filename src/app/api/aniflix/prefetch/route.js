@@ -26,7 +26,7 @@ import { protectAniflixEmbedUrl } from '@/lib/protectedPlayback';
 
 export const runtime = 'edge';
 
-const PRIORITY_ORDER = ['Filemoon', 'Cloudio', 'RpmShare'];
+const PRIORITY_ORDER = ['Filemoon', 'Cloudio'];
 
 function normalizeTitleText(title) {
   return String(title || '')
@@ -113,9 +113,6 @@ export async function GET(req) {
   const CNAME_ALIAS_MAP = {
     igris: 'Filemoon',
     filemoon: 'Filemoon',
-    tusk: 'RpmShare',
-    rpmshare: 'RpmShare',
-    rpmdshare: 'RpmShare',
     tank: 'Cloudio',
     aniflix: 'Cloudio',
     cloudio: 'Cloudio',
@@ -131,8 +128,7 @@ export async function GET(req) {
     try {
       const entry = await getAniflixEpisodeEntry(cname, folderId, epNum);
       const elapsed = Date.now() - start;
-      const isDirectServer = canonicalName === 'RpmShare';
-      const available = isDirectServer ? Boolean(entry?.file_code) : Boolean(entry?.embedUrl);
+      const available = Boolean(entry?.embedUrl);
       if (available) {
         probeResults.push({
           canonicalName, cname, available: true,

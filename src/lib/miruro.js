@@ -140,6 +140,9 @@ export function flattenMiruroEpisodes(data) {
           episodeId,
           number,
           title: episode?.title || episode?.name || null,
+          synopsis: episode?.description || episode?.synopsis || episode?.overview || null,
+          rating: episode?.rating || null,
+          thumbnail: episode?.image || episode?.img || episode?.thumbnail || null,
           streamType: providerData?.streamType || getMiruroProviderStreamType(provider),
         });
       }

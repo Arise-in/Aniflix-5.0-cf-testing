@@ -14,7 +14,6 @@ const ANIKAI_SERVER_SLUGS = new Set([
 const SERVER_SLUG_TO_NAME = {
   // Hindi provider aliases (preferred in URLs)
   igris: "Filemoon",
-  tusk: "RpmShare",
   tank: "Cloudio",
   "dd-1": "DesiDub 1",
   "dd-2": "DesiDub 2",
@@ -34,7 +33,6 @@ const SERVER_SLUG_TO_NAME = {
 
   // Backward compatibility: provider-name slugs
   filemoon: "Filemoon",
-  rpmshare: "RpmShare",
   cloudio: "Cloudio",
 
   // English provider aliases
@@ -68,8 +66,6 @@ const SERVER_SLUG_TO_NAME = {
 const SERVER_NAME_TO_ALIAS_SEGMENT = {
   filemoon: "igris",
   igris: "igris",
-  rpmshare: "tusk",
-  tusk: "tusk",
   cloudio: "tank",
   tank: "tank",
   "desidub-1": "dd-1",
@@ -260,7 +256,7 @@ export function serverNameToSegment(server) {
   return slug;
 }
 
-const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "tusk", "dd-1", "dd-2", "dd-3", "dd-4", "vmoly", "greed", "mirror", "kamish", "jima"]);
+const HINDI_SERVER_SEGMENTS = new Set(["igris", "tank", "dd-1", "dd-2", "dd-3", "dd-4", "vmoly", "greed", "mirror", "kamish", "jima"]);
 
 export function isHindiServerName(server) {
   return HINDI_SERVER_SEGMENTS.has(serverNameToSegment(server));
@@ -280,6 +276,7 @@ export function buildWatchUrl({
   episodeNumber,
   type = null,
   server = null,
+  episode = null,
 }) {
   if (animeId === null || animeId === undefined) return "/anime/watch";
   if (episodeNumber === null || episodeNumber === undefined || episodeNumber === "") {
@@ -293,11 +290,28 @@ export function buildWatchUrl({
   const normalizedType = normalizeWatchType(
     type ?? (isAniflixOnlyAnimeId(animeId) ? "hindi" : "sub"),
   );
+
+  let resolvedServer = server;
+  if (!resolvedServer && episode?.servers) {
+    let list = [];
+    if (normalizedType === "hindi") {
+      list = episode.servers.hindi || [];
+    } else if (normalizedType === "dub") {
+      list = episode.servers.eng || [];
+    } else {
+      list = episode.servers.jap || [];
+    }
+    const topSrv = list.find((s) => s.server_name || s.server_alias || s.name);
+    if (topSrv) {
+      resolvedServer = topSrv.server_alias || topSrv.server_name || topSrv.name;
+    }
+  }
+
   const langSegment = watchTypeToSegment(normalizedType);
   const serverSegment = normalizedType === "hindi"
-    ? getHindiServerSegment(server) || DEFAULT_SERVER_SEGMENT_BY_TYPE.hindi
-    : server
-      ? serverNameToSegment(server)
+    ? getHindiServerSegment(resolvedServer) || DEFAULT_SERVER_SEGMENT_BY_TYPE.hindi
+    : resolvedServer
+      ? serverNameToSegment(resolvedServer)
       : DEFAULT_SERVER_SEGMENT_BY_TYPE[normalizedType] || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub;
   const parts = [
     "/anime/watch",

@@ -27,13 +27,6 @@ function isAllowed(hostname) {
   if (hostname === 'kwik.cx') return true;
   if (hostname === 'pahe.win') return true;
   if (hostname === 'bysedikamoum.com') return true;
-  if (hostname === 'aniflix.rpmvip.com') return true;
-  if (hostname === 'aniflix.rpmvip.com') return true;
-  if (hostname === 'aniflix.rpmvid.com') return true;
-  if (hostname === 'anime.rpmplay.me') return true;
-  if (/^[\w-]+\.rpmvip\.com$/i.test(hostname)) return true;
-  if (/^[\w-]+\.rpmvid\.com$/i.test(hostname)) return true;
-  if (/^[\w-]+\.rpmplay\.me$/i.test(hostname)) return true;
   if (/^[\w-]+\.auroriontravel\.shop$/i.test(hostname)) return true;
   if (/^[\w-]+\.smartsolutions\.cyou$/i.test(hostname)) return true;
   if (/^185\.237\.10[67]\.\d+$/.test(hostname)) return true;
@@ -139,6 +132,30 @@ async function fetchWithFallback(targetUrl, requestHeaders, originHeader) {
     console.error(`[hlsproxy] Fallback proxy fetch failed for ${targetUrl}:`, err.message || err);
     throw err;
   }
+}
+
+function parseRange(rangeHeader, totalLength) {
+  if (!rangeHeader) return null;
+  const match = rangeHeader.match(/bytes=(\d*)-(\d*)/i);
+  if (!match) return null;
+
+  const startStr = match[1];
+  const endStr = match[2];
+
+  let start = startStr ? parseInt(startStr, 10) : 0;
+  let end = endStr ? parseInt(endStr, 10) : totalLength - 1;
+
+  if (startStr === '' && endStr !== '') {
+    const bytes = parseInt(endStr, 10);
+    start = totalLength - bytes;
+    end = totalLength - 1;
+  }
+
+  if (start < 0) start = 0;
+  if (end >= totalLength) end = totalLength - 1;
+  if (start > end) return null;
+
+  return { start, end };
 }
 
 export async function GET(request) {
@@ -263,12 +280,12 @@ export async function GET(request) {
 
             // Absolute URL
             if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-              return buildProxyUrl(trimmed, refererHeader, payloadHeaders);
+              return await buildProxyUrl(trimmed, refererHeader, payloadHeaders);
             }
 
             // Relative URL — resolve against base
             const absolute = new URL(trimmed, baseUrl).href;
-            return buildProxyUrl(absolute, refererHeader, payloadHeaders);
+            return await buildProxyUrl(absolute, refererHeader, payloadHeaders);
           }),
         );
         const rewritten = rewrittenLines.join('\n');
@@ -278,27 +295,55 @@ export async function GET(request) {
         headers: {
           'Content-Type': 'application/vnd.apple.mpegurl',
           'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'public, s-maxage=30',
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
         },
       });
     }
 
+    let resolvedContentType = contentType || 'application/octet-stream';
+    if (resolvedContentType.startsWith('image/') && (targetUrl.includes('segment') || targetUrl.includes('stream') || /\.png|\.jpg|\.jpeg/i.test(targetUrl))) {
+      resolvedContentType = 'video/mp2t';
+    }
+
+    let bodyData = upstream.body;
+    let resolvedStatus = upstream.status;
     const responseHeaders = new Headers();
-    responseHeaders.set('Content-Type', contentType || 'application/octet-stream');
+    responseHeaders.set('Content-Type', resolvedContentType);
     responseHeaders.set('Access-Control-Allow-Origin', '*');
     responseHeaders.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
-    responseHeaders.set('Cache-Control', 'public, s-maxage=3600');
 
-    const contentLength = upstream.headers.get('content-length');
-    const contentRange = upstream.headers.get('content-range');
-    const acceptRanges = upstream.headers.get('accept-ranges');
+    if (upstream.status === 200 && rangeHeader) {
+      const arrayBuffer = await upstream.arrayBuffer();
+      const totalLength = arrayBuffer.byteLength;
+      const range = parseRange(rangeHeader, totalLength);
 
-    if (contentLength) responseHeaders.set('Content-Length', contentLength);
-    if (contentRange) responseHeaders.set('Content-Range', contentRange);
-    if (acceptRanges) responseHeaders.set('Accept-Ranges', acceptRanges);
+      if (range) {
+        bodyData = arrayBuffer.slice(range.start, range.end + 1);
+        resolvedStatus = 206;
+        responseHeaders.set('Content-Length', String(bodyData.byteLength));
+        responseHeaders.set('Content-Range', `bytes ${range.start}-${range.end}/${totalLength}`);
+        responseHeaders.set('Accept-Ranges', 'bytes');
+        responseHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      } else {
+        resolvedStatus = 416;
+        responseHeaders.set('Content-Range', `bytes */${totalLength}`);
+        bodyData = null;
+        responseHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+      }
+    } else {
+      responseHeaders.set('Cache-Control', 'public, s-maxage=3600');
+      const contentLength = upstream.headers.get('content-length');
+      const contentRange = upstream.headers.get('content-range');
 
-    return new Response(upstream.body, {
-      status: upstream.status,
+      if (contentLength) responseHeaders.set('Content-Length', contentLength);
+      if (contentRange) responseHeaders.set('Content-Range', contentRange);
+      // Always advertise that range requests are supported so HLS.js can
+      // request byte ranges for encrypted segments efficiently.
+      responseHeaders.set('Accept-Ranges', 'bytes');
+    }
+
+    return new Response(bodyData, {
+      status: resolvedStatus,
       headers: responseHeaders,
     });
   } catch (err) {
