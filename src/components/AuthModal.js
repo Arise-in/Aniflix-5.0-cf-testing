@@ -70,7 +70,11 @@ export default function AuthModal() {
 
     useEffect(() => {
         if (isOpen) {
-            const shuffled = [...animePosters].sort(() => 0.5 - Math.random());
+            const shuffled = [...animePosters].sort(() => {
+                const randomValue = new Uint32Array(1);
+                window.crypto.getRandomValues(randomValue);
+                return 0.5 - (randomValue[0] / (0xffffffff + 1));
+            });
             setDisplayedPosters(shuffled.slice(0, 8));
         }
     }, [isOpen]);
