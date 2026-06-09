@@ -68,7 +68,10 @@ export default function ChatInput({
           isDeleting = true;
           timeoutId = window.setTimeout(tick, 3500);
         } else {
-          timeoutId = window.setTimeout(tick, 45 + Math.random() * 30);
+          const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+            ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+            : (Date.now() % 1000) / 1000;
+          timeoutId = window.setTimeout(tick, 45 + rand * 30);
         }
       } else {
         charIndex -= 1;

@@ -109,7 +109,10 @@ export function getRandomZoroKey() {
   if (!isZoroEnabled()) return null;
   const keys = getZoroKeys();
   if (!keys.length) return null;
-  return keys[Math.floor(Math.random() * keys.length)];
+  const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+    ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+    : (Date.now() % 1000) / 1000;
+  return keys[Math.floor(rand * keys.length)];
 }
 
 export function getZoroServers() {
@@ -122,7 +125,10 @@ export function getZoroServers() {
 export function getRandomServer() {
   const servers = getZoroServers();
   if (!servers.length) return null;
-  return servers[Math.floor(Math.random() * servers.length)];
+  const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+    ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+    : (Date.now() % 1000) / 1000;
+  return servers[Math.floor(rand * servers.length)];
 }
 
 export function getLoadBalancedServer() {

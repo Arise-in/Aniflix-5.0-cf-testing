@@ -26,7 +26,10 @@ const ImageWithFallback = ({ src, fallbackSrc, alt, className, width, height, fi
 
     const handleError = () => {
         if (!hasError) {
-            const randomFallback = FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)];
+            const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+                ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+                : (Date.now() % 1000) / 1000;
+            const randomFallback = FALLBACK_IMAGES[Math.floor(rand * FALLBACK_IMAGES.length)];
             setImgSrc(fallbackSrc || randomFallback);
             setHasError(true);
         }

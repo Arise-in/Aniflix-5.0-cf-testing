@@ -54,7 +54,12 @@ export async function getHomeData() {
   if (!isZoroEnabled()) return null;
 
   const servers = getZoroServers();
-  const shuffledServers = [...servers].sort(() => Math.random() - 0.5);
+  const shuffledServers = [...servers].sort(() => {
+    const rand = typeof crypto !== 'undefined' && crypto.getRandomValues
+      ? crypto.getRandomValues(new Uint32Array(1))[0] / (0xffffffff + 1)
+      : (Date.now() % 1000) / 1000;
+    return rand - 0.5;
+  });
 
   for (const server of shuffledServers) {
     if (!server.url) continue; // skip servers without a base URL (e.g. Aniflix embed-only servers)

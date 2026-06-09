@@ -82,7 +82,7 @@ function getAnonymousViewerId() {
     const generated =
       typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
         ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        : `${Date.now()}-${Date.now().toString(36)}`;
 
     window.localStorage.setItem(VIEWER_ID_STORAGE_KEY, generated);
     return generated;
