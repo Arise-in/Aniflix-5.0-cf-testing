@@ -5,15 +5,28 @@ import { NextResponse } from "next/server";
 import { fetchMiruroEpisodes, flattenMiruroEpisodes } from "@/lib/miruro";
 import { getMiruroServerAlias } from "@/lib/serverAliases";
 import { redis } from "@/lib/rediscache";
-import { findAniflixMatchByAnilistId, findAniflixMatchByTitles } from "@/utils/aniflixFetcher";
+import {
+  findAniflixMatchByAnilistId,
+  findAniflixMatchByTitles,
+} from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
-import { DESIDUB_SERVER_NAMES, fetchDesiDubAnime, fetchDesiDubServers, fetchMALTitle, getDesiDubEpisodeByNumber, malToDesidubSlug } from "@/utils/desidubProvider";
+import {
+  DESIDUB_SERVER_NAMES,
+  fetchDesiDubAnime,
+  fetchDesiDubServers,
+  fetchMALTitle,
+  getDesiDubEpisodeByNumber,
+  malToDesidubSlug,
+} from "@/utils/desidubProvider";
 import { fetchTMDBMetadataForRange } from "@/utils/tmdbFallback";
 import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
 import { normalizeServerName } from "@/utils/watchUrl";
 import { isDefaultImage } from "@/utils/EpisodeFunctions";
 import { fetchAllJikanEpisodes } from "@/utils/jikanFallback";
-import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
+import {
+  blockedInspectionResponse,
+  isAuthorizedRequest,
+} from "@/lib/apiSecurity";
 import { protectAniflixEmbedUrl } from "@/lib/protectedPlayback";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
 
@@ -45,21 +58,38 @@ const SERVER_ALIASES = {
 };
 
 function nowMs() {
-  return typeof performance !== "undefined" && typeof performance.now === "function"
+  return typeof performance !== "undefined" &&
+    typeof performance.now === "function"
     ? performance.now()
     : Date.now();
 }
 
 function createTraceId(anilistId, animeTitle) {
-  const titleSlug = normalizeTitleText(animeTitle)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 18) || "untitled";
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
+  const titleSlug =
+    normalizeTitleText(animeTitle)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 18) || "untitled";
+
+  let suffix;
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    suffix = crypto.randomUUID().slice(0, 8);
+  } else if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    const array = new Uint8Array(4);
+    crypto.getRandomValues(array);
+    suffix = Array.from(array, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  } else {
+    suffix = Date.now().toString(36).slice(-8);
+  }
   return `${anilistId || "na"}:${titleSlug}:${suffix}`;
 }
 
@@ -68,7 +98,9 @@ function serializeError(error) {
     return {
       name: error.name,
       message: error.message,
-      stack: error.stack ? error.stack.split("\n").slice(0, 4).join("\n") : null,
+      stack: error.stack
+        ? error.stack.split("\n").slice(0, 4).join("\n")
+        : null,
     };
   }
 
@@ -106,7 +138,8 @@ async function withTiming(label, task) {
     logTimedResult(label, startedAt);
     return result;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error || "unknown error");
+    const message =
+      error instanceof Error ? error.message : String(error || "unknown error");
     logTimedResult(label, startedAt, `failed=${message}`);
     throw error;
   }
@@ -158,7 +191,8 @@ async function resolveGraphifyIdentity(anilistId, traceId) {
       anilistId: parsePositiveInt(media.id) || numericAnilistId,
       malId: parsePositiveInt(media.idMal),
       titles: collectGraphifyTitles(media),
-      tmdbThumb: media?.coverImage?.extraLarge || media?.coverImage?.large || null,
+      tmdbThumb:
+        media?.coverImage?.extraLarge || media?.coverImage?.large || null,
     };
   } catch (error) {
     logRouteEvent(traceId, "warn", "Graphify identity resolution failed", {
@@ -244,7 +278,8 @@ function getAniZipMeta(ep) {
   const thumbnail = ep.img || ep.image || ep.thumbnail || ep.screenshot || null;
   const synopsis = ep.overview || ep.description || ep.summary || null;
   const airedAt = ep.airdate || ep.airDate || ep.aired || ep.date || null;
-  const rating = typeof ep.rating === "number" ? ep.rating : Number.parseFloat(ep.rating);
+  const rating =
+    typeof ep.rating === "number" ? ep.rating : Number.parseFloat(ep.rating);
   const isFiller = ep.filler ?? ep.isFiller ?? false;
   return {
     ep_title: title,
@@ -260,25 +295,32 @@ async function fetchAniZipEpisodes(anilistId, traceId = "na") {
   if (!anilistId) return null;
   const url = `https://api.ani.zip/mappings?anilist_id=${encodeURIComponent(anilistId)}`;
   const startedAt = nowMs();
-  const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
-  
+  const userAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+
   try {
-    const resp = await fetch(url, { 
+    const resp = await fetch(url, {
       next: { revalidate: ANIZIP_TTL },
-      headers: { "User-Agent": userAgent }
+      headers: { "User-Agent": userAgent },
     });
     const elapsed = Math.round(nowMs() - startedAt);
-    
+
     if (!resp.ok) {
-      console.error(`[api/anime/episodes][${traceId}] ANIZIP_ERROR: ${resp.status} | URL: ${url} | Time: ${elapsed}ms`);
+      console.error(
+        `[api/anime/episodes][${traceId}] ANIZIP_ERROR: ${resp.status} | URL: ${url} | Time: ${elapsed}ms`,
+      );
       return null;
     }
-    
+
     const json = await resp.json();
-    console.log(`[api/anime/episodes][${traceId}] ANIZIP_SUCCESS: ${resp.status} | Time: ${elapsed}ms`);
+    console.log(
+      `[api/anime/episodes][${traceId}] ANIZIP_SUCCESS: ${resp.status} | Time: ${elapsed}ms`,
+    );
     return json || null;
   } catch (error) {
-    console.error(`[api/anime/episodes][${traceId}] ANIZIP_FATAL: ${error.message} | Time: ${Math.round(nowMs() - startedAt)}ms`);
+    console.error(
+      `[api/anime/episodes][${traceId}] ANIZIP_FATAL: ${error.message} | Time: ${Math.round(nowMs() - startedAt)}ms`,
+    );
     return null;
   }
 }
@@ -288,7 +330,8 @@ function mapServerEntry(name, link, m3u8, extra = null) {
 
   return {
     server_name: resolvedName,
-    server_alias: SERVER_ALIASES[resolvedName] || SERVER_ALIASES[name] || resolvedName,
+    server_alias:
+      SERVER_ALIASES[resolvedName] || SERVER_ALIASES[name] || resolvedName,
     link,
     m3u8: Boolean(m3u8),
     ...(extra && typeof extra === "object" ? extra : {}),
@@ -303,7 +346,9 @@ function countAvailableServers(servers) {
   const names = new Set();
   for (const list of Object.values(servers || {})) {
     for (const entry of list || []) {
-      const canonical = normalizeServerName(entry?.server_name || entry?.server_alias || entry?.name);
+      const canonical = normalizeServerName(
+        entry?.server_name || entry?.server_alias || entry?.name,
+      );
       if (canonical) names.add(canonical);
     }
   }
@@ -337,19 +382,24 @@ function collectEpisodeNumbers(arr, getter) {
   return set;
 }
 
-
-
 export async function GET(req) {
   if (!isAuthorizedRequest(req)) {
     return blockedInspectionResponse();
   }
 
   const { searchParams } = new URL(req.url);
-  const rawAnilistId = searchParams.get("anilistId") || searchParams.get("anilist_id");
+  const rawAnilistId =
+    searchParams.get("anilistId") || searchParams.get("anilist_id");
   let anilistId = rawAnilistId;
-  let animeTitle = searchParams.get("animeTitle") || searchParams.get("title") || searchParams.get("name");
+  let animeTitle =
+    searchParams.get("animeTitle") ||
+    searchParams.get("title") ||
+    searchParams.get("name");
   const extraTitles = searchParams.getAll("titles[]");
-  let malId = searchParams.get("malId") || searchParams.get("idMal") || searchParams.get("mal_id");
+  let malId =
+    searchParams.get("malId") ||
+    searchParams.get("idMal") ||
+    searchParams.get("mal_id");
   const requestedEpisodeNumber = parsePositiveInt(
     searchParams.get("ep") ||
       searchParams.get("episode") ||
@@ -357,7 +407,8 @@ export async function GET(req) {
   );
 
   // Handle Aniflix ID (a{aid})
-  const isAniflixInternal = anilistId && anilistId.startsWith('a') && !isNaN(anilistId.slice(1));
+  const isAniflixInternal =
+    anilistId && anilistId.startsWith("a") && !isNaN(anilistId.slice(1));
   let internalAniflixData = null;
   let effectiveAnilistId = anilistId;
   let effectiveMalId = malId;
@@ -368,13 +419,18 @@ export async function GET(req) {
     internalAniflixData = await getAniflixDataById(aid);
     if (internalAniflixData) {
       if (!animeTitle) animeTitle = internalAniflixData.name;
-      if (!effectiveMalId && internalAniflixData.mal_id) effectiveMalId = internalAniflixData.mal_id;
-      
+      if (!effectiveMalId && internalAniflixData.mal_id)
+        effectiveMalId = internalAniflixData.mal_id;
+
       // Resolve real AniList ID if the one in Aniflix is just internal
-      if (internalAniflixData.anilist_id && !String(internalAniflixData.anilist_id).startsWith('a')) {
+      if (
+        internalAniflixData.anilist_id &&
+        !String(internalAniflixData.anilist_id).startsWith("a")
+      ) {
         effectiveAnilistId = String(internalAniflixData.anilist_id);
       } else if (effectiveMalId) {
-        const { resolveAnilistIdFromMalId } = await import("@/lib/anilistResolver");
+        const { resolveAnilistIdFromMalId } =
+          await import("@/lib/anilistResolver");
         const resolvedId = await resolveAnilistIdFromMalId(effectiveMalId);
         if (resolvedId) effectiveAnilistId = resolvedId;
       }
@@ -427,7 +483,8 @@ export async function GET(req) {
           return NextResponse.json(JSON.parse(cached), {
             status: 200,
             headers: {
-              "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800",
+              "Cache-Control":
+                "public, s-maxage=600, stale-while-revalidate=1800",
               "X-Debug-Request-Id": traceId,
             },
           });
@@ -454,7 +511,7 @@ export async function GET(req) {
     ]);
 
     const globalDeadline = Date.now() + MAX_FETCH_TIME_MS;
-    
+
     const anizipPromise = fetchAniZipEpisodes(effectiveAnilistId, traceId);
 
     const aniflixEpisodesByServer = {
@@ -473,45 +530,55 @@ export async function GET(req) {
       return null;
     });
 
-    const aniflixEpisodesPromise = aniflixMatchPromise.then(async (aniflixMatch) => {
-      if (!aniflixMatch || Date.now() >= globalDeadline) return;
+    const aniflixEpisodesPromise = aniflixMatchPromise.then(
+      async (aniflixMatch) => {
+        if (!aniflixMatch || Date.now() >= globalDeadline) return;
 
-      const igrisFolder = resolveAniflixFolder(aniflixMatch, "Filemoon");
-      const tankFolder = resolveAniflixFolder(aniflixMatch, "Cloudio");
+        const igrisFolder = resolveAniflixFolder(aniflixMatch, "Filemoon");
+        const tankFolder = resolveAniflixFolder(aniflixMatch, "Cloudio");
 
-      const serverPromises = [];
-      const remainingTime = globalDeadline - Date.now();
-      const fetchTimeout = Math.min(remainingTime - 500, 1800); // Aggressive timeout
-      
-      if (toggles.igris && igrisFolder?.cid && remainingTime > 1200) {
-        serverPromises.push(
-          withTiming("Aniflix Filemoon episodes", () => 
-            Promise.race([
-              fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), fetchTimeout))
-            ]).catch(() => []).then((eps) => {
-              aniflixEpisodesByServer.Filemoon = eps || [];
-            }),
-          ),
-        );
-      }
-      if (toggles.tank && tankFolder?.cid && remainingTime > 1200) {
-        serverPromises.push(
-          withTiming("Aniflix Cloudio episodes", () => 
-            Promise.race([
-              fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), fetchTimeout))
-            ]).catch(() => []).then((eps) => {
-              aniflixEpisodesByServer.Cloudio = eps || [];
-            }),
-          ),
-        );
-      }
+        const serverPromises = [];
+        const remainingTime = globalDeadline - Date.now();
+        const fetchTimeout = Math.min(remainingTime - 500, 1800); // Aggressive timeout
 
-      if (serverPromises.length) {
-        await Promise.allSettled(serverPromises);
-      }
-    });
+        if (toggles.igris && igrisFolder?.cid && remainingTime > 1200) {
+          serverPromises.push(
+            withTiming("Aniflix Filemoon episodes", () =>
+              Promise.race([
+                fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("timeout")), fetchTimeout),
+                ),
+              ])
+                .catch(() => [])
+                .then((eps) => {
+                  aniflixEpisodesByServer.Filemoon = eps || [];
+                }),
+            ),
+          );
+        }
+        if (toggles.tank && tankFolder?.cid && remainingTime > 1200) {
+          serverPromises.push(
+            withTiming("Aniflix Cloudio episodes", () =>
+              Promise.race([
+                fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error("timeout")), fetchTimeout),
+                ),
+              ])
+                .catch(() => [])
+                .then((eps) => {
+                  aniflixEpisodesByServer.Cloudio = eps || [];
+                }),
+            ),
+          );
+        }
+
+        if (serverPromises.length) {
+          await Promise.allSettled(serverPromises);
+        }
+      },
+    );
 
     const anizipData = await anizipPromise;
     const finalMalId =
@@ -520,7 +587,9 @@ export async function GET(req) {
       graphifyIdentity?.malId ||
       null;
     if (finalMalId) effectiveMalId = finalMalId;
-    const trueMalTitlePromise = finalMalId ? fetchMALTitle(finalMalId) : Promise.resolve(null);
+    const trueMalTitlePromise = finalMalId
+      ? fetchMALTitle(finalMalId)
+      : Promise.resolve(null);
     const malTitle = anizipData?.titles?.en || anizipData?.titles?.rj || null;
 
     if (malTitle && !titleVariants.includes(malTitle)) {
@@ -541,7 +610,7 @@ export async function GET(req) {
       if (trueMalTitle && !desidubTitles.includes(trueMalTitle)) {
         desidubTitles.unshift(trueMalTitle);
       }
-      
+
       if (Date.now() > globalDeadline) return null;
       return fetchDesiDubAnime({
         titles: desidubTitles,
@@ -550,16 +619,19 @@ export async function GET(req) {
       });
     });
 
-    const jikanPromise = finalMalId 
+    const jikanPromise = finalMalId
       ? withTiming("Jikan Filler Data", () => fetchAllJikanEpisodes(finalMalId))
       : Promise.resolve(new Map());
 
-    const miruroPromise = withTiming(
-      "Miruro episode list",
-      () => effectiveAnilistId ? fetchMiruroEpisodes(effectiveAnilistId).then(data => flattenMiruroEpisodes(data)).catch((err) => {
-        console.error("[Miruro Route Error]", err);
-        return [];
-      }) : Promise.resolve([])
+    const miruroPromise = withTiming("Miruro episode list", () =>
+      effectiveAnilistId
+        ? fetchMiruroEpisodes(effectiveAnilistId)
+            .then((data) => flattenMiruroEpisodes(data))
+            .catch((err) => {
+              console.error("[Miruro Route Error]", err);
+              return [];
+            })
+        : Promise.resolve([]),
     );
 
     const providerResults = await Promise.allSettled([
@@ -572,23 +644,45 @@ export async function GET(req) {
       miruroPromise,
     ]);
 
-    const aniflixMatch = providerResults[0].status === 'fulfilled' ? providerResults[0].value : null;
-    const beruResult = providerResults[1].status === 'fulfilled' ? providerResults[1].value : null;
-    const desidubResult = providerResults[2].status === 'fulfilled' ? providerResults[2].value : null;
-    const trueMalTitle = providerResults[4].status === 'fulfilled' ? providerResults[4].value : null;
-    const jikanData = providerResults[5].status === 'fulfilled' ? providerResults[5].value : new Map();
-    const miruroEpisodes = providerResults[6] && providerResults[6].status === 'fulfilled' ? providerResults[6].value : [];
+    const aniflixMatch =
+      providerResults[0].status === "fulfilled"
+        ? providerResults[0].value
+        : null;
+    const beruResult =
+      providerResults[1].status === "fulfilled"
+        ? providerResults[1].value
+        : null;
+    const desidubResult =
+      providerResults[2].status === "fulfilled"
+        ? providerResults[2].value
+        : null;
+    const trueMalTitle =
+      providerResults[4].status === "fulfilled"
+        ? providerResults[4].value
+        : null;
+    const jikanData =
+      providerResults[5].status === "fulfilled"
+        ? providerResults[5].value
+        : new Map();
+    const miruroEpisodes =
+      providerResults[6] && providerResults[6].status === "fulfilled"
+        ? providerResults[6].value
+        : [];
 
-    if (providerResults.some(r => r.status === 'rejected')) {
+    if (providerResults.some((r) => r.status === "rejected")) {
       providerResults.forEach((r, i) => {
-        if (r.status === 'rejected') {
-          console.error(`[api/anime/episodes][${traceId}] PROVIDER_REJECTED index=${i} reason=${r.reason?.message || r.reason}`);
+        if (r.status === "rejected") {
+          console.error(
+            `[api/anime/episodes][${traceId}] PROVIDER_REJECTED index=${i} reason=${r.reason?.message || r.reason}`,
+          );
         }
       });
     }
 
     logRouteEvent(traceId, "log", "provider summary", {
-      anizipEpisodes: anizipData?.episodes ? Object.keys(anizipData.episodes).length : 0,
+      anizipEpisodes: anizipData?.episodes
+        ? Object.keys(anizipData.episodes).length
+        : 0,
       aniflixMatch: Boolean(aniflixMatch),
       beruEpisodes: beruResult?.episodes?.length || 0,
       desidubEpisodes: desidubResult?.episodes?.length || 0,
@@ -602,14 +696,26 @@ export async function GET(req) {
       miruroByNumber.get(epNum).push(ep);
     }
 
-    const anizipEpisodes = anizipData?.episodes ? Object.values(anizipData.episodes) : [];
+    const anizipEpisodes = anizipData?.episodes
+      ? Object.values(anizipData.episodes)
+      : [];
     const numbers = new Set();
-    collectEpisodeNumbers(anizipEpisodes, (e) => e?.number || e?.episode || e?.ep).forEach((n) => numbers.add(n));
-    collectEpisodeNumbers(desidubResult?.episodes || [], (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
-    collectEpisodeNumbers(miruroEpisodes, (e) => e?.number).forEach((n) => numbers.add(n));
+    collectEpisodeNumbers(
+      anizipEpisodes,
+      (e) => e?.number || e?.episode || e?.ep,
+    ).forEach((n) => numbers.add(n));
+    collectEpisodeNumbers(
+      desidubResult?.episodes || [],
+      (e) => e?.episodeNumber,
+    ).forEach((n) => numbers.add(n));
+    collectEpisodeNumbers(miruroEpisodes, (e) => e?.number).forEach((n) =>
+      numbers.add(n),
+    );
     if (numbers.size === 0) {
       for (const eps of Object.values(aniflixEpisodesByServer)) {
-        collectEpisodeNumbers(eps, (e) => e?.episodeNumber).forEach((n) => numbers.add(n));
+        collectEpisodeNumbers(eps, (e) => e?.episodeNumber).forEach((n) =>
+          numbers.add(n),
+        );
       }
     }
 
@@ -632,9 +738,10 @@ export async function GET(req) {
       // Only fetch TMDB if AniZip has no data
       if (Date.now() < globalDeadline - 1500 && requestedEpisodeNumber) {
         metaSource = "tmdb";
-        tmdbMeta = await withTiming(
-          "TMDB metadata fallback",
-          () => fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], { episodes: [requestedEpisodeNumber] }),
+        tmdbMeta = await withTiming("TMDB metadata fallback", () =>
+          fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], {
+            episodes: [requestedEpisodeNumber],
+          }),
         );
       }
     } else {
@@ -643,210 +750,232 @@ export async function GET(req) {
         const ani = anizipByNumber.get(requestedEpisodeNumber);
         const aniMeta = getAniZipMeta(ani);
         const aniThumb = nullableString(aniMeta?.thumbnail);
-        
+
         const thumbCandidate = aniThumb;
-        
+
         if (!thumbCandidate || isDefaultImage(thumbCandidate)) {
-           tmdbMeta = await withTiming(
-             "TMDB targeted thumbnail fallback",
-             () => fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], { episodes: [requestedEpisodeNumber] }),
-           );
+          tmdbMeta = await withTiming("TMDB targeted thumbnail fallback", () =>
+            fetchTMDBMetadataForRange(animeTitle, [requestedEpisodeNumber], {
+              episodes: [requestedEpisodeNumber],
+            }),
+          );
         }
       }
     }
 
-    const episodes = await Promise.all(episodeNumbers.map(async (num) => {
-      try {
-        const ani = anizipByNumber.get(num);
-        const meta = ani ? getAniZipMeta(ani) : null;
-        const tmdb = tmdbMeta?.[String(num)] || null;
+    const episodes = await Promise.all(
+      episodeNumbers.map(async (num) => {
+        try {
+          const ani = anizipByNumber.get(num);
+          const meta = ani ? getAniZipMeta(ani) : null;
+          const tmdb = tmdbMeta?.[String(num)] || null;
 
-        const epTitle =
-          meta?.ep_title ||
-          tmdb?.title ||
-          `Episode ${num}`;
+          const epTitle = meta?.ep_title || tmdb?.title || `Episode ${num}`;
 
-        const anizipThumb = nullableString(meta?.thumbnail);
-        const graphifyTmdbThumb = nullableString(tmdb?.thumbnail);
+          const anizipThumb = nullableString(meta?.thumbnail);
+          const graphifyTmdbThumb = nullableString(tmdb?.thumbnail);
 
-        const thumbnail_miruro = miruroByNumber.get(num)?.find(e => e.thumbnail)?.thumbnail || "";
-        const thumbnail_anizip = anizipThumb || "";
-        const thumbnail_tvdb = (anizipThumb && String(anizipThumb).includes("thetvdb.com")) ? anizipThumb : "";
-        const thumbnail_default = DEFAULT_EPISODE_THUMBNAIL;
+          const thumbnail_miruro =
+            miruroByNumber.get(num)?.find((e) => e.thumbnail)?.thumbnail || "";
+          const thumbnail_anizip = anizipThumb || "";
+          const thumbnail_tvdb =
+            anizipThumb && String(anizipThumb).includes("thetvdb.com")
+              ? anizipThumb
+              : "";
+          const thumbnail_default = DEFAULT_EPISODE_THUMBNAIL;
 
-        const synopsis =
-          meta?.synopsis ||
-          tmdb?.synopsis ||
-          miruroByNumber.get(num)?.find(e => e.synopsis)?.synopsis ||
-          "";
+          const synopsis =
+            meta?.synopsis ||
+            tmdb?.synopsis ||
+            miruroByNumber.get(num)?.find((e) => e.synopsis)?.synopsis ||
+            "";
 
-        const ratingVal =
-          meta?.rating ||
-          (typeof tmdb?.rating === "number" ? tmdb.rating : Number.parseFloat(tmdb?.rating)) ||
-          miruroByNumber.get(num)?.find(e => e.rating)?.rating ||
-          0;
-        const rating = Number.isFinite(ratingVal) ? ratingVal : 0;
+          const ratingVal =
+            meta?.rating ||
+            (typeof tmdb?.rating === "number"
+              ? tmdb.rating
+              : Number.parseFloat(tmdb?.rating)) ||
+            miruroByNumber.get(num)?.find((e) => e.rating)?.rating ||
+            0;
+          const rating = Number.isFinite(ratingVal) ? ratingVal : 0;
 
-        const jikanEp = jikanData.get(num);
-        const isFiller = jikanEp?.filler ?? meta?.is_filler ?? false;
-        const airedAt = meta?.aired_at || tmdb?.airDate || tmdb?.aired_at || null;
+          const jikanEp = jikanData.get(num);
+          const isFiller = jikanEp?.filler ?? meta?.is_filler ?? false;
+          const airedAt =
+            meta?.aired_at || tmdb?.airDate || tmdb?.aired_at || null;
 
-        const servers = { hindi: [], eng: [], jap: [] };
-        const rawHindiDownloads = [];
+          const servers = { hindi: [], eng: [], jap: [] };
+          const rawHindiDownloads = [];
 
-        const absoluteBeruNum = null;
-        
-        const findAniflixEpisode = (entries = []) => {
-          const targets = [
-            ani?.episodeNumber,
-            absoluteBeruNum,
-            ani?.absoluteEpisodeNumber,
-            num,
-          ]
-            .map((value) => Number.parseInt(value, 10))
-            .filter((value, index, arr) => Number.isFinite(value) && value > 0 && arr.indexOf(value) === index);
+          const absoluteBeruNum = null;
 
-          for (const target of targets) {
-            const match = entries.find((entry) => Number.parseInt(entry?.episodeNumber, 10) === target);
-            if (match) return match;
+          const findAniflixEpisode = (entries = []) => {
+            const targets = [
+              ani?.episodeNumber,
+              absoluteBeruNum,
+              ani?.absoluteEpisodeNumber,
+              num,
+            ]
+              .map((value) => Number.parseInt(value, 10))
+              .filter(
+                (value, index, arr) =>
+                  Number.isFinite(value) &&
+                  value > 0 &&
+                  arr.indexOf(value) === index,
+              );
+
+            for (const target of targets) {
+              const match = entries.find(
+                (entry) => Number.parseInt(entry?.episodeNumber, 10) === target,
+              );
+              if (match) return match;
+            }
+
+            return null;
+          };
+
+          if (toggles.igris) {
+            const ep = findAniflixEpisode(aniflixEpisodesByServer.Filemoon);
+            if (ep?.embedUrl) {
+              servers.hindi.push(
+                mapServerEntry("Filemoon", ep.embedUrl, true, {
+                  stream_provider: "igris",
+                  is_embed: true,
+                  file_code: ep.file_code || null,
+                  raw_link: ep.embedUrl || null,
+                  prefetch_api: `/api/igris/prefetch?url=${encodeURIComponent(ep.embedUrl)}`,
+                }),
+              );
+              rawHindiDownloads.push({ embedUrl: ep.embedUrl });
+            }
+          }
+          if (toggles.tank) {
+            const ep = findAniflixEpisode(aniflixEpisodesByServer.Cloudio);
+            if (ep?.embedUrl) {
+              servers.hindi.push(
+                mapServerEntry("Cloudio", ep.embedUrl, true, {
+                  file_code: ep.file_code || null,
+                  raw_link: ep.embedUrl || null,
+                }),
+              );
+              rawHindiDownloads.push({ embedUrl: ep.embedUrl });
+            }
           }
 
-          return null;
-        };
+          // Add miruro servers
+          const miruroEntries = miruroByNumber.get(num) || [];
+          for (const miruroEntry of miruroEntries) {
+            const category = String(
+              miruroEntry.category || "sub",
+            ).toLowerCase();
+            const bucket = category.includes("dub") ? "eng" : "jap";
+            const providerKey = String(miruroEntry.provider || "").trim();
+            if (!providerKey || !miruroEntry.episodeId) continue;
 
-        if (toggles.igris) {
-          const ep = findAniflixEpisode(aniflixEpisodesByServer.Filemoon);
-          if (ep?.embedUrl) {
-            servers.hindi.push(
-              mapServerEntry("Filemoon", ep.embedUrl, true, {
-                stream_provider: "igris",
-                is_embed: true,
-                file_code: ep.file_code || null,
-                raw_link: ep.embedUrl || null,
-                prefetch_api: `/api/igris/prefetch?url=${encodeURIComponent(ep.embedUrl)}`,
-              }),
-            );
-            rawHindiDownloads.push({ embedUrl: ep.embedUrl });
+            const sourceApi = `/api/anime/sources?provider=miruro&miruroProvider=${encodeURIComponent(providerKey)}&miruroEpisodeId=${encodeURIComponent(miruroEntry.episodeId)}&category=${encodeURIComponent(category)}&anilistId=${encodeURIComponent(effectiveAnilistId)}`;
+            servers[bucket].push({
+              server_name: getMiruroServerAlias(providerKey),
+              server_alias: getMiruroServerAlias(providerKey),
+              link: null,
+              m3u8: false,
+              stream_provider: "miruro",
+              lazy: true,
+              did: miruroEntry.episodeId,
+              is_embed: miruroEntry.playbackMode === "embed",
+              raw_link: sourceApi,
+            });
           }
-        }
-        if (toggles.tank) {
-          const ep = findAniflixEpisode(aniflixEpisodesByServer.Cloudio);
-          if (ep?.embedUrl) {
-            servers.hindi.push(
-              mapServerEntry("Cloudio", ep.embedUrl, true, {
-                file_code: ep.file_code || null,
-                raw_link: ep.embedUrl || null,
-              }),
-            );
-            rawHindiDownloads.push({ embedUrl: ep.embedUrl });
+
+          const desidubEpisode = getDesiDubEpisodeByNumber(desidubResult, num);
+
+          if (desidubEpisode?.did) {
+            let actualServers = null;
+            try {
+              actualServers = await fetchDesiDubServers(desidubEpisode.did);
+            } catch (err) {
+              console.error(
+                `[Episodes-API] Error fetching actual servers for ${desidubEpisode.did}:`,
+                err,
+              );
+            }
+
+            if (Array.isArray(actualServers) && actualServers.length > 0) {
+              actualServers.forEach((srv) => {
+                const name = srv.name;
+                const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
+                servers.hindi.push(
+                  mapServerEntry(name, null, false, {
+                    stream_provider: "desidub",
+                    lazy: true,
+                    did: desidubEpisode.did,
+                    desidub_server_index: srv.index,
+                    raw_link: apiLink,
+                  }),
+                );
+              });
+            } else {
+              DESIDUB_SERVER_NAMES.forEach((name, index) => {
+                const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
+                servers.hindi.push(
+                  mapServerEntry(name, null, false, {
+                    stream_provider: "desidub",
+                    lazy: true,
+                    did: desidubEpisode.did,
+                    desidub_server_index: index,
+                    raw_link: apiLink,
+                  }),
+                );
+              });
+            }
           }
-        }
 
+          // No Zoro or Bellion mapping needed
 
-        // Add miruro servers
-        const miruroEntries = miruroByNumber.get(num) || [];
-        for (const miruroEntry of miruroEntries) {
-          const category = String(miruroEntry.category || "sub").toLowerCase();
-          const bucket = category.includes("dub") ? "eng" : "jap";
-          const providerKey = String(miruroEntry.provider || "").trim();
-          if (!providerKey || !miruroEntry.episodeId) continue;
+          const availableCount = countAvailableServers(servers);
+          const available_in_hindi_servers = servers.hindi
+            ? servers.hindi.length
+            : 0;
+          const available_in_eng_servers =
+            (servers.eng ? servers.eng.length : 0) +
+            (servers.jap ? servers.jap.length : 0);
 
-          const sourceApi = `/api/anime/sources?provider=miruro&miruroProvider=${encodeURIComponent(providerKey)}&miruroEpisodeId=${encodeURIComponent(miruroEntry.episodeId)}&category=${encodeURIComponent(category)}&anilistId=${encodeURIComponent(effectiveAnilistId)}`;
-          servers[bucket].push({
-            server_name: getMiruroServerAlias(providerKey),
-            server_alias: getMiruroServerAlias(providerKey),
-            link: null,
-            m3u8: false,
-            stream_provider: "miruro",
-            lazy: true,
-            did: miruroEntry.episodeId,
-            is_embed: miruroEntry.playbackMode === "embed",
-            raw_link: sourceApi,
+          return {
+            ep_no: num,
+            ep_title: epTitle,
+            is_filler: Boolean(isFiller),
+            aired_at: airedAt || "",
+            synopsis: synopsis || "",
+            rating: Number.isFinite(rating) ? rating : 0,
+            thumbnail_miruro,
+            thumbnail_anizip,
+            thumbnail_tvdb,
+            thumbnail_default,
+            available_in_servers: availableCount,
+            available_in_hindi_servers,
+            available_in_eng_servers,
+            servers,
+            desidub: desidubEpisode
+              ? {
+                  did: desidubEpisode.did,
+                  url: desidubEpisode.url || null,
+                  provider: "DesiDub",
+                }
+              : null,
+            skip_lookup: finalMalId
+              ? {
+                  url: `https://api.aniskip.com/v2/skip-times/${finalMalId}/${num}?types=op&types=ed&episodeLength=0`,
+                }
+              : null,
+          };
+        } catch (error) {
+          logRouteEvent(traceId, "error", "episode build failed", {
+            episodeNumber: num,
+            error: serializeError(error),
           });
+          return null;
         }
-
-        const desidubEpisode = getDesiDubEpisodeByNumber(desidubResult, num);
-
-        if (desidubEpisode?.did) {
-          let actualServers = null;
-          try {
-            actualServers = await fetchDesiDubServers(desidubEpisode.did);
-          } catch (err) {
-            console.error(`[Episodes-API] Error fetching actual servers for ${desidubEpisode.did}:`, err);
-          }
-
-          if (Array.isArray(actualServers) && actualServers.length > 0) {
-            actualServers.forEach((srv) => {
-              const name = srv.name;
-              const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
-              servers.hindi.push(
-                mapServerEntry(name, null, false, {
-                  stream_provider: "desidub",
-                  lazy: true,
-                  did: desidubEpisode.did,
-                  desidub_server_index: srv.index,
-                  raw_link: apiLink,
-                })
-              );
-            });
-          } else {
-            DESIDUB_SERVER_NAMES.forEach((name, index) => {
-              const apiLink = `/api/desidub/source?did=${encodeURIComponent(desidubEpisode.did)}&server=${encodeURIComponent(name)}`;
-              servers.hindi.push(
-                mapServerEntry(name, null, false, {
-                  stream_provider: "desidub",
-                  lazy: true,
-                  did: desidubEpisode.did,
-                  desidub_server_index: index,
-                  raw_link: apiLink,
-                })
-              );
-            });
-          }
-        }
-
-        // No Zoro or Bellion mapping needed
-
-        const availableCount = countAvailableServers(servers);
-        const available_in_hindi_servers = servers.hindi ? servers.hindi.length : 0;
-        const available_in_eng_servers = (servers.eng ? servers.eng.length : 0) + (servers.jap ? servers.jap.length : 0);
-
-        return {
-          ep_no: num,
-          ep_title: epTitle,
-          is_filler: Boolean(isFiller),
-          aired_at: airedAt || "",
-          synopsis: synopsis || "",
-          rating: Number.isFinite(rating) ? rating : 0,
-          thumbnail_miruro,
-          thumbnail_anizip,
-          thumbnail_tvdb,
-          thumbnail_default,
-          available_in_servers: availableCount,
-          available_in_hindi_servers,
-          available_in_eng_servers,
-          servers,
-          desidub: desidubEpisode
-            ? {
-                did: desidubEpisode.did,
-                url: desidubEpisode.url || null,
-                provider: "DesiDub",
-              }
-            : null,
-          skip_lookup: finalMalId
-            ? {
-                url: `https://api.aniskip.com/v2/skip-times/${finalMalId}/${num}?types=op&types=ed&episodeLength=0`,
-              }
-            : null,
-        };
-      } catch (error) {
-        logRouteEvent(traceId, "error", "episode build failed", {
-          episodeNumber: num,
-          error: serializeError(error),
-        });
-        return null;
-      }
-    }));
+      }),
+    );
 
     const normalizedEpisodes = episodes.filter(Boolean);
     if (normalizedEpisodes.length !== episodes.length) {
@@ -862,19 +991,27 @@ export async function GET(req) {
       desidubResult?.title,
       anizipData?.titles?.rj,
       anizipData?.titles?.en,
-      animeTitle
+      animeTitle,
     ].filter(Boolean);
 
-    const bestTitle = trueMalTitle || 
-                     desidubResult?.title || 
-                     anizipData?.titles?.rj || 
-                     anizipData?.titles?.en || 
-                     animeTitle;
+    const bestTitle =
+      trueMalTitle ||
+      desidubResult?.title ||
+      anizipData?.titles?.rj ||
+      anizipData?.titles?.en ||
+      animeTitle;
 
     const responsePayload = {
       anime: {
-        anilist_id: Number.isFinite(Number(anilistId)) ? Number(anilistId) : anilistId,
-        mal_id: (effectiveMalId !== null && effectiveMalId !== undefined) ? (Number.isFinite(Number(effectiveMalId)) ? Number(effectiveMalId) : effectiveMalId) : null,
+        anilist_id: Number.isFinite(Number(anilistId))
+          ? Number(anilistId)
+          : anilistId,
+        mal_id:
+          effectiveMalId !== null && effectiveMalId !== undefined
+            ? Number.isFinite(Number(effectiveMalId))
+              ? Number(effectiveMalId)
+              : effectiveMalId
+            : null,
         anime_name: animeTitle,
         malslug: malToDesidubSlug(bestTitle),
         episode_count: normalizedEpisodes.length,
@@ -890,7 +1027,12 @@ export async function GET(req) {
 
     try {
       if (redis) {
-        await redis.set(cacheKey, JSON.stringify(responsePayload), "EX", CACHE_TTL);
+        await redis.set(
+          cacheKey,
+          JSON.stringify(responsePayload),
+          "EX",
+          CACHE_TTL,
+        );
       }
     } catch (error) {
       logRouteEvent(traceId, "warn", "cache write failed", {

@@ -42,25 +42,30 @@ function normalizeStatsPayload(payload, fallback = {}) {
   if (epNum > 0) out.epNum = epNum;
 
   if (views >= 0) out.views = views;
-  else if (fallback.views !== undefined) out.views = parsePositiveInteger(fallback.views, 0);
+  else if (fallback.views !== undefined)
+    out.views = parsePositiveInteger(fallback.views, 0);
 
   if (episodeViews >= 0) out.episodeViews = episodeViews;
-  else if (fallback.episodeViews !== undefined) out.episodeViews = parsePositiveInteger(fallback.episodeViews, 0);
+  else if (fallback.episodeViews !== undefined)
+    out.episodeViews = parsePositiveInteger(fallback.episodeViews, 0);
 
   if (likes >= 0) out.likes = likes;
-  else if (fallback.likes !== undefined) out.likes = parsePositiveInteger(fallback.likes, 0);
+  else if (fallback.likes !== undefined)
+    out.likes = parsePositiveInteger(fallback.likes, 0);
 
   if (collections >= 0) out.collections = collections;
-  else if (fallback.collections !== undefined) out.collections = parsePositiveInteger(fallback.collections, 0);
+  else if (fallback.collections !== undefined)
+    out.collections = parsePositiveInteger(fallback.collections, 0);
 
   if (typeof payload?.liked === "boolean") out.liked = payload.liked;
   else if (typeof fallback.liked === "boolean") out.liked = fallback.liked;
 
   if (typeof payload?.counted === "boolean") out.counted = payload.counted;
-  else if (typeof fallback.counted === "boolean") out.counted = fallback.counted;
+  else if (typeof fallback.counted === "boolean")
+    out.counted = fallback.counted;
 
   out.reason = payload?.reason || fallback.reason || null;
-  
+
   return out;
 }
 
@@ -79,10 +84,25 @@ function getAnonymousViewerId() {
     const existing = window.localStorage.getItem(VIEWER_ID_STORAGE_KEY);
     if (existing) return existing;
 
-    const generated =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let generated;
+    if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.randomUUID === "function"
+    ) {
+      generated = crypto.randomUUID();
+    } else if (
+      typeof crypto !== "undefined" &&
+      typeof crypto.getRandomValues === "function"
+    ) {
+      const array = new Uint8Array(16);
+      crypto.getRandomValues(array);
+      const hex = Array.from(array, (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join("");
+      generated = `${Date.now()}-${hex}`;
+    } else {
+      generated = `${Date.now()}-${Date.now().toString(36)}`;
+    }
 
     window.localStorage.setItem(VIEWER_ID_STORAGE_KEY, generated);
     return generated;
@@ -94,25 +114,31 @@ function getAnonymousViewerId() {
 async function getAblyClient() {
   if (typeof window === "undefined") return null;
 
-  const subscribeKey = String(process.env.NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY || "").trim();
+  const subscribeKey = String(
+    process.env.NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY || "",
+  ).trim();
   if (!subscribeKey) {
-    console.warn("Ably subscribe key missing (NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY). Real-time stats updates are disabled.");
+    console.warn(
+      "Ably subscribe key missing (NEXT_PUBLIC_ABLY_SUBSCRIBE_KEY). Real-time stats updates are disabled.",
+    );
     return null;
   }
 
   const globalScope = window;
   if (!globalScope[ABLY_CLIENT_PROMISE_KEY]) {
-    globalScope[ABLY_CLIENT_PROMISE_KEY] = import("ably").then((module) => {
-      const Ably = module.default ?? module;
-      return new Ably.Realtime({
-        key: subscribeKey,
-        clientId: getAnonymousViewerId(),
-        autoConnect: typeof window !== "undefined",
+    globalScope[ABLY_CLIENT_PROMISE_KEY] = import("ably")
+      .then((module) => {
+        const Ably = module.default ?? module;
+        return new Ably.Realtime({
+          key: subscribeKey,
+          clientId: getAnonymousViewerId(),
+          autoConnect: typeof window !== "undefined",
+        });
+      })
+      .catch((err) => {
+        console.error("Failed to initialize Ably Realtime:", err);
+        return null;
       });
-    }).catch(err => {
-      console.error("Failed to initialize Ably Realtime:", err);
-      return null;
-    });
   }
 
   try {
@@ -289,7 +315,9 @@ export function subscribeToAnimeStatsEdge(animeId, callback, options = {}) {
 
       channel = client.channels.get(`anime:stats:${safeAnimeId}`);
       listener = (message) => {
-        const next = normalizeStatsPayload(message?.data, { animeId: safeAnimeId });
+        const next = normalizeStatsPayload(message?.data, {
+          animeId: safeAnimeId,
+        });
         if (!next.animeId || next.animeId !== safeAnimeId) return;
         callback(next);
       };

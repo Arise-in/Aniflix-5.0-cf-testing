@@ -2,15 +2,36 @@ export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { blockedInspectionResponse, isAuthorizedRequest } from "@/lib/apiSecurity";
+import {
+  blockedInspectionResponse,
+  isAuthorizedRequest,
+} from "@/lib/apiSecurity";
 import { buildProtectedMediaUrl } from "@/lib/playbackTokens";
-import { collectMiruroPlayableEntries, fetchMiruroSources, getMiruroProviderStreamType } from "@/lib/miruro";
+import {
+  collectMiruroPlayableEntries,
+  fetchMiruroSources,
+  getMiruroProviderStreamType,
+} from "@/lib/miruro";
 
 function createTraceId(anilistId, episode) {
-  const suffix =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
+  let suffix;
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    suffix = crypto.randomUUID().slice(0, 8);
+  } else if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.getRandomValues === "function"
+  ) {
+    const array = new Uint8Array(4);
+    crypto.getRandomValues(array);
+    suffix = Array.from(array, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  } else {
+    suffix = Date.now().toString(36).slice(-8);
+  }
   return `${anilistId || "na"}:${episode || "na"}:${suffix}`;
 }
 
@@ -19,7 +40,9 @@ function serializeError(error) {
     return {
       name: error.name,
       message: error.message,
-      stack: error.stack ? error.stack.split("\n").slice(0, 4).join("\n") : null,
+      stack: error.stack
+        ? error.stack.split("\n").slice(0, 4).join("\n")
+        : null,
     };
   }
 
@@ -44,10 +67,24 @@ function logSourceRoute(traceId, level, message, details) {
   logger(`[api/anime/sources][${traceId}] ${message}`, details);
 }
 
-async function buildMiruroPayload({ anilistId, episodeId, provider, category }) {
-  const data = await fetchMiruroSources({ anilistId, episodeId, provider, category });
+async function buildMiruroPayload({
+  anilistId,
+  episodeId,
+  provider,
+  category,
+}) {
+  const data = await fetchMiruroSources({
+    anilistId,
+    episodeId,
+    provider,
+    category,
+  });
   const entries = collectMiruroPlayableEntries(data);
-  const bucket = String(category || "sub").toLowerCase().includes("dub") ? "eng" : "jap";
+  const bucket = String(category || "sub")
+    .toLowerCase()
+    .includes("dub")
+    ? "eng"
+    : "jap";
   const sources = { eng: [], jap: [] };
   const downloads = { eng: [], jap: [] };
   const mp4 = { eng: [], jap: [] };
@@ -59,12 +96,23 @@ async function buildMiruroPayload({ anilistId, episodeId, provider, category }) 
       rawUrl && playbackMode !== "embed"
         ? await buildProtectedMediaUrl(
             rawUrl,
-            entry.referer || entry.headers?.Referer || entry.headers?.referer || null,
+            entry.referer ||
+              entry.headers?.Referer ||
+              entry.headers?.referer ||
+              null,
             null,
-            { ...(entry.headers || {}), Referer: entry.referer || entry.headers?.Referer || entry.headers?.referer || null }
+            {
+              ...(entry.headers || {}),
+              Referer:
+                entry.referer ||
+                entry.headers?.Referer ||
+                entry.headers?.referer ||
+                null,
+            },
           )
         : rawUrl;
-    const resolvedEmbed = entry.embed || (playbackMode === "embed" ? rawUrl : null);
+    const resolvedEmbed =
+      entry.embed || (playbackMode === "embed" ? rawUrl : null);
     const mapped = {
       ...entry,
       provider,
@@ -79,18 +127,33 @@ async function buildMiruroPayload({ anilistId, episodeId, provider, category }) 
     };
     sources[bucket].push(mapped);
     if (playbackMode === "mp4") mp4[bucket].push(mapped);
-    if (protectedUrl) downloads[bucket].push({ ...mapped, download: protectedUrl, link: protectedUrl });
+    if (protectedUrl)
+      downloads[bucket].push({
+        ...mapped,
+        download: protectedUrl,
+        link: protectedUrl,
+      });
   }
 
   // Prioritize direct/HLS streams and reliable embeds
   if (Array.isArray(sources[bucket])) {
     sources[bucket].sort((a, b) => {
-      const typeScoreA = a.playbackMode === "hls" || a.playbackMode === "mp4" || a.playbackMode === "direct" ? 100 : 0;
-      const typeScoreB = b.playbackMode === "hls" || b.playbackMode === "mp4" || b.playbackMode === "direct" ? 100 : 0;
+      const typeScoreA =
+        a.playbackMode === "hls" ||
+        a.playbackMode === "mp4" ||
+        a.playbackMode === "direct"
+          ? 100
+          : 0;
+      const typeScoreB =
+        b.playbackMode === "hls" ||
+        b.playbackMode === "mp4" ||
+        b.playbackMode === "direct"
+          ? 100
+          : 0;
       if (typeScoreA !== typeScoreB) {
         return typeScoreB - typeScoreA;
       }
-      
+
       const getEmbedDomainScore = (url) => {
         if (!url) return -10;
         const str = String(url).toLowerCase();
@@ -101,7 +164,7 @@ async function buildMiruroPayload({ anilistId, episodeId, provider, category }) 
         if (str.includes("kwik")) return -2;
         return 0;
       };
-      
+
       const domainScoreA = getEmbedDomainScore(a.embed || a.url);
       const domainScoreB = getEmbedDomainScore(b.embed || b.url);
       return domainScoreB - domainScoreA;
@@ -114,7 +177,9 @@ async function buildMiruroPayload({ anilistId, episodeId, provider, category }) 
     providerType: getMiruroProviderStreamType(provider),
     category,
     episodeId,
-    sourceTypes: [...new Set(entries.map((entry) => entry.playbackMode).filter(Boolean))],
+    sourceTypes: [
+      ...new Set(entries.map((entry) => entry.playbackMode).filter(Boolean)),
+    ],
     raw: data,
     sources,
     downloads,
@@ -128,13 +193,22 @@ export async function GET(req) {
   }
 
   const { searchParams } = new URL(req.url);
-  const anilistId = searchParams.get("anilistId") || searchParams.get("anilist_id");
-  const episode = Number.parseInt(searchParams.get("episode") || searchParams.get("ep"), 10);
+  const anilistId =
+    searchParams.get("anilistId") || searchParams.get("anilist_id");
+  const episode = Number.parseInt(
+    searchParams.get("episode") || searchParams.get("ep"),
+    10,
+  );
   const requestedProvider = searchParams.get("provider");
-  const miruroProvider = searchParams.get("miruroProvider") || searchParams.get("miruro_provider");
-  const miruroEpisodeId = searchParams.get("miruroEpisodeId") || searchParams.get("episodeId");
+  const miruroProvider =
+    searchParams.get("miruroProvider") || searchParams.get("miruro_provider");
+  const miruroEpisodeId =
+    searchParams.get("miruroEpisodeId") || searchParams.get("episodeId");
   const miruroCategory = searchParams.get("category") || "sub";
-  const traceId = createTraceId(anilistId, Number.isFinite(episode) ? episode : "na");
+  const traceId = createTraceId(
+    anilistId,
+    Number.isFinite(episode) ? episode : "na",
+  );
 
   logSourceRoute(traceId, "log", "start", {
     anilistId,
@@ -146,7 +220,10 @@ export async function GET(req) {
       const provider = miruroProvider || searchParams.get("providerKey");
       if (!provider || !miruroEpisodeId || !anilistId) {
         return NextResponse.json(
-          { error: "Missing Miruro provider, episodeId, or anilistId", traceId },
+          {
+            error: "Missing Miruro provider, episodeId, or anilistId",
+            traceId,
+          },
           { status: 400, headers: { "X-Debug-Request-Id": traceId } },
         );
       }
@@ -160,11 +237,13 @@ export async function GET(req) {
         });
 
         // Filter out dummy providers (dune, hop)
-        const DUMMY_PROVIDERS = ['dune', 'hop'];
+        const DUMMY_PROVIDERS = ["dune", "hop"];
         const filterEntries = (obj) => {
           const result = {};
           for (const lang of Object.keys(obj)) {
-            result[lang] = (obj[lang] || []).filter((e) => !DUMMY_PROVIDERS.includes(e.provider));
+            result[lang] = (obj[lang] || []).filter(
+              (e) => !DUMMY_PROVIDERS.includes(e.provider),
+            );
           }
           return result;
         };
@@ -180,30 +259,38 @@ export async function GET(req) {
           },
         });
       } catch (err) {
-        logSourceRoute(traceId, "warn", "Miruro sources query failed, returning unavailable payload", {
-          error: serializeError(err),
-        });
-        return NextResponse.json({
-          available: false,
-          error: err.message || String(err),
-          provider,
-          category: miruroCategory,
-          episodeId: miruroEpisodeId,
-          sources: { eng: [], jap: [] },
-          downloads: { eng: [], jap: [] },
-          mp4: { eng: [], jap: [] },
-        }, {
-          status: 200,
-          headers: {
-            "X-Debug-Request-Id": traceId,
-          }
-        });
+        logSourceRoute(
+          traceId,
+          "warn",
+          "Miruro sources query failed, returning unavailable payload",
+          {
+            error: serializeError(err),
+          },
+        );
+        return NextResponse.json(
+          {
+            available: false,
+            error: err.message || String(err),
+            provider,
+            category: miruroCategory,
+            episodeId: miruroEpisodeId,
+            sources: { eng: [], jap: [] },
+            downloads: { eng: [], jap: [] },
+            mp4: { eng: [], jap: [] },
+          },
+          {
+            status: 200,
+            headers: {
+              "X-Debug-Request-Id": traceId,
+            },
+          },
+        );
       }
     }
 
     return NextResponse.json(
       { error: "Unsupported provider", traceId },
-      { status: 400, headers: { "X-Debug-Request-Id": traceId } }
+      { status: 400, headers: { "X-Debug-Request-Id": traceId } },
     );
   } catch (error) {
     logSourceRoute(traceId, "error", "unhandled failure", {
