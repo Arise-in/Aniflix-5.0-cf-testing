@@ -37,7 +37,7 @@ function FloatingButton() {
             document.body.style.overflow = "";
         }
         return () => { document.body.style.overflow = ""; };
-    }, [isQuickMenuOpen, y]);
+    }, [isQuickMenuOpen, y, SHEET_HEIGHT]);
 
     const handleDragEnd = (_, info) => {
         if (info.offset.y > DRAG_CLOSE_THRESHOLD || info.velocity.y > 800) {
