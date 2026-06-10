@@ -12,7 +12,7 @@ import DetailsContainer from './DetailsContainer'
 import { getAniflixDataById } from '@/utils/aniflixFetcher'
 import { fetchDesiDubAnime } from '@/utils/desidubProvider'
 import { cookies } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from '@/lib/contentFilter'
 import { resolveAnilistIdFromSlug } from '@/lib/anilistResolver'
 import { buildAnimeFallbackTitle } from '@/lib/animeFallbackData'
@@ -168,6 +168,15 @@ async function AnimeDetails({ params }) {
         <DetailsContainer data={data} aniflixData={aniflixData} id={rawId} session={null} />
       </div>
     );
+  }
+
+  if (isNaN(rawId)) {
+    const resolvedId = await resolveAnilistIdFromSlug(rawId);
+    if (resolvedId) {
+      redirect(`/anime/info/${resolvedId}`);
+    } else {
+      notFound();
+    }
   }
 
   const data = await getInfo(rawId, hideAdultContent);

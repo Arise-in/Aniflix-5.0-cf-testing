@@ -288,7 +288,7 @@ function Episodesection({ data, id, progress, setUrl }) {
 
       try {
         const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
-        const bundleId = anilistId || id;
+        const bundleId = anilistId || (data?.id && !String(data.id).startsWith('a') ? data.id : id);
 
         const bundle = await fetchEpisodeBundle({
           anilistId: bundleId,
@@ -428,9 +428,10 @@ function Episodesection({ data, id, progress, setUrl }) {
     setloading(true);
     try {
       const title = data?.title?.english || data?.title?.romaji || data?.title?.native;
+      const resolvedAnilistId = data?.id && !String(data.id).startsWith('a') ? data.id : id;
 
       const bundle = await fetchEpisodeBundle({
-        anilistId: id,
+        anilistId: resolvedAnilistId,
         animeTitle: title,
         titles: [data?.title?.english, data?.title?.romaji, data?.title?.native].filter(Boolean),
         malId: data?.idMal || null,

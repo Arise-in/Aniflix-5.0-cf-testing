@@ -239,8 +239,6 @@ export async function GET(req) {
     .map((item) => {
       const match = findAniflixMatch(item, aniflixData);
       
-      // If no match found and desidub item itself has no anilist_id, filter out to prevent broken links
-      if (!match && !item.anilist_id) return null;
       if (hideAdultContent && match && isAdultContent(match)) return null;
 
       return {
@@ -274,10 +272,14 @@ export async function GET(req) {
     for (const item of merged) {
       const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
       const keyAid = item.aid ? `aid-${item.aid}` : null;
-      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+      const keyName = (item.anilist_id || item.aid) ? null : `name-${cleanTitle(item.name)}`;
+      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || 
+                          (keyAid && seen.has(keyAid)) || 
+                          (keyName && seen.has(keyName));
       if (!isDuplicate) {
         if (keyAnilist) seen.add(keyAnilist);
         if (keyAid) seen.add(keyAid);
+        if (keyName) seen.add(keyName);
         finalItems.push(item);
       }
     }
@@ -366,10 +368,14 @@ export async function GET(req) {
     for (const item of merged) {
       const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
       const keyAid = item.aid ? `aid-${item.aid}` : null;
-      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+      const keyName = (item.anilist_id || item.aid) ? null : `name-${cleanTitle(item.name)}`;
+      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || 
+                          (keyAid && seen.has(keyAid)) || 
+                          (keyName && seen.has(keyName));
       if (!isDuplicate) {
         if (keyAnilist) seen.add(keyAnilist);
         if (keyAid) seen.add(keyAid);
+        if (keyName) seen.add(keyName);
         finalItems.push(item);
       }
     }
@@ -395,10 +401,14 @@ export async function GET(req) {
       for (const item of merged) {
         const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
         const keyAid = item.aid ? `aid-${item.aid}` : null;
-        const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+        const keyName = (item.anilist_id || item.aid) ? null : `name-${cleanTitle(item.name)}`;
+        const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || 
+                            (keyAid && seen.has(keyAid)) || 
+                            (keyName && seen.has(keyName));
         if (!isDuplicate) {
           if (keyAnilist) seen.add(keyAnilist);
           if (keyAid) seen.add(keyAid);
+          if (keyName) seen.add(keyName);
           finalItems.push(item);
         }
       }

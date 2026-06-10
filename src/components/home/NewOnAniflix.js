@@ -8,6 +8,14 @@ import styles from "@/styles/NewOnAniflix.module.css";
 const ambientRgbCache = new Map();
 const ambientRgbPromiseCache = new Map();
 
+function slugify(text) {
+  if (!text) return "";
+  return String(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
 function normalizeImageSource(value) {
   if (!value) return null;
   if (Array.isArray(value)) return normalizeImageSource(value[0]);
@@ -235,7 +243,11 @@ export default function NewOnAniflix() {
 
       <div className={styles.row}>
         {data.map((item, index) => {
-          const infoId = item.anilist_id ? item.anilist_id : `a${item.aid}`;
+          const infoId = item.anilist_id 
+            ? item.anilist_id 
+            : (item.aid 
+                ? `a${item.aid}` 
+                : (item.name ? slugify(item.name) : (item.jname ? slugify(item.jname) : item.id)));
           const previewAnime = {
             id: infoId,
             anilistId: item.anilist_id || null,

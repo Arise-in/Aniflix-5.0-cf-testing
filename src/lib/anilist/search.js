@@ -69,7 +69,7 @@ function normalizeAdvancedSearchArgs(args) {
     }
 
     const searchvalue = String(firstArg || "").trim();
-    const selectedYear = Number.isFinite(Number(secondArg)) ? Number(secondArg) : null;
+    const selectedYear = Number.isFinite(Number(secondArg)) && Number(secondArg) > 1000 ? Number(secondArg) : null;
     const variables = {};
 
     if (searchvalue) variables.search = searchvalue;

@@ -16,11 +16,13 @@ function getCanonicalHref(anime, href) {
   if (!anime) return href;
 
   // RULE 1: AniList ID ALWAYS WINS
-  const anilistId = anime.anilistId || anime.anilist_id || (typeof anime.id === 'number' || (!isNaN(anime.id) && !String(anime.id).startsWith('a')) ? anime.id : null);
+  const rawAnilistId = anime.anilistId || anime.anilist_id || (typeof anime.id === 'number' || (!isNaN(anime.id) && !String(anime.id).startsWith('a')) ? anime.id : null);
+  const anilistId = (rawAnilistId && String(rawAnilistId) !== "null" && String(rawAnilistId) !== "undefined") ? rawAnilistId : null;
   if (anilistId) return `/anime/info/${anilistId}`;
 
   // RULE 3: Use /a/{aid} ONLY If AniList Missing
-  const aid = anime.aniflixAid || anime.aid || (String(anime.id).startsWith('a') ? anime.id.slice(1) : null);
+  const rawAid = anime.aniflixAid || anime.aid || (String(anime.id).startsWith('a') ? anime.id.slice(1) : null);
+  const aid = (rawAid && String(rawAid) !== "null" && String(rawAid) !== "undefined") ? rawAid : null;
   if (aid) return `/a/${aid}`;
 
   return href;

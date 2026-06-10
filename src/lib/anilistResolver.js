@@ -1,4 +1,5 @@
 import "server-only";
+import { redis } from "./rediscache";
 
 import { AdvancedSearch } from "@/lib/Anilistfunctions";
 import { getZoroServers } from "@/utils/serverRuntimeConfig";
@@ -59,17 +60,36 @@ export async function resolveAnilistIdFromTitle(title) {
 export async function resolveAnilistIdFromSlug(slug) {
   if (!slug) return null;
   if (!Number.isNaN(Number(slug))) return String(slug);
+
+  // Check Redis cache first to avoid redundant searches
+  if (redis) {
+    try {
+      const cached = await redis.get(`slug_resolve:${slug}`);
+      if (cached) return cached;
+    } catch (err) {
+      console.error("[AnilistResolver] Redis get failed:", err);
+    }
+  }
+
   const normalizedTitle = normalizeSearchTitle(slug);
 
   // Cloudflare Pages can run with Zoro disabled, so keep a title-search fallback
   // for slug-style watch URLs that would otherwise fail to resolve.
   if (!isZoroEnabled()) {
-    return resolveAnilistIdFromTitle(normalizedTitle || slug);
+    const fallback = await resolveAnilistIdFromTitle(normalizedTitle || slug);
+    if (fallback && redis) {
+      await redis.set(`slug_resolve:${slug}`, fallback, "EX", 60 * 60 * 24 * 7).catch(() => {});
+    }
+    return fallback;
   }
 
   const servers = getZoroServers();
   if (!servers.length) {
-    return resolveAnilistIdFromTitle(normalizedTitle || slug);
+    const fallback = await resolveAnilistIdFromTitle(normalizedTitle || slug);
+    if (fallback && redis) {
+      await redis.set(`slug_resolve:${slug}`, fallback, "EX", 60 * 60 * 24 * 7).catch(() => {});
+    }
+    return fallback;
   }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -77,14 +97,23 @@ export async function resolveAnilistIdFromSlug(slug) {
       servers.map((server) => fetchAnilistIdFromServer(server.url, slug)),
     );
     const resolved = results.find(Boolean) || null;
-    if (resolved) return resolved;
+    if (resolved) {
+      if (redis) {
+        await redis.set(`slug_resolve:${slug}`, resolved, "EX", 60 * 60 * 24 * 7).catch(() => {});
+      }
+      return resolved;
+    }
 
     if (attempt === 0) {
       await delay(250);
     }
   }
 
-  return resolveAnilistIdFromTitle(normalizedTitle || slug);
+  const fallback = await resolveAnilistIdFromTitle(normalizedTitle || slug);
+  if (fallback && redis) {
+    await redis.set(`slug_resolve:${slug}`, fallback, "EX", 60 * 60 * 24 * 7).catch(() => {});
+  }
+  return fallback;
 }
 
 export async function resolveAnilistIdFromMalId(malId) {
