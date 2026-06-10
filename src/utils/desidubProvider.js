@@ -194,6 +194,10 @@ function normalizeAnimePayload(payload, source) {
     episodes,
     isHindi: true,
     _desidubData: true,
+    poster: payload.poster || payload.cover || payload.image || payload.img || payload.poster_path || payload.coverImage || payload.thumbnail || null,
+    banner: payload.banner || payload.backdrop || payload.banner_image || payload.backdrop_path || payload.bannerImage || payload.cover_photo || null,
+    synopsis: payload.synopsis || payload.description || payload.overview || payload.summary || payload.plot || null,
+    genres: Array.isArray(payload.genres) ? payload.genres : (Array.isArray(payload.genre) ? payload.genre : []),
   };
 }
 

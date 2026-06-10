@@ -34,18 +34,18 @@ const Recommendations = dynamic(() => import('@/components/details/tabs/Recommen
 function buildSyntheticData(af) {
   if (!af) return null;
   return {
-    id: af?.anilist_id || (af?.aid ? `a${af.aid}` : null),
+    id: af?.anilist_id || (af?.aid ? `a${af.aid}` : (af?._desidubData ? `desidub-${af._desidubData.id}` : null)),
     title: {
-      romaji: af.name || '',
-      english: af.name || '',
+      romaji: af.name || af._desidubData?.title || '',
+      english: af.name || af._desidubData?.title || '',
       native: af.jname || '',
     },
     description: (af.synopsis && af.synopsis !== 'N/A') ? af.synopsis : '',
     coverImage: {
-      extraLarge: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : null) || null,
-      large: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : null) || null,
+      extraLarge: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : af.poster) || af._desidubData?.poster || null,
+      large: (Array.isArray(af.poster) ? af.poster.find(p => p && p !== 'N/A') : af.poster) || af._desidubData?.poster || null,
     },
-    bannerImage: (Array.isArray(af.banner) ? af.banner.find(b => b && b !== 'N/A') : null) || null,
+    bannerImage: (Array.isArray(af.banner) ? af.banner.find(b => b && b !== 'N/A') : af.banner) || af._desidubData?.banner || null,
     genres: Array.isArray(af.genre) ? af.genre.filter(g => g && g !== 'N/A') : [],
     episodes: af.total_episodes || null,
     status: af.status ? af.status.toUpperCase() : null,
@@ -231,7 +231,7 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   // When aniflixData is provided (aniflix-only route), build synthetic AniList-shape
   const displayData = useMemo(() => {
     const baseData = resolvedData || previewData;
-    const isAniflixMapped = !!(aniflixData && aniflixData?.aid);
+    const isAniflixMapped = !!(aniflixData && (aniflixData?.aid || aniflixData?._desidubData));
     
     if (isAniflixMapped && baseData) {
       return mergeAniflixIntoAnilist(baseData, aniflixData);

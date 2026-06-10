@@ -9,6 +9,7 @@ import {
 import { getAniflixEpisodeEmbed } from "@/utils/aniflixEpisodeFetcher";
 import { buildProtectedFrameUrl, buildProtectedMediaUrl } from "@/lib/playbackTokens";
 import { resolveAnilistIdFromSlug } from "@/lib/anilistResolver";
+import { fetchDesiDubAnime } from "@/utils/desidubProvider";
 import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/protectedPlayback";
 
 const ONE_HOUR = 60 * 60;
@@ -408,6 +409,30 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
 
   const resolvedId = await resolveAnilistId(rawId);
   if (!resolvedId) {
+    if (rawId.startsWith('mal-') || isNaN(rawId)) {
+      const slug = rawId.startsWith('mal-') ? rawId.slice(4) : rawId;
+      const desidub = await fetchDesiDubAnime({
+        titles: [slug.replace(/[-_]+/g, ' ')],
+      });
+      if (desidub) {
+        const syntheticAnilist = buildSyntheticData({
+          name: desidub.title,
+          jname: "",
+          total_episodes: desidub.totalEpisodes,
+          _desidubData: desidub,
+        });
+        return {
+          ok: true,
+          animeId: rawId,
+          resolvedAnilistId: null,
+          isAniflixOnly: false,
+          anilist: syntheticAnilist,
+          anizipEpisodes: [],
+          episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
+          prefetch: null,
+        };
+      }
+    }
     return { ok: false, error: "Failed to resolve AniList id", animeId: rawId };
   }
 

@@ -247,7 +247,7 @@ export default function NewOnAniflix() {
             ? item.anilist_id 
             : (item.aid 
                 ? `a${item.aid}` 
-                : (item.name ? slugify(item.name) : (item.jname ? slugify(item.jname) : item.id)));
+                : (item.name ? 'mal-' + slugify(item.name) : (item.jname ? 'mal-' + slugify(item.jname) : 'mal-' + slugify(item.id))));
           const previewAnime = {
             id: infoId,
             anilistId: item.anilist_id || null,

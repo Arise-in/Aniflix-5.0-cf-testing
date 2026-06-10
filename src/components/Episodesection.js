@@ -262,7 +262,28 @@ function Episodesection({ data, id, progress, setUrl }) {
     const fetchepisodes = async () => {
       setloading(true);
       const isAniflixOnly = String(id).startsWith('a');
+      const isDesidubOnly = !!(data?._aniflixData?._desidubData);
       const anilistId = data?._aniflixData?.anilist_id || null;
+
+      if (isDesidubOnly) {
+        const desidub = data._aniflixData._desidubData;
+        const eps = (desidub.episodes || []).map((ep) => ({
+          number: ep.episodeNumber,
+          title: ep.title,
+          id: ep.id,
+          episodeId: ep.did,
+          img: data?.coverImage?.extraLarge || null,
+          description: '',
+          isHindi: true,
+        }));
+        const providers = [{ providerId: 'DesiDub', episodes: eps }];
+        setEpisodeData(providers);
+        setStoredEpisodes(id, providers);
+        setdefaultProvider('DesiDub');
+        setCurrentEpisodes(eps);
+        setloading(false);
+        return;
+      }
 
       if (isAniflixOnly && !anilistId) {
         const totalEps = data?._aniflixData?.total_episodes || data?.episodes || 0;
@@ -461,7 +482,8 @@ function Episodesection({ data, id, progress, setUrl }) {
 
   useEffect(() => {
     const isAniflixOnly = String(id).startsWith('a');
-    if (isAniflixOnly) {
+    const isDesidubOnly = !!(data?._aniflixData?._desidubData);
+    if (isAniflixOnly || isDesidubOnly) {
       const epNum = progress > 0 ? progress + 1 : 1;
       setUrl(buildWatchUrl({ animeId: id, episodeNumber: epNum, type: 'hindi', server: 'filemoon' }));
       return;

@@ -28,11 +28,13 @@ async function getInfo(id, hideAdultContent = false) {
     let finalId = id;
     // Check if ID is a slug (contains non-digits)
     if (isNaN(id)) {
-      const resolvedId = await resolveAnilistIdFromSlug(id);
+      const isMalSlug = String(id).startsWith('mal-');
+      const slug = isMalSlug ? String(id).slice(4) : id;
+      const resolvedId = await resolveAnilistIdFromSlug(slug, isMalSlug);
       if (resolvedId) {
         finalId = resolvedId;
       } else {
-        const fallbackId = await resolveAnilistIdFromTitle(String(id).replace(/[-_]+/g, ' '));
+        const fallbackId = await resolveAnilistIdFromTitle(String(slug).replace(/[-_]+/g, ' '));
         if (fallbackId) {
           finalId = fallbackId;
         } else {
@@ -171,11 +173,11 @@ async function AnimeDetails({ params }) {
   }
 
   if (isNaN(rawId)) {
-    const resolvedId = await resolveAnilistIdFromSlug(rawId);
+    const isMalSlug = String(rawId).startsWith('mal-');
+    const slug = isMalSlug ? String(rawId).slice(4) : rawId;
+    const resolvedId = await resolveAnilistIdFromSlug(slug, isMalSlug);
     if (resolvedId) {
       redirect(`/anime/info/${resolvedId}`);
-    } else {
-      notFound();
     }
   }
 
@@ -186,12 +188,26 @@ async function AnimeDetails({ params }) {
       titles: [data?.title?.english, data?.title?.romaji].filter(Boolean),
       malId: data?.idMal || null,
     });
+  } else if (rawId.startsWith('mal-') || isNaN(rawId)) {
+    const slug = rawId.startsWith('mal-') ? rawId.slice(4) : rawId;
+    desidubData = await fetchDesiDubAnime({
+      titles: [slug.replace(/[-_]+/g, ' ')],
+    });
   }
+
+  if (!data && !desidubData) {
+    notFound();
+  }
+
   const hindiMarker = desidubData
     ? {
-        name: null,
+        name: desidubData.title || null,
         jname: null,
         total_episodes: desidubData.totalEpisodes || null,
+        poster: desidubData.poster ? [desidubData.poster] : [],
+        banner: desidubData.banner ? [desidubData.banner] : [],
+        genre: desidubData.genres || [],
+        synopsis: desidubData.synopsis || null,
         _desidubData: desidubData,
       }
     : null;

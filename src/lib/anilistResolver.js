@@ -57,7 +57,7 @@ export async function resolveAnilistIdFromTitle(title) {
   }
 }
 
-export async function resolveAnilistIdFromSlug(slug) {
+export async function resolveAnilistIdFromSlug(slug, isMalSlug = false) {
   if (!slug) return null;
   if (!Number.isNaN(Number(slug))) return String(slug);
 
@@ -73,9 +73,8 @@ export async function resolveAnilistIdFromSlug(slug) {
 
   const normalizedTitle = normalizeSearchTitle(slug);
 
-  // Cloudflare Pages can run with Zoro disabled, so keep a title-search fallback
-  // for slug-style watch URLs that would otherwise fail to resolve.
-  if (!isZoroEnabled()) {
+  // If it's explicitly a MAL slug, skip Zoro lookup entirely and query AniList directly for maximum speed
+  if (isMalSlug || !isZoroEnabled()) {
     const fallback = await resolveAnilistIdFromTitle(normalizedTitle || slug);
     if (fallback && redis) {
       await redis.set(`slug_resolve:${slug}`, fallback, "EX", 60 * 60 * 24 * 7).catch(() => {});
