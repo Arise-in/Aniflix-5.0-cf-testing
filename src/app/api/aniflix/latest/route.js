@@ -7,10 +7,11 @@ import { getAniflixData } from "@/utils/aniflixFetcher";
 export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
-const MAX_LIMIT = 20;
-const FILEMOON_PAGE_SIZE = 50;
+const MAX_LIMIT = 50;
+const FILEMOON_PAGE_SIZE = 200;
 const FILEMOON_LATEST_ENDPOINT = "https://api.byse.sx/file/list";
 const EXCLUDED_FOLDER_IDS = new Set(["0", "224380"]);
+const DESIDUB_API_BASE = (process.env.DESIDUB_API_BASE || process.env.NEXT_PUBLIC_DESIDUB_API_BASE || "https://desidub-api.pages.dev/api").replace(/\/+$/, "");
 
 /* ──────────────────────────────────────────────
    🔥 Edge-safe fetch with timeout + retry
@@ -114,13 +115,6 @@ function jsonResponse(items, headers = {}) {
   );
 }
 
-async function fallbackLatestResponse(limit, hideAdultContent, cacheLabel) {
-  const fallbackData = await getAniflixData();
-  return jsonResponse(buildFallbackItems(fallbackData, limit, hideAdultContent), {
-    "X-Aniflix-Cache": cacheLabel,
-  });
-}
-
 function buildFallbackItems(aniflixData, limit, hideAdultContent) {
   const validData = (aniflixData || []).filter((entry) => {
     if (hideAdultContent && isAdultContent(entry)) return false;
@@ -149,6 +143,56 @@ function buildFallbackItems(aniflixData, limit, hideAdultContent) {
     }));
 }
 
+function cleanTitle(title) {
+  if (!title) return "";
+  return String(title)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function findAniflixMatch(item, aniflixData) {
+  // 1. Try AniList ID
+  if (item.anilist_id) {
+    const match = aniflixData.find(a => a.anilist_id && String(a.anilist_id) === String(item.anilist_id));
+    if (match) return match;
+  }
+  
+  // 2. Try MAL ID (treat aid from desidub as MAL ID)
+  if (item.aid) {
+    const match = aniflixData.find(a => a.mal_id && String(a.mal_id) === String(item.aid));
+    if (match) return match;
+  }
+  
+  // 3. Try Name Matching
+  if (item.name) {
+    const cleanItemName = cleanTitle(item.name);
+    const cleanItemJName = cleanTitle(item.jname);
+    
+    // exact clean match on name/jname
+    let match = aniflixData.find(a => 
+      (a.name && cleanTitle(a.name) === cleanItemName) ||
+      (a.jname && cleanTitle(a.jname) === cleanItemName) ||
+      (cleanItemJName && a.name && cleanTitle(a.name) === cleanItemJName) ||
+      (cleanItemJName && a.jname && cleanTitle(a.jname) === cleanItemJName)
+    );
+    if (match) return match;
+    
+    // match in alternative titles (ranime, rname, sname)
+    match = aniflixData.find(a => {
+      const altNames = [
+        ...(Array.isArray(a.ranime) ? a.ranime : []),
+        ...(Array.isArray(a.rname) ? a.rname : []),
+        ...(Array.isArray(a.sname) ? a.sname : [])
+      ].map(cleanTitle);
+      return altNames.includes(cleanItemName) || (cleanItemJName && altNames.includes(cleanItemJName));
+    });
+    if (match) return match;
+  }
+  return null;
+}
+
 /* ──────────────────────────────────────────────
    🚀 MAIN API HANDLER
 ────────────────────────────────────────────── */
@@ -162,17 +206,83 @@ export async function GET(req) {
   const limit = clampLimit(searchParams.get("limit"));
   const hideAdultContent = req.cookies.get(HIDE_ADULT_CONTENT_COOKIE)?.value === "1";
 
+  // Fetch Aniflix database
+  const aniflixData = await getAniflixData({ forceRefresh: true });
+
+  // Fetch from DesiDub
+  const desidubUrl = `${DESIDUB_API_BASE}/home`;
+  let desidubFiles = [];
+  try {
+    const desidubResponse = await fetchWithTimeout(
+      desidubUrl,
+      {
+        method: "GET",
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 AniflixBot/1.0",
+        },
+      },
+      7000,
+      1
+    );
+    if (desidubResponse.ok) {
+      const desidubData = await desidubResponse.json();
+      desidubFiles = Array.isArray(desidubData?.data?.latestEpisode)
+        ? desidubData.data.latestEpisode
+        : [];
+    }
+  } catch (err) {
+    console.error("[/api/aniflix/latest] DesiDub fetch failed:", err?.message || err);
+  }
+
+  const processedDesidubItems = desidubFiles
+    .map((item) => {
+      const match = findAniflixMatch(item, aniflixData);
+      
+      // If no match found and desidub item itself has no anilist_id, filter out to prevent broken links
+      if (!match && !item.anilist_id) return null;
+      if (hideAdultContent && match && isAdultContent(match)) return null;
+
+      return {
+        fld_id: "desidub-" + (item.fld_id || item.id || Math.random()),
+        last_updated: item.last_updated || new Date().toISOString(),
+        ep: null, // tag as "New Episode"
+        aid: match ? match.aid : null,
+        anilist_id: match ? match.anilist_id : item.anilist_id,
+        name: match ? match.name : item.name,
+        jname: (match && match.jname) || item.jname || "",
+        poster: pickFirst(match ? match.poster : item.poster),
+        banner: pickFirst(match ? match.banner : item.banner),
+        genre: Array.isArray(match?.genre) ? match.genre.slice(0, 3) : (Array.isArray(item.genre) ? item.genre.slice(0, 3) : []),
+        pg_rating: (match && match.pg_rating) || item.pg_rating || "",
+        type: (match && match.type) || item.type || "",
+        status: (match && match.status) || item.status || "",
+      };
+    })
+    .filter(Boolean)
+    .filter(entry => entry.poster || entry.banner);
+
   /* ─── API KEY CHECK ─── */
   const apiKey = process.env.ANIFLIX_FILEMOON_API || "";
   if (!apiKey) {
-    try {
-      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-NO-KEY");
-    } catch {
-      return NextResponse.json(
-        { items: [], total: 0, error: "Missing Filemoon API key" },
-        { status: 500 }
-      );
+    const localFallbackItems = buildFallbackItems(aniflixData, limit * 2, hideAdultContent);
+    const merged = [...localFallbackItems, ...processedDesidubItems];
+    merged.sort((a, b) => new Date(b.last_updated) - new Date(a.last_updated));
+
+    const seen = new Set();
+    const finalItems = [];
+    for (const item of merged) {
+      const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
+      const keyAid = item.aid ? `aid-${item.aid}` : null;
+      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+      if (!isDuplicate) {
+        if (keyAnilist) seen.add(keyAnilist);
+        if (keyAid) seen.add(keyAid);
+        finalItems.push(item);
+      }
     }
+
+    return jsonResponse(finalItems.slice(0, limit), { "X-Aniflix-Cache": "FALLBACK-NO-KEY-HYBRID" });
   }
 
   try {
@@ -182,8 +292,6 @@ export async function GET(req) {
     upstreamUrl.searchParams.set("page", "1");
     upstreamUrl.searchParams.set("per_page", String(FILEMOON_PAGE_SIZE));
 
-    // KEY FIX: Set explicit headers — some edge hosts reject requests
-    // without a User-Agent or Accept header
     const upstreamResponse = await fetchWithTimeout(
       upstreamUrl.toString(),
       {
@@ -193,84 +301,111 @@ export async function GET(req) {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 AniflixBot/1.0",
         },
       },
-      12000, // increased to 12s for Cloudflare edge cold starts
+      12000,
       2
     );
 
     const upstreamData = await upstreamResponse.json();
-
     const files = Array.isArray(upstreamData?.result?.files)
       ? upstreamData.result.files
       : [];
 
-    if (!files.length) {
-      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-EMPTY-UPSTREAM");
+    let processedFilemoonItems = [];
+    if (files.length) {
+      const latestByFolder = new Map();
+      for (const file of files) {
+        const folderId = String(file?.fld_id ?? "").trim();
+        if (!folderId || EXCLUDED_FOLDER_IDS.has(folderId)) continue;
+
+        const uploadedAt = String(file?.uploaded || "");
+        const current = latestByFolder.get(folderId);
+
+        if (!current || new Date(uploadedAt) > new Date(current.uploaded)) {
+          latestByFolder.set(folderId, {
+            fld_id: folderId,
+            uploaded: uploadedAt,
+            ep: parseEpisode(file?.title),
+          });
+        }
+      }
+
+      processedFilemoonItems = [...latestByFolder.values()]
+        .map((entry) => {
+          const match = aniflixData.find((anime) =>
+            hasFolderMatch(anime, entry.fld_id)
+          );
+
+          if (!match?.name) return null;
+          if (hideAdultContent && isAdultContent(match)) return null;
+
+          return {
+            fld_id: entry.fld_id,
+            last_updated: entry.uploaded,
+            ep: entry.ep,
+            aid: match.aid,
+            anilist_id: match.anilist_id,
+            name: match.name,
+            jname: match.jname || "",
+            poster: pickFirst(match.poster),
+            banner: pickFirst(match.banner),
+            genre: Array.isArray(match.genre) ? match.genre.slice(0, 3) : [],
+            pg_rating: match.pg_rating || "",
+            type: match.type || "",
+            status: match.status || "",
+          };
+        })
+        .filter(Boolean)
+        .filter(entry => entry.poster || entry.banner);
     }
 
-    /* ─── PROCESS FILES ─── */
-    const latestByFolder = new Map();
+    const merged = [...processedFilemoonItems, ...processedDesidubItems];
+    merged.sort((a, b) => new Date(b.last_updated) - new Date(a.last_updated));
 
-    for (const file of files) {
-      const folderId = String(file?.fld_id ?? "").trim();
-      if (!folderId || EXCLUDED_FOLDER_IDS.has(folderId)) continue;
-
-      const uploadedAt = String(file?.uploaded || "");
-      const current = latestByFolder.get(folderId);
-
-      if (!current || new Date(uploadedAt) > new Date(current.uploaded)) {
-        latestByFolder.set(folderId, {
-          fld_id: folderId,
-          uploaded: uploadedAt,
-          ep: parseEpisode(file?.title),
-        });
+    const seen = new Set();
+    const finalItems = [];
+    for (const item of merged) {
+      const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
+      const keyAid = item.aid ? `aid-${item.aid}` : null;
+      const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+      if (!isDuplicate) {
+        if (keyAnilist) seen.add(keyAnilist);
+        if (keyAid) seen.add(keyAid);
+        finalItems.push(item);
       }
     }
 
-    /* ─── MERGE WITH ANIFLIX DATA ─── */
-    const aniflixData = await getAniflixData({ forceRefresh: true });
-
-    const items = [...latestByFolder.values()]
-      .sort((a, b) => new Date(b.uploaded) - new Date(a.uploaded))
-      .map((entry) => {
-        const match = aniflixData.find((anime) =>
-          hasFolderMatch(anime, entry.fld_id)
-        );
-
-        if (!match?.name) return null;
-        if (hideAdultContent && isAdultContent(match)) return null;
-
-        return {
-          fld_id: entry.fld_id,
-          last_updated: entry.uploaded,
-          ep: entry.ep,
-          aid: match.aid,
-          anilist_id: match.anilist_id,
-          name: match.name,
-          jname: match.jname || "",
-          poster: pickFirst(match.poster),
-          banner: pickFirst(match.banner),
-          genre: Array.isArray(match.genre) ? match.genre.slice(0, 3) : [],
-          pg_rating: match.pg_rating || "",
-          type: match.type || "",
-          status: match.status || "",
-        };
-      })
-      .filter(Boolean)
-      .filter(entry => entry.poster || entry.banner)
-      .slice(0, limit);
-
-    if (!items.length) {
-      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK-NO-MATCHES");
+    if (!finalItems.length) {
+      const localFallbackItems = buildFallbackItems(aniflixData, limit, hideAdultContent);
+      return jsonResponse(localFallbackItems, { "X-Aniflix-Cache": "FALLBACK-NO-MATCHES" });
     }
 
-    return jsonResponse(items, { "X-Aniflix-Cache": "BYPASS" });
+    return jsonResponse(finalItems.slice(0, limit), { "X-Aniflix-Cache": "BYPASS" });
 
   } catch (error) {
     console.error("[/api/aniflix/latest] Fetch error:", error?.message ?? error);
 
     /* ─── FALLBACK TO LOCAL DATA ─── */
     try {
-      return await fallbackLatestResponse(limit, hideAdultContent, "FALLBACK");
+      const localFallbackItems = buildFallbackItems(aniflixData, limit * 2, hideAdultContent);
+      const merged = [...localFallbackItems, ...processedDesidubItems];
+      merged.sort((a, b) => new Date(b.last_updated) - new Date(a.last_updated));
+
+      const seen = new Set();
+      const finalItems = [];
+      for (const item of merged) {
+        const keyAnilist = item.anilist_id ? `anilist-${item.anilist_id}` : null;
+        const keyAid = item.aid ? `aid-${item.aid}` : null;
+        const isDuplicate = (keyAnilist && seen.has(keyAnilist)) || (keyAid && seen.has(keyAid));
+        if (!isDuplicate) {
+          if (keyAnilist) seen.add(keyAnilist);
+          if (keyAid) seen.add(keyAid);
+          finalItems.push(item);
+        }
+      }
+
+      return jsonResponse(finalItems.slice(0, limit), {
+        "X-Aniflix-Cache": "FALLBACK-HYBRID-ERROR",
+      });
     } catch (fallbackError) {
       console.error("[/api/aniflix/latest] Fallback also failed:", fallbackError);
       return NextResponse.json(
@@ -285,3 +420,4 @@ export async function GET(req) {
     }
   }
 }
+

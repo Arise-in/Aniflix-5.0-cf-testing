@@ -148,7 +148,7 @@ export default function NewOnAniflix() {
 
     async function fetchData() {
       try {
-        const response = await fetch("/api/aniflix/latest?limit=10", {
+        const response = await fetch("/api/aniflix/latest?limit=30", {
           cache: "no-store",
           signal: controller.signal,
         });
