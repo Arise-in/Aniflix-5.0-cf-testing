@@ -174,10 +174,12 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   const [currentEpisodes, setCurrentEpisodes] = useState(null);
 
   const bundle = useEpisodeBundleStore((state) => state.bundle);
+  const bundleAnilistId = useEpisodeBundleStore((state) => state.anilistId);
   const setBundle = useEpisodeBundleStore((state) => state.setBundle);
+  const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(id);
   const bundleEpisode = useMemo(
-    () => getBundleEpisode(bundle, activeEpisodeNumber),
-    [bundle, activeEpisodeNumber],
+    () => isBundleValid ? getBundleEpisode(bundle, activeEpisodeNumber) : null,
+    [bundle, activeEpisodeNumber, isBundleValid],
   );
   const bundleEpisodeList = useMemo(() => {
     const bundleMatch = bundle?.anime?.anilist_id != null
@@ -311,8 +313,16 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     if (enabledServerNames.has(ENGLISH_PRIMARY_SERVER)) {
       return ENGLISH_PRIMARY_SERVER;
     }
-    return ENGLISH_PRIMARY_SERVER;
-  }, [availableServers, enabledServerNames]);
+    if (bundleEpisode?.servers) {
+      const engList = bundleEpisode.servers.eng || [];
+      const japList = bundleEpisode.servers.jap || [];
+      const firstEng = engList.find(s => s.server_name || s.server_alias);
+      if (firstEng) return firstEng.server_name || firstEng.server_alias;
+      const firstJap = japList.find(s => s.server_name || s.server_alias);
+      if (firstJap) return firstJap.server_name || firstJap.server_alias;
+    }
+    return 'Zenith';
+  }, [availableServers, enabledServerNames, bundleEpisode]);
   useEffect(() => {
     if (isAniflixOnlyInit || langMode === LANG_DUB_HI) return;
     if (availableServers.some((server) => server.name === activeUIServer)) return;

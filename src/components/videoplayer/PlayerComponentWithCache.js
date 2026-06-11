@@ -138,6 +138,10 @@ export function PlayerComponentWithCache({
     if (bundleInitKeyRef.current === initKey) {
       return undefined;
     }
+    const currentBundleStore = useEpisodeBundleStore.getState();
+    if (currentBundleStore.anilistId && String(currentBundleStore.anilistId) !== String(id)) {
+      currentBundleStore.clearBundle();
+    }
     bundleInitKeyRef.current = initKey;
 
     let cancelled = false;

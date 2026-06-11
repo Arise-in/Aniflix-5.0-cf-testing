@@ -13,6 +13,7 @@ import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFall
 
 import { Suspense } from "react";
 import BrandBufferLoader from "@/components/BrandBufferLoader";
+import WatchClientWrapper from "@/components/videoplayer/WatchClientWrapper";
 ;
 ;
 
@@ -192,7 +193,7 @@ async function AnimeWatchContent({ params, searchParams }) {
     const hasAnilistId = Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0;
     const relationData = data?.relations?.edges || [];
     return (
-      <>
+      <WatchClientWrapper>
         <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
           {/* ── Left: Player + info ── */}
           <div
@@ -273,7 +274,7 @@ async function AnimeWatchContent({ params, searchParams }) {
             )}
           </div>
         </div>
-      </>
+      </WatchClientWrapper>
     );
   }
 
@@ -289,7 +290,7 @@ async function AnimeWatchContent({ params, searchParams }) {
   }
 
   return (
-    <>
+    <WatchClientWrapper>
       <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
         {/* ── Left: Player + info ── */}
         <div
@@ -356,7 +357,7 @@ async function AnimeWatchContent({ params, searchParams }) {
           <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
         </div>
       </div>
-    </>
+    </WatchClientWrapper>
   );
 }
 

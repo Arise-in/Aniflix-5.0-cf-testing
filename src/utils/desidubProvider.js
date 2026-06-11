@@ -314,6 +314,9 @@ export async function fetchDesiDubServers(did) {
     .map((srv, index) => {
       let rawName = srv?.name || srv?.quality || DESIDUB_SERVER_NAMES[index] || `DesiDub ${index + 1}`;
       const lower = String(rawName).trim().toLowerCase();
+      if (lower.includes("cloud") || lower.includes("no ads") || lower.includes("no adds")) {
+        return null;
+      }
       if (lower === "vidmoly" || lower === "vmoly") {
         rawName = "Vmoly";
       }
@@ -325,6 +328,7 @@ export async function fetchDesiDubServers(did) {
         isM3U8: srv?.isM3U8 || false,
       };
     })
+    .filter(Boolean)
     .filter((server) => server.url);
 
   // Sort Vmoly to the first position if it exists in the list

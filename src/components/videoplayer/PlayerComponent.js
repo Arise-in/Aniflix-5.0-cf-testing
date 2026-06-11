@@ -714,7 +714,9 @@ function PlayerComponent({
     const subdub = isRouteForCurrentAnime ? (routeType ?? propSubdub) : propSubdub;
 
     const bundle = useEpisodeBundleStore(s => s.bundle);
-    const bundleEpisode = useMemo(() => getBundleEpisode(bundle, epNum), [bundle, epNum]);
+    const bundleAnilistId = useEpisodeBundleStore(s => s.anilistId);
+    const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(id);
+    const bundleEpisode = useMemo(() => isBundleValid ? getBundleEpisode(bundle, epNum) : null, [bundle, epNum, isBundleValid]);
 
     // ── Episode data merging ──
     useEffect(() => { if (initialEpisodeData) setEpisodeData(initialEpisodeData); }, [initialEpisodeData]);
@@ -1410,18 +1412,29 @@ function PlayerComponent({
                 const activeSrvAlias = effectiveServer.alias || activeSrvName;
                 const preferredBucket = routeTypeParam === 'dub' ? 'eng' : routeTypeParam === 'hindi' ? 'hindi' : 'jap';
                 const allEpServers = flattenBundleServers(bundleEpisode);
-                const finalEpServer = allEpServers.find(s =>
+                let finalEpServer = allEpServers.find(s =>
                     s.server_name === activeSrvName || s.server_alias === activeSrvName
                 );
-                const fetchLink = finalEpServer?.raw_link || finalEpServer?.link;
+                let fetchLink = finalEpServer?.raw_link || finalEpServer?.link;
 
                 if (!fetchLink) {
-                    if (!availabilityReady) {
-                        dispatch({ type: 'SET_LOADING', value: true });
+                    // FALLBACK: Try to find another server in the same bucket that has a link
+                    const fallbackServer = allEpServers.find(s => 
+                        s._bucket === preferredBucket && (s.raw_link || s.link)
+                    ) || allEpServers.find(s => s.raw_link || s.link);
+
+                    if (fallbackServer) {
+                        finalEpServer = fallbackServer;
+                        fetchLink = fallbackServer.raw_link || fallbackServer.link;
+                        console.log(`[PlayerComponent] Miruro server ${activeSrvAlias} config missing, falling back to ${fallbackServer.server_name || fallbackServer.server_alias}`);
+                    } else {
+                        if (!availabilityReady) {
+                            dispatch({ type: 'SET_LOADING', value: true });
+                            return;
+                        }
+                        dispatch({ type: 'SET_ERROR', message: `Miruro server ${activeSrvAlias} configuration is missing.` });
                         return;
                     }
-                    dispatch({ type: 'SET_ERROR', message: `Miruro server ${activeSrvAlias} configuration is missing.` });
-                    return;
                 }
 
                 try {
@@ -1431,11 +1444,41 @@ function PlayerComponent({
                     const payload = await response.json();
                     if (isCancelled()) return;
 
-                    await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying });
+                    await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: finalEpServer?.server_alias || finalEpServer?.server_name || activeSrvAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying });
                 } catch (err) {
                     if (isCancelled()) return;
                     console.error('[Miruro Direct Load Error]', err);
-                    dispatch({ type: 'SET_ERROR', message: `Stream unavailable on ${activeSrvAlias}.` });
+
+                    // FALLBACK: Try other servers in the same bucket
+                    const otherServers = allEpServers.filter(s => 
+                        s._bucket === preferredBucket && (s.raw_link || s.link) && 
+                        s.server_name !== finalEpServer?.server_name && s.server_alias !== finalEpServer?.server_alias
+                    );
+                    
+                    let fallbackSuccess = false;
+                    for (const fallbackSrv of otherServers) {
+                        const fallbackLink = fallbackSrv.raw_link || fallbackSrv.link;
+                        if (!fallbackLink) continue;
+                        try {
+                            const currentAlias = fallbackSrv.server_alias || fallbackSrv.server_name;
+                            console.log(`[PlayerComponent] Direct load failed for ${activeSrvAlias}, trying fallback: ${currentAlias}`);
+                            const response = await fetch(fallbackLink, { signal: controller.signal });
+                            if (isCancelled()) return;
+                            if (!response.ok) continue;
+                            const payload = await response.json();
+                            if (isCancelled()) return;
+
+                            await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: currentAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying });
+                            fallbackSuccess = true;
+                            break;
+                        } catch (e) {
+                            console.warn(`[PlayerComponent] Fallback failed for ${fallbackSrv.server_name}:`, e);
+                        }
+                    }
+                    
+                    if (!fallbackSuccess) {
+                        dispatch({ type: 'SET_ERROR', message: `Stream unavailable on ${activeSrvAlias}.` });
+                    }
                 }
                 return;
             }

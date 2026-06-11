@@ -1801,6 +1801,7 @@ export default function WatchInfoSection({
   const setSubtypeStore = useSubtype((s) => s.setSubType);
   const servers = useMemo(() => getServers(), []);
   const bundle = useEpisodeBundleStore((s) => s.bundle);
+  const bundleAnilistId = useEpisodeBundleStore((s) => s.anilistId);
   const setAvailability = useServerAvailability((s) => s.setAvailability);
   const storeAvailability = useServerAvailability((s) => s.availability);
   const storePrefetchDone = useServerAvailability((s) => s.prefetchDone);
@@ -1912,9 +1913,11 @@ export default function WatchInfoSection({
   const currentEpNum =
     isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
 
+  const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(animeId);
+
   const bundleEpisode = useMemo(
-    () => getBundleEpisode(bundle, currentEpNum),
-    [bundle, currentEpNum],
+    () => isBundleValid ? getBundleEpisode(bundle, currentEpNum) : null,
+    [bundle, currentEpNum, isBundleValid],
   );
   const bundleAvailability = useMemo(
     () => buildServerAvailability(bundleEpisode),
@@ -1932,10 +1935,10 @@ export default function WatchInfoSection({
   }, [bundleEpisode, bundleAvailability, setAvailability]);
 
   useEffect(() => {
-    if (bundle?.anime?.episodes?.length) {
+    if (isBundleValid && bundle?.anime?.episodes?.length) {
       setEpisodeList(bundle.anime.episodes);
     }
-  }, [bundle]);
+  }, [bundle, isBundleValid]);
 
   const visibleServers = useMemo(
     () => {
@@ -1959,6 +1962,20 @@ export default function WatchInfoSection({
           const list = bundleEpisode.servers[groupName] || [];
           for (const s of list) {
             const name = s.server_name || s.server_alias;
+            if (!name) continue;
+            const lowerName = String(name).trim().toLowerCase();
+            const lowerAlias = String(s.server_alias || "").trim().toLowerCase();
+
+            if (lowerName === "hop" || lowerAlias === "hop") {
+              continue;
+            }
+
+            if (groupName === "hindi") {
+              if (lowerName.includes("cloud") || lowerName.includes("no ads") || lowerName.includes("no adds")) {
+                continue;
+              }
+            }
+
             const streamProvider = s.stream_provider || "";
 
             let type = typeDefault;
