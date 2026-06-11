@@ -38,6 +38,13 @@ const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
     ),
 })
 
+const HomeBanners = dynamic(() => import('@/components/home/HomeBanners'), {
+    ssr: false,
+    loading: () => (
+        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4 aspect-[6/1] sm:aspect-[7/1] md:aspect-[8/1] lg:aspect-[8.35/1] w-full rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] skel" />
+    ),
+})
+
 const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/AniflixExclusivesCarousel'), {
     ssr: false,
     loading: () => (
@@ -178,6 +185,20 @@ function HomeContent({ hindiIds }) {
         'new-on-aniflix': (
             <HomeSectionFrame id="new-on-aniflix" className="perf-section scroll-mt-[88px]">
                 <NewOnAniflix />
+            </HomeSectionFrame>
+        ),
+        'home-banners': (
+            <HomeSectionFrame id="home-banners" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
+                <div className="perf-section">
+                    <DeferredSection
+                        rootMargin="160px 0px"
+                        fallback={
+                            <div className="w-full aspect-[6/1] sm:aspect-[7/1] md:aspect-[8/1] lg:aspect-[8.35/1] rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] skel" />
+                        }
+                    >
+                        <HomeBanners />
+                    </DeferredSection>
+                </div>
             </HomeSectionFrame>
         ),
         exclusives: (
