@@ -1089,7 +1089,7 @@ function PlayerComponent({
         };
         try { updateEp(historyData, username); } catch { }
         try { UpdateVideoProgress(String(id), historyData); } catch { }
-    }, [userProfile, session, id, epNum, data, animetitle, resolvedEpId, UpdateVideoProgress]);
+    }, [userProfile, session, id, epNum, data, animetitle, resolvedEpId, UpdateVideoProgress, currentSubdubSnap, thumbnailSnap]);
     // thumbnailSnap and currentSubdubSnap are refs — intentionally not in deps
 
     // ── Aniflix iframe cleanup ──
@@ -1152,7 +1152,7 @@ function PlayerComponent({
         const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: next, type: watchType, server: null, episode: groupedEp?.nextep });
         setWatchRoute({ animeId: data?.id || id, epNum: String(next), epId: null, type: watchType, server: null });
         if (typeof window !== 'undefined') window.history.pushState({ watch: true }, '', nextUrl);
-    }, [data?.id, groupedEp?.nextep?.number, id, setWatchRoute, settings?.autonext]);
+    }, [data?.id, groupedEp?.nextep, id, setWatchRoute, settings?.autonext, currentSubdubSnap]);
 
     // ── activateDirectPlayback — dispatch adapter ──
     const activateDirectPlayback = useCallback((payload, serverLabel, subtype) => {
@@ -1761,7 +1761,7 @@ function PlayerComponent({
                 if (attempt >= MAX_ZORO_RETRIES) dispatch({ type: 'SET_ERROR', message: null });
             }
         } finally { zoroRetryInFlightRef.current = false; }
-    }, [ps.playerMode, resolvedEpId, epNum, titles, epId, saveIframeHistory]);
+    }, [ps.playerMode, resolvedEpId, epNum, titles, epId, saveIframeHistory, currentSubdubSnap]);
 
     // ── MegaPlay event listener ──
     useEffect(() => {
@@ -1835,7 +1835,7 @@ function PlayerComponent({
         id, epNum, userProfile, session, data, animetitle, resolvedEpId,
         provider, UpdateVideoProgress, settings?.autonext,
         groupedEp?.nextep?.number, handleAniflixIframeFailure,
-        setWatchRoute, user?.uid, ps.aniflixServerName,
+        setWatchRoute, user?.uid, ps.aniflixServerName, currentSubdubSnap, groupedEp?.nextep, thumbnailSnap
     ]);
 
     // ─────────────────────────────────────────────────────────────────────────

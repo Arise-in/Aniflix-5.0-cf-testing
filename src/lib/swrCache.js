@@ -255,7 +255,7 @@ export function useSWR(key, fetchFn, options = {}) {
         unsubscribeRef.current();
       }
     };
-  }, [key, fetchFn, swrManager]);
+  }, [key, fetchFn, swrManager, options]);
 
   // Manual revalidation
   const revalidate = useCallback(async () => {
@@ -281,7 +281,7 @@ export function useSWR(key, fetchFn, options = {}) {
     } finally {
       setIsValidating(false);
     }
-  }, [key, fetchFn, swrManager]);
+  }, [key, fetchFn, swrManager, options.ttl, options.category]);
 
   return { data, error, isValidating, isStale, revalidate };
 }

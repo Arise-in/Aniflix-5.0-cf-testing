@@ -2476,7 +2476,8 @@ export const skillSystemMetadata = {
   dynamicGrowthEnabled: true,
 };
 
-export default {
+const assistantSkills = {
+
   skillConfig,
   characterSkillTrees,
   getCharacterSkills,
