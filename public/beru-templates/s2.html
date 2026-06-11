@@ -698,6 +698,48 @@ const mobTDur=document.getElementById("mob-t-dur");
 const mobSeekbar=document.getElementById("mob-seekbar");
 
 let hlsInstance = null;
+let hasAutoSelectedAudio = false;
+
+function autoSelectPreferredAudioTrack() {
+  if (!hlsInstance || !hlsInstance.audioTracks || hlsInstance.audioTracks.length <= 1) return;
+  const tracks = hlsInstance.audioTracks;
+  let targetIndex = -1;
+  
+  // 1. Look for Hindi
+  targetIndex = tracks.findIndex(t => {
+    const label = (t.name || t.lang || '').toLowerCase();
+    return label.includes('hin') || label.includes('hi') || label.includes('हिन्दी');
+  });
+  
+  // 2. Look for English
+  if (targetIndex === -1) {
+    targetIndex = tracks.findIndex(t => {
+      const label = (t.name || t.lang || '').toLowerCase();
+      return label.includes('eng') || label.includes('en');
+    });
+  }
+  
+  // 3. Look for Japanese
+  if (targetIndex === -1) {
+    targetIndex = tracks.findIndex(t => {
+      const label = (t.name || t.lang || '').toLowerCase();
+      return label.includes('jap') || label.includes('ja') || label.includes('jp') || label.includes('日本語');
+    });
+  }
+  
+  if (targetIndex !== -1 && targetIndex !== hlsInstance.audioTrack) {
+    console.log("[s2.html] Auto-selecting track at index:", targetIndex, "name:", tracks[targetIndex].name);
+    hlsInstance.audioTrack = targetIndex;
+  }
+}
+
+function attemptAutoSelectAudio() {
+  if (hasAutoSelectedAudio) return;
+  if (hlsInstance && hlsInstance.audioTracks && hlsInstance.audioTracks.length > 1) {
+    autoSelectPreferredAudioTrack();
+    hasAutoSelectedAudio = true;
+  }
+}
 
 function getCurrentEntry(){return(MOCK[isDub?"eng":"jap"].find(x=>x.res===curRes||x.resolution===curRes)||MOCK[isDub?"eng":"jap"][0])}
 function getUrl(){return getCurrentEntry().mp4}
@@ -713,24 +755,29 @@ function buildAudioTracks() {
     console.log("[s2.html] hlsInstance.audioTracks:", hlsInstance.audioTracks);
   }
 
+  const rAudio = document.getElementById("r-audio");
+  if (hlsInstance && hlsInstance.audioTracks && hlsInstance.audioTracks.length > 1) {
+    if (rAudio) rAudio.style.display = "flex";
+  }
+
   if (hlsInstance && hlsInstance.audioTracks && hlsInstance.audioTracks.length > 0) {
     const tracks = hlsInstance.audioTracks;
     const currentTrackId = hlsInstance.audioTrack;
     
-    tracks.forEach((track) => {
-      const active = track.id === currentTrackId;
+    tracks.forEach((track, index) => {
+      const active = index === currentTrackId || track.id === currentTrackId;
       const d = document.createElement("div");
       d.className = "p-item" + (active ? " active" : "");
       
-      let label = track.name || track.lang || "Track " + track.id;
+      let label = track.name || track.lang || "Track " + (index + 1);
       if (label.toLowerCase().includes('hin')) label = "Hindi";
       if (label.toLowerCase().includes('eng')) label = "English";
       if (label.toLowerCase().includes('jap')) label = "Japanese";
       
       d.innerHTML = `<span>${label}</span>${active ? '<svg class="p-ck" viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>' : ""}`;
       d.onclick = () => {
-        console.log("[s2.html] switching audio track to id:", track.id, "label:", label);
-        hlsInstance.audioTrack = track.id;
+        console.log("[s2.html] switching audio track to index:", index, "id:", track.id, "label:", label);
+        hlsInstance.audioTrack = index;
         document.getElementById("v-audio").textContent = label;
         buildAudioTracks();
         closeAll();
@@ -738,7 +785,7 @@ function buildAudioTracks() {
       el.appendChild(d);
     });
     
-    const activeTrack = tracks.find(t => t.id === currentTrackId);
+    const activeTrack = tracks[currentTrackId] || tracks.find(t => t.id === currentTrackId) || tracks[0];
     if (activeTrack) {
       let activeLabel = activeTrack.name || activeTrack.lang || "Default";
       if (activeLabel.toLowerCase().includes('hin')) activeLabel = "Hindi";
@@ -779,6 +826,7 @@ function useNativePlayback(pos = 0) {
 function loadVideo(pos=0){
   const url = getUrl();
   console.log("[s2.html] loadVideo called with url:", url, "pos:", pos);
+  hasAutoSelectedAudio = false;
 
   if (hlsInstance) {
     console.log("[s2.html] destroying previous hlsInstance");
@@ -800,16 +848,19 @@ function loadVideo(pos=0){
       if (pos > 2) vid.currentTime = pos;
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
       vid.play().catch(function(e){ console.warn("[s2.html] play fail on MANIFEST_PARSED:", e); });
+      attemptAutoSelectAudio();
       buildAudioTracks();
     });
     
     hlsInstance.on(Hls.Events.MANIFEST_LOADED, function() {
       console.log("[s2.html] Hls Event: MANIFEST_LOADED");
+      attemptAutoSelectAudio();
       buildAudioTracks();
     });
     
     hlsInstance.on(Hls.Events.AUDIO_TRACKS_UPDATED, function() {
       console.log("[s2.html] Hls Event: AUDIO_TRACKS_UPDATED");
+      attemptAutoSelectAudio();
       buildAudioTracks();
     });
 

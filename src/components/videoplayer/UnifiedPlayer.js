@@ -173,6 +173,16 @@ export default function UnifiedPlayer({
       src={streamData.streamUrl}
       title={title}
       poster={null}
+      subtitles={
+        streamData.subtitles && streamData.subtitles.length > 0
+          ? streamData.subtitles.map((sub) => ({
+              kind: "captions",
+              src: sub.url,
+              srclang: sub.lang?.split("-")[0] || "en",
+              label: sub.label || sub.lang || "Subtitle",
+            }))
+          : []
+      }
       tracks={
         streamData.subtitles && streamData.subtitles.length > 0
           ? streamData.subtitles.map((sub) => ({

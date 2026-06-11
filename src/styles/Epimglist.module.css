@@ -135,7 +135,6 @@
     height: auto;
     overflow-y: scroll;
     overflow-x: hidden;
-    padding-right: 10px;
     overscroll-behavior: auto;
 }
 

@@ -84,6 +84,7 @@ export default function BeruFramePlayer({
   sources = [],
   downloads = [],
   skiptimes = [],
+  serverLabel = "Beru",
   onTrackChange,
   onReady,
   onEnded,
@@ -145,6 +146,7 @@ export default function BeruFramePlayer({
       variant,
       title: title || "Episode",
       poster: poster || null,
+      serverLabel: serverLabel || "Beru",
       settings: {
         autoplay: settings?.autoplay === true,
         audioMuted: settings?.audio === true,
@@ -158,6 +160,7 @@ export default function BeruFramePlayer({
     [
       downloads,
       poster,
+      serverLabel,
       settings?.ambilight,
       settings?.audio,
       settings?.autoplay,

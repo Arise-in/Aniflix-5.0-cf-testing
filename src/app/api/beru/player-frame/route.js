@@ -558,7 +558,7 @@ function transformS2Template(template, payload) {
     )
     .replace(
       /let isDub=false,curRes="1080",curSpd=1,ccOn=false;/,
-      `let isDub=${initialTrack === "dub"},curRes=${JSON.stringify(initialResolution)},curSpd=1,ccOn=false;`,
+      `window.serverLabel = ${JSON.stringify(payload?.serverLabel || "")}; let isDub=${initialTrack === "dub"},curRes=${JSON.stringify(initialResolution)},curSpd=1,ccOn=false;`,
     );
 
   const bridgeScript = `

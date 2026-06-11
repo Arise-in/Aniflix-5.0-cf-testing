@@ -141,23 +141,83 @@ export class IgrisExtractor extends BaseExtractor {
     let pbData: any = null;
     try {
       const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-      const pbRes = await fetch(playbackUrl, { 
+      const fingerprint = {
+        viewer_id: "adb0197dd4784099905c41c8589a1bb6",
+        device_id: "adb0197dd4784099905c41c8589a1bb6",
+        confidence: 0.6
+      };
+      
+      const playbackHeaders: Record<string, string> = {
+        ...makeHeaders(embedFrameUrl, apiDomain),
+        "Content-Type": "application/json",
+        "x-embed-parent": url
+      };
+
+      let pbRes = await fetch(playbackUrl, { 
         method: 'POST',
-        headers: {
-          ...makeHeaders(embedFrameUrl, apiDomain),
-          "Content-Type": "application/json",
-          "x-embed-parent": url
-        },
-        body: JSON.stringify({
-          fingerprint: {
-            viewer_id: "11ebe1422c374cfca5ed041e56287cff",
-            device_id: "adb0197dd4784099905c41c8589a1bb6",
-            confidence: 0.91
-          }
-        }),
-        signal: AbortSignal.timeout(6000)
+        headers: playbackHeaders,
+        body: JSON.stringify({ fingerprint }),
+        signal: AbortSignal.timeout(8000)
       });
       
+      if (pbRes.status === 428) {
+        console.log("[IgrisExtractor] Playback request returned HTTP 428. Captcha/POW required. Solving...");
+        const captchaUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha`;
+        const captchaRes = await fetch(captchaUrl, {
+          method: 'POST',
+          headers: {
+            ...makeHeaders(embedFrameUrl, apiDomain),
+            "Content-Type": "application/json",
+            "x-embed-parent": url
+          },
+          body: JSON.stringify({ fingerprint }),
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!captchaRes.ok) {
+          throw new Error(`Captcha initialization failed: ${captchaRes.status}`);
+        }
+        const captchaData = await captchaRes.json();
+        
+        console.log("[IgrisExtractor] Solving POW challenge...", { difficulty: captchaData.pow_difficulty });
+        const solution = await solveIgrisPow(captchaData.pow_nonce, captchaData.pow_difficulty);
+        if (!solution) {
+          throw new Error("Proof of work solver timeout or failure");
+        }
+        console.log("[IgrisExtractor] POW solved successfully. Verifying...");
+        
+        const verifyUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha/verify`;
+        const verifyRes = await fetch(verifyUrl, {
+          method: 'POST',
+          headers: {
+            ...makeHeaders(embedFrameUrl, apiDomain),
+            "Content-Type": "application/json",
+            "x-embed-parent": url
+          },
+          body: JSON.stringify({
+            pow_token: captchaData.pow_token,
+            solution,
+            fingerprint
+          }),
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!verifyRes.ok) {
+          throw new Error(`Captcha verification failed: ${verifyRes.status}`);
+        }
+        const verifyData = await verifyRes.json();
+        if (!verifyData.token) {
+          throw new Error("Verification response did not return a token");
+        }
+        
+        console.log("[IgrisExtractor] Captcha verified. Retrying playback handshake...");
+        playbackHeaders["X-Captcha-Token"] = verifyData.token;
+        pbRes = await fetch(playbackUrl, { 
+          method: 'POST',
+          headers: playbackHeaders,
+          body: JSON.stringify({ fingerprint }),
+          signal: AbortSignal.timeout(8000)
+        });
+      }
+
       if (!pbRes.ok) {
         throw new Error(`HTTP ${pbRes.status}`);
       }
@@ -278,11 +338,11 @@ export class IgrisExtractor extends BaseExtractor {
       const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
         {
           name: "AES-GCM",
-          iv: ivBuf,
+          iv: ivBuf as any,
           tagLength: 128
         },
         cryptoKey,
-        payloadBuf
+        payloadBuf as any
       );
 
       const decryptedText = new TextDecoder().decode(decryptedBuffer);
@@ -359,5 +419,109 @@ export class IgrisExtractor extends BaseExtractor {
         resolutionTimeMs: resolutionTime
       } as any;
     }
+  }
+}
+
+// ── PROOF OF WORK HELPER FUNCTIONS ──
+const POW_BE = 512;
+const POW_LT = POW_BE - 1;
+const POW_DR = 2;
+const POW_LR = 2654435761;
+const POW_HR = 2246822519;
+
+const powRe = (t: number, e: number) => (t << e | t >>> 32 - e) >>> 0;
+const powHt = (t: number, e: number) => Math.imul(t, e) >>> 0;
+
+function powYe(t: Uint32Array) {
+  t[0] = (t[0] + t[1]) >>> 0;
+  t[3] = powRe(t[3] ^ t[0], 16);
+  t[2] = (t[2] + t[3]) >>> 0;
+  t[1] = powRe(t[1] ^ t[2], 12);
+  t[0] = (t[0] + t[1]) >>> 0;
+  t[3] = powRe(t[3] ^ t[0], 8);
+  t[2] = (t[2] + t[3]) >>> 0;
+  t[1] = powRe(t[1] ^ t[2], 7);
+}
+
+function powGr(t: Uint8Array): Uint32Array {
+  const e = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762]);
+  for (let i = 0; i < t.length; i++) {
+    e[0] = (e[0] + t[i]) >>> 0;
+    e[0] = powRe(e[0], 7);
+    powYe(e);
+  }
+  for (let i = 0; i < 8; i++) {
+    powYe(e);
+  }
+  const r = new Uint32Array(POW_BE);
+  for (let i = 0; i < POW_BE; i++) {
+    powYe(e);
+    r[i] = (e[0] ^ e[2]) >>> 0;
+  }
+  for (let i = 0; i < POW_DR; i++) {
+    for (let s = 0; s < POW_BE; s++) {
+      const a = r[s] & POW_LT;
+      let c = (r[s] + r[a]) >>> 0;
+      c = powRe(c, 13);
+      c = (c ^ powHt(r[(s + 1) & POW_LT], POW_LR)) >>> 0;
+      r[s] = c;
+      e[0] = (e[0] ^ c) >>> 0;
+      powYe(e);
+    }
+  }
+  const n = new Uint32Array(8);
+  const o = POW_BE / 8;
+  for (let i = 0; i < 8; i++) {
+    powYe(e);
+    let s = e[0];
+    const a = i * o;
+    for (let c = 0; c < o; c++) {
+      const d = r[a + c];
+      s = (s + d) >>> 0;
+      s = powRe(s, 5);
+      s = (s ^ powHt(d, POW_HR)) >>> 0;
+    }
+    n[i] = (s ^ e[2]) >>> 0;
+  }
+  return n;
+}
+
+function powWr(t: Uint32Array): number {
+  let e = 0;
+  for (let r = 0; r < t.length; r++) {
+    const n = t[r];
+    if (n === 0) {
+      e += 32;
+      continue;
+    }
+    return e + Math.clz32(n);
+  }
+  return e;
+}
+
+function powYr(t: string): Uint8Array {
+  const e = new Uint8Array(t.length);
+  for (let r = 0; r < t.length; r++) {
+    e[r] = t.charCodeAt(r) & 255;
+  }
+  return e;
+}
+
+async function solveIgrisPow(nonce: string, difficulty: number, timeout = 20000): Promise<string | null> {
+  if (difficulty <= 0) return "0";
+  const o = nonce + ":";
+  const i = Date.now();
+  let s = 0;
+  const a = 1024;
+  for (;;) {
+    for (let c = 0; c < a; c++) {
+      const d = powGr(powYr(o + s));
+      if (powWr(d) >= difficulty) {
+        return String(s);
+      }
+      s++;
+    }
+    if (Date.now() - i > timeout) return null;
+    await new Promise(resolve => setTimeout(resolve, 0));
   }
 }

@@ -12,7 +12,7 @@ import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from 
 import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFallbackData";
 
 import { Suspense } from "react";
-import WatchSkeleton from "@/components/videoplayer/WatchSkeleton";
+import BrandBufferLoader from "@/components/BrandBufferLoader";
 ;
 ;
 
@@ -364,7 +364,7 @@ export default async function AnimeWatch({ params, searchParams }) {
   return (
     <>
       <TransitionClearSignal />
-      <Suspense fallback={<WatchSkeleton />}>
+      <Suspense fallback={<BrandBufferLoader label="Loading watch page" />}>
         <AnimeWatchContent params={params} searchParams={searchParams} />
       </Suspense>
     </>
