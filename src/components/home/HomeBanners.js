@@ -63,7 +63,7 @@ export default function HomeBanners() {
         aria-hidden="true"
       />
 
-      <div className="relative overflow-hidden w-full aspect-[6/1] sm:aspect-[7/1] md:aspect-[8/1] lg:aspect-[8.35/1] rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] transition-all duration-300 hover:border-white/10 hover:shadow-[0_12px_45px_rgba(0,0,0,0.7)] group">
+      <div className="relative overflow-hidden w-full aspect-[7/1] sm:aspect-[8/1] md:aspect-[9/1] lg:aspect-[10/1] rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] transition-all duration-300 hover:border-white/10 hover:shadow-[0_12px_45px_rgba(0,0,0,0.7)] group">
         <AnimatePresence mode="wait">
           <motion.a
             key={index}

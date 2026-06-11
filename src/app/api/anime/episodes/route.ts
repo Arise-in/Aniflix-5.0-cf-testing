@@ -147,7 +147,7 @@ function normalizeTitleText(title: string): string {
 }
 
 function buildTitleVariants(titles: (string | null | undefined)[]): string[] {
-  const out = new Set < string > ();
+  const out = new Set<string>();
   for (const raw of titles) {
     const base = normalizeTitleText(raw ?? "");
     if (!base) continue;
@@ -163,7 +163,7 @@ function buildTitleVariants(titles: (string | null | undefined)[]): string[] {
 }
 
 function collectGraphifyTitles(media: Record<string, unknown>): string[] {
-  const titles = new Set < string > ();
+  const titles = new Set<string>();
   const push = (v: unknown) => { const t = nullableString(v); if (t) titles.add(t); };
   const title = media?.title as Record<string, unknown> | undefined;
   push(title?.english); push(title?.romaji); push(title?.native); push(title?.userPreferred);
@@ -172,7 +172,7 @@ function collectGraphifyTitles(media: Record<string, unknown>): string[] {
 }
 
 function collectEpisodeNumbers(arr: unknown[], getter: (item: unknown) => unknown): Set<number> {
-  const set = new Set < number > ();
+  const set = new Set<number>();
   for (const item of arr ?? []) {
     const n = Number.parseInt(String(getter(item) ?? ""), 10);
     if (Number.isFinite(n) && n > 0) set.add(n);
@@ -181,7 +181,7 @@ function collectEpisodeNumbers(arr: unknown[], getter: (item: unknown) => unknow
 }
 
 function countAvailableServers(servers: Record<string, unknown[]>): number {
-  const names = new Set < string > ();
+  const names = new Set<string>();
   for (const list of Object.values(servers ?? {})) {
     for (const entry of list ?? []) {
       const e = entry as Record<string, unknown>;
@@ -190,6 +190,36 @@ function countAvailableServers(servers: Record<string, unknown[]>): number {
     }
   }
   return names.size;
+}
+
+function getServerRank(name: string): number {
+  const norm = normalizeServerName(name) || name;
+  const lower = norm.toLowerCase();
+
+  // Hindi Servers
+  if (lower === "filemoon" || lower === "igris") return 1;
+  if (lower === "vmoly" || lower === "vidmoly" || lower === "greed" || lower === "desidub") return 2;
+  if (lower === "mirror") return 3;
+  if (lower === "abyss") return 4;
+  if (lower === "streamp2p") return 5;
+  if (lower === "cloudio" || lower === "tank") return 6;
+  if (lower === "rpmshare" || lower === "tusk") return 7;
+  if (lower === "kamish") return 8;
+  if (lower === "jima") return 9;
+
+  // English & Japanese Servers
+  if (lower === "titan" || lower === "bonk") return 1;
+  if (lower === "phantom" || lower === "bee") return 2;
+  if (lower === "zenith" || lower === "ally") return 3;
+  if (lower === "moo") return 4;
+  if (lower === "eclipse" || lower === "kiwi") return 5;
+  if (lower === "hop") return 6;
+  if (lower === "dune") return 7;
+  if (lower === "nexus" || lower === "bun") return 8;
+  if (lower === "vortex" || lower === "nun") return 9;
+  if (lower === "nova" || lower === "twin") return 10;
+
+  return 99;
 }
 
 function mapServerEntry(
@@ -203,6 +233,7 @@ function mapServerEntry(
     server_alias: SERVER_ALIASES[name] ?? name,
     link,
     m3u8: Boolean(m3u8),
+    rank: getServerRank(name),
     ...(extra ?? {}),
   };
 }
@@ -538,7 +569,7 @@ export async function GET(req: Request) {
     //
     // We check LRU first (free), then Redis (~1–3 ms RTT), then fetch everything.
 
-    const bundleCacheKey = `anime:bundle:v30:${effectiveAnilistId || anilistId}:${effectiveMalId ?? "nomal"}:ep:${requestedEp ?? "all"}`;
+    const bundleCacheKey = `anime:bundle:v31:${effectiveAnilistId || anilistId}:${effectiveMalId ?? "nomal"}:ep:${requestedEp ?? "all"}`;
 
     const lruEntry = bundleCache.get(bundleCacheKey);
     if (lruEntry !== undefined) {
@@ -762,7 +793,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
       tasks.push(
         Promise.race([
           fetchAniflixEpisodes(igrisFolder.cname, igrisFolder.cid),
-          new Promise < never > ((_, rej) => setTimeout(() => rej(new Error("timeout")), epTimeout)),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), epTimeout)),
         ])
           .then((eps: unknown[]) => { aniflixEpisodesByServer.Filemoon = eps ?? []; })
           .catch(() => { aniflixEpisodesByServer.Filemoon = []; }),
@@ -773,7 +804,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
       tasks.push(
         Promise.race([
           fetchAniflixEpisodes(tankFolder.cname, tankFolder.cid),
-          new Promise < never > ((_, rej) => setTimeout(() => rej(new Error("timeout")), epTimeout)),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), epTimeout)),
         ])
           .then((eps: unknown[]) => { aniflixEpisodesByServer.Cloudio = eps ?? []; })
           .catch(() => { aniflixEpisodesByServer.Cloudio = []; }),
@@ -855,14 +886,14 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
     ? Object.values(anizipData.episodes as Record<string, unknown>)
     : [];
 
-  const anizipByNumber = new Map < number, Record<string, unknown>> ();
+  const anizipByNumber = new Map<number, Record<string, unknown>>();
   for (const ep of anizipEpisodes) {
     const e = ep as Record<string, unknown>;
     const num = Number.parseInt(String(e?.number ?? e?.episode ?? ""), 10);
     if (Number.isFinite(num)) anizipByNumber.set(num, e);
   }
 
-  const miruroByNumber = new Map < number, unknown[]> ();
+  const miruroByNumber = new Map<number, unknown[]>();
   for (const ep of miruroEpisodes) {
     const e = ep as Record<string, unknown>;
     const num = Number(e.number);
@@ -871,7 +902,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
   }
 
   // Collect episode numbers from all providers
-  const numbers = new Set < number > ();
+  const numbers = new Set<number>();
   collectEpisodeNumbers(anizipEpisodes, (e) => (e as Record<string, unknown>)?.number ?? (e as Record<string, unknown>)?.episode ?? (e as Record<string, unknown>)?.ep)
     .forEach((n) => numbers.add(n));
   collectEpisodeNumbers((desidubResult?.episodes ?? []) as unknown[], (e) => (e as Record<string, unknown>)?.episodeNumber)
@@ -975,14 +1006,15 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
         const bucket = category.includes("dub") ? "eng" : "jap";
         const provider = String(e.provider ?? "").trim();
         if (!provider || !e.episodeId) continue;
-        
+
         const lowerProvider = provider.toLowerCase();
         if (lowerProvider === "hop" || lowerProvider === "dune") continue;
 
+        const nameAlias = getMiruroServerAlias(provider);
         const sourceApi = `/api/anime/sources?provider=miruro&miruroProvider=${encodeURIComponent(provider)}&miruroEpisodeId=${encodeURIComponent(String(e.episodeId))}&category=${encodeURIComponent(category)}&anilistId=${encodeURIComponent(effectiveAnilistId)}`;
         servers[bucket].push({
-          server_name: getMiruroServerAlias(provider),
-          server_alias: getMiruroServerAlias(provider),
+          server_name: nameAlias,
+          server_alias: nameAlias,
           link: null,
           m3u8: false,
           stream_provider: "miruro",
@@ -990,6 +1022,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
           did: e.episodeId,
           is_embed: e.playbackMode === "embed",
           raw_link: sourceApi,
+          rank: getServerRank(nameAlias),
         });
       }
 
@@ -1016,6 +1049,16 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
             raw_link: apiLink,
           }));
         }
+      }
+
+      if (servers.hindi) {
+        servers.hindi.sort((a: any, b: any) => (a.rank ?? 99) - (b.rank ?? 99));
+      }
+      if (servers.eng) {
+        servers.eng.sort((a: any, b: any) => (a.rank ?? 99) - (b.rank ?? 99));
+      }
+      if (servers.jap) {
+        servers.jap.sort((a: any, b: any) => (a.rank ?? 99) - (b.rank ?? 99));
       }
 
       return {

@@ -153,35 +153,51 @@ export default function EstimatedSchedule({ initialData = null, initialActiveTab
             {/* ── Card list ── */}
             <div className={styles.scheduleList}>
                 {loading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                        <div key={i} className={`${styles.skeletonCard} skel`}>
-                            {/* Poster area */}
-                            <div className={styles.skeletonPoster} />
+                    Array.from({ length: 6 }).map((_, i) => {
+                        let displayClass = "";
+                        if (i >= 5) {
+                            displayClass = "hidden lg:grid";
+                        } else if (i >= 3) {
+                            displayClass = "hidden md:grid";
+                        }
+                        return (
+                            <div key={i} className={`${styles.skeletonCard} skel ${displayClass}`}>
+                                {/* Poster area */}
+                                <div className={styles.skeletonPoster} />
 
-                            {/* Content area */}
-                            <div className={styles.skeletonContent}>
-                                {/* Top row: title lines + time pill */}
-                                <div className={styles.skeletonTopRow}>
-                                    <div className={styles.skeletonTitleBlock}>
-                                        <div className={styles.skeletonLine} />
-                                        <div className={styles.skeletonLineShort} />
+                                {/* Content area */}
+                                <div className={styles.skeletonContent}>
+                                    {/* Top row: title lines + time pill */}
+                                    <div className={styles.skeletonTopRow}>
+                                        <div className={styles.skeletonTitleBlock}>
+                                            <div className={styles.skeletonLine} />
+                                            <div className={styles.skeletonLineShort} />
+                                        </div>
+                                        <div className={styles.skeletonPill} />
                                     </div>
-                                    <div className={styles.skeletonPill} />
+                                    {/* Bottom: episode chip */}
+                                    <div className={styles.skeletonChip} />
                                 </div>
-                                {/* Bottom: episode chip */}
-                                <div className={styles.skeletonChip} />
                             </div>
-                        </div>
-                    ))
+                        );
+                    })
                 ) : scheduleData.length > 0 ? (
                     <>
                         {(showAll ? scheduleData : scheduleData.slice(0, 6)).map((item, index) => {
                             const airing = isAiringNow(item.time);
+                            let displayClass = "";
+                            if (!showAll) {
+                                if (index >= 5) {
+                                    displayClass = "hidden lg:grid";
+                                } else if (index >= 3) {
+                                    displayClass = "hidden md:grid";
+                                }
+                            }
                             return (
                                 <Link
                                     key={index}
                                     href={getAnimeLink(item)}
-                                    className={`${styles.scheduleItem} ${airing ? styles.airingItem : ''}`}
+                                    className={`${styles.scheduleItem} ${airing ? styles.airingItem : ''} ${displayClass}`}
                                 >
                                     {/* ── Poster ── */}
                                     <div className={styles.posterWrapper}>

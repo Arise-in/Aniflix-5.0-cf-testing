@@ -354,11 +354,19 @@ export function PlayerComponentWithCache({
         )
       : currentProvider || propProvider || null;
 
+    const episode = Array.isArray(episodeDataRef.current)
+      ? episodeDataRef.current.find((e) => {
+          const num = e.number ?? e.ep_no;
+          return num != null && parseInt(num, 10) === parseInt(newEpNum, 10);
+        })
+      : null;
+
     const newUrl = buildWatchUrl({
       animeId: id,
       episodeNumber: newEpNum,
       type: watchType,
       server: providerForRoute,
+      episode,
     });
 
     if (typeof window !== 'undefined') {

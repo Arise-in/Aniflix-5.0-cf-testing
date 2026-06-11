@@ -1149,7 +1149,7 @@ function PlayerComponent({
         const next = groupedEp?.nextep?.number;
         if (!next) return;
         const watchType = normalizeWatchType(currentSubdubSnap.current || 'sub');
-        const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: next, type: watchType, server: null });
+        const nextUrl = buildWatchUrl({ animeId: data?.id || id, episodeNumber: next, type: watchType, server: null, episode: groupedEp?.nextep });
         setWatchRoute({ animeId: data?.id || id, epNum: String(next), epId: null, type: watchType, server: null });
         if (typeof window !== 'undefined') window.history.pushState({ watch: true }, '', nextUrl);
     }, [data?.id, groupedEp?.nextep?.number, id, setWatchRoute, settings?.autonext]);
@@ -1784,7 +1784,7 @@ function PlayerComponent({
                 if (next) {
                     const watchType = normalizeWatchType(currentSubdubSnap.current || 'sub');
                     const srv = (ps.aniflixServerName || provider) ?? null;
-                    const nextUrl = buildWatchUrl({ animeId: id, episodeNumber: next, type: watchType, server: srv });
+                    const nextUrl = buildWatchUrl({ animeId: id, episodeNumber: next, type: watchType, server: srv, episode: groupedEp?.nextep });
                     setWatchRoute({ animeId: id, epNum: String(next), epId: null, type: watchType, server: srv });
                     window.history.pushState({ watch: true }, '', nextUrl);
                 }

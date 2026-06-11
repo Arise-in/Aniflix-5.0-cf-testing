@@ -71,7 +71,7 @@ export function getServers() {
       alias: "Tank",
       type: "aniflix",
       language: "hindi",
-      priority: 2,
+      priority: 6,
       icon: SERVER_3_ICON || null,
       theme,
       accentBg: `rgba(${rgb},0.18)`,
@@ -89,7 +89,7 @@ export function getServers() {
       alias: process.env.NEXT_PUBLIC_SERVER_2_NAME || "Tusk",
       type: "aniflix",
       language: "hindi",
-      priority: 3,
+      priority: 7,
       icon: SERVER_2_ICON || null,
       theme,
       accentBg: `rgba(${rgb},0.18)`,
@@ -101,10 +101,10 @@ export function getServers() {
 
   if (isServerEnabled("SERVER_DESIDUB_ENABLED", true)) {
     const desidubConfigs = [
-      { name: "Vmoly", alias: "Greed", icon: SERVER_7_ICON, color: "#4CC9F0", priority: 1.5 },
-      { alias: "Mirror", icon: SERVER_8_ICON, color: "#8B5CF6", priority: 3.2 },
-      { alias: "Kamish", icon: SERVER_9_ICON, color: "#EF4444", priority: 3.3 },
-      { alias: "Jima", icon: SERVER_10_ICON, color: "#14B8A6", priority: 3.4 },
+      { name: "Vmoly", alias: "Greed", icon: SERVER_7_ICON, color: "#4CC9F0", priority: 2 },
+      { alias: "Mirror", icon: SERVER_8_ICON, color: "#8B5CF6", priority: 3 },
+      { alias: "Kamish", icon: SERVER_9_ICON, color: "#EF4444", priority: 8 },
+      { alias: "Jima", icon: SERVER_10_ICON, color: "#14B8A6", priority: 9 },
     ];
 
     for (const config of desidubConfigs) {

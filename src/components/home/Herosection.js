@@ -429,7 +429,7 @@ function Herosection({ data, hindiIds = [] }) {
             onTouchEnd={handleTouchEnd}
         >
             <div className={styles.herogradient}></div>
-            <span className={styles.heroimgcon}>
+            <span className={`${styles.heroimgcon} ${!populardata ? 'skel' : ''}`}>
                 {heroVisual && (
                     <Image
                         src={heroVisual}
@@ -463,7 +463,7 @@ function Herosection({ data, hindiIds = [] }) {
                     </>
                 )}
             </span>
-            {populardata && (
+            {populardata ? (
                 <div className={styles.heroinfo}>
                     {hindiSet.has(String(populardata.id)) && (
                         <div className={styles.hindiSpotlightBadge}>
@@ -500,7 +500,7 @@ function Herosection({ data, hindiIds = [] }) {
                         </span>
                         <span className="flex items-center">
                             <svg viewBox="0 0 32 32" className="w-4 h-4 mr-1" fill="currentColor"><path d="M4.6661 6.66699C4.29791 6.66699 3.99943 6.96547 3.99943 7.33366V24.667C3.99943 25.0352 4.29791 25.3337 4.6661 25.3337H27.3328C27.701 25.3337 27.9994 25.0352 27.9994 24.667V7.33366C27.9994 6.96547 27.701 6.66699 27.3328 6.66699H4.6661ZM8.66667 21.3333C8.29848 21.3333 8 21.0349 8 20.6667V11.3333C8 10.9651 8.29848 10.6667 8.66667 10.6667H14C14.3682 10.6667 14.6667 10.9651 14.6667 11.3333V12.6667C14.6667 13.0349 14.3682 13.3333 14 13.3333H10.8C10.7264 13.3333 10.6667 13.393 10.6667 13.4667V18.5333C10.6667 18.607 10.7264 18.6667 10.8 18.6667H14C14.3682 18.6667 14.6667 18.9651 14.6667 19.3333V20.6667C14.6667 21.0349 14.3682 21.3333 14 21.3333H8.66667ZM18 21.3333C17.6318 21.3333 17.3333 21.0349 17.3333 20.6667V11.3333C17.3333 10.9651 17.6318 10.6667 18 10.6667H23.3333C23.7015 10.6667 24 10.9651 24 11.3333V12.6667C24 13.0349 23.7015 13.3333 23.3333 13.3333H20.1333C20.0597 13.3333 20 13.393 20 13.4667V18.5333C20 18.607 20.0597 18.6667 20.1333 18.6667H23.3333C23.7015 18.6667 24 18.9651 24 19.3333V20.6667C24 21.0349 23.7015 21.3333 23.3333 21.3333H18Z"></path></svg>
-                            {populardata?.episodes} Episodes</span>
+                             {populardata?.episodes} Episodes</span>
                     </div>
                     <p className={styles.herodescription}>{populardata?.description?.replace(/<.*?>/g, '')}</p>
                     <div className={styles.herobuttons}>
@@ -552,6 +552,24 @@ function Herosection({ data, hindiIds = [] }) {
                             })}
                         </div>
                     )}
+                </div>
+            ) : (
+                <div className={styles.heroinfo} style={{ width: '60%', bottom: '80px', left: '5%' }}>
+                    <div className="h-10 w-[45%] rounded-md skel mb-4" />
+                    <div className="flex gap-4 mb-6">
+                        <div className="h-5 w-20 rounded skel" />
+                        <div className="h-5 w-24 rounded skel" />
+                        <div className="h-5 w-28 rounded skel" />
+                    </div>
+                    <div className="space-y-2 mb-8 w-full max-w-[650px]">
+                        <div className="h-4 w-full rounded skel" />
+                        <div className="h-4 w-[90%] rounded skel" />
+                        <div className="h-4 w-[60%] rounded skel" />
+                    </div>
+                    <div className="flex gap-4">
+                        <div className="h-11 w-32 rounded-md skel" />
+                        <div className="h-11 w-11 rounded-full skel" />
+                    </div>
                 </div>
             )}
         </div>

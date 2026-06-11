@@ -117,7 +117,14 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
     [animetitle, localMovies, localPopular, localSeasonal, trending],
   );
 
-  if (!trending || trending.length === 0) return null;
+  const candidateClasses = [
+    'md:col-span-2 md:row-span-2 col-span-1 row-span-1 h-[300px] md:h-full',
+    'md:col-span-1 md:row-span-3 col-span-1 row-span-1 h-[400px] md:h-full',
+    'md:col-span-1 md:row-span-1 col-span-1 row-span-1 h-[200px] md:h-full',
+    'md:col-span-1 md:row-span-1 col-span-1 row-span-1 h-[200px] md:h-full',
+    'md:col-span-2 md:row-span-1 col-span-1 row-span-1 h-[200px] md:h-full',
+    'md:col-span-1 md:row-span-1 col-span-1 row-span-1 h-[200px] md:h-full',
+  ];
 
   return (
     <div className="w-full px-4 py-6">
@@ -129,8 +136,8 @@ const BentoGrid = ({ trending, popular, seasonal, movies, hindiIds = [] }) => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 md:grid-rows-3 gap-4 h-auto md:h-[900px]">
-        {items.length === 0 && Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="rounded-3xl  bg-white/[0.03] skel h-[220px] md:h-full" />
+        {items.length === 0 && candidateClasses.map((className, index) => (
+          <div key={index} className={`rounded-3xl bg-white/[0.03] skel ${className}`} />
         ))}
 
         {items.map((item, index) => (

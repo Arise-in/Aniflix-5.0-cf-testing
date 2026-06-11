@@ -1421,12 +1421,20 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
         ))}
 
         {!preparedItems.length && !loadError &&
-          Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className={`${styles.tile} ${styles.skeletonTile}`}>
-              <div className={styles.skeletonPoster} />
-              <div className={styles.skeletonMeta} />
-            </div>
-          ))}
+          Array.from({ length: 8 }).map((_, index) => {
+            let displayClass = "";
+            if (index >= 6) {
+              displayClass = "hidden lg:block";
+            } else if (index >= 3) {
+              displayClass = "hidden md:block";
+            }
+            return (
+              <div key={index} className={`${styles.tile} ${styles.skeletonTile} ${displayClass}`}>
+                <div className={`${styles.skeletonPoster} skel`} style={{ transform: 'none', transition: 'none' }} />
+                <div className={`${styles.skeletonMeta} skel`} style={{ transform: 'none', transition: 'none' }} />
+              </div>
+            );
+          })}
 
         {loadingMore && preparedItems.length > 0 &&
           Array.from({ length: 4 }).map((_, index) => (

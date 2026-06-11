@@ -651,6 +651,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       episodeNumber,
       type: routeType,
       server: routeServer,
+      episode,
     });
   }, [activeUIServer, currentEpisodes, id, resolveRouteType, resolveRouteServerSelection]);
 
@@ -666,11 +667,13 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       (watchRouteEpId ?? null) === null &&
       watchRouteType === normalizedNextType &&
       currentRouteServer === resolvedServer;
+    const episode = currentEpisodes.find((entry) => entry.number === activeEpisodeNumber);
     const targetUrl = buildWatchUrl({
       animeId: id,
       episodeNumber: activeEpisodeNumber,
       type: normalizedNextType,
       server: resolvedServer,
+      episode,
     });
 
     if (!routeAlreadySynced) {
@@ -768,6 +771,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       episodeNumber,
       type: routeType,
       server: routeServer,
+      episode,
     });
 
     setWatchRoute({

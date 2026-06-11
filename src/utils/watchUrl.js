@@ -27,6 +27,7 @@ const SERVER_SLUG_TO_NAME = {
   vidmoly: "Vmoly",
   greed: "Vmoly",
   mirror: "Mirror",
+  desidub: "Vmoly",
 
   kamish: "Kamish",
   jima: "Jima",
@@ -80,6 +81,7 @@ const SERVER_NAME_TO_ALIAS_SEGMENT = {
   vidmoly: "greed",
   greed: "greed",
   mirror: "mirror",
+  desidub: "greed",
 
   kamish: "kamish",
   jima: "jima",
@@ -126,8 +128,8 @@ const WATCH_TYPE_ALIASES = {
 
 const DEFAULT_SERVER_SEGMENT_BY_TYPE = {
   hindi: "igris",
-  dub: "zenith",
-  sub: "zenith",
+  dub: "titan",
+  sub: "titan",
 };
 
 function firstValue(value) {
@@ -292,7 +294,7 @@ export function buildWatchUrl({
   );
 
   let resolvedServer = server;
-  if (!resolvedServer && episode?.servers) {
+  if (episode?.servers) {
     let list = [];
     if (normalizedType === "hindi") {
       list = episode.servers.hindi || [];
@@ -301,9 +303,26 @@ export function buildWatchUrl({
     } else {
       list = episode.servers.jap || [];
     }
-    const topSrv = list.find((s) => s.server_name || s.server_alias || s.name);
-    if (topSrv) {
-      resolvedServer = topSrv.server_alias || topSrv.server_name || topSrv.name;
+
+    const isServerAvailable = (srvName) => {
+      if (!srvName) return false;
+      const targetSeg = serverNameToSegment(srvName);
+      return list.some((s) => {
+        const name = s.server_name || s.server_alias || s.name || "";
+        return serverNameToSegment(name) === targetSeg;
+      });
+    };
+
+    if (!resolvedServer || resolvedServer.toLowerCase() === "desidub" || !isServerAvailable(resolvedServer)) {
+      const sortedList = [...list].sort((a, b) => {
+        const rA = typeof a.rank === "number" ? a.rank : 99;
+        const rB = typeof b.rank === "number" ? b.rank : 99;
+        return rA - rB;
+      });
+      const topSrv = sortedList.find((s) => s.server_name || s.server_alias || s.name);
+      if (topSrv) {
+        resolvedServer = topSrv.server_alias || topSrv.server_name || topSrv.name;
+      }
     }
   }
 

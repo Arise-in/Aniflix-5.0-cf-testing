@@ -1,140 +1,26 @@
 "use client"
 
 import React, { useEffect, useMemo } from 'react'
-import dynamic from 'next/dynamic'
 import HomePersistence, { useHomeData } from './HomePersistence'
 import HomeLayoutEditor from '@/components/home/HomeLayoutEditor'
-import DeferredSection from '@/components/home/DeferredSection'
 import Herosection from '@/components/home/Herosection'
 import SocialPrompt from '@/components/SocialPrompt'
 import { useHomeLayoutEditor, useSettings } from '@/lib/store'
 import { HOME_SECTION_ORDER, normalizeHomeLayoutSettings } from '@/lib/homeLayout'
 import { useStore } from 'zustand'
 
-
-
+import NewOnAniflix from '@/components/home/NewOnAniflix'
+import HomeBanners from '@/components/home/HomeBanners'
+import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
+import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
+import ContinueWatching from '@/components/home/ContinueWatching'
+import CommunityScheduleSection from '@/components/home/CommunityScheduleSection'
+import MovieCards from '@/components/home/MovieCards'
+import RecentEpisodes from '@/components/home/RecentEpisodes'
+import BentoGrid from '@/components/home/BentoGrid'
+import MobileContinueWatchingToast from '@/components/home/MobileContinueWatchingToast'
 
 const sectionShellClass = 'w-full rounded-[28px] border border-white/5 bg-white/[0.03] skel'
-
-const NewOnAniflix = dynamic(() => import('@/components/home/NewOnAniflix'), {
-    loading: () => (
-        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-7 overflow-hidden pb-7">
-            <div className="mb-3 flex items-center gap-3">
-                <div className="h-10 w-[6px] rounded-full skel" />
-                <div className="space-y-2">
-                    <div className="h-6 w-44 rounded-full skel" />
-                </div>
-            </div>
-            <div className="flex gap-4 overflow-x-auto scrollbar-hide">
-                {Array.from({ length: 4 }).map((_, index) => (
-                    <div key={index} className="w-[min(78vw,360px)] flex-none sm:w-[330px] lg:w-[350px] xl:w-[370px]">
-                        <div className="overflow-hidden rounded-[22px] bg-[#141414] shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
-                            <div className="relative aspect-[1.94/1] w-full skel" />
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    ),
-})
-
-const HomeBanners = dynamic(() => import('@/components/home/HomeBanners'), {
-    ssr: false,
-    loading: () => (
-        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4 aspect-[6/1] sm:aspect-[7/1] md:aspect-[8/1] lg:aspect-[8.35/1] w-full rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] skel" />
-    ),
-})
-
-const AniflixExclusivesCarousel = dynamic(() => import('@/components/home/AniflixExclusivesCarousel'), {
-    ssr: false,
-    loading: () => (
-        <div className="sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-4">
-             <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[240px] h-[360px] rounded-2xl skel" />
-                ))}
-            </div>
-        </div>
-        </div>
-    ),
-})
-
-const SegmentedAnimeSection = dynamic(() => import('@/components/home/SegmentedAnimeSection'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                {Array.from({ length: 12 }).map((_, i) => (
-                    <div key={i} className="w-full aspect-[2/3] rounded-xl skel" />
-                ))}
-            </div>
-        </div>,
-})
-
-const ContinueWatching = dynamic(() => import('@/components/home/ContinueWatching'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>,
-})
-
-const CommunityScheduleSection = dynamic(() => import('@/components/home/CommunityScheduleSection'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {Array.from({ length: 9 }).map((_, i) => (
-                    <div key={i} className="w-full h-[90px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>,
-})
-
-const MovieCards = dynamic(() => import('@/components/home/MovieCards'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[280px] h-[160px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>,
-})
-
-const RecentEpisodes = dynamic(() => import('@/components/home/RecentEpisodes'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>,
-})
-
-const BentoGrid = dynamic(() => import('@/components/home/BentoGrid'), {
-    ssr: false,
-    loading: () =>  <div className="w-full mt-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="w-full h-[300px] rounded-3xl skel" />
-            ))}
-        </div>,
-})
-
-const MobileContinueWatchingToast = dynamic(() => import('@/components/home/MobileContinueWatchingToast'), {
-    ssr: false,
-    loading: () => null,
-})
-
 const homeWideContainerClass = 'sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto'
 
 function HomeSectionFrame({ id, className = '', children }) {
@@ -188,34 +74,15 @@ function HomeContent({ hindiIds }) {
             </HomeSectionFrame>
         ),
         'home-banners': (
-            <HomeSectionFrame id="home-banners" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
+            <HomeSectionFrame id="home-banners" className={`${homeWideContainerClass} mt-2 mb-2 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="160px 0px"
-                        fallback={
-                            <div className="w-full aspect-[6/1] sm:aspect-[7/1] md:aspect-[8/1] lg:aspect-[8.35/1] rounded-[20px] sm:rounded-[24px] md:rounded-[28px] border border-white/5 bg-[#07070a] shadow-[0_12px_40px_rgba(0,0,0,0.5)] skel" />
-                        }
-                    >
-                        <HomeBanners />
-                    </DeferredSection>
+                    <HomeBanners />
                 </div>
             </HomeSectionFrame>
         ),
         exclusives: (
             <HomeSectionFrame id="exclusives" className="perf-section scroll-mt-[88px]">
-                <DeferredSection
-                    rootMargin="160px 0px"
-                    fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[240px] h-[360px] rounded-2xl skel" />
-                ))}
-            </div>
-        </div>}
-                >
-                    <AniflixExclusivesCarousel />
-                </DeferredSection>
+                <AniflixExclusivesCarousel />
             </HomeSectionFrame>
         ),
         'continue-watching': (
@@ -224,127 +91,58 @@ function HomeContent({ hindiIds }) {
                 className={`${homeWideContainerClass} scroll-mt-[88px] ${showStackedOnMobile ? 'mt-6' : 'md:mt-6'}`}
             >
                 <div className={`${showStackedOnMobile ? '' : 'hidden md:block'} perf-section`}>
-                    <DeferredSection
-                        rootMargin="180px 0px"
-                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>}
-                    >
-                        <ContinueWatching />
-                    </DeferredSection>
+                    <ContinueWatching />
                 </div>
             </HomeSectionFrame>
         ),
         'explore-anime': (
             <HomeSectionFrame id="explore-anime" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="220px 0px"
-                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                {Array.from({ length: 12 }).map((_, i) => (
-                    <div key={i} className="w-full aspect-[2/3] rounded-xl skel" />
-                ))}
-            </div>
-        </div>}
-                    >
-                        <SegmentedAnimeSection
-                            trending={heroSorted}
-                            popular={popularSorted}
-                            upcoming={upcomingSorted}
-                            top100={top100Sorted}
-                            seasonal={seasonalSorted}
-                            hindiIds={hindiIds}
-                        />
-                    </DeferredSection>
+                    <SegmentedAnimeSection
+                        trending={heroSorted}
+                        popular={popularSorted}
+                        upcoming={upcomingSorted}
+                        top100={top100Sorted}
+                        seasonal={seasonalSorted}
+                        hindiIds={hindiIds}
+                    />
                 </div>
             </HomeSectionFrame>
         ),
         schedule: (
             <HomeSectionFrame id="schedule" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="220px 0px"
-                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {Array.from({ length: 9 }).map((_, i) => (
-                    <div key={i} className="w-full h-[90px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>}
-                    >
-                        <CommunityScheduleSection
-                            genreData={genreStripData}
-                            scheduleData={scheduleData}
-                        />
-                    </DeferredSection>
+                    <CommunityScheduleSection
+                        genreData={genreStripData}
+                        scheduleData={scheduleData}
+                    />
                 </div>
             </HomeSectionFrame>
         ),
         movies: (
             <HomeSectionFrame id="movies" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="220px 0px"
-                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[280px] h-[160px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>}
-                    >
-                        <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
-                    </DeferredSection>
+                    <MovieCards cardid="Movies" data={moviesdata} hindiIds={hindiIds} />
                 </div>
             </HomeSectionFrame>
         ),
         'recent-updates': (
             <HomeSectionFrame id="recent-updates" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="240px 0px"
-                        fallback={ <div className="w-full mt-4 flex flex-col gap-4">
-            <div className="h-6 w-48 rounded-md skel mb-2" />
-            <div className="flex gap-4 overflow-hidden">
-                {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="flex-shrink-0 w-[180px] h-[280px] rounded-xl skel" />
-                ))}
-            </div>
-        </div>}
-                    >
-                        <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
-                    </DeferredSection>
+                    <RecentEpisodes cardid="Recently Updated" data={latestEpisodes} hindiIds={hindiIds} />
                 </div>
             </HomeSectionFrame>
         ),
         'featured-grid': (
             <HomeSectionFrame id="featured-grid" className={`${homeWideContainerClass} mt-4 scroll-mt-[88px]`}>
                 <div className="perf-section">
-                    <DeferredSection
-                        rootMargin="260px 0px"
-                        fallback={ <div className="w-full mt-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="w-full h-[300px] rounded-3xl skel" />
-            ))}
-        </div>}
-                    >
-                        <BentoGrid
-                            trending={heroSorted}
-                            popular={popularSorted}
-                            seasonal={seasonalSorted}
-                            movies={moviesdata}
-                            hindiIds={hindiIds}
-                        />
-                    </DeferredSection>
+                    <BentoGrid
+                        trending={heroSorted}
+                        popular={popularSorted}
+                        seasonal={seasonalSorted}
+                        movies={moviesdata}
+                        hindiIds={hindiIds}
+                    />
                 </div>
             </HomeSectionFrame>
         ),

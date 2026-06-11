@@ -248,16 +248,24 @@ function ContinueWatching() {
                     </motion.div>
                 ))}
                 {loading && (
-                    [1, 2].map((item) => (
-                        <div
-                            key={item}
-                            className="relative w-60 sm:w-64 md:w-80 aspect-video transition-opacity duration-300 ease-in-out"
-                        >
-                            <div className="w-full">
-                                <div className="w-fit aspect-video skel" />
+                    Array.from({ length: 8 }).map((_, index) => {
+                        let displayClass = "";
+                        if (index >= 6) {
+                            displayClass = "hidden lg:block";
+                        } else if (index >= 3) {
+                            displayClass = "hidden md:block";
+                        }
+                        return (
+                            <div
+                                key={index}
+                                className={`relative w-[280px] sm:w-[320px] md:w-[360px] aspect-video transition-opacity duration-300 ease-in-out shrink-0 ${displayClass}`}
+                            >
+                                <div className="w-full h-full">
+                                    <div className="w-full h-full skel rounded-2xl" />
+                                </div>
                             </div>
-                        </div>
-                    ))
+                        );
+                    })
                 )}
             </div>
         </div>

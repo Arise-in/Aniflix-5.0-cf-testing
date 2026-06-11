@@ -193,7 +193,14 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
       const isLoading = loadingSegment === 'topRated'
         && topRatedData.top100.length === 0
         && topRatedData.seasonal.length === 0;
-      if (isLoading) return <LoadingShell />;
+      if (isLoading) {
+        return (
+          <div className="lg:flex lg:flex-row justify-between lg:gap-20 mt-4">
+            <VerticalList data={[]} mobiledata={[]} id="Top 10 Anime" />
+            <VerticalList data={[]} id="Seasonal Anime" />
+          </div>
+        );
+      }
       if (!topRatedData.top100.length && !topRatedData.seasonal.length) {
         return <EmptyState message={segmentErrors.topRated || 'Top rated anime will appear here.'} />;
       }
@@ -207,7 +214,7 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
 
     if (activeSegment === 'upcoming') {
       if (loadingSegment === 'upcoming' && upcomingData.length === 0) {
-        return <LoadingShell />;
+        return <TopUpcomingSection data={[]} />;
       }
       if (!upcomingData.length) {
         return <EmptyState message={segmentErrors.upcoming || 'Upcoming anime will appear here.'} />;
@@ -216,8 +223,19 @@ const SegmentedAnimeSection = ({ trending, popular, upcoming, top100, seasonal, 
     }
 
     const activeData = activeSegment === 'popular' ? popularData : trending;
-    if (loadingSegment === 'popular' && activeSegment === 'popular' && activeData.length === 0) {
-      return <LoadingShell />;
+    const isLoadingPopular = loadingSegment === 'popular' && activeSegment === 'popular' && activeData.length === 0;
+    const isLoadingTrending = activeSegment === 'trending' && (!activeData || activeData.length === 0);
+
+    if (isLoadingPopular || isLoadingTrending) {
+      return (
+        <Animecards
+          data={[]}
+          cardid={activeSegment}
+          show={false}
+          hindiIds={mergedHindiIds}
+          compactPadding
+        />
+      );
     }
     if (!activeData?.length) {
       return <EmptyState message={segmentErrors[activeSegment] || 'Anime will appear here.'} />;

@@ -392,6 +392,7 @@ function Player({
         episodeNumber: nextep?.number,
         type: watchType,
         server: routeServerValue,
+        episode: nextep,
       });
       setWatchRoute({
         animeId: dataInfo?.id || id,

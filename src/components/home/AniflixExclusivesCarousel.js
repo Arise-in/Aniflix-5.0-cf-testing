@@ -158,7 +158,7 @@ export default function AniflixExclusivesCarousel() {
   const [infoHoverId, setInfoHoverId] = useState(null);
 
   const total = items.length;
-  const skeletonCount = viewportWidth < 768 ? 3 : 5;
+  const skeletonCount = viewportWidth < 768 ? 3 : viewportWidth < 1024 ? 6 : 8;
   const skeletonItems = useMemo(
     () =>
       Array.from({ length: skeletonCount }, (_, index) => ({
@@ -552,7 +552,7 @@ export default function AniflixExclusivesCarousel() {
 
   return (
     <section
-      className={`${styles.section} py-12`}
+      className={`${styles.section} pt-3 pb-10`}
       aria-label="Aniflix Exclusives section"
       ref={sectionRef}
       tabIndex={0}

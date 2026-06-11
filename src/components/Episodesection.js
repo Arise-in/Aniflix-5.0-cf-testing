@@ -485,7 +485,14 @@ function Episodesection({ data, id, progress, setUrl }) {
     const isDesidubOnly = !!(data?._aniflixData?._desidubData);
     if (isAniflixOnly || isDesidubOnly) {
       const epNum = progress > 0 ? progress + 1 : 1;
-      setUrl(buildWatchUrl({ animeId: id, episodeNumber: epNum, type: 'hindi', server: 'filemoon' }));
+      const episode = currentEpisodes?.find((i) => i.number === epNum) || currentEpisodes?.[0];
+      setUrl(buildWatchUrl({
+        animeId: id,
+        episodeNumber: epNum,
+        type: 'hindi',
+        server: (defaultProvider && defaultProvider !== 'aniflix' && defaultProvider !== 'DesiDub') ? defaultProvider : null,
+        episode: episode
+      }));
       return;
     }
 
@@ -497,7 +504,8 @@ function Episodesection({ data, id, progress, setUrl }) {
           animeId: data?.id,
           episodeNumber: episode?.number,
           type: effectiveSubtype,
-          server: effectiveSubtype === 'hindi' ? defaultProvider : null,
+          server: (effectiveSubtype === 'hindi' && defaultProvider && defaultProvider !== 'aniflix' && defaultProvider !== 'DesiDub') ? defaultProvider : null,
+          episode: episode,
           episodeId: episode?.id || episode?.episodeId || null,
         });
         setUrl(watchurl);

@@ -226,7 +226,36 @@ export default function NewOnAniflix() {
     };
   }, [data]);
 
-  if (loading || data.length === 0) return null;
+  if (loading || data.length === 0) {
+    return (
+      <section className={`${styles.section} sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8`}>
+        <div className="mb-4 flex items-end justify-between gap-4 px-2 sm:px-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.34em] text-white/38">
+              Fresh picks
+            </p>
+            <h2 className="mt-2 text-[24px] font-semibold tracking-[-0.04em] text-white">
+              New On Aniflix
+            </h2>
+          </div>
+        </div>
+
+        <div className={styles.row}>
+          {Array.from({ length: 8 }).map((_, index) => {
+            let displayClass = "";
+            if (index >= 6) {
+              displayClass = "hidden lg:block";
+            } else if (index >= 3) {
+              displayClass = "hidden md:block";
+            }
+            return (
+              <div key={index} className={`${styles.skeleton} skel ${displayClass}`} />
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={`${styles.section} sm:max-w-[97%] md:max-w-[95%] lg:max-w-[90%] xl:max-w-[98%] mx-auto mt-8`}>

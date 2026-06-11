@@ -138,6 +138,7 @@ export function NextEpisode({
       episodeNumber: groupedEp?.nextep?.number,
       type: watchType,
       server: nowPlaying?.provider || null,
+      episode: groupedEp?.nextep,
     });
     setWatchRoute({
       animeId: dataInfo?.id,
@@ -190,6 +191,7 @@ export function PreviousEpisode({
       episodeNumber: groupedEp?.previousep?.number,
       type: watchType,
       server: nowPlaying?.provider || null,
+      episode: groupedEp?.previousep,
     });
     setWatchRoute({
       animeId: dataInfo?.id,
@@ -346,6 +348,7 @@ export function PlayNextButton({
             episodeNumber: groupedEp?.nextep?.number,
             type: watchType,
             server: nowPlaying?.provider || null,
+            episode: groupedEp?.nextep,
           });
           setWatchRoute({
             animeId: dataInfo?.id,

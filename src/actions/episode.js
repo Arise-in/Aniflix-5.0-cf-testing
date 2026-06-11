@@ -1,4 +1,5 @@
 "use server";
+
 import { CombineEpisodeMeta } from "@/utils/EpisodeFunctions";
 import { redis } from "@/lib/rediscache";
 import { isZoroEnabled, recordServerRequest } from "@/utils/serverConfig";
@@ -11,230 +12,289 @@ import {
   findAniflixMatchByName,
 } from "@/utils/aniflixFetcher";
 import { fetchAniflixEpisodes } from "@/utils/aniflixEpisodeFetcher";
+import {
+  fetchTMDBMetadataForRange,
+  getTMDBAnimeInfo,
+} from "@/utils/tmdbFallback";
 
-async function fetchWithTracking(url, serverName) {
-  const startTime = Date.now();
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+const ENABLE_METRICS = process.env.ENABLE_METRICS === "1";
+
+const L1_CACHE = new Map();
+const IN_FLIGHT = new Map();
+const CIRCUITS = new Map();
+
+const L1_MAX = 500;
+const L1_TTL = 5 * 60 * 1000;
+
+const ZORO_POOL = (() => {
   try {
-    const resp = await fetch(url, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    const responseTime = Date.now() - startTime;
-
-    if (!resp.ok) {
-      recordServerRequest(serverName, responseTime, false);
-      return { success: false, data: null, responseTime };
-    }
-
-    const jsonResponse = await resp.json();
-    const success = jsonResponse.success !== false;
-    recordServerRequest(serverName, responseTime, success);
-
-    return { success, data: jsonResponse, responseTime };
-  } catch {
-    clearTimeout(timeoutId);
-    const responseTime = Date.now() - startTime;
-    recordServerRequest(serverName, responseTime, false);
-    return { success: false, data: null, responseTime };
-  }
-}
-
-/**
- * Fetches episode metadata from AniZip (for images and titles)
- * @param {string} anilistId - AniList ID
- */
-export async function fetchAnizipData(anilistId) {
-  const url = `https://api.ani.zip/mappings?anilist_id=${anilistId}`;
-
-  try {
-    const resp = await fetch(url);
-    const jsonResponse = await resp.json();
-
-    return jsonResponse.episodes ? Object.values(jsonResponse.episodes) : [];
+    return getZoroServers();
   } catch {
     return [];
   }
+})();
+
+function metric(type, payload) {
+  if (!ENABLE_METRICS) return;
+  try {
+    process.stdout.write(
+      JSON.stringify({ event: type, ts: Date.now(), ...payload }) + "\n",
+    );
+  } catch { }
 }
 
-/**
- * Searches for Zoro slug using anime title and additional parameters for better matching
- */
-export async function searchZoroSlug(title, extraParams = {}, apiServerUrl) {
-  if (!isZoroEnabled()) return null;
+function traceId() {
+  return Math.random().toString(36).slice(2, 10);
+}
 
-  let selectedServer;
-  let baseUrl;
+function getL1(key) {
+  const item = L1_CACHE.get(key);
+  if (!item) return null;
 
-  if (apiServerUrl) {
-    baseUrl = apiServerUrl;
-    const servers = getZoroServers();
-    selectedServer = servers.find((s) => s.url === apiServerUrl) || {
-      name: "custom",
-      url: apiServerUrl,
-    };
-  } else {
-    selectedServer = getLoadBalancedServer();
-    baseUrl = selectedServer.url;
+  if (item.expiry < Date.now()) {
+    L1_CACHE.delete(key);
+    return null;
   }
 
-  let url = `${baseUrl}/api/v2/hianime/search?q=${encodeURIComponent(title)}&page=1`;
+  return item.value;
+}
 
-  if (extraParams.type)
-    url += `&type=${encodeURIComponent(extraParams.type.toLowerCase())}`;
-  if (extraParams.status) {
-    const statusMap = {
-      FINISHED: "finished",
-      RELEASING: "currently_airing",
-      NOT_YET_RELEASED: "not_yet_aired",
-    };
-    const mappedStatus =
-      statusMap[extraParams.status] || extraParams.status.toLowerCase();
-    url += `&status=${encodeURIComponent(mappedStatus)}`;
+function setL1(key, value) {
+  if (L1_CACHE.size >= L1_MAX) {
+    const first = L1_CACHE.keys().next();
+    if (!first.done) L1_CACHE.delete(first.value);
   }
-  if (extraParams.season)
-    url += `&season=${encodeURIComponent(extraParams.season.toLowerCase())}`;
 
-  console.log(`[ZORO SEARCH URL]: ${url}`);
+  L1_CACHE.set(key, {
+    value,
+    expiry: Date.now() + L1_TTL,
+  });
+}
 
-  const result = await fetchWithTracking(url, selectedServer.name);
+function withDedup(key, fn) {
+  const existing = IN_FLIGHT.get(key);
+  if (existing) return existing;
 
-  if (result.success && result.data?.success && result.data?.data) {
-    const { animes, mostPopularAnimes } = result.data.data;
+  const p = Promise.resolve()
+    .then(fn)
+    .finally(() => IN_FLIGHT.delete(key));
 
-    // If we have search results, we should ONLY look at search results
-    // mostPopularAnimes often contains irrelevant trending shows
-    const allAnimes =
-      animes && animes.length > 0
-        ? animes.map((a) => ({ ...a, isSearchResult: true }))
-        : (mostPopularAnimes || []).map((a) => ({
-            ...a,
-            isSearchResult: false,
-          }));
+  IN_FLIGHT.set(key, p);
+  return p;
+}
 
-    if (allAnimes.length === 0) return null;
+function circuit(name) {
+  let state = CIRCUITS.get(name);
 
-    const normalizedTitle = title.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const targetType = extraParams.type?.toUpperCase() || "TV";
-    const queryWords = title
-      .toUpperCase()
-      .replace(/[^A-Z0-9 ]/g, "")
-      .split(/\s+/)
-      .filter((w) => w.length > 1);
+  if (!state) {
+    state = {
+      failures: 0,
+      openedAt: 0,
+      status: "CLOSED",
+      latency: [],
+    };
+    CIRCUITS.set(name, state);
+  }
 
-    const scoredAnimes = allAnimes.map((anime) => {
-      let score = 0;
-      const rawName = anime.name || "";
-      const rawJname = anime.jname || "";
-      const animeName = rawName.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      const animeJname = rawJname.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return state;
+}
 
-      // 1. Exact or simple inclusion match
-      if (animeName === normalizedTitle || animeJname === normalizedTitle) {
-        score += 100;
-      } else if (
-        animeName.includes(normalizedTitle) ||
-        animeJname.includes(normalizedTitle) ||
-        normalizedTitle.includes(animeName)
-      ) {
-        score += 50;
-      }
+function allowCircuit(name) {
+  const c = circuit(name);
 
-      // 2. Word overlap scoring (Handles "Season X" in middle, etc.)
-      const animeWords = rawName
-        .toUpperCase()
-        .replace(/[^A-Z0-9 ]/g, "")
-        .split(/\s+/)
-        .filter((w) => w.length > 1);
-      const jnameWords = rawJname
-        .toUpperCase()
-        .replace(/[^A-Z0-9 ]/g, "")
-        .split(/\s+/)
-        .filter((w) => w.length > 1);
+  if (c.status === "OPEN") {
+    if (Date.now() - c.openedAt > 60000) {
+      c.status = "HALF_OPEN";
+      return true;
+    }
+    return false;
+  }
 
-      const nameOverlap = queryWords.filter((w) =>
-        animeWords.includes(w),
-      ).length;
-      const jnameOverlap = queryWords.filter((w) =>
-        jnameWords.includes(w),
-      ).length;
-      const maxOverlap = Math.max(nameOverlap, jnameOverlap);
+  return true;
+}
 
-      if (queryWords.length > 0) {
-        const overlapRatio = maxOverlap / queryWords.length;
-        score += overlapRatio * 100;
-      }
+function recordCircuit(name, success, latency) {
+  const c = circuit(name);
 
-      // 3. Penalty for seasonal/type mismatches IF we have some match
-      if (score > 0) {
-        if (animeName.includes("SEASON") && !normalizedTitle.includes("SEASON"))
-          score -= 20;
-        if (animeName.includes("2ND") && !normalizedTitle.includes("2ND"))
-          score -= 20;
-        if (animeName.includes("MOVIE") && !normalizedTitle.includes("MOVIE"))
-          score -= 30;
-      }
+  if (latency > 0) {
+    c.latency.push(latency);
+    if (c.latency.length > 50) c.latency.shift();
+  }
 
-      // 4. Type bonus
-      if (anime.type?.toUpperCase() === targetType) {
-        score += 30;
-      } else if (anime.type?.toUpperCase() === "TV") {
-        score += 20;
-      }
+  if (success) {
+    c.failures = 0;
+    c.status = "CLOSED";
+    return;
+  }
 
-      // 5. Results source priority (Avoid Zoro's trending injection if no title match)
-      if (anime.isSearchResult) {
-        if (maxOverlap > 0 || score > 40) {
-          score += 50;
-        } else {
-          score -= 100; // Heavily penalize irrelevant trending results injected by Zoro
-        }
-      } else {
-        score -= 80; // Penalty for most popular fallback
-      }
+  c.failures += 1;
 
-      // 6. Length difference penalty
-      const lengthDiff = Math.abs(animeName.length - normalizedTitle.length);
-      score -= lengthDiff * 1.5;
+  if (c.failures >= 5) {
+    c.status = "OPEN";
+    c.openedAt = Date.now();
+  }
+}
 
-      // 7. Episode count slight bonus (Prefer actual shows over OVAs/Specials if tied)
-      const subEps = anime.episodes?.sub || 0;
-      const dubEps = anime.episodes?.dub || 0;
-      const totalEps = Math.max(subEps, dubEps);
-      if (totalEps > 10) score += 10;
+function adaptiveTimeout(name, base) {
+  const c = circuit(name);
+  const arr = c.latency;
 
-      return { ...anime, matchScore: score };
+  if (arr.length < 10) return base;
+
+  const sorted = [...arr].sort((a, b) => a - b);
+  const p95 = sorted[Math.floor(sorted.length * 0.95)];
+
+  return p95 > 1500 ? Math.floor(base * 0.8) : base;
+}
+
+async function fetchJSON(url, provider, timeoutMs) {
+  if (!allowCircuit(provider)) {
+    metric("provider_failure", {
+      provider,
+      error: "circuit_open",
+      circuit_open: true,
+    });
+    return null;
+  }
+
+  const start = Date.now();
+
+  try {
+    metric("provider_start", { provider, url });
+
+    const resp = await fetch(url, {
+      cache: "no-store",
+      keepalive: true,
+      signal: AbortSignal.timeout(adaptiveTimeout(provider, timeoutMs)),
     });
 
-    scoredAnimes.sort((a, b) => b.matchScore - a.matchScore);
-
-    // Detailed logging for debugging
-    const topResults = scoredAnimes
-      .slice(0, 3)
-      .map((a) => `${a.name} (${a.matchScore.toFixed(1)})`)
-      .join(", ");
-    console.log(`[ZORO MATCH] Top candidates for "${title}": ${topResults}`);
-
-    if (scoredAnimes[0].matchScore < 40) {
-      console.log(
-        `[ZORO MATCH] Winner ${scoredAnimes[0].name} has low score (${scoredAnimes[0].matchScore.toFixed(1)}), skipping.`,
-      );
+    if (!resp.ok) {
+      recordCircuit(provider, false, Date.now() - start);
       return null;
     }
 
-    console.log(
-      `[ZORO MATCH] Picked ${scoredAnimes[0].name} (ID: ${scoredAnimes[0].id})`,
-    );
-    return scoredAnimes[0].id;
-  }
+    const data = await resp.json();
 
-  return null;
+    const latency = Date.now() - start;
+
+    recordCircuit(provider, true, latency);
+
+    metric("provider_success", {
+      provider,
+      latency_ms: latency,
+      bytes: Number(resp.headers.get("content-length") || 0),
+    });
+
+    return data;
+  } catch (error) {
+    const latency = Date.now() - start;
+
+    recordCircuit(provider, false, latency);
+
+    metric("provider_failure", {
+      provider,
+      latency_ms: latency,
+      error: String(error?.message || error),
+      circuit_open: false,
+    });
+
+    return null;
+  }
 }
 
 /**
- * Fetches episode list from Zoro API
+ * @param {string|number} anilistId
+ * @returns {Promise<Array>}
+ */
+export async function fetchAnizipData(anilistId) {
+  return withDedup(`anizip:${anilistId}`, async () => {
+    const json = await fetchJSON(
+      `https://api.ani.zip/mappings?anilist_id=${anilistId}`,
+      "anizip",
+      2000,
+    );
+
+    if (!json?.episodes) return [];
+
+    const values = [];
+    for (const k in json.episodes) values.push(json.episodes[k]);
+
+    return values;
+  });
+}
+
+/**
+ * @param {string} title
+ * @param {object} extraParams
+ * @param {string} apiServerUrl
+ * @returns {Promise<string|null>}
+ */
+export async function searchZoroSlug(
+  title,
+  extraParams = {},
+  apiServerUrl,
+) {
+  if (!isZoroEnabled()) return null;
+
+  return withDedup(
+    `zoro-search:${title}:${JSON.stringify(extraParams)}:${apiServerUrl || ""}`,
+    async () => {
+      const server =
+        apiServerUrl
+          ? { url: apiServerUrl, name: "custom" }
+          : getLoadBalancedServer();
+
+      if (!server?.url) return null;
+
+      let url = `${server.url}/api/v2/hianime/search?q=${encodeURIComponent(title)}&page=1`;
+
+      if (extraParams.type)
+        url += `&type=${encodeURIComponent(extraParams.type.toLowerCase())}`;
+
+      const data = await fetchJSON(url, "zoro_search", 5000);
+
+      const list =
+        data?.data?.animes?.length > 0
+          ? data.data.animes
+          : data?.data?.mostPopularAnimes || [];
+
+      if (!list.length) return null;
+
+      const normalized = title.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+      let best = null;
+      let bestScore = -1;
+
+      for (let i = 0; i < list.length; i++) {
+        const anime = list[i];
+        const name = String(anime?.name || "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "");
+
+        let score = 0;
+
+        if (name === normalized) score += 100;
+        else if (name.includes(normalized)) score += 50;
+
+        if (anime?.type === extraParams?.type) score += 25;
+
+        if (score > bestScore) {
+          best = anime;
+          bestScore = score;
+        }
+      }
+
+      return bestScore >= 40 ? best?.id || null : null;
+    },
+  );
+}
+
+/**
+ * @param {string|number} id
+ * @param {string} title
+ * @param {object} extraParams
+ * @param {string} apiServerUrl
+ * @returns {Promise<Array>}
  */
 export async function fetchEpisodes(
   id,
@@ -244,143 +304,147 @@ export async function fetchEpisodes(
 ) {
   if (!isZoroEnabled()) return [];
 
+  const server =
+    apiServerUrl
+      ? { url: apiServerUrl, name: "custom" }
+      : getLoadBalancedServer();
+
+  if (!server?.url) return [];
+
   let finalId = id;
-  let selectedServer;
-  let baseUrl;
 
-  if (apiServerUrl) {
-    baseUrl = apiServerUrl;
-    const servers = getZoroServers();
-    selectedServer = servers.find((s) => s.url === apiServerUrl) || {
-      name: "custom",
-      url: apiServerUrl,
-    };
-  } else {
-    selectedServer = getLoadBalancedServer();
-    baseUrl = selectedServer.url;
-  }
-
-  if (!isNaN(id) && title) {
-    const slug = await searchZoroSlug(title, extraParams, baseUrl);
+  if (!Number.isNaN(Number(id)) && title) {
+    const slug = await searchZoroSlug(title, extraParams, server.url);
     if (slug) finalId = slug;
   }
 
-  const url = `${baseUrl}/api/v2/hianime/anime/${finalId}/episodes`;
-  const result = await fetchWithTracking(url, selectedServer.name);
+  const data = await fetchJSON(
+    `${server.url}/api/v2/hianime/anime/${finalId}/episodes`,
+    "zoro_episodes",
+    3000,
+  );
 
-  if (result.success && result.data?.data?.episodes) {
-    return result.data.data.episodes.map((ep) => ({
+  const eps = data?.data?.episodes;
+  if (!Array.isArray(eps)) return [];
+
+  const out = new Array(eps.length);
+
+  for (let i = 0; i < eps.length; i++) {
+    const ep = eps[i];
+    out[i] = {
       number: ep.number,
       id: ep.episodeId,
       title: ep.title,
       isFiller: ep.isFiller,
-    }));
+    };
   }
 
-  return [];
+  return out;
 }
 
-import {
-  fetchTMDBMetadataForRange,
-  getTMDBAnimeInfo,
-} from "@/utils/tmdbFallback";
-
 /**
- * Fetches only metadata for a specific range of episodes
+ * @param {string} animeName
+ * @param {string|number} tmdbId
+ * @param {Array<number>} episodeNumbers
+ * @returns {Promise<object>}
  */
-export async function getEpisodesMetadata(animeName, tmdbId, episodeNumbers) {
-  const debugLogs = {
-    anime: animeName,
-    tmdbId,
-    episodeNumbers,
-    timestamp: new Date().toISOString(),
-  };
-
+export async function getEpisodesMetadata(
+  animeName,
+  tmdbId,
+  episodeNumbers,
+) {
   try {
-    const results = await fetchTMDBMetadataForRange(
+    const metadata = await fetchTMDBMetadataForRange(
       animeName,
       episodeNumbers,
-      debugLogs,
+      {},
       tmdbId,
     );
-    return { success: true, metadata: results, debugLogs };
-  } catch (err) {
-    console.error(`[Metadata Action Error] ${animeName}:`, err.message);
-    return { success: false, error: err.message, debugLogs };
+
+    return { success: true, metadata };
+  } catch (error) {
+    return {
+      success: false,
+      error: String(error?.message || error),
+    };
   }
 }
 
-async function resolveHindiEpisodes(aniflixMatch) {
-  const episodeNumbers = new Set();
-  let list = null;
-  let providerName = null;
+async function resolveHindiEpisodes(match) {
+  if (!match?.servers) {
+    return {
+      episodeNumbers: new Set(),
+      list: [],
+      providerName: null,
+    };
+  }
 
-  if (aniflixMatch?.servers) {
-    try {
-      const serverEntries = Object.entries(aniflixMatch.servers).filter(
-        ([, folderId]) => !!folderId,
-      );
-      if (serverEntries.length > 0) {
-        const priority = ["Filemoon", "Cloudio", "Aniflix", "RpmShare"];
-        const orderedEntries = serverEntries.sort(([a], [b]) => {
-          const ai = priority.indexOf(a);
-          const bi = priority.indexOf(b);
-          const aRank = ai === -1 ? 999 : ai;
-          const bRank = bi === -1 ? 999 : bi;
-          return aRank - bRank;
-        });
+  const entries = [];
 
-        const fetchPromises = orderedEntries.map(async ([cname, folderId]) => {
-          const fetched = await fetchAniflixEpisodes(cname, folderId);
-          let hasValidEpisode = false;
-          if (fetched && Array.isArray(fetched)) {
-            for (const ep of fetched) {
-              const episodeNumber = parseInt(ep?.episodeNumber, 10);
-              if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
-                hasValidEpisode = true;
-                break;
-              }
-            }
-          }
-          if (!hasValidEpisode) {
-            throw new Error(`No valid episodes found for ${cname}`);
-          }
-          return { cname, fetched };
-        });
+  for (const key in match.servers) {
+    const folderId = match.servers[key];
+    if (folderId) entries.push([key, folderId]);
+  }
 
-        try {
-          const { cname, fetched } = await Promise.any(fetchPromises);
-          list = fetched;
-          providerName = fetched[0]?.serverName || cname;
-          for (const ep of fetched) {
-            const episodeNumber = parseInt(ep?.episodeNumber, 10);
-            if (Number.isFinite(episodeNumber) && episodeNumber > 0) {
-              episodeNumbers.add(episodeNumber);
-            }
-          }
-        } catch {
-          // All providers failed or returned empty/invalid lists
-        }
-      }
-    } catch {
-      // Non-critical: if this fails, fall back to total_episodes (if present)
+  if (!entries.length) {
+    return {
+      episodeNumbers: new Set(),
+      list: [],
+      providerName: null,
+    };
+  }
+
+  const results = await Promise.allSettled(
+    entries.map(([provider, folder]) =>
+      fetchAniflixEpisodes(provider, folder),
+    ),
+  );
+
+  let best = null;
+
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+
+    if (
+      r.status === "fulfilled" &&
+      Array.isArray(r.value) &&
+      r.value.length
+    ) {
+      best = r.value;
+      break;
     }
   }
 
-  if (episodeNumbers.size === 0) {
-    const totalHindiEpisodes = parseInt(aniflixMatch?.total_episodes, 10);
-    if (Number.isFinite(totalHindiEpisodes) && totalHindiEpisodes > 0) {
-      for (let i = 1; i <= totalHindiEpisodes; i += 1) {
-        episodeNumbers.add(i);
-      }
-    }
+  if (!best) {
+    return {
+      episodeNumbers: new Set(),
+      list: [],
+      providerName: null,
+    };
   }
 
-  return { episodeNumbers, list, providerName };
+  const numbers = new Set();
+
+  for (let i = 0; i < best.length; i++) {
+    const n = Number(best[i]?.episodeNumber);
+    if (Number.isFinite(n) && n > 0) numbers.add(n);
+  }
+
+  return {
+    episodeNumbers: numbers,
+    list: best,
+    providerName: best[0]?.serverName || null,
+  };
 }
 
 /**
- * Main function to get episodes
+ * @param {string|number} id
+ * @param {boolean} status
+ * @param {boolean} refresh
+ * @param {string} title
+ * @param {string} apiServerUrl
+ * @param {object} extraParams
+ * @returns {Promise<object>}
  */
 export const getEpisodes = async (
   id,
@@ -390,204 +454,168 @@ export const getEpisodes = async (
   apiServerUrl,
   extraParams = {},
 ) => {
-  const debugLogs = {
-    timestamp: new Date().toISOString(),
-    id,
-    title,
-    misses: [],
-    anizipAvailable: false,
-    seasonMap: [],
-    neededSeasons: [],
-    refreshTriggered: false,
-  };
-
-  // Redis cache key — stable across servers since it's content-based
-  const cacheKey = `episodes:v2:${id}`;
-  const cacheTTL = status ? 60 * 15 : 60 * 60 * 6; // 15min if airing, 6h if finished
+  const trace = traceId();
+  const cacheKey = `episodes:v3:${id}`;
+  const ttl = status ? 900 : 21600;
 
   try {
-    // Return cached result unless refresh is forced
-    if (!refresh && redis) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed?.episodes?.length > 0) {
-            return {
-              episodes: parsed.episodes,
-              debugLogs: { ...debugLogs, cached: true },
-            };
+    if (!refresh) {
+      const l1 = getL1(cacheKey);
+
+      if (l1) {
+        metric("cache_hit", { traceId: trace, tier: "L1" });
+        return l1;
+      }
+
+      metric("cache_miss", { traceId: trace, tier: "L1" });
+
+      if (redis) {
+        try {
+          const cached = await redis.get(cacheKey);
+
+          if (cached) {
+            metric("cache_hit", { traceId: trace, tier: "L2" });
+
+            const parsed = JSON.parse(cached);
+            setL1(cacheKey, parsed);
+            return parsed;
           }
-        }
-      } catch {}
-    }
-
-    const canUseZoro = isZoroEnabled();
-    let selectedServer = null;
-    let baseUrl = null;
-
-    if (canUseZoro) {
-      if (apiServerUrl) {
-        baseUrl = apiServerUrl;
-        const servers = getZoroServers();
-        selectedServer = servers.find((s) => s.url === apiServerUrl) || {
-          name: "custom",
-          url: apiServerUrl,
-        };
-      } else {
-        selectedServer = getLoadBalancedServer();
-        baseUrl = selectedServer?.url || null;
-      }
-
-      if (!baseUrl) throw new Error("No API server URL available");
-    }
-
-    let finalId = id;
-    let aniflixMatch = null;
-    let hindiEpisodeNumbers = new Set();
-    let hindiEpisodeList = null;
-    let hindiProviderName = null;
-    // Try to find a verified Aniflix match for this AniList ID.
-    // If found, prefer ADATA's canonical name for Zoro search (more reliable than AniList title).
-    let searchTitle = title;
-    if (!isNaN(id) && id) {
-      try {
-        aniflixMatch = await findAniflixMatchByAnilistId(id);
-        if (aniflixMatch?.name) {
-          searchTitle = aniflixMatch.name;
-          console.log(
-            `[getEpisodes] Using ADATA canonical name for Zoro search: "${searchTitle}" (was: "${title}")`,
-          );
-        }
-      } catch {
-        // Non-critical — fall back to AniList title
+        } catch { }
       }
     }
-    if (canUseZoro && !isNaN(id) && searchTitle) {
-      const slug = await searchZoroSlug(searchTitle, extraParams, baseUrl);
-      if (slug) finalId = slug;
-    }
 
-    if (aniflixMatch) {
-      const hindi = await resolveHindiEpisodes(aniflixMatch);
-      hindiEpisodeNumbers = hindi.episodeNumbers;
-      hindiEpisodeList = hindi.list;
-      hindiProviderName = hindi.providerName;
-    }
+    const zoroEnabled = isZoroEnabled();
 
-    const [zoroEpisodes, anizipData] = await Promise.all([
-      canUseZoro && baseUrl
-        ? fetchEpisodes(finalId, "", extraParams, baseUrl)
-        : Promise.resolve([]),
-      fetchAnizipData(id),
+    const wave1Anizip = fetchAnizipData(id);
+    const wave1Aniflix = withDedup(
+      `aniflix-id:${id}`,
+      () => findAniflixMatchByAnilistId(id),
+    ).catch(() => null);
+    const wave1Tmdb = getTMDBAnimeInfo(title).catch(() => null);
+
+    const wave2AniflixEpisodes = wave1Aniflix.then((match) =>
+      match ? resolveHindiEpisodes(match) : null,
+    );
+
+    const wave2Slug = zoroEnabled
+      ? searchZoroSlug(title, extraParams, apiServerUrl).catch(() => null)
+      : Promise.resolve(null);
+
+    const wave3Zoro = zoroEnabled
+      ? wave2Slug.then((slug) =>
+        fetchEpisodes(slug || id, "", extraParams, apiServerUrl),
+      )
+      : Promise.resolve([]);
+
+    const settled = await Promise.allSettled([
+      wave1Anizip,
+      wave1Tmdb,
+      wave2AniflixEpisodes,
+      wave3Zoro,
     ]);
 
-    let episodes = [];
-    const hasZoroEpisodes =
-      Array.isArray(zoroEpisodes) && zoroEpisodes.length > 0;
+    const anizip =
+      settled[0].status === "fulfilled" ? settled[0].value : [];
+    const tmdb =
+      settled[1].status === "fulfilled" ? settled[1].value : null;
+    const hindi =
+      settled[2].status === "fulfilled" ? settled[2].value : null;
+    const zoro =
+      settled[3].status === "fulfilled" ? settled[3].value : [];
 
-    if (hasZoroEpisodes) {
-      const zoroEpisodesWithHindi = zoroEpisodes.map((ep) => {
-        const episodeNumber = parseInt(ep?.number, 10);
-        return {
+    const providers = [];
+
+    if (Array.isArray(zoro) && zoro.length) {
+      const merged = new Array(zoro.length);
+
+      for (let i = 0; i < zoro.length; i++) {
+        const ep = zoro[i];
+
+        merged[i] = {
           ...ep,
-          isHindi:
-            Number.isFinite(episodeNumber) &&
-            hindiEpisodeNumbers.has(episodeNumber),
+          isHindi: Boolean(
+            hindi?.episodeNumbers?.has(Number(ep.number)),
+          ),
         };
-      });
-      episodes.push({
-        episodes: zoroEpisodesWithHindi,
+      }
+
+      providers.push({
         providerId: "ZORO",
+        episodes: merged,
       });
-    } else {
-      // Zoro failed: try Hindi (Aniflix) first, then AnimePahe (Beru)
-      if (!hindiEpisodeList?.length && searchTitle) {
-        if (!aniflixMatch) {
-          try {
-            aniflixMatch = await findAniflixMatchByName(searchTitle);
-          } catch {
-            // Non-critical
-          }
-        }
-        if (aniflixMatch) {
-          const hindi = await resolveHindiEpisodes(aniflixMatch);
-          if (!hindiEpisodeNumbers.size && hindi.episodeNumbers.size) {
-            hindiEpisodeNumbers = hindi.episodeNumbers;
-          }
-          if (!hindiEpisodeList?.length && hindi.list?.length) {
-            hindiEpisodeList = hindi.list;
-            hindiProviderName = hindi.providerName;
-          }
-        }
-      }
-
-      if (hindiEpisodeList?.length) {
-        const hindiEpisodes = hindiEpisodeList
-          .map((ep) => {
-            const episodeNumber = parseInt(ep?.episodeNumber, 10);
-            if (!Number.isFinite(episodeNumber) || episodeNumber <= 0)
-              return null;
-            return {
-              number: episodeNumber,
-              title: ep.title || `Episode ${episodeNumber}`,
-              id: null,
-              img: ep.thumbnail || null,
-              description: "",
-              isHindi: true,
-            };
-          })
-          .filter(Boolean);
-
-        if (hindiEpisodes.length > 0) {
-          episodes.push({
-            episodes: hindiEpisodes,
-            providerId: hindiProviderName || "Filemoon",
-          });
-          debugLogs.fallbackProvider = hindiProviderName || "aniflix";
-        }
-      }
-
-
     }
 
-    // Identify TMDB ID and Season Map early
-    const tmdbInfo = await getTMDBAnimeInfo(title);
-    if (tmdbInfo) {
-      debugLogs.tmdbId = tmdbInfo.tmdbId;
+    if (
+      (!providers.length || !zoro.length) &&
+      hindi?.list?.length
+    ) {
+      const eps = new Array(hindi.list.length);
+
+      for (let i = 0; i < hindi.list.length; i++) {
+        const ep = hindi.list[i];
+
+        eps[i] = {
+          number: Number(ep.episodeNumber),
+          title: ep.title || `Episode ${ep.episodeNumber}`,
+          id: null,
+          img: ep.thumbnail || null,
+          description: "",
+          isHindi: true,
+        };
+      }
+
+      providers.push({
+        providerId: hindi.providerName || "ANIFLIX",
+        episodes: eps,
+      });
     }
 
-    if (anizipData && anizipData.length > 0) {
+    let finalEpisodes = providers;
+
+    if (providers.length && anizip.length) {
       try {
-        const primaryEpisodes = Array.isArray(episodes?.[0]?.episodes)
-          ? episodes[0].episodes
-          : Array.isArray(episodes?.[0]?.episodes?.sub)
-            ? episodes[0].episodes.sub
-            : [];
-        const initialRange = primaryEpisodes.slice(0, 100).map((e) => e.number);
-        episodes = await CombineEpisodeMeta(
-          episodes,
-          anizipData,
+        const range = [];
+        const src = providers[0].episodes;
+
+        for (let i = 0; i < src.length && i < 100; i++) {
+          range.push(src[i].number);
+        }
+
+        finalEpisodes = await CombineEpisodeMeta(
+          providers,
+          anizip,
           title,
-          debugLogs,
-          initialRange,
-          tmdbInfo?.tmdbId,
+          {},
+          range,
+          tmdb?.tmdbId,
         );
-      } catch (metaErr) {
-        console.error("[META MERGE ERROR]", metaErr);
-      }
+      } catch { }
     }
 
-    // Cache the result
-    if (redis && episodes.length > 0) {
-      try {
-        await redis.set(cacheKey, JSON.stringify({ episodes }), "EX", cacheTTL);
-      } catch {}
+    const response = {
+      episodes: finalEpisodes,
+      debugLogs: {
+        traceId: trace,
+        cached: false,
+      },
+    };
+
+    setL1(cacheKey, response);
+
+    if (redis && finalEpisodes.length) {
+      void redis
+        .set(cacheKey, JSON.stringify(response), "EX", ttl)
+        .catch(() => { });
     }
 
-    return { episodes, debugLogs };
+    return response;
   } catch (error) {
-    console.error("[GET EPISODES FATAL ERROR]", error);
-    return { episodes: [], debugLogs, error: error.message };
+    return {
+      episodes: [],
+      error: String(error?.message || error),
+      debugLogs: {
+        traceId: trace,
+      },
+    };
   }
 };

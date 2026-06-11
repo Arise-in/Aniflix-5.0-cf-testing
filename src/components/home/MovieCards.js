@@ -187,11 +187,19 @@ function MovieCards({ cardid, data, hindiIds = [] }) {
                         );
                     })}
                     {!items?.length && (
-                        Array.from({ length: 8 }, (_, index) => (
-                            <div key={index} className={movieStyles.movieCard}>
-                                <div className={`${movieStyles.movieImgContainer} ${styles.pulse}`} style={{ animationDelay: `${(index + 2) * 0.3}s` }}></div>
-                            </div>
-                        ))
+                        Array.from({ length: 8 }).map((_, index) => {
+                            let displayClass = "";
+                            if (index >= 6) {
+                                displayClass = "hidden lg:block";
+                            } else if (index >= 3) {
+                                displayClass = "hidden md:block";
+                            }
+                            return (
+                                <div key={index} className={`${movieStyles.movieCard} ${displayClass}`}>
+                                    <div className={`${movieStyles.movieImgContainer} skel`}></div>
+                                </div>
+                            );
+                        })
                     )}
                 </div>
             </div>

@@ -1995,7 +1995,7 @@ export default function WatchInfoSection({
               type,
               stream_provider: streamProvider,
               language,
-              priority: s.desidub_server_index ?? (streamProvider === "miruro" ? 2 + colorIndex * 0.1 : 10),
+              priority: typeof s.rank === "number" ? s.rank : (s.desidub_server_index ?? (streamProvider === "miruro" ? 2 + colorIndex * 0.1 : 10)),
               icon: s.icon || null,
               theme,
               accentBg: `rgba(${rgb},0.18)`,
