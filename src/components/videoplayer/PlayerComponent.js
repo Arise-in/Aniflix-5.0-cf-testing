@@ -19,6 +19,7 @@ import { resolveSource } from '@/actions/source';
 import Player from './VidstackPlayer/player';
 import BeruPlayer from './BeruPlayer';
 import { toast } from 'sonner';
+import { solveIgrisPow } from '@/utils/extractors/servers/igrisPow';
 import {
     useTitle, useNowPlaying, useDataInfo, useServerConfig,
     useSettings, useServerAvailability, useWatchRoute,
@@ -1172,9 +1173,28 @@ function PlayerComponent({
 
     const loadExtractorBackedDirectSource = useCallback(async ({ embedUrl, serverName, subtype, fallbackDownload = null }) => {
         if (!embedUrl || !serverName) return null;
-        const response = await fetch(`/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(serverName)}`);
+        
+        let urlToFetch = `/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(serverName)}`;
+        let response = await fetch(urlToFetch);
         if (!response.ok) return null;
-        const json = await response.json();
+        let json = await response.json();
+        
+        if (json && json.captchaRequired) {
+            console.log("[PlayerComponent] Captcha required for Filemoon/Igris. Solving in browser...");
+            const solution = await solveIgrisPow(json.pow_nonce, json.pow_difficulty);
+            if (!solution) {
+                console.error("[PlayerComponent] Failed to solve POW challenge.");
+                return null;
+            }
+            
+            const fingerprintParam = encodeURIComponent(JSON.stringify(json.fingerprint));
+            urlToFetch = `/api/extractor?url=${encodeURIComponent(embedUrl)}&server=${encodeURIComponent(serverName)}&solution=${solution}&pow_token=${json.pow_token}&apiDomain=${encodeURIComponent(json.apiDomain)}&fileCode=${json.fileCode}&fingerprint=${fingerprintParam}`;
+            
+            response = await fetch(urlToFetch);
+            if (!response.ok) return null;
+            json = await response.json();
+        }
+        
         if (!json?.success) return null;
         return buildDirectPlaybackPayload({ payload: json, serverLabel: serverName, track: subtype, fallbackDownload });
     }, []);

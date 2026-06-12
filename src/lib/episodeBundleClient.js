@@ -77,6 +77,7 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   if (malId) params.set("malId", String(malId));
   if (episodeNumber) params.set("ep", String(episodeNumber));
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
+  if (forceRefresh) params.set("refresh", "true");
 
   console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
     anilistId,

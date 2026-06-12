@@ -43,8 +43,13 @@ function EpNumList({
       onWheel={handleWheel}
     >
       {epdata.map((episode) => {
+        const hasEng = episode?.isEng || (episode?.servers && (episode.servers.eng?.length > 0 || episode.servers.jap?.length > 0));
         const effectiveSubtype =
-          episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype);
+          (subtype === "sub" || subtype === "dub") && hasEng
+            ? subtype
+            : (subtype === "hindi" && episode?.isHindi)
+              ? "hindi"
+              : (episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype));
         const watchHref = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,

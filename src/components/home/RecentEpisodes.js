@@ -1420,7 +1420,7 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
           </motion.div>
         ))}
 
-        {!preparedItems.length && !loadError &&
+        {!preparedItems.length &&
           Array.from({ length: 8 }).map((_, index) => {
             let displayClass = "";
             if (index >= 6) {
@@ -1444,22 +1444,6 @@ function RecentEpisodes({ cardid, data: propData, hindiIds = [] }) {
             </div>
           ))}
       </div>
-
-      {!preparedItems.length && loadError && (
-        <div className={styles.errorState}>
-          <p className={styles.errorText}>{loadError}</p>
-          <button
-            type="button"
-            className={styles.retryButton}
-            onClick={() => {
-              setLoadError('');
-              setHasMore(true);
-            }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
 
       <div ref={loadMoreRef} className={styles.loadSentinel} />
     </section>

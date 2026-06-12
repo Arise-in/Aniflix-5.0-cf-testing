@@ -53,6 +53,11 @@ export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const url = searchParams.get("url");
   const serverParam = searchParams.get("server");
+  const solution = searchParams.get("solution");
+  const powToken = searchParams.get("pow_token");
+  const apiDomain = searchParams.get("apiDomain");
+  const fileCode = searchParams.get("fileCode");
+  const fingerprintStr = searchParams.get("fingerprint");
 
   if (!url) {
     return NextResponse.json(
@@ -112,6 +117,13 @@ export async function GET(req) {
     );
   }
 
+  let fingerprint = null;
+  if (fingerprintStr) {
+    try {
+      fingerprint = JSON.parse(fingerprintStr);
+    } catch (e) {}
+  }
+
   try {
     const extractor = ExtractorFactory.getExtractor(resolvedServer);
     if (!extractor) {
@@ -122,11 +134,43 @@ export async function GET(req) {
     }
 
     console.log(`[api/extractor] Extracting: ${url} using server: ${resolvedServer}`);
-    const extracted = await extractor.extract(url);
+    const extracted = await extractor.extract(url, {
+      solution: solution || undefined,
+      pow_token: powToken || undefined,
+      apiDomain: apiDomain || undefined,
+      fileCode: fileCode || undefined,
+      fingerprint: fingerprint || undefined,
+      delegateCaptcha: true, // Always delegate solving on Edge API route to prevent CPU limits
+    });
 
-    if (!extracted || !extracted.streamUrl) {
+    if (!extracted) {
       return NextResponse.json(
         { error: "Failed to extract stream from the provided URL" },
+        { status: 500 }
+      );
+    }
+
+    // Capture captcha delegation trigger
+    if (extracted.status === 'CAPTCHA_REQUIRED') {
+      return NextResponse.json({
+        success: false,
+        captchaRequired: true,
+        pow_nonce: extracted.pow_nonce,
+        pow_difficulty: extracted.pow_difficulty,
+        pow_token: extracted.pow_token,
+        apiDomain: extracted.apiDomain,
+        fileCode: extracted.fileCode,
+        fingerprint: extracted.fingerprint,
+      }, {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      });
+    }
+
+    if (!extracted.streamUrl) {
+      return NextResponse.json(
+        { error: extracted.errorMessage || "Failed to extract stream from the provided URL" },
         { status: 500 }
       );
     }

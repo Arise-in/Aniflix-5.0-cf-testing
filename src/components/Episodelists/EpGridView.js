@@ -67,8 +67,13 @@ function EpGridView({
       itemContent={(index, episode) => {
         const isActive = episode.number === parseInt(epnum);
         const thumb = episode?.img || episode?.image || fallback;
+        const hasEng = episode?.isEng || (episode?.servers && (episode.servers.eng?.length > 0 || episode.servers.jap?.length > 0));
         const effectiveSubtype =
-          episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype);
+          (subtype === "sub" || subtype === "dub") && hasEng
+            ? subtype
+            : (subtype === "hindi" && episode?.isHindi)
+              ? "hindi"
+              : (episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype));
         const ratingLabel = formatEpisodeRating(episode?.rating);
         const nextEp = data?.nextAiringEpisode?.episode;
         const isReleased =

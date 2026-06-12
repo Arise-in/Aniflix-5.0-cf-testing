@@ -158,8 +158,13 @@ const EpisodeContentCard = memo(function EpisodeContentCard(props) {
   }, []);
 
   const isActive = episode.number === parseInt(epnum);
+  const hasEng = episode?.isEng || (episode?.servers && (episode.servers.eng?.length > 0 || episode.servers.jap?.length > 0));
   const effectiveSubtype =
-    episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype);
+    (subtype === "sub" || subtype === "dub") && hasEng
+      ? subtype
+      : (subtype === "hindi" && episode?.isHindi)
+        ? "hindi"
+        : (episode?.preferredWatchType || (episode?.isHindi ? "hindi" : subtype));
   const ratingLabel = formatEpisodeRating(episode?.rating);
 
   // Downloads popup for Beru (AnimePahe) choices

@@ -499,7 +499,13 @@ function Episodesection({ data, id, progress, setUrl }) {
     if (currentEpisodes && currentEpisodes.length > 0) {
       const episode = data?.nextAiringEpisode ? currentEpisodes?.find((i) => i.number === progress + 1) : currentEpisodes[0];
       if (episode) {
-        const effectiveSubtype = episode?.preferredWatchType || (episode?.isHindi || isAniflixOnly ? 'hindi' : subtype);
+        const hasEng = episode?.isEng || (episode?.servers && (episode.servers.eng?.length > 0 || episode.servers.jap?.length > 0));
+        const effectiveSubtype =
+          (subtype === "sub" || subtype === "dub") && hasEng && !isAniflixOnly
+            ? subtype
+            : (subtype === "hindi" && (episode?.isHindi || isAniflixOnly))
+              ? "hindi"
+              : (episode?.preferredWatchType || ((episode?.isHindi || isAniflixOnly) ? "hindi" : subtype));
         const watchurl = buildWatchUrl({
           animeId: data?.id,
           episodeNumber: episode?.number,
