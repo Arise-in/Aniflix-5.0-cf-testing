@@ -1,5 +1,6 @@
 import { BaseExtractor } from "../BaseExtractor";
 import { ExtractorResult } from "../types";
+import { solveIgrisPow } from "./igrisPow";
 
 const IGRIS_MIRRORS = [
   "bysedikamoum.com",
@@ -9,14 +10,32 @@ const IGRIS_MIRRORS = [
   "filemoon.la",
   "filemoon.work",
   "filemoon.live",
-  "filemoon.cc"
+  "filemoon.cc",
+  "filemoon.org"
 ];
 
 // In-memory cache for successful mirror discovery
 let cachedIgrisOrigin: string | null = null;
 
+// Helper function to generate a random 32-character hex fingerprint string
+function generateFingerprintId(): string {
+  const chars = "abcdef0123456789";
+  let result = "";
+  for (let i = 0; i < 32; i++) {
+    result += chars[Math.floor(Math.random() * 16)];
+  }
+  return result;
+}
+
 export class IgrisExtractor extends BaseExtractor {
-  async extract(url: string): Promise<ExtractorResult> {
+  async extract(url: string, options?: {
+    solution?: string;
+    pow_token?: string;
+    apiDomain?: string;
+    fileCode?: string;
+    fingerprint?: any;
+    delegateCaptcha?: boolean;
+  }): Promise<ExtractorResult> {
     const startTime = Date.now();
     const parsedInput = new URL(url);
 
@@ -77,63 +96,72 @@ export class IgrisExtractor extends BaseExtractor {
         resolutionTimeMs: Date.now() - startTime
       } as any;
     }
-    const fileCode = match[1];
+    const fileCode = options?.fileCode || match[1];
 
-    let apiDomain = "";
+    let apiDomain = options?.apiDomain || "";
     let embedFrameUrl = url;
     let detailsData: any = null;
     let lastError: Error | null = null;
     let parserStage = "mirror_discovery";
 
-    // 3. Probing details endpoint to find active rotated domain
-    for (const origin of candidateOrigins) {
-      try {
-        const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
-        const res = await fetch(detailsUrl, {
-          headers: makeHeaders(url),
-          signal: AbortSignal.timeout(5000),
-          cache: "no-store"
-        });
-        if (res.ok) {
-          detailsData = await res.json();
-          if (detailsData && (detailsData.embed_frame_url || detailsData.code)) {
-            apiDomain = origin;
-            if (detailsData.embed_frame_url) {
-              embedFrameUrl = detailsData.embed_frame_url;
-              apiDomain = new URL(embedFrameUrl).origin;
-            }
-            cachedIgrisOrigin = origin; // Cache discovered mirror
-            break;
-          }
-        }
-        throw new Error(`HTTP status ${res.status}`);
-      } catch (err: any) {
-        lastError = err instanceof Error ? err : new Error(String(err));
-      }
-    }
-
+    // 3. Probing details endpoint to find active rotated domain concurrently (if not provided)
     if (!apiDomain) {
-      const resolutionTime = Date.now() - startTime;
-      console.error("[IgrisExtractor] FAILED: Details endpoint failed across mirrors", {
-        fileCode,
-        duration: resolutionTime,
-        reason: lastError?.message
-      });
-      return {
-        serverName: 'Igris',
-        streamUrl: '',
-        isM3U8: false,
-        headers: {},
-        qualities: [],
-        audios: [],
-        subtitles: [],
-        spritesheet: null,
-        skipIntro: null,
-        skipOutro: null,
-        status: 'FAILED',
-        errorMessage: lastError?.message || 'Failed to fetch embed details',
-        resolutionTimeMs: resolutionTime
-      } as any;
+      try {
+        const detailsResult = await Promise.any(
+          candidateOrigins.map(async (origin) => {
+            const detailsUrl = `${origin}/api/videos/${fileCode}/embed/details`;
+            const res = await fetch(detailsUrl, {
+              headers: makeHeaders(url),
+              signal: AbortSignal.timeout(4000),
+              cache: "no-store"
+            });
+            if (!res.ok) {
+              throw new Error(`HTTP status ${res.status}`);
+            }
+            const data = await res.json();
+            if (data && (data.embed_frame_url || data.code)) {
+              return { data, origin };
+            }
+            throw new Error("Invalid details data structure");
+          })
+        );
+        detailsData = detailsResult.data;
+        apiDomain = detailsResult.origin;
+        if (detailsData.embed_frame_url) {
+          embedFrameUrl = detailsData.embed_frame_url;
+          apiDomain = new URL(embedFrameUrl).origin;
+        }
+        cachedIgrisOrigin = detailsResult.origin; // Cache discovered mirror
+      } catch (err: any) {
+        lastError = err instanceof AggregateError ? err.errors[0] : err;
+      }
+
+      if (!apiDomain) {
+        const resolutionTime = Date.now() - startTime;
+        console.error("[IgrisExtractor] FAILED: Details endpoint failed across mirrors concurrently", {
+          fileCode,
+          duration: resolutionTime,
+          reason: lastError?.message
+        });
+        return {
+          serverName: 'Igris',
+          streamUrl: '',
+          isM3U8: false,
+          headers: {},
+          qualities: [],
+          audios: [],
+          subtitles: [],
+          spritesheet: null,
+          skipIntro: null,
+          skipOutro: null,
+          status: 'FAILED',
+          errorMessage: lastError?.message || 'Failed to fetch embed details',
+          resolutionTimeMs: resolutionTime
+        } as any;
+      }
+    } else {
+      // Re-construct embedFrameUrl from fileCode and apiDomain if not provided
+      embedFrameUrl = `${apiDomain}/e/${fileCode}`;
     }
 
     // 4. Fetch the playback payload config
@@ -141,9 +169,9 @@ export class IgrisExtractor extends BaseExtractor {
     let pbData: any = null;
     try {
       const playbackUrl = `${apiDomain}/api/videos/${fileCode}/embed/playback`;
-      const fingerprint = {
-        viewer_id: "adb0197dd4784099905c41c8589a1bb6",
-        device_id: "adb0197dd4784099905c41c8589a1bb6",
+      const fingerprint = options?.fingerprint || {
+        viewer_id: generateFingerprintId(),
+        device_id: generateFingerprintId(),
         confidence: 0.6
       };
       
@@ -153,38 +181,11 @@ export class IgrisExtractor extends BaseExtractor {
         "x-embed-parent": url
       };
 
-      let pbRes = await fetch(playbackUrl, { 
-        method: 'POST',
-        headers: playbackHeaders,
-        body: JSON.stringify({ fingerprint }),
-        signal: AbortSignal.timeout(8000)
-      });
-      
-      if (pbRes.status === 428) {
-        console.log("[IgrisExtractor] Playback request returned HTTP 428. Captcha/POW required. Solving...");
-        const captchaUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha`;
-        const captchaRes = await fetch(captchaUrl, {
-          method: 'POST',
-          headers: {
-            ...makeHeaders(embedFrameUrl, apiDomain),
-            "Content-Type": "application/json",
-            "x-embed-parent": url
-          },
-          body: JSON.stringify({ fingerprint }),
-          signal: AbortSignal.timeout(6000)
-        });
-        if (!captchaRes.ok) {
-          throw new Error(`Captcha initialization failed: ${captchaRes.status}`);
-        }
-        const captchaData = await captchaRes.json();
-        
-        console.log("[IgrisExtractor] Solving POW challenge...", { difficulty: captchaData.pow_difficulty });
-        const solution = await solveIgrisPow(captchaData.pow_nonce, captchaData.pow_difficulty);
-        if (!solution) {
-          throw new Error("Proof of work solver timeout or failure");
-        }
-        console.log("[IgrisExtractor] POW solved successfully. Verifying...");
-        
+      let pbRes: Response | null = null;
+
+      // If solution is already pre-solved by the client, verify it immediately
+      if (options?.solution && options?.pow_token) {
+        console.log("[IgrisExtractor] Using client-provided POW solution. Verifying...");
         const verifyUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha/verify`;
         const verifyRes = await fetch(verifyUrl, {
           method: 'POST',
@@ -194,8 +195,8 @@ export class IgrisExtractor extends BaseExtractor {
             "x-embed-parent": url
           },
           body: JSON.stringify({
-            pow_token: captchaData.pow_token,
-            solution,
+            pow_token: options.pow_token,
+            solution: options.solution,
             fingerprint
           }),
           signal: AbortSignal.timeout(6000)
@@ -208,7 +209,6 @@ export class IgrisExtractor extends BaseExtractor {
           throw new Error("Verification response did not return a token");
         }
         
-        console.log("[IgrisExtractor] Captcha verified. Retrying playback handshake...");
         playbackHeaders["X-Captcha-Token"] = verifyData.token;
         pbRes = await fetch(playbackUrl, { 
           method: 'POST',
@@ -216,6 +216,99 @@ export class IgrisExtractor extends BaseExtractor {
           body: JSON.stringify({ fingerprint }),
           signal: AbortSignal.timeout(8000)
         });
+      } else {
+        // Normal playback request
+        pbRes = await fetch(playbackUrl, { 
+          method: 'POST',
+          headers: playbackHeaders,
+          body: JSON.stringify({ fingerprint }),
+          signal: AbortSignal.timeout(8000)
+        });
+
+        if (pbRes.status === 428) {
+          console.log("[IgrisExtractor] Playback request returned HTTP 428. Captcha/POW required.");
+          const captchaUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha`;
+          const captchaRes = await fetch(captchaUrl, {
+            method: 'POST',
+            headers: {
+              ...makeHeaders(embedFrameUrl, apiDomain),
+              "Content-Type": "application/json",
+              "x-embed-parent": url
+            },
+            body: JSON.stringify({ fingerprint }),
+            signal: AbortSignal.timeout(6000)
+          });
+          if (!captchaRes.ok) {
+            throw new Error(`Captcha initialization failed: ${captchaRes.status}`);
+          }
+          const captchaData = await captchaRes.json();
+
+          // If delegated solving is requested, return challenge details to the client
+          if (options?.delegateCaptcha) {
+            const resolutionTime = Date.now() - startTime;
+            return {
+              serverName: 'Igris',
+              streamUrl: '',
+              isM3U8: false,
+              headers: {},
+              qualities: [],
+              audios: [],
+              subtitles: [],
+              spritesheet: null,
+              skipIntro: null,
+              skipOutro: null,
+              status: 'CAPTCHA_REQUIRED',
+              errorMessage: 'POW challenge verification required',
+              resolutionTimeMs: resolutionTime,
+              // extra metadata for delegation
+              pow_nonce: captchaData.pow_nonce,
+              pow_difficulty: captchaData.pow_difficulty,
+              pow_token: captchaData.pow_token,
+              apiDomain,
+              fileCode,
+              fingerprint
+            } as any;
+          }
+
+          console.log("[IgrisExtractor] Solving POW challenge on-server...", { difficulty: captchaData.pow_difficulty });
+          const solution = await solveIgrisPow(captchaData.pow_nonce, captchaData.pow_difficulty);
+          if (!solution) {
+            throw new Error("Proof of work solver timeout or failure");
+          }
+          console.log("[IgrisExtractor] POW solved successfully. Verifying...");
+          
+          const verifyUrl = `${apiDomain}/api/videos/${fileCode}/embed/captcha/verify`;
+          const verifyRes = await fetch(verifyUrl, {
+            method: 'POST',
+            headers: {
+              ...makeHeaders(embedFrameUrl, apiDomain),
+              "Content-Type": "application/json",
+              "x-embed-parent": url
+            },
+            body: JSON.stringify({
+              pow_token: captchaData.pow_token,
+              solution,
+              fingerprint
+            }),
+            signal: AbortSignal.timeout(6000)
+          });
+          if (!verifyRes.ok) {
+            throw new Error(`Captcha verification failed: ${verifyRes.status}`);
+          }
+          const verifyData = await verifyRes.json();
+          if (!verifyData.token) {
+            throw new Error("Verification response did not return a token");
+          }
+          
+          console.log("[IgrisExtractor] Captcha verified. Retrying playback handshake...");
+          playbackHeaders["X-Captcha-Token"] = verifyData.token;
+          pbRes = await fetch(playbackUrl, { 
+            method: 'POST',
+            headers: playbackHeaders,
+            body: JSON.stringify({ fingerprint }),
+            signal: AbortSignal.timeout(8000)
+          });
+        }
       }
 
       if (!pbRes.ok) {
@@ -419,109 +512,5 @@ export class IgrisExtractor extends BaseExtractor {
         resolutionTimeMs: resolutionTime
       } as any;
     }
-  }
-}
-
-// ── PROOF OF WORK HELPER FUNCTIONS ──
-const POW_BE = 512;
-const POW_LT = POW_BE - 1;
-const POW_DR = 2;
-const POW_LR = 2654435761;
-const POW_HR = 2246822519;
-
-const powRe = (t: number, e: number) => (t << e | t >>> 32 - e) >>> 0;
-const powHt = (t: number, e: number) => Math.imul(t, e) >>> 0;
-
-function powYe(t: Uint32Array) {
-  t[0] = (t[0] + t[1]) >>> 0;
-  t[3] = powRe(t[3] ^ t[0], 16);
-  t[2] = (t[2] + t[3]) >>> 0;
-  t[1] = powRe(t[1] ^ t[2], 12);
-  t[0] = (t[0] + t[1]) >>> 0;
-  t[3] = powRe(t[3] ^ t[0], 8);
-  t[2] = (t[2] + t[3]) >>> 0;
-  t[1] = powRe(t[1] ^ t[2], 7);
-}
-
-function powGr(t: Uint8Array): Uint32Array {
-  const e = new Uint32Array([1779033703, 3144134277, 1013904242, 2773480762]);
-  for (let i = 0; i < t.length; i++) {
-    e[0] = (e[0] + t[i]) >>> 0;
-    e[0] = powRe(e[0], 7);
-    powYe(e);
-  }
-  for (let i = 0; i < 8; i++) {
-    powYe(e);
-  }
-  const r = new Uint32Array(POW_BE);
-  for (let i = 0; i < POW_BE; i++) {
-    powYe(e);
-    r[i] = (e[0] ^ e[2]) >>> 0;
-  }
-  for (let i = 0; i < POW_DR; i++) {
-    for (let s = 0; s < POW_BE; s++) {
-      const a = r[s] & POW_LT;
-      let c = (r[s] + r[a]) >>> 0;
-      c = powRe(c, 13);
-      c = (c ^ powHt(r[(s + 1) & POW_LT], POW_LR)) >>> 0;
-      r[s] = c;
-      e[0] = (e[0] ^ c) >>> 0;
-      powYe(e);
-    }
-  }
-  const n = new Uint32Array(8);
-  const o = POW_BE / 8;
-  for (let i = 0; i < 8; i++) {
-    powYe(e);
-    let s = e[0];
-    const a = i * o;
-    for (let c = 0; c < o; c++) {
-      const d = r[a + c];
-      s = (s + d) >>> 0;
-      s = powRe(s, 5);
-      s = (s ^ powHt(d, POW_HR)) >>> 0;
-    }
-    n[i] = (s ^ e[2]) >>> 0;
-  }
-  return n;
-}
-
-function powWr(t: Uint32Array): number {
-  let e = 0;
-  for (let r = 0; r < t.length; r++) {
-    const n = t[r];
-    if (n === 0) {
-      e += 32;
-      continue;
-    }
-    return e + Math.clz32(n);
-  }
-  return e;
-}
-
-function powYr(t: string): Uint8Array {
-  const e = new Uint8Array(t.length);
-  for (let r = 0; r < t.length; r++) {
-    e[r] = t.charCodeAt(r) & 255;
-  }
-  return e;
-}
-
-async function solveIgrisPow(nonce: string, difficulty: number, timeout = 20000): Promise<string | null> {
-  if (difficulty <= 0) return "0";
-  const o = nonce + ":";
-  const i = Date.now();
-  let s = 0;
-  const a = 1024;
-  for (;;) {
-    for (let c = 0; c < a; c++) {
-      const d = powGr(powYr(o + s));
-      if (powWr(d) >= difficulty) {
-        return String(s);
-      }
-      s++;
-    }
-    if (Date.now() - i > timeout) return null;
-    await new Promise(resolve => setTimeout(resolve, 0));
   }
 }

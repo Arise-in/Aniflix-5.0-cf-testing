@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BeruFramePlayer from "./BeruFramePlayer";
 import { useMobilePortrait } from "./useMobilePortrait";
+import { solveIgrisPow } from "@/utils/extractors/servers/igrisPow";
 
 const VidstackPlayerSurface = dynamic(() => import("./VidstackPlayer/player"), {
   ssr: false,
@@ -40,6 +41,7 @@ export default function UnifiedPlayer({
   muted = false,
 }) {
   const [loading, setLoading] = useState(true);
+  const [loadingMessage, setLoadingMessage] = useState("Loading stream...");
   const [error, setError] = useState(null);
   const [streamData, setStreamData] = useState(null);
   const isMobilePortrait = useMobilePortrait();
@@ -65,6 +67,8 @@ export default function UnifiedPlayer({
     }
 
     let cancelled = false;
+    setLoading(true);
+    setLoadingMessage("Loading stream...");
 
     (async () => {
       try {
@@ -73,8 +77,31 @@ export default function UnifiedPlayer({
           throw new Error(`API error: ${response.status}`);
         }
 
-        const data = await response.json();
+        let data = await response.json();
         if (cancelled) return;
+
+        // Handle client-side POW captcha delegation
+        if (data.captchaRequired) {
+          setLoadingMessage("Solving playback challenge (takes a few seconds)...");
+          const solution = await solveIgrisPow(data.pow_nonce, data.pow_difficulty);
+          if (cancelled) return;
+          
+          if (!solution) {
+            throw new Error("Playback verification challenge failed");
+          }
+
+          setLoadingMessage("Verifying secure connection...");
+          const fingerprintParam = encodeURIComponent(JSON.stringify(data.fingerprint));
+          const retryUrl = `${apiUrl}&solution=${solution}&pow_token=${data.pow_token}&apiDomain=${encodeURIComponent(data.apiDomain)}&fileCode=${data.fileCode}&fingerprint=${fingerprintParam}`;
+          
+          const retryRes = await fetch(retryUrl);
+          if (!retryRes.ok) {
+            throw new Error(`Verification retry failed: ${retryRes.status}`);
+          }
+          
+          data = await retryRes.json();
+          if (cancelled) return;
+        }
 
         if (!data.success && !data.streamUrl) {
           throw new Error(data.error || "Failed to extract stream");
@@ -142,7 +169,7 @@ export default function UnifiedPlayer({
               />
             </svg>
           </div>
-          <p>Loading stream...</p>
+          <p>{loadingMessage}</p>
         </div>
       </div>
     );
