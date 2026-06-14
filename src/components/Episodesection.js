@@ -141,6 +141,7 @@ function Episodesection({ data, id, progress, setUrl }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const segmentScrollRef = useRef(null);
+  const hasRefreshedRef = useRef(null);
 
   const [eplisttype, setEplistType] = useState(2);
   const [showSelect, setShowSelect] = useState(false);
@@ -170,23 +171,39 @@ function Episodesection({ data, id, progress, setUrl }) {
   useLayoutEffect(() => {
     if (!hasHindiEps) return;
 
+    let timerId = null;
+
     const measure = () => {
       const idx = LANG_FILTERS.findIndex((f) => f.id === epLangFilter);
       const btn = langFilterBtnRefs.current[idx];
       if (btn && btn.offsetWidth > 0) {
-        setPillStyle({ left: btn.offsetLeft, width: btn.offsetWidth });
+        setPillStyle((prev) => {
+          if (prev.left === btn.offsetLeft && prev.width === btn.offsetWidth) {
+            return prev;
+          }
+          return { left: btn.offsetLeft, width: btn.offsetWidth };
+        });
       } else {
         // Fallback if layout hasn't fully computed yet
-        setTimeout(() => {
+        timerId = setTimeout(() => {
           const fallbackBtn = langFilterBtnRefs.current[idx];
           if (fallbackBtn) {
-            setPillStyle({ left: fallbackBtn.offsetLeft, width: fallbackBtn.offsetWidth });
+            setPillStyle((prev) => {
+              if (prev.left === fallbackBtn.offsetLeft && prev.width === fallbackBtn.offsetWidth) {
+                return prev;
+              }
+              return { left: fallbackBtn.offsetLeft, width: fallbackBtn.offsetWidth };
+            });
           }
         }, 50);
       }
     };
 
     measure();
+
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
   }, [epLangFilter, LANG_FILTERS, hasHindiEps, currentEpisodes]);
 
   const langFilteredEpisodes = useMemo(() => {
@@ -257,9 +274,11 @@ function Episodesection({ data, id, progress, setUrl }) {
       setloading(false);
       if (String(id).startsWith('a')) return;
       if (data?.status !== 'RELEASING' && data?.status !== 'NOT_YET_RELEASED') return;
+      if (hasRefreshedRef.current === String(id)) return; // Prevent infinite loop of background refreshes!
     }
 
     const fetchepisodes = async () => {
+      hasRefreshedRef.current = String(id); // Prevent repeated background fetches
       setloading(true);
       const isAniflixOnly = String(id).startsWith('a');
       const isDesidubOnly = !!(data?._aniflixData?._desidubData);

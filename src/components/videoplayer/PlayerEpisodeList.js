@@ -926,23 +926,39 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
   useLayoutEffect(() => {
     if (!hasHindiEps) return;
 
+    let timerId = null;
+
     const measure = () => {
       const idx = LANG_FILTERS.findIndex((f) => f.id === epLangFilter);
       const btn = langFilterBtnRefs.current[idx];
       if (btn && btn.offsetWidth > 0) {
-        setPillStyle({ left: btn.offsetLeft, width: btn.offsetWidth });
+        setPillStyle((prev) => {
+          if (prev.left === btn.offsetLeft && prev.width === btn.offsetWidth) {
+            return prev;
+          }
+          return { left: btn.offsetLeft, width: btn.offsetWidth };
+        });
       } else {
         // Fallback if layout hasn't fully computed yet
-        setTimeout(() => {
+        timerId = setTimeout(() => {
           const fallbackBtn = langFilterBtnRefs.current[idx];
           if (fallbackBtn) {
-            setPillStyle({ left: fallbackBtn.offsetLeft, width: fallbackBtn.offsetWidth });
+            setPillStyle((prev) => {
+              if (prev.left === fallbackBtn.offsetLeft && prev.width === fallbackBtn.offsetWidth) {
+                return prev;
+              }
+              return { left: fallbackBtn.offsetLeft, width: fallbackBtn.offsetWidth };
+            });
           }
         }, 50);
       }
     };
 
     measure();
+
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
   }, [epLangFilter, LANG_FILTERS, hasHindiEps, currentEpisodes]);
 
   const handleLangFilterChange = useCallback((newFilter) => {
