@@ -415,7 +415,7 @@ export default function NotificationPanel({ user, userProfile, onClose, notifica
                     <div className="relative shrink-0">
                       {notification.data?.senderAvatar || notification.fromAvatarURL ? (
                         <img
-                          src={notification.data.senderAvatar || notification.fromAvatarURL}
+                          src={notification.data?.senderAvatar || notification.fromAvatarURL}
                           alt="Avatar"
                           className="w-10 h-10 rounded-xl bg-white/5 object-cover"
                         />
