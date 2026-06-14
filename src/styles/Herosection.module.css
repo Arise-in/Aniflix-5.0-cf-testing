@@ -27,7 +27,7 @@
 
 .heroimgcon {
     width: 100%;
-    height: 70vh;
+    height: 80vh;
     overflow: hidden;
     position: relative;
     background: #000;
@@ -157,7 +157,7 @@
     width: 100vw;
     height: 56.25vw;
     /* 16:9 aspect ratio */
-    min-height: 70vh;
+    min-height: 80vh;
     min-width: 124.44vh;
     /* 16:9 aspect ratio */
     border: none;
@@ -185,16 +185,16 @@
     color: #ff2d55;
     font-size: 11px;
     font-weight: 800;
-    padding: 6px 14px;
-    border-radius: 50px;
+    padding: 10px 24px; /* matching padding of Play Now button */
+    border-radius: 6px; /* matching border-radius of Play Now button */
     text-transform: uppercase;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 0;
+    border: none;
+    outline: none;
     letter-spacing: 0.1em;
-    margin-bottom: 20px;
-    box-shadow: 0 0 20px rgba(225, 29, 72, 0.1), inset 0 0 10px rgba(225, 29, 72, 0.05);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
     transition: all 0.3s ease;
 }
 
@@ -233,7 +233,7 @@
 .heroinfo {
     position: absolute;
     width: 60%;
-    bottom: 80px;
+    bottom: 35px;
     left: 5%;
     z-index: 3;
     display: flex;
@@ -353,7 +353,7 @@
 @media(max-width:1280px) {
     .heroinfo {
         width: 85%;
-        bottom: 60px;
+        bottom: 30px;
     }
 
     .heroLogo {
@@ -370,7 +370,7 @@
 
     .heroinfo {
         width: 92%;
-        bottom: 50px;
+        bottom: 25px;
         left: 4%;
     }
 
@@ -408,7 +408,7 @@
     }
 
     .heroinfo {
-        bottom: 40px;
+        bottom: 20px;
     }
 
     .herodescription {

@@ -465,11 +465,6 @@ function Herosection({ data, hindiIds = [] }) {
             </span>
             {populardata ? (
                 <div className={styles.heroinfo}>
-                    {hindiSet.has(String(populardata.id)) && (
-                        <div className={styles.hindiSpotlightBadge}>
-                            Hindi Dubbed
-                        </div>
-                    )}
                     {heroLogo ? (
                         <div className={styles.logoWrapper}>
                             <span className="sr-only">{displayTitle}</span>
@@ -525,7 +520,11 @@ function Herosection({ data, hindiIds = [] }) {
                                 Play Now
                             </button>
                         </AnimeRouteLink>
-
+                        {hindiSet.has(String(populardata.id)) && (
+                            <div className={styles.hindiSpotlightBadge}>
+                                Hindi Dubbed
+                            </div>
+                        )}
                     </div>
                     {filteredData.length > 1 && (
                         <div
