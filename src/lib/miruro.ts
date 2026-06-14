@@ -466,7 +466,7 @@ async function miruroAnilistQuery(
 ): Promise<Record<string, unknown>> {
     const cleanQuery = query.replace(/\s+/g, "").slice(0, 80);
     const cacheKey = `anilist:miruro:${cleanQuery}:${JSON.stringify(variables || {})}`;
-    
+
     // We fetch using the optimized caching client (5 minutes TTL)
     const result = await fetchAnilistJson({
         query,
@@ -476,7 +476,7 @@ async function miruroAnilistQuery(
         revalidateSeconds: 300,
         useProxy: true,
     } as any);
-    
+
     return (result as any)?.data || {};
 }
 
