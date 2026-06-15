@@ -536,64 +536,90 @@ export async function fetchMiruroUpcoming(page = 1, perPage = 20): Promise<Recor
 }
 
 export async function fetchMiruroRecent(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    const gql = `
-    query ($page: Int, $perPage: Int) {
-      Page(page: $page, perPage: $perPage) {
-        pageInfo { total currentPage lastPage hasNextPage perPage }
-        airingSchedules(notYetAired: false, sort: TIME_DESC) {
-          episode
-          airingAt
-          media { ${LIST_FIELDS} }
-        }
-      }
+    try {
+        const rawData = await fetchPipe("schedule", {});
+        const list = Array.isArray(rawData) ? rawData : [];
+
+        const now = Math.floor(Date.now() / 1000);
+        // Filter out items without media or that haven't aired yet (airingAt <= now)
+        const aired = list.filter((item: any) => item && item.media && item.airingAt <= now);
+
+        // Sort by airingAt descending (most recently aired first)
+        aired.sort((a: any, b: any) => b.airingAt - a.airingAt);
+
+        // Map to the expected format (media fields merged with releasedEpisode and airingAt)
+        const results = aired.map((item: any) => ({
+            ...(item.media as object),
+            releasedEpisode: item.episode,
+            airingAt: item.airingAt,
+        }));
+
+        const total = results.length;
+        const startIndex = (page - 1) * perPage;
+        const paginatedResults = results.slice(startIndex, startIndex + perPage);
+        const hasNextPage = startIndex + perPage < total;
+
+        return {
+            page,
+            perPage,
+            total,
+            hasNextPage,
+            results: paginatedResults,
+        };
+    } catch (err) {
+        console.error("Error fetching recent from Miruro pipe:", err);
+        return {
+            page,
+            perPage,
+            total: 0,
+            hasNextPage: false,
+            results: [],
+        };
     }
-  `;
-    const data = await miruroAnilistQuery(gql, { page, perPage });
-    const pd = (data.Page as Record<string, unknown>) || {};
-    const pi = (pd.pageInfo as Record<string, unknown>) || {};
-    const results = [];
-    for (const item of (pd.airingSchedules as Record<string, unknown>[]) || []) {
-        if (!item.media) continue;
-        results.push({ ...(item.media as object), releasedEpisode: item.episode, airingAt: item.airingAt });
-    }
-    return {
-        page: pi.currentPage || page,
-        perPage: pi.perPage || perPage,
-        total: pi.total || 0,
-        hasNextPage: pi.hasNextPage || false,
-        results,
-    };
 }
 
 export async function fetchMiruroSchedule(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    const gql = `
-    query ($page: Int, $perPage: Int) {
-      Page(page: $page, perPage: $perPage) {
-        pageInfo { total currentPage lastPage hasNextPage perPage }
-        airingSchedules(notYetAired: true, sort: TIME) {
-          episode
-          airingAt
-          timeUntilAiring
-          media { ${LIST_FIELDS} }
-        }
-      }
+    try {
+        const rawData = await fetchPipe("schedule", {});
+        const list = Array.isArray(rawData) ? rawData : [];
+
+        const now = Math.floor(Date.now() / 1000);
+        // Filter out items without media or that have already aired (airingAt > now)
+        const upcoming = list.filter((item: any) => item && item.media && item.airingAt > now);
+
+        // Sort by airingAt ascending (chronological order for future airings)
+        upcoming.sort((a: any, b: any) => a.airingAt - b.airingAt);
+
+        // Map to the expected format
+        const results = upcoming.map((item: any) => ({
+            ...(item.media as object),
+            next_episode: item.episode,
+            airingAt: item.airingAt,
+            timeUntilAiring: item.airingAt - now,
+        }));
+
+        const total = results.length;
+        const startIndex = (page - 1) * perPage;
+        const paginatedResults = results.slice(startIndex, startIndex + perPage);
+        const hasNextPage = startIndex + perPage < total;
+
+        return {
+            page,
+            perPage,
+            total,
+            hasNextPage,
+            results: paginatedResults,
+        };
+    } catch (err) {
+        console.error("Error fetching schedule from Miruro pipe:", err);
+        return {
+            page,
+            perPage,
+            total: 0,
+            hasNextPage: false,
+            results: [],
+        };
     }
-  `;
-    const data = await miruroAnilistQuery(gql, { page, perPage });
-    const pd = (data.Page as Record<string, unknown>) || {};
-    const pi = (pd.pageInfo as Record<string, unknown>) || {};
-    const results = [];
-    for (const item of (pd.airingSchedules as Record<string, unknown>[]) || []) {
-        const entry = { ...((item.media as object) || {}), next_episode: item.episode, airingAt: item.airingAt, timeUntilAiring: item.timeUntilAiring };
-        results.push(entry);
-    }
-    return {
-        page: pi.currentPage || page,
-        perPage: pi.perPage || perPage,
-        total: pi.total || 0,
-        hasNextPage: pi.hasNextPage || false,
-        results,
-    };
 }
 
 export async function fetchMiruroInfo(anilistId: string | number): Promise<Record<string, unknown> | null> {
