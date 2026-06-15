@@ -424,7 +424,7 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   const endDate = formatDate(data?.endDate);
 
   const [likeCount, setLikeCount] = useState(0);
-  const [liked, setLiked] = useState(false);
+
 
   // Fetch initial like stats when data is available
   useEffect(() => {
