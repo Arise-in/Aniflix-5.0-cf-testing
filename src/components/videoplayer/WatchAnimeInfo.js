@@ -423,7 +423,24 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
   const startDate = formatDate(data?.startDate);
   const endDate = formatDate(data?.endDate);
 
-  const likeCount = data?.popularity ? formatCount(Math.round((data.popularity || 0) * 0.022)) : '0';
+  const [likeCount, setLikeCount] = useState(0);
+  const [liked, setLiked] = useState(false);
+
+  // Fetch initial like stats when data is available
+  useEffect(() => {
+    if (!data?.id) return;
+    // Get stats including likes and whether user liked (if authenticated)
+    const url = new URL('/api/anime/stats', location.origin);
+    url.searchParams.set('animeId', data.id);
+    if (user?.uid) url.searchParams.set('uid', user.uid);
+    fetch(url.toString())
+      .then(r => r.json())
+      .then(res => {
+        if (typeof res.likes === 'number') setLikeCount(res.likes);
+        if (typeof res.liked === 'boolean') setLiked(res.liked);
+      })
+      .catch(() => {});
+  }, [data?.id, user?.uid]);
 
   if (!data) return null;
 
@@ -472,7 +489,21 @@ const WatchAnimeInfo = ({ data, epNum, epId, session }) => {
             {/* Like / Dislike */}
             <div className="flex items-center rounded-full bg-white/10 overflow-hidden h-9 flex-shrink-0">
               <button
-                onClick={() => { setLiked(l => !l); if (disliked) setDisliked(false); }}
+                onClick={async () => {
+                  if (!user) { openAuthModal(); return; }
+                  try {
+                    const res = await fetch('/api/anime/stats', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'toggle_like', animeId: data.id, uid: user.uid }),
+                    });
+                    const json = await res.json();
+                    if (typeof json.likes === 'number') setLikeCount(json.likes);
+                    if (typeof json.liked === 'boolean') setLiked(json.liked);
+                  } catch (e) {
+                    console.error('Like toggle error', e);
+                  }
+                }}
                 className={`flex items-center gap-1.5 px-3.5 h-full text-[13px] font-semibold transition-colors border-r border-white/10 hover:bg-white/10 ${liked ? 'text-white' : 'text-white/65'}`}
               >
                 <ThumbUp filled={liked} />
