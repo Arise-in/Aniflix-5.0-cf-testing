@@ -1,5 +1,6 @@
 // src/app/api/anilist/proxy/route.ts
 import { NextResponse } from 'next/server';
+export const runtime = 'edge';
 
 /**
  * Proxy endpoint that forwards GraphQL requests to AniList.
