@@ -954,8 +954,7 @@ export default function UserProfilePage() {
 
     setUploadingAvatar(true);
     try {
-      const uploadUid = activeProfileUid || currentUser?.uid;
-      const downloadURL = await firestoreService.uploadAvatar(uploadUid, file);
+      const downloadURL = await firestoreService.uploadImageViaApi(file);
       setEditAvatarURL(downloadURL);
       setCustomAvatarURL("");
       toast.success("Avatar uploaded!");
@@ -2304,8 +2303,14 @@ export default function UserProfilePage() {
       )}
 
       {isEditing && (isOwner || canManageTargetProfile) && (
-        <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/72 px-3 py-3 sm:px-6 sm:py-6">
-          <div className="mx-auto flex w-full max-w-2xl max-h-[calc(100svh-1.5rem)] flex-col overflow-hidden rounded-[28px] bg-white/[0.03] shadow-[0_40px_140px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 sm:p-6"
+          onClick={closeProfileEditor}
+        >
+          <div
+            className="relative flex w-full max-w-2xl max-h-[85vh] flex-col overflow-hidden rounded-[28px] bg-[#1a1a1a] shadow-[0_40px_140px_rgba(0,0,0,0.65)]"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="shrink-0 bg-white/[0.04] px-4 py-4 sm:px-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
@@ -2328,7 +2333,7 @@ export default function UserProfilePage() {
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
               <div className="space-y-5">
                 {canManageTargetProfile && !isOwner && (
                   <div className="rounded-[24px] bg-white/[0.04] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl">
@@ -2440,6 +2445,7 @@ export default function UserProfilePage() {
                     onChange={(e) => setEditName(e.target.value)}
                     className="w-full rounded-[18px] bg-[#1f1f1f] px-4 py-3 text-white outline-none ring-2 ring-white/5 transition placeholder:text-white/30 focus:ring-red-400/30"
                     placeholder="e.g. Hello World"
+                    autoFocus
                   />
                 </div>
 
@@ -2664,6 +2670,7 @@ export default function UserProfilePage() {
                                           alt={title}
                                           fill
                                           className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                          unoptimized
                                         />
                                       </div>
                                       <div className="space-y-1 p-3">
@@ -2704,6 +2711,7 @@ export default function UserProfilePage() {
                                   }
                                   fill
                                   className="object-cover"
+                                  unoptimized
                                 />
                               </div>
                               <div className="min-w-0 flex-1">
@@ -2753,6 +2761,7 @@ export default function UserProfilePage() {
                                         alt={character.name}
                                         fill
                                         className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                                        unoptimized
                                       />
                                       <div className="absolute inset-x-0 bottom-0 p-2 text-left">
                                         <p className="line-clamp-2 text-[11px] font-medium leading-tight text-white drop-shadow-lg">
@@ -2802,6 +2811,7 @@ export default function UserProfilePage() {
                               alt={`Avatar ${index + 1}`}
                               fill
                               className="object-cover"
+                              unoptimized
                             />
                           </button>
                         ))}
@@ -2834,6 +2844,7 @@ export default function UserProfilePage() {
                         alt="Selected banner"
                         fill
                         className="object-cover"
+                        unoptimized
                       />
                       <button
                         type="button"
@@ -2926,6 +2937,7 @@ export default function UserProfilePage() {
                                   }
                                   fill
                                   className="object-cover opacity-80 transition-opacity group-hover:opacity-100"
+                                  unoptimized
                                 />
                                 <div className="absolute inset-0 flex items-center px-3">
                                   <span className="text-sm font-medium text-white drop-shadow-lg">
@@ -2980,6 +2992,7 @@ export default function UserProfilePage() {
                 alt={selectedAnime.title}
                 fill
                 className="object-cover"
+                unoptimized
               />
               <div className="absolute inset-0 bg-black/60" />
 
