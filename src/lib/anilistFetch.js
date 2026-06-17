@@ -3,6 +3,7 @@
 import { getOptionalRequestContext } from "@cloudflare/next-on-pages";
 import { requestAniList } from "./anilistGateway";
 import { redis } from "./rediscache";
+import { headers } from "next/headers";
 
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 const ANILIST_TIMEOUT_MS = 7000;
@@ -44,9 +45,22 @@ async function fetchAniListResponse(url, init, timeoutMs) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
+  let targetUrl = url;
+  if (url === ANILIST_DIRECT_API) {
+    try {
+      const headersList = headers();
+      const host = headersList.get("host") || "";
+      if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+        targetUrl = "https://arise.aniflix.uno/api/anilist/proxy";
+      }
+    } catch {
+      // Safe fallback
+    }
+  }
+
   try {
-    if (url === ANILIST_DIRECT_API) {
-      return await fetch(url, {
+    if (targetUrl === "https://arise.aniflix.uno/api/anilist/proxy" || targetUrl === ANILIST_DIRECT_API) {
+      return await fetch(targetUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

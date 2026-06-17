@@ -1,11 +1,29 @@
 import { notifications, playeranimeinfo, userlists, userprofile, userFullProfile } from "./anilistqueries";
 import { toast } from 'sonner';
 
-const ANILIST_PROXY = "/api/anilist/proxy";
+const getAnilistProxy = () => {
+    if (typeof window !== "undefined") {
+        const host = window.location.host || "";
+        if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+            return "https://arise.aniflix.uno/api/anilist/proxy";
+        }
+    }
+    return "/api/anilist/proxy";
+};
+
+const getAnilistUrl = () => {
+    if (typeof window !== "undefined") {
+        const host = window.location.host || "";
+        if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+            return "https://arise.aniflix.uno/api/anilist/proxy";
+        }
+    }
+    return "https://graphql.anilist.co";
+};
 
 const GraphQlClient = async (token, query, variables) => {
     try {
-        const response = await fetch(ANILIST_PROXY, {
+        const response = await fetch(getCosmeticProxyOrUrl(true), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -29,7 +47,7 @@ const GraphQlClient = async (token, query, variables) => {
 
         if (isBlocked || !response.ok || !data) {
             console.warn("[AniList Proxy] Proxy failed/blocked. Falling back to direct AniList API query.");
-            const directResponse = await fetch("https://graphql.anilist.co", {
+            const directResponse = await fetch(getCosmeticProxyOrUrl(false), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -49,7 +67,7 @@ const GraphQlClient = async (token, query, variables) => {
         console.error("[AniList GraphQL Exception]", error.message);
         try {
             console.warn("[AniList Proxy] Exception occurred. Falling back to direct AniList API query.");
-            const directResponse = await fetch("https://graphql.anilist.co", {
+            const directResponse = await fetch(getCosmeticProxyOrUrl(false), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -65,6 +83,10 @@ const GraphQlClient = async (token, query, variables) => {
         }
     }
 };
+
+function getCosmeticProxyOrUrl(isProxy) {
+    return isProxy ? getAnilistProxy() : getAnilistUrl();
+}
 
 
 export const Usernotifications = async (token, currentPage) => {

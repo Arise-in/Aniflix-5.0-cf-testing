@@ -8,6 +8,16 @@ import { lookupHasHindi, findHindiMatch } from './hindiAvailability';
 const SEARCH_API_ENDPOINT = 'https://find-my-anime.dtimur.de/api';
 const searchCache = new Map();
 
+const getAnilistUrl = () => {
+    if (typeof window !== "undefined") {
+        const host = window.location.host || "";
+        if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+            return "https://arise.aniflix.uno/api/anilist/proxy";
+        }
+    }
+    return "https://graphql.anilist.co";
+};
+
 /**
  * Normalizes query string for better matching
  */
@@ -67,7 +77,7 @@ export async function executeSearch(query) {
           }
         }`;
         
-        const anilistRes = await fetch('https://graphql.anilist.co', {
+        const anilistRes = await fetch(getAnilistUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query: anilistQuery, variables: { search: query } })
@@ -208,7 +218,7 @@ export async function resolveMalIdToAnilistId(malId) {
             }
           }
         }`;
-        const res = await fetch('https://graphql.anilist.co', {
+        const res = await fetch(getAnilistUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query, variables: { malId: Number(malId) } })

@@ -71,9 +71,29 @@ function resolveCreatorStudioName(profile) {
   ).trim();
 }
 
+const getAnilistProxy = () => {
+  if (typeof window !== "undefined") {
+    const host = window.location.host || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      return "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  }
+  return "/api/anilist/proxy";
+};
+
+const getAnilistUrl = () => {
+  if (typeof window !== "undefined") {
+    const host = window.location.host || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      return "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  }
+  return "https://graphql.anilist.co";
+};
+
 const fetchAniList = async (query, variables) => {
   try {
-    const response = await fetch("/api/anilist/proxy", {
+    const response = await fetch(getAnilistProxy(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, variables }),
@@ -93,7 +113,7 @@ const fetchAniList = async (query, variables) => {
 
     if (isBlocked || !response.ok || !data) {
       console.warn("AniList proxy blocked or failed. Querying AniList API directly from client...");
-      const directResponse = await fetch("https://graphql.anilist.co", {
+      const directResponse = await fetch(getAnilistUrl(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -107,7 +127,7 @@ const fetchAniList = async (query, variables) => {
     return data;
   } catch (error) {
     console.warn("AniList proxy error, falling back to direct AniList API query:", error);
-    const directResponse = await fetch("https://graphql.anilist.co", {
+    const directResponse = await fetch(getAnilistUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

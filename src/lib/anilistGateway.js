@@ -1,12 +1,25 @@
-const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+import { headers } from "next/headers";
+
+const DEFAULT_ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 
 export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
+  let apiEndpoint = DEFAULT_ANILIST_API;
+  try {
+    const headersList = headers();
+    const host = headersList.get("host") || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      apiEndpoint = "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  } catch (error) {
+    // Suppress errors if headers() is called outside request context (e.g. static generation)
+  }
+
   const maxRetries = 3;
   let delay = 300;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(ANILIST_API, {
+      const response = await fetch(apiEndpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
