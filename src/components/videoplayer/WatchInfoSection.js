@@ -736,7 +736,7 @@ function ServerDropdown({ servers, activeServer, activeLanguage, onSelect }) {
       current === nextCategory ? current : nextCategory,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLanguage, activeServer]);
+  }, [activeLanguage, activeServer, servers]);
   const ref = useRef(null);
   useEffect(() => {
     const h = (e) => {
@@ -991,7 +991,7 @@ function MobileServerToast({
       current === nextCategory ? current : nextCategory,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLanguage, activeServer]);
+  }, [activeLanguage, activeServer, servers]);
 
   const ref = useRef(null);
   useEffect(() => {
@@ -1802,6 +1802,7 @@ export default function WatchInfoSection({
   const servers = useMemo(() => getServers(), []);
   const bundle = useEpisodeBundleStore((s) => s.bundle);
   const bundleAnilistId = useEpisodeBundleStore((s) => s.anilistId);
+  const bundleLoading = useEpisodeBundleStore((s) => s.loading);
   const setAvailability = useServerAvailability((s) => s.setAvailability);
   const storeAvailability = useServerAvailability((s) => s.availability);
   const storePrefetchDone = useServerAvailability((s) => s.prefetchDone);
@@ -1913,7 +1914,13 @@ export default function WatchInfoSection({
   const currentEpNum =
     isRouteForCurrentAnime && watchEpNum ? watchEpNum : epNum;
 
-  const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(animeId);
+  // Bundle is valid if its anime ID matches the current page's anime ID (string-normalized)
+  const isBundleValid = useMemo(() => {
+    if (!bundleAnilistId) return false;
+    const bid = String(bundleAnilistId).replace(/^a/, '');
+    const aid = String(animeId || '').replace(/^a/, '');
+    return bid === aid;
+  }, [bundleAnilistId, animeId]);
 
   const bundleEpisode = useMemo(
     () => isBundleValid ? getBundleEpisode(bundle, currentEpNum) : null,

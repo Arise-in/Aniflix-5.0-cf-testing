@@ -175,8 +175,15 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
 
   const bundle = useEpisodeBundleStore((state) => state.bundle);
   const bundleAnilistId = useEpisodeBundleStore((state) => state.anilistId);
+  const bundleStoreLoading = useEpisodeBundleStore((state) => state.loading);
   const setBundle = useEpisodeBundleStore((state) => state.setBundle);
-  const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(id);
+  // Normalize IDs for comparison (handles numeric vs string, and 'a'-prefixed aniflix IDs)
+  const isBundleValid = useMemo(() => {
+    if (!bundleAnilistId) return false;
+    const bid = String(bundleAnilistId).replace(/^a/, '');
+    const aid = String(id || '').replace(/^a/, '');
+    return bid === aid;
+  }, [bundleAnilistId, id]);
   const bundleEpisode = useMemo(
     () => isBundleValid ? getBundleEpisode(bundle, activeEpisodeNumber) : null,
     [bundle, activeEpisodeNumber, isBundleValid],
@@ -513,7 +520,6 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
     // 1. Check store first
     if (storedAnimeId === String(id) && storedEpisodes) {
       if (hydratedEpisodesRef.current !== storedEpisodes) {
-        console.log('[PlayerEpisodeList] Using stored episodes for', id);
         hydratedEpisodesRef.current = storedEpisodes;
         setEpisodeData(storedEpisodes);
         const { suboptions, dubLength } = ProvidersMap(storedEpisodes);
@@ -525,6 +531,12 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       // Background refresh only if RELEASING
       if (data?.status !== 'RELEASING') return;
       if (hasRefreshedRef.current === `${id}:${activeEpisodeNumber}`) return; // Prevent infinite loop of background refreshes
+    }
+
+    // 1b. Bundle store already has valid data for this anime — skip the network fetch
+    if (isBundleValid && bundle?.anime?.episodes?.length && !bundleStoreLoading) {
+      setloading(false);
+      return;
     }
 
     if (isAniflixOnly) {
@@ -588,7 +600,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       }
     };
     fetchepisodes();
-  }, [id, data, activeEpisodeNumber, storedAnimeId, storedEpisodes, setStoredEpisodes, setBundle, setSubtype, subtype]);
+  }, [id, data, activeEpisodeNumber, storedAnimeId, storedEpisodes, setStoredEpisodes, setBundle, setSubtype, subtype, isBundleValid, bundle, bundleStoreLoading]);
 
   // ── Derive episodes shown based on langMode ───────────────────────────────
   useEffect(() => {

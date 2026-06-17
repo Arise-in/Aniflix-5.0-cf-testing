@@ -102,15 +102,22 @@ async function fetchWithFallback(targetUrl, requestHeaders, originHeader) {
       }
     }
 
-    if (upstream.ok || upstream.status === 404 || upstream.status === 403) {
+    // Only short-circuit on OK. For 404/403, fall through to proxy — the URL
+    // may be hotlink-blocked or the CDN may reject direct server IPs while
+    // allowing the worker proxy's exit nodes.
+    if (upstream.ok) {
       return upstream;
     }
+    // Store the status so we can log it if the proxy also fails
+    const directStatus = upstream.status;
+    console.warn(`[hlsproxy] Direct fetch returned HTTP ${directStatus} for ${targetUrl}, trying proxy fallback`);
   } catch (err) {
     clearTimeout(id);
     console.warn(`[hlsproxy] Direct fetch failed for ${targetUrl}:`, err.message || err);
   }
 
-  // Fallback to worker proxy
+  // Fallback to worker proxy — handles hotlink blocks, geo-restrictions, and
+  // expired CDN tokens that the origin server returns a 404 for.
   const workerProxy = process.env.NEXT_PUBLIC_PROXY_URI || 'https://m3u8.arise22k.workers.dev/api/v1/streamingProxy?url=';
   const proxyTarget = `${workerProxy}${encodeURIComponent(targetUrl)}`;
   console.log(`[hlsproxy] Attempting fallback proxy fetch for target: ${targetUrl}`);

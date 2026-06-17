@@ -716,6 +716,7 @@ function PlayerComponent({
 
     const bundle = useEpisodeBundleStore(s => s.bundle);
     const bundleAnilistId = useEpisodeBundleStore(s => s.anilistId);
+    const bundleLoading = useEpisodeBundleStore(s => s.loading);
     const isBundleValid = bundleAnilistId && String(bundleAnilistId) === String(id);
     const bundleEpisode = useMemo(() => isBundleValid ? getBundleEpisode(bundle, epNum) : null, [bundle, epNum, isBundleValid]);
 
@@ -876,14 +877,22 @@ function PlayerComponent({
     }, [ps.loading, ps.isPlayerReady, ps.playerMode, ps.src, ps.directSources.length, ps.directEmbedUrl]);
 
     const loadingMessage = useMemo(() => {
+        // While bundle is loading or in error state, always show a friendly search message
+        if (ps.error || (!bundleEpisode && bundleLoading && !isAniflixOnlyId)) {
+            return 'Searching for configuration...';
+        }
+        if (!bundleEpisode && !isAniflixOnlyId && effectiveServer?.type === 'miruro') {
+            return 'Finding perfect server...';
+        }
         if (ps.playerMode === 'aniflix') {
             return isHindiServerName(serverName) ? `Loading ${serverName}...` : 'Loading English Player...';
         }
         if (ps.playerMode === 'direct' || ps.playerMode === 'embed') {
-            return `Loading ${ps.directServerLabel || aniflixServerDisplayName}...`;
+            const label = ps.directServerLabel || aniflixServerDisplayName;
+            return label ? `Found server ${label}, making it ready for you, hold tight` : 'Loading player...';
         }
         return ps.cloudioMode ? 'Loading Cloudio HLS...' : 'Initializing Player...';
-    }, [ps.playerMode, ps.cloudioMode, ps.directServerLabel, aniflixServerDisplayName, serverName]);
+    }, [ps.playerMode, ps.cloudioMode, ps.directServerLabel, aniflixServerDisplayName, serverName, ps.error, bundleEpisode, bundleLoading, isAniflixOnlyId, effectiveServer?.type]);
 
     // ── Intro skip ──
     const introSkip = useMemo(() => ps.skiptimes?.find(s => s.text === 'Opening'), [ps.skiptimes]);
@@ -910,6 +919,7 @@ function PlayerComponent({
         lastZoroKeyRef.current = null;
         lastDirectLoadRef.current = null;
         failedFallbackRef.current.clear();
+        directSourceErrorIndexRef.current = 0;
         megaPlayStartTimeRef.current = Date.now(); // Fix: reset per-episode session timer
         megaPlayTimeRef.current = 0;
         megaPlayDurationRef.current = 0;
@@ -1127,8 +1137,57 @@ function PlayerComponent({
     }, [ps.aniflixEmbedUrl, clearAniflixIframeTimeout, handleAniflixIframeFailure, ps.playerMode]);
 
     // ── Direct playback error handler ──
+    // Tracks how many sources have already been tried for the current directSources array
+    const directSourceErrorIndexRef = useRef(0);
+    // Stable refs so handleDirectPlaybackError can call functions defined later in the component
+    // without a forward-reference / temporal dead zone error
+    const activateDirectPlaybackRef = useRef(null);
+    const loadExtractorBackedDirectSourceRef = useRef(null);
+
     const handleDirectPlaybackError = useCallback(() => {
-        const embedEntry = ps.directSources.find(s => {
+        const sources = ps.directSources;
+        const nextIndex = directSourceErrorIndexRef.current + 1;
+
+        // Try the next source in the list — could be a lower-quality direct stream or
+        // an extractable embed (bysekoze/filemoon) queued at the end by resolveMiruroPayload
+        if (nextIndex < sources.length) {
+            directSourceErrorIndexRef.current = nextIndex;
+            const nextSource = sources[nextIndex];
+
+            // Extractable embed (bysekoze/filemoon) — run through Igris extractor
+            if (nextSource?._extractEmbed) {
+                const embedUrl = nextSource._extractEmbed;
+                console.log(`[PlayerComponent] Direct sources exhausted, extracting embed: ${embedUrl}`);
+                const doExtract = loadExtractorBackedDirectSourceRef.current;
+                const doActivate = activateDirectPlaybackRef.current;
+                if (doExtract && doActivate) {
+                    doExtract({ embedUrl, serverName: 'filemoon', subtype: ps.currentSubdub })
+                        .then(extracted => {
+                            if (extracted?.sources?.length > 0) {
+                                doActivate(extracted, ps.directServerLabel, ps.currentSubdub);
+                            } else {
+                                dispatch({ type: 'SET_ERROR', message: null });
+                            }
+                        })
+                        .catch(() => dispatch({ type: 'SET_ERROR', message: null }));
+                } else {
+                    dispatch({ type: 'SET_ERROR', message: null });
+                }
+                return;
+            }
+
+            // Normal quality source rotation (e.g. 1080p failed → try 720p)
+            const nextUrl = nextSource?.streamUrl || nextSource?.url || nextSource?.mp4;
+            if (nextUrl) {
+                console.log(`[PlayerComponent] Direct source ${nextIndex - 1} failed, trying source ${nextIndex}: ${nextUrl}`);
+                const remaining = sources.slice(nextIndex);
+                dispatch({ type: 'SET_DIRECT_PLAYBACK', sources: remaining, downloads: ps.directDownloads, serverLabel: ps.directServerLabel, subtitles: ps.subtitles ?? [], thumbnails: ps.thumbnails ?? [], skiptimes: ps.skiptimes ?? [], subdub: ps.currentSubdub });
+                return;
+            }
+        }
+
+        // All direct sources exhausted — try embed fallback
+        const embedEntry = sources.find(s => {
             const embed = s?.embed || s?.iframe;
             if (!embed) return false;
             return embed !== (s?.streamUrl || s?.url || s?.mp4);
@@ -1142,7 +1201,7 @@ function PlayerComponent({
             return;
         }
         dispatch({ type: 'SET_ERROR', message: null });
-    }, [ps.directSources]);
+    }, [ps.directSources, ps.directDownloads, ps.directServerLabel, ps.subtitles, ps.thumbnails, ps.skiptimes, ps.currentSubdub]);
 
     // ── Beru auto-next ──
     const handleBeruEpisodeComplete = useCallback(() => {
@@ -1158,6 +1217,8 @@ function PlayerComponent({
     // ── activateDirectPlayback — dispatch adapter ──
     const activateDirectPlayback = useCallback((payload, serverLabel, subtype) => {
         if (!payload?.sources?.length) return false;
+        // Reset per-source error index whenever a fresh source set arrives
+        directSourceErrorIndexRef.current = 0;
         dispatch({
             type: 'SET_DIRECT_PLAYBACK',
             sources: payload.sources,
@@ -1170,6 +1231,7 @@ function PlayerComponent({
         });
         return true;
     }, []);
+    activateDirectPlaybackRef.current = activateDirectPlayback;
 
     const loadExtractorBackedDirectSource = useCallback(async ({ embedUrl, serverName, subtype, fallbackDownload = null }) => {
         if (!embedUrl || !serverName) return null;
@@ -1198,6 +1260,7 @@ function PlayerComponent({
         if (!json?.success) return null;
         return buildDirectPlaybackPayload({ payload: json, serverLabel: serverName, track: subtype, fallbackDownload });
     }, []);
+    loadExtractorBackedDirectSourceRef.current = loadExtractorBackedDirectSource;
 
     // ─────────────────────────────────────────────────────────────────────────
     // Bundle-based availability seeding
@@ -1379,7 +1442,7 @@ function PlayerComponent({
                 id, epNum, routeTypeParam, resolvedEpId ?? 'none',
                 prefetchDone ? 'ready' : 'pending',
                 routeServerHint ?? 'none',
-                bundleEpisode ? 'bundle' : 'prefetch',
+                bundleEpisode ? 'bundle' : bundleLoading ? 'loading' : 'no-bundle',
                 effectiveServer?.type ?? 'none',
                 effectiveServer?.name ?? 'none',
             ].join('::');
@@ -1427,6 +1490,22 @@ function PlayerComponent({
 
             // ── Miruro path ──
             if (isMiruroServer) {
+                // Wait for the episode bundle to finish loading before attempting to fetch sources
+                if (!bundleEpisode) {
+                    if (bundleLoading) {
+                        // Bundle is in-flight — show loader and wait; fetchKey includes 'loading'
+                        // so this effect will re-run once bundleLoading flips false
+                        dispatch({ type: 'SET_LOADING', value: true });
+                        return;
+                    }
+                    // Bundle finished loading but this episode isn't in it yet.
+                    // Reset the fetch lock so the next dep change can re-run.
+                    if (!availabilityReady) {
+                        lastFetchKeyRef.current = null;
+                        dispatch({ type: 'SET_LOADING', value: true });
+                        return;
+                    }
+                }
                 dispatch({ type: 'RESET_FOR_FETCH', playerMode: 'direct' });
                 const activeSrvName = effectiveServer.name;
                 const activeSrvAlias = effectiveServer.alias || activeSrvName;
@@ -1464,7 +1543,7 @@ function PlayerComponent({
                     const payload = await response.json();
                     if (isCancelled()) return;
 
-                    await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: finalEpServer?.server_alias || finalEpServer?.server_name || activeSrvAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying });
+                    await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: finalEpServer?.server_alias || finalEpServer?.server_name || activeSrvAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying, loadExtractorBackedDirectSource });
                 } catch (err) {
                     if (isCancelled()) return;
                     console.error('[Miruro Direct Load Error]', err);
@@ -1488,7 +1567,7 @@ function PlayerComponent({
                             const payload = await response.json();
                             if (isCancelled()) return;
 
-                            await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: currentAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying });
+                            await resolveMiruroPayload({ payload, preferredBucket, activeSrvAlias: currentAlias, epId, epNum, saveIframeHistory, dispatch, setDubLanguage, activateDirectPlayback, useNowPlaying, loadExtractorBackedDirectSource });
                             fallbackSuccess = true;
                             break;
                         } catch (e) {
@@ -1725,7 +1804,7 @@ function PlayerComponent({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         id, epNum, resolvedEpId, prefetchDone,
-        routeTypeParam, routeServerHint, bundleEpisode,
+        routeTypeParam, routeServerHint, bundleEpisode, bundleLoading,
         canUseZoroForEpisode, isAniflixServer, serverName,
         isIgrisActiveServer, selectedServer?.type, selectedServer?.name,
         epId, manualHindiServer,
@@ -2039,7 +2118,7 @@ function PlayerComponent({
                         </div>
                     )}
 
-                    {/* Loading / Error overlay */}
+                    {/* Loading / Error overlay — dot matrix loader shown for both buffering AND error states */}
                     <AnimatePresence>
                         {(ps.error || showBuffer) && (
                             <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
@@ -2047,70 +2126,29 @@ function PlayerComponent({
                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0a0a10] via-[#050508] to-[#020203]" />
                                 {thumbnail && (
                                     <div className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                                        style={{ backgroundImage: `url(${thumbnail})`, filter: ps.error ? 'blur(10px) brightness(0.5)' : 'blur(5px) brightness(0.7)' }} />
+                                        style={{ backgroundImage: `url(${thumbnail})`, filter: 'blur(5px) brightness(0.7)' }} />
                                 )}
 
-                                {!ps.error && showBuffer && (
-                                    <div className="relative z-30 flex flex-col items-center justify-center gap-6 p-8 sm:max-w-md w-full">
-                                        <div className="relative flex items-center justify-center w-32 h-32">
-                                            {DotmLoaderComponent
-                                                ? <DotmLoaderComponent size={110} dotSize={12} color={activeServerTheme} opacityBase={0.3} opacityMid={0.6} opacityPeak={1.0} speed={1.5} className="relative z-10" />
-                                                : <div className="w-[110px] h-[110px] relative z-10" />
-                                            }
-                                        </div>
-                                        <div className="space-y-2 text-center">
-                                            <h3 className="text-lg font-bold tracking-tight text-white/90 animate-pulse">{loadingMessage}</h3>
-                                            {currentEpisodeTitle && (
-                                                <p className="text-[12px] font-medium text-white/50 max-w-[28ch] mx-auto truncate">{currentEpisodeTitle}</p>
-                                            )}
-                                            <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-bold text-white/40 uppercase tracking-wider">
-                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 opacity-60">
-                                                    <path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7.5-3.5a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V6.5Z" clipRule="evenodd" />
-                                                </svg>
-                                                <span>{randomTip}</span>
-                                            </div>
+                                <div className="relative z-30 flex flex-col items-center justify-center gap-3 p-8 sm:max-w-md w-full">
+                                    <div className="relative flex items-center justify-center w-24 h-24">
+                                        {DotmLoaderComponent
+                                            ? <DotmLoaderComponent size={80} dotSize={10} cellPadding={6} color={activeServerTheme} opacityBase={0.3} opacityMid={0.6} opacityPeak={1.0} speed={1.5} className="relative z-10" />
+                                            : <div className="w-[80px] h-[80px] relative z-10" />
+                                        }
+                                    </div>
+                                    <div className="space-y-2 text-center">
+                                        <h3 className="text-lg font-bold tracking-tight text-white/90 animate-pulse">{loadingMessage}</h3>
+                                        {currentEpisodeTitle && (
+                                            <p className="text-[12px] font-medium text-white/50 max-w-[28ch] mx-auto truncate">{currentEpisodeTitle}</p>
+                                        )}
+                                        <div className="flex items-center justify-center gap-1.5 pt-2 text-[11px] font-bold text-white/40 uppercase tracking-wider">
+                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 opacity-60">
+                                                <path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7.5-3.5a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V6.5Z" clipRule="evenodd" />
+                                            </svg>
+                                            <span>{randomTip}</span>
                                         </div>
                                     </div>
-                                )}
-
-                                {ps.error && (
-                                    <div className='relative z-30 flex h-full w-full items-center justify-center px-4 py-5'>
-                                        <div className="w-[min(92vw,24rem)] space-y-4 rounded-[22px] border border-white/10 bg-black/60 p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:max-w-md sm:space-y-6 sm:rounded-[28px] sm:p-10">
-                                            <div className="flex justify-center">
-                                                <div className="rounded-full bg-red-500/20 p-2.5 sm:p-4">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-7 w-7 text-red-500 sm:h-10 sm:w-10">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                                                    </svg>
-                                                </div>
-                                            </div>
-                                            <div className="space-y-2">
-                                                <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Stream Unavailable</h2>
-                                                {ps.errorMessage ? (
-                                                    <div className="mx-auto space-y-3">
-                                                        <p className="max-w-[32ch] text-[13px] leading-relaxed text-white/70 sm:text-base">{ps.errorMessage}</p>
-                                                        <button onClick={() => { navigator.clipboard.writeText(ps.errorMessage); toast.success('Error copied to clipboard'); }}
-                                                            className="text-[11px] font-bold uppercase tracking-widest text-white/40 hover:text-white/80 transition-colors flex items-center justify-center gap-2 w-full">
-                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3">
-                                                                <path d="M7 3.5A1.5 1.5 0 0 1 8.5 2h3.879a1.5 1.5 0 0 1 1.06.44l3.122 3.12A1.5 1.5 0 0 1 17 6.621V16.5a1.5 1.5 0 0 1-1.5 1.5H8.5A1.5 1.5 0 0 1 7 16.5v-13Z" />
-                                                            </svg>
-                                                            Copy Error Code
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    <p className="mx-auto max-w-[28ch] text-[13px] leading-relaxed text-white/60 sm:text-base">
-                                                        This episode is unavailable on the current server. Please try switching to a different server.
-                                                    </p>
-                                                )}
-                                            </div>
-                                            <div className="pt-2 sm:pt-4">
-                                                <button onClick={() => window.location.reload()}
-                                                    className="w-full rounded-full bg-white px-6 py-3 text-sm font-bold text-black transition-all hover:bg-white/90 active:scale-95 sm:w-auto">
-                                                    Refresh Page
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
+                                </div>
                             </motion.div>
                         )}
                     </AnimatePresence>
@@ -2257,10 +2295,14 @@ function resolveAniflixDirectResult(result, track, srvAlias) {
     };
 }
 
+// Hosts that look like embeds but can be extracted via the Igris extractor
+const IGRIS_EXTRACTABLE_HOSTS = /bysekoze\.com|bysedikamoum\.com|filemoon\.|byse\.sx/i;
+
 async function resolveMiruroPayload({
     payload, preferredBucket, activeSrvAlias,
     epId, epNum, saveIframeHistory, dispatch,
     setDubLanguage, activateDirectPlayback, useNowPlaying,
+    loadExtractorBackedDirectSource,
 }) {
     const engSources = payload?.sources?.eng ?? [];
     const japSources = payload?.sources?.jap ?? [];
@@ -2283,7 +2325,21 @@ async function resolveMiruroPayload({
             return { streamUrl: playUrl, download: s.download || playUrl, link: s.download || playUrl, resolution: s.resolution || s.quality || 'auto', quality: s.resolution || s.quality || 'auto', type: isM3U8 ? 'hls' : 'mp4', isM3U8, isDub: resolvedIsDub };
         }).filter(Boolean);
 
-    if (qualitySources.length === 0) {
+    // Append extractable embed sources (bysekoze/filemoon) as virtual entries at the
+    // end of the quality sources list. They carry _extractEmbed so handleDirectPlaybackError
+    // knows to run the Igris extractor on them rather than try to stream them directly.
+    const extractableEmbeds = list
+        .filter(s => (s.embed || s.iframe) && IGRIS_EXTRACTABLE_HOSTS.test(s.embed || s.iframe || ''))
+        .map(s => {
+            const embedUrl = s.embed || s.iframe;
+            return { streamUrl: embedUrl, _extractEmbed: embedUrl, embed: embedUrl, download: rawDownload || null, link: rawDownload || null, resolution: 'auto', quality: 'auto', type: 'embed', isM3U8: false, isDub: resolvedIsDub };
+        })
+        .filter(Boolean);
+
+    const allSources = [...qualitySources, ...extractableEmbeds];
+
+    if (allSources.length === 0) {
+        // No direct sources AND no extractable embeds — try raw iframe as last resort
         const embedSource = list.find(s => s.embed || s.iframe);
         if (!embedSource) throw new Error('No direct play URL or embed found for Miruro server.');
         const embedUrl = embedSource.embed || embedSource.iframe;
@@ -2295,11 +2351,46 @@ async function resolveMiruroPayload({
         return;
     }
 
-    const mappedDownloads = qualitySources.map(s => ({ ...s, download: rawDownload || s.download, link: rawDownload || s.link }));
-    const didActivate = activateDirectPlayback({ sources: qualitySources, downloads: mappedDownloads, subtitles: [], thumbnails: [], skiptimes: [], streamUrl: qualitySources[0].streamUrl }, activeSrvAlias, resolvedTrack);
+    // If all we have are extractable embeds (no real mp4/hls sources), extract immediately
+    if (qualitySources.length === 0 && extractableEmbeds.length > 0) {
+        const firstEmbed = extractableEmbeds[0];
+        const embedUrl = firstEmbed._extractEmbed || firstEmbed.streamUrl;
+        if (IGRIS_EXTRACTABLE_HOSTS.test(embedUrl) && typeof loadExtractorBackedDirectSource === 'function') {
+            console.log(`[resolveMiruroPayload] Only embed sources available, attempting Igris extraction: ${embedUrl}`);
+            try {
+                const extracted = await loadExtractorBackedDirectSource({
+                    embedUrl,
+                    serverName: 'filemoon',
+                    subtype: resolvedTrack,
+                });
+                if (extracted?.sources?.length > 0) {
+                    const didActivate = activateDirectPlayback(extracted, activeSrvAlias, resolvedTrack);
+                    if (didActivate) {
+                        useNowPlaying.setState({ nowPlaying: { epId: epId ?? null, provider: activeSrvAlias, epNum, subtype: resolvedTrack, src: extracted.sources[0]?.streamUrl, isAniflix: false, download: rawDownload || extracted.downloads?.[0]?.download, downloads: extracted.downloads ?? directDownloadsList, skiptimes: extracted.skiptimes ?? [] } });
+                        saveIframeHistory(activeSrvAlias);
+                        return;
+                    }
+                }
+            } catch (extractErr) {
+                console.warn(`[resolveMiruroPayload] Igris extraction failed for ${embedUrl}:`, extractErr);
+            }
+        }
+        // Extraction failed — load as raw iframe fallback
+        dispatch({ type: 'SET_EMBED_FALLBACK', embedUrl });
+        dispatch({ type: 'SET_SUBDUB', subdub: resolvedTrack });
+        setDubLanguage(resolvedIsDub ? 'english' : 'sub');
+        useNowPlaying.setState({ nowPlaying: { epId: epId ?? null, provider: activeSrvAlias, epNum, subtype: resolvedTrack, src: embedUrl, isAniflix: false, download: rawDownload, downloads: directDownloadsList } });
+        saveIframeHistory(activeSrvAlias);
+        return;
+    }
+
+    // We have at least some direct mp4/hls sources. Include extractable embeds at the end
+    // so handleDirectPlaybackError can rotate into them after real sources are exhausted.
+    const mappedDownloads = allSources.map(s => ({ ...s, download: rawDownload || s.download, link: rawDownload || s.link }));
+    const didActivate = activateDirectPlayback({ sources: allSources, downloads: mappedDownloads, subtitles: [], thumbnails: [], skiptimes: [], streamUrl: allSources[0].streamUrl }, activeSrvAlias, resolvedTrack);
 
     if (!didActivate) throw new Error('Failed to activate direct playback.');
 
-    useNowPlaying.setState({ nowPlaying: { epId: epId ?? null, provider: activeSrvAlias, epNum, subtype: resolvedTrack, src: qualitySources[0].streamUrl, isAniflix: false, download: rawDownload || qualitySources[0].download, downloads: mappedDownloads, skiptimes: [] } });
+    useNowPlaying.setState({ nowPlaying: { epId: epId ?? null, provider: activeSrvAlias, epNum, subtype: resolvedTrack, src: allSources[0].streamUrl, isAniflix: false, download: rawDownload || allSources[0].download, downloads: mappedDownloads, skiptimes: [] } });
     saveIframeHistory(activeSrvAlias);
 }

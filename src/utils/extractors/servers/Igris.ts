@@ -4,6 +4,7 @@ import { solveIgrisPow } from "./igrisPow";
 
 const IGRIS_MIRRORS = [
   "bysedikamoum.com",
+  "bysekoze.com",
   "byse.sx",
   "filemoon.xyz",
   "filemoon.sx",

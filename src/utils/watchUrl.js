@@ -328,17 +328,20 @@ export function buildWatchUrl({
 
   const langSegment = watchTypeToSegment(normalizedType);
   const serverSegment = normalizedType === "hindi"
-    ? getHindiServerSegment(resolvedServer) || DEFAULT_SERVER_SEGMENT_BY_TYPE.hindi
+    ? (resolvedServer ? getHindiServerSegment(resolvedServer) : null)
     : resolvedServer
       ? serverNameToSegment(resolvedServer)
-      : DEFAULT_SERVER_SEGMENT_BY_TYPE[normalizedType] || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub;
+      : null;
   const parts = [
     "/anime/watch",
     encodeURIComponent(String(animeId)),
     encodeURIComponent(normalizedEpisode),
     langSegment,
-    encodeURIComponent(serverSegment || DEFAULT_SERVER_SEGMENT_BY_TYPE.sub),
   ];
+
+  if (serverSegment) {
+    parts.push(encodeURIComponent(serverSegment));
+  }
 
   return parts.join("/");
 }

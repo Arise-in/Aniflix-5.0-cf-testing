@@ -28,7 +28,8 @@ function detectServer(url) {
   if (
     lowercase.includes("filemoon") ||
     lowercase.includes("igris") ||
-    lowercase.includes("bysedikamoum")
+    lowercase.includes("bysedikamoum") ||
+    lowercase.includes("bysekoze")
   ) {
     return "filemoon";
   }

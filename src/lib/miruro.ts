@@ -20,8 +20,16 @@ import { fetchAnilistJson } from "./anilistFetch";
 const MIRURO_PIPE_URL = "https://www.miruro.bz/api/secure/pipe";
 
 const PIPE_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-    Referer: "https://www.miruro.bz/",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Referer": "https://www.miruro.bz/",
+    "Origin": "https://www.miruro.bz",
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Site": "same-origin",
+    "Cache-Control": "no-cache",
 };
 
 const PROVIDER_STREAM_TYPES: Record<string, string> = {
@@ -146,14 +154,48 @@ async function fetchPipe(
         body: null,
         version: "0.1.0",
     });
-    const response = await fetch(`${MIRURO_PIPE_URL}?e=${encoded}`, {
-        headers: PIPE_HEADERS,
-        cache: "no-store",
-    });
-    if (!response.ok) {
-        throw new Error(`Miruro pipe failed: ${response.status}`);
+    const pipeUrl = `${MIRURO_PIPE_URL}?e=${encoded}`;
+
+    // Retry up to 2 extra attempts with exponential backoff (handles transient 444/5xx)
+    const MAX_RETRIES = 2;
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        if (attempt > 0) {
+            // Exponential backoff: 800ms, 1600ms
+            await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+        }
+
+        try {
+            const response = await fetch(pipeUrl, {
+                headers: PIPE_HEADERS,
+                cache: "no-store",
+            });
+
+            if (response.ok) {
+                return decodePipeResponse((await response.text()).trim());
+            }
+
+            // 444 = nginx silent close (rate-limit), 429 = rate-limit, 5xx = server error
+            // These are all retryable; 400/401/403 are not
+            const retryable = response.status === 444 || response.status === 429 || response.status >= 500;
+            if (!retryable) {
+                throw new Error(`Miruro pipe failed: ${response.status}`);
+            }
+
+            lastError = new Error(`Miruro pipe failed: ${response.status}`);
+        } catch (err) {
+            // Network errors (connection reset, aborted) are also retryable
+            if (err instanceof Error && err.message.startsWith("Miruro pipe failed:")) {
+                // Re-throw non-retryable errors immediately
+                const status = Number.parseInt(err.message.replace("Miruro pipe failed: ", ""), 10);
+                if (status && status < 429 && status !== 408) throw err;
+            }
+            lastError = err instanceof Error ? err : new Error(String(err));
+        }
     }
-    return decodePipeResponse((await response.text()).trim());
+
+    throw lastError ?? new Error("Miruro pipe failed after retries");
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
