@@ -1,38 +1,20 @@
-import { headers } from "next/headers";
-
-const DEFAULT_ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 
 export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
-  let apiEndpoint = DEFAULT_ANILIST_API;
-  try {
-    const headersList = headers();
-    const host = headersList.get("host") || "";
-    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
-      apiEndpoint = "https://arise.aniflix.uno/api/anilist/proxy";
-    }
-  } catch (error) {
-    // Suppress errors if headers() is called outside request context (e.g. static generation)
-  }
-
-  const isGet = apiEndpoint.startsWith("http");
-  const fetchUrl = isGet
-    ? `${apiEndpoint}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
-    : apiEndpoint;
-
   const maxRetries = 3;
   let delay = 300;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(fetchUrl, {
-        method: isGet ? "GET" : "POST",
+      const response = await fetch(ANILIST_API, {
+        method: "POST",
         headers: {
+          "Content-Type": "application/json",
           Accept: "application/json",
           "User-Agent": "AniflixEdgeClient/1.0",
-          ...(!isGet && { "Content-Type": "application/json" }),
           ...(authorization ? { Authorization: authorization } : {}),
         },
-        ...(!isGet && { body: JSON.stringify({ query, variables }) }),
+        body: JSON.stringify({ query, variables }),
         signal,
         ...(revalidateSeconds ? { next: { revalidate: revalidateSeconds } } : {}),
       });
