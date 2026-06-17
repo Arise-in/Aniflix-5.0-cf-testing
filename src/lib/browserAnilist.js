@@ -268,13 +268,19 @@ export async function requestBrowserAniList(query, variables = {}, options = {})
 
   const requestPromise = (async () => {
     try {
-      const response = await fetch(getAnilistUrl(), {
-        method: "POST",
+      const targetUrl = getAnilistUrl();
+      const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+      const fetchUrl = isGet
+        ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+        : targetUrl;
+
+      const response = await fetch(fetchUrl, {
+        method: isGet ? "GET" : "POST",
         headers: {
-          "Content-Type": "application/json",
           Accept: "application/json",
+          ...(!isGet && { "Content-Type": "application/json" }),
         },
-        body: JSON.stringify({ query, variables }),
+        ...(!isGet && { body: JSON.stringify({ query, variables }) }),
         signal: controller.signal,
       });
 

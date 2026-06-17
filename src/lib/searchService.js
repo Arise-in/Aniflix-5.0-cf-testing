@@ -77,10 +77,19 @@ export async function executeSearch(query) {
           }
         }`;
         
-        const anilistRes = await fetch(getAnilistUrl(), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query: anilistQuery, variables: { search: query } })
+        const targetUrl = getAnilistUrl();
+        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+        const fetchUrl = isGet
+            ? `${targetUrl}?query=${encodeURIComponent(anilistQuery)}&variables=${encodeURIComponent(JSON.stringify({ search: query }))}`
+            : targetUrl;
+
+        const anilistRes = await fetch(fetchUrl, {
+            method: isGet ? 'GET' : 'POST',
+            headers: {
+                Accept: 'application/json',
+                ...(!isGet && { 'Content-Type': 'application/json' }),
+            },
+            ...(!isGet && { body: JSON.stringify({ query: anilistQuery, variables: { search: query } }) })
         });
         
         if (!anilistRes.ok) {
@@ -218,10 +227,19 @@ export async function resolveMalIdToAnilistId(malId) {
             }
           }
         }`;
-        const res = await fetch(getAnilistUrl(), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query, variables: { malId: Number(malId) } })
+        const targetUrl = getAnilistUrl();
+        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+        const fetchUrl = isGet
+            ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify({ malId: Number(malId) }))}`
+            : targetUrl;
+
+        const res = await fetch(fetchUrl, {
+            method: isGet ? 'GET' : 'POST',
+            headers: {
+                Accept: 'application/json',
+                ...(!isGet && { 'Content-Type': 'application/json' }),
+            },
+            ...(!isGet && { body: JSON.stringify({ query, variables: { malId: Number(malId) } }) })
         });
         if (res.ok) {
             const data = await res.json();

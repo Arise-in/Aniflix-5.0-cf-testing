@@ -20,24 +20,18 @@ export async function OPTIONS(request) {
   });
 }
 
-export async function POST(request) {
+async function handleProxyRequest(request, query, variables) {
   const corsHeaders = getCorsHeaders(request);
-  let body = null;
-  try {
-    body = await request.json();
-  } catch {
-    body = null;
-  }
 
-  if (!body?.query) {
+  if (!query) {
     return NextResponse.json({ error: "Missing AniList query" }, { status: 400, headers: corsHeaders });
   }
 
   const authHeader = request.headers.get("authorization");
   try {
     const res = await requestAniList({
-      query: body.query,
-      variables: body.variables,
+      query,
+      variables,
       authorization: authHeader || null,
     });
 
@@ -58,4 +52,32 @@ export async function POST(request) {
       { status: 502, headers: corsHeaders }
     );
   }
+}
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const query = searchParams.get("query");
+  const variablesStr = searchParams.get("variables");
+
+  let variables = null;
+  if (variablesStr) {
+    try {
+      variables = JSON.parse(variablesStr);
+    } catch {
+      variables = null;
+    }
+  }
+
+  return handleProxyRequest(request, query, variables);
+}
+
+export async function POST(request) {
+  let body = null;
+  try {
+    body = await request.json();
+  } catch {
+    body = null;
+  }
+
+  return handleProxyRequest(request, body?.query, body?.variables);
 }

@@ -22,16 +22,26 @@ const getAnilistUrl = () => {
 };
 
 const GraphQlClient = async (token, query, variables) => {
-    try {
-        const response = await fetch(getCosmeticProxyOrUrl(true), {
-            method: "POST",
+    const executeFetch = async (isProxy) => {
+        const targetUrl = getCosmeticProxyOrUrl(isProxy);
+        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+        const fetchUrl = isGet
+            ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+            : targetUrl;
+
+        return await fetch(fetchUrl, {
+            method: isGet ? "GET" : "POST",
             headers: {
-                "Content-Type": "application/json",
                 Accept: 'application/json',
+                ...(!isGet && { "Content-Type": "application/json" }),
                 ...(token && { Authorization: "Bearer " + token }),
             },
-            body: JSON.stringify({ query, variables }),
+            ...(!isGet && { body: JSON.stringify({ query, variables }) }),
         });
+    };
+
+    try {
+        const response = await executeFetch(true);
 
         let data = null;
         try {
@@ -47,15 +57,7 @@ const GraphQlClient = async (token, query, variables) => {
 
         if (isBlocked || !response.ok || !data) {
             console.warn("[AniList Proxy] Proxy failed/blocked. Falling back to direct AniList API query.");
-            const directResponse = await fetch(getCosmeticProxyOrUrl(false), {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    ...(token && { Authorization: "Bearer " + token }),
-                },
-                body: JSON.stringify({ query, variables }),
-            });
+            const directResponse = await executeFetch(false);
             data = await directResponse.json();
         }
 
@@ -67,15 +69,7 @@ const GraphQlClient = async (token, query, variables) => {
         console.error("[AniList GraphQL Exception]", error.message);
         try {
             console.warn("[AniList Proxy] Exception occurred. Falling back to direct AniList API query.");
-            const directResponse = await fetch(getCosmeticProxyOrUrl(false), {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Accept: "application/json",
-                    ...(token && { Authorization: "Bearer " + token }),
-                },
-                body: JSON.stringify({ query, variables }),
-            });
+            const directResponse = await executeFetch(false);
             return await directResponse.json();
         } catch (fallbackError) {
             console.error("[AniList Direct Fallback Exception]", fallbackError.message);

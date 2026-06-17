@@ -14,20 +14,25 @@ export async function requestAniList({ query, variables, authorization, signal, 
     // Suppress errors if headers() is called outside request context (e.g. static generation)
   }
 
+  const isGet = apiEndpoint.startsWith("http");
+  const fetchUrl = isGet
+    ? `${apiEndpoint}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+    : apiEndpoint;
+
   const maxRetries = 3;
   let delay = 300;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(apiEndpoint, {
-        method: "POST",
+      const response = await fetch(fetchUrl, {
+        method: isGet ? "GET" : "POST",
         headers: {
-          "Content-Type": "application/json",
           Accept: "application/json",
           "User-Agent": "AniflixEdgeClient/1.0",
+          ...(!isGet && { "Content-Type": "application/json" }),
           ...(authorization ? { Authorization: authorization } : {}),
         },
-        body: JSON.stringify({ query, variables }),
+        ...(!isGet && { body: JSON.stringify({ query, variables }) }),
         signal,
         ...(revalidateSeconds ? { next: { revalidate: revalidateSeconds } } : {}),
       });

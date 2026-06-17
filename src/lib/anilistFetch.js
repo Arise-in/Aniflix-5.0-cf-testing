@@ -58,18 +58,25 @@ async function fetchAniListResponse(url, init, timeoutMs) {
     }
   }
 
+  const isGet = targetUrl === "https://arise.aniflix.uno/api/anilist/proxy";
+  const fetchUrl = isGet
+    ? `${targetUrl}?query=${encodeURIComponent(init.query)}&variables=${encodeURIComponent(JSON.stringify(init.variables || {}))}`
+    : targetUrl;
+
   try {
     if (targetUrl === "https://arise.aniflix.uno/api/anilist/proxy" || targetUrl === ANILIST_DIRECT_API) {
-      return await fetch(targetUrl, {
-        method: "POST",
+      return await fetch(fetchUrl, {
+        method: isGet ? "GET" : "POST",
         headers: {
-          "Content-Type": "application/json",
           Accept: "application/json",
           "User-Agent": "AniflixEdgeClient/1.0",
+          ...(!isGet && { "Content-Type": "application/json" }),
         },
-        body: JSON.stringify({
-          query: init.query,
-          variables: init.variables,
+        ...(!isGet && {
+          body: JSON.stringify({
+            query: init.query,
+            variables: init.variables,
+          }),
         }),
         signal: controller.signal,
         ...(init.revalidateSeconds ? { next: { revalidate: init.revalidateSeconds } } : {}),
