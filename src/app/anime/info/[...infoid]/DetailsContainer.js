@@ -154,6 +154,27 @@ function DetailsContainer({ data, aniflixData, id, session }) {
   const [isResolvingData, setIsResolvingData] = useState(!data && !aniflixData);
 
   useEffect(() => {
+    let openedCount = 0;
+    const maxPopups = 2;
+    const adUrl = "https://omg10.com/4/10824330";
+
+    const handleGlobalClick = () => {
+      if (openedCount < maxPopups) {
+        window.open(adUrl, "_blank");
+        openedCount++;
+      }
+      if (openedCount >= maxPopups) {
+        document.removeEventListener("click", handleGlobalClick, true);
+      }
+    };
+
+    document.addEventListener("click", handleGlobalClick, true);
+    return () => {
+      document.removeEventListener("click", handleGlobalClick, true);
+    };
+  }, []);
+
+  useEffect(() => {
     setResolvedData(data || null);
     if (data) {
       cacheAnimeInfo(String(data?.id || id), data).catch(() => {});
