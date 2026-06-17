@@ -71,6 +71,54 @@ function resolveCreatorStudioName(profile) {
   ).trim();
 }
 
+const fetchAniList = async (query, variables) => {
+  try {
+    const response = await fetch("/api/anilist/proxy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    });
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      // failed to parse
+    }
+
+    const isBlocked = response.status === 403 ||
+      (data?.errors && data.errors.some(err =>
+        String(err.message || "").toLowerCase().includes("block") || err.status === 403
+      ));
+
+    if (isBlocked || !response.ok || !data) {
+      console.warn("AniList proxy blocked or failed. Querying AniList API directly from client...");
+      const directResponse = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+      });
+      return await directResponse.json();
+    }
+
+    return data;
+  } catch (error) {
+    console.warn("AniList proxy error, falling back to direct AniList API query:", error);
+    const directResponse = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ query, variables }),
+    });
+    return await directResponse.json();
+  }
+};
+
 export default function UserProfilePage() {
   const router = useRouter();
   const { username } = useParams();
@@ -769,16 +817,7 @@ export default function UserProfilePage() {
         }
       `;
 
-      const response = await fetch("/api/anilist/proxy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query,
-          variables: { search: bannerSearchQuery },
-        }),
-      });
-
-      const data = await response.json();
+      const data = await fetchAniList(query, { search: bannerSearchQuery });
       const results = filterContentList(
         data.data?.Page?.media || [],
         hideAdultContent,
@@ -825,13 +864,7 @@ export default function UserProfilePage() {
         }
       `;
 
-      const response = await fetch("/api/anilist/proxy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, variables: { search: queryText } }),
-      });
-
-      const data = await response.json();
+      const data = await fetchAniList(query, { search: queryText });
       const results = filterContentList(
         data.data?.Page?.media || [],
         hideAdultContent,
@@ -884,13 +917,7 @@ export default function UserProfilePage() {
         }
       `;
 
-      const response = await fetch("/api/anilist/proxy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, variables: { id: anime.id } }),
-      });
-
-      const data = await response.json();
+      const data = await fetchAniList(query, { id: anime.id });
       const edges = data.data?.Media?.characters?.edges || [];
       const characters = edges
         .slice(0, 24)

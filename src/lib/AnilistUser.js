@@ -14,37 +14,66 @@ const GraphQlClient = async (token, query, variables) => {
             },
             body: JSON.stringify({ query, variables }),
         });
-        const data = await response.json();
+
+        let data = null;
+        try {
+            data = await response.json();
+        } catch {
+            // failed to parse
+        }
+
+        const isBlocked = response.status === 403 || 
+            (data?.errors && data.errors.some(err => 
+                String(err.message || "").toLowerCase().includes("block") || err.status === 403
+            ));
+
+        if (isBlocked || !response.ok || !data) {
+            console.warn("[AniList Proxy] Proxy failed/blocked. Falling back to direct AniList API query.");
+            const directResponse = await fetch("https://graphql.anilist.co", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    ...(token && { Authorization: "Bearer " + token }),
+                },
+                body: JSON.stringify({ query, variables }),
+            });
+            data = await directResponse.json();
+        }
+
         if (data.errors) {
             console.error("[AniList GraphQL Error]", data.errors);
         }
         return data;
     } catch (error) {
         console.error("[AniList GraphQL Exception]", error.message);
-        throw error;
+        try {
+            console.warn("[AniList Proxy] Exception occurred. Falling back to direct AniList API query.");
+            const directResponse = await fetch("https://graphql.anilist.co", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    ...(token && { Authorization: "Bearer " + token }),
+                },
+                body: JSON.stringify({ query, variables }),
+            });
+            return await directResponse.json();
+        } catch (fallbackError) {
+            console.error("[AniList Direct Fallback Exception]", fallbackError.message);
+            throw error;
+        }
     }
 };
 
 
 export const Usernotifications = async (token, currentPage) => {
     try {
-        const response = await fetch(ANILIST_PROXY, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                Authorization: "Bearer " + token,
-            },
-            body: JSON.stringify({
-                query: notifications,
-                variables: {
-                    page: currentPage,
-                    perPage: 15,
-                },
-            }),
-        },);
-        const data = await response.json();
-        return data.data.Page;
+        const data = await GraphQlClient(token, notifications, {
+            page: currentPage,
+            perPage: 15,
+        });
+        return data?.data?.Page;
     } catch (error) {
         console.error('Error fetching notifications from AniList:', error);
     }
@@ -53,24 +82,10 @@ export const Usernotifications = async (token, currentPage) => {
 
 export const WatchPageInfo = async (token, animeid) => {
     try {
-        const response = await fetch(ANILIST_PROXY, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                ...(token && { Authorization: "Bearer " + token }),
-            },
-            body: JSON.stringify({
-                query: playeranimeinfo,
-                variables: {
-                    id: animeid,
-                },
-            }),
-            next: { revalidate: 3600 }
+        const data = await GraphQlClient(token, playeranimeinfo, {
+            id: animeid,
         });
-
-        const data = await response.json();
-        return data.data.Media;
+        return data?.data?.Media;
     } catch (error) {
         console.error('Error fetching data from AniList:', error);
     }
