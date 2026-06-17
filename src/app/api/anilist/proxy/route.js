@@ -16,17 +16,25 @@ export async function POST(request) {
   }
 
   const authHeader = request.headers.get("authorization");
-  const res = await requestAniList({
-    query: body.query,
-    variables: body.variables,
-    authorization: authHeader || null,
-  });
+  try {
+    const res = await requestAniList({
+      query: body.query,
+      variables: body.variables,
+      authorization: authHeader || null,
+    });
 
-  const text = await res.text();
-  const contentType = res.headers.get("content-type") || "application/json";
+    const text = await res.text();
+    const contentType = res.headers.get("content-type") || "application/json";
 
-  return new NextResponse(text, {
-    status: res.status,
-    headers: { "Content-Type": contentType },
-  });
+    return new NextResponse(text, {
+      status: res.status,
+      headers: { "Content-Type": contentType },
+    });
+  } catch (error) {
+    console.error("AniList proxy request failed:", error);
+    return NextResponse.json(
+      { error: "Failed to connect to AniList API", details: error.message },
+      { status: 502 }
+    );
+  }
 }
