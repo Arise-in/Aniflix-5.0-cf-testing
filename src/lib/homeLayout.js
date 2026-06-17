@@ -28,11 +28,6 @@ export const HOME_SECTION_DEFS = [
     description: "Freshly added titles with adaptive thumbnails.",
   },
   {
-    id: "home-banners",
-    label: "Promo Banners",
-    description: "Sliding promotional banners.",
-  },
-  {
     id: "exclusives",
     label: "Aniflix Exclusives",
     description: "Curated spotlight carousel.",

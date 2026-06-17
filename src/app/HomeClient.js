@@ -10,7 +10,6 @@ import { HOME_SECTION_ORDER, normalizeHomeLayoutSettings } from '@/lib/homeLayou
 import { useStore } from 'zustand'
 
 import NewOnAniflix from '@/components/home/NewOnAniflix'
-import HomeBanners from '@/components/home/HomeBanners'
 import AniflixExclusivesCarousel from '@/components/home/AniflixExclusivesCarousel'
 import SegmentedAnimeSection from '@/components/home/SegmentedAnimeSection'
 import ContinueWatching from '@/components/home/ContinueWatching'
@@ -71,13 +70,6 @@ function HomeContent({ hindiIds }) {
         'new-on-aniflix': (
             <HomeSectionFrame id="new-on-aniflix" className="perf-section scroll-mt-[88px]">
                 <NewOnAniflix />
-            </HomeSectionFrame>
-        ),
-        'home-banners': (
-            <HomeSectionFrame id="home-banners" className={`${homeWideContainerClass} mt-2 mb-2 scroll-mt-[88px]`}>
-                <div className="perf-section">
-                    <HomeBanners />
-                </div>
             </HomeSectionFrame>
         ),
         exclusives: (
