@@ -197,6 +197,20 @@ export async function GET(request) {
     return new NextResponse('Invalid url', { status: 400 });
   }
 
+  // Vmoly/Vmeas CDN blocks datacenter edge nodes, but allows direct client requests with CORS enabled.
+  // We return a 307 redirect with CORS headers so the browser plays/loads the stream directly.
+  if (/vmeas|vidmoly|vmwesa/i.test(parsed.hostname)) {
+    return NextResponse.redirect(targetUrl, {
+      status: 307,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Allow-Headers': '*',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
+    });
+  }
+
   // Determine the best Referer to send:
   // 1. If caller passed ?referer=<kwik-embed-url>, use that
   // 2. Otherwise default to https://kwik.cx/
