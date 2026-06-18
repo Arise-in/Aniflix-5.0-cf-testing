@@ -7,12 +7,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const BANNERS = [
   {
-    src: "/adds/add 1.png",
+    src: "/adds/add-1.png",
     url: "https://flixhub.aniflix.uno",
     alt: "FlixHub - Watch Anime in any language, for free on Aniflix",
   },
   {
-    src: "/adds/add 2.png",
+    src: "/adds/add-2.png",
     url: "https://anireads.aniflix.uno",
     alt: "AniReads - Read manga and novels at any language for free on Aniflix",
   },

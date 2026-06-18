@@ -29,7 +29,7 @@ const GraphQlClient = async (token, query, variables) => {
     };
 
     const host = typeof window !== "undefined" ? window.location.host || "" : "";
-    const isWorkingDomain = host.includes("arise.aniflix.uno") || host.includes("localhost") || host.includes("127.0.0.1");
+    const isWorkingDomain = typeof window !== "undefined";
     
     const urlsToTry = [];
     if (isWorkingDomain) {
@@ -40,7 +40,7 @@ const GraphQlClient = async (token, query, variables) => {
         urlsToTry.push("https://graphql.anilist.co");
     }
     
-    if (!host.includes("arise.aniflix.uno")) {
+    if (host && !host.includes("arise.aniflix.uno")) {
         urlsToTry.push("https://arise.aniflix.uno/api/anilist/proxy");
     }
 

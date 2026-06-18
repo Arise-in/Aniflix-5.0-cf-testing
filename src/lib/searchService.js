@@ -10,10 +10,7 @@ const searchCache = new Map();
 
 const getAnilistUrl = () => {
     if (typeof window !== "undefined") {
-        const host = window.location.host || "";
-        if (host.includes("arise.aniflix.uno") || host.includes("localhost") || host.includes("127.0.0.1")) {
-            return "https://graphql.anilist.co";
-        }
+        return "https://graphql.anilist.co";
     }
     return "/api/anilist/proxy";
 };
