@@ -1,12 +1,13 @@
 const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 
-export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
+export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds, endpoint }) {
+  const apiUrl = endpoint || ANILIST_API;
   const maxRetries = 3;
   let delay = 300;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const response = await fetch(ANILIST_API, {
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

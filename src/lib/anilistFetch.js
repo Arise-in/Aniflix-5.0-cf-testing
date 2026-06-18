@@ -5,6 +5,7 @@ import { requestAniList } from "./anilistGateway";
 import { redis } from "./rediscache";
 
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
+const ANILIST_PROXY_URL = process.env.ANILIST_PROXY_URL || "";
 const ANILIST_TIMEOUT_MS = 7000;
 const ANILIST_MAX_ATTEMPTS = 4;
 const ANILIST_STALE_MULTIPLIER = 12;
@@ -62,11 +63,13 @@ async function fetchAniListResponse(url, init, timeoutMs) {
       });
     }
 
+    // When url is not the direct API, treat it as a custom endpoint for proxy
     return await requestAniList({
       query: init.query,
       variables: init.variables,
       signal: controller.signal,
       revalidateSeconds: init.revalidateSeconds,
+      endpoint: url,
     });
   } finally {
     clearTimeout(timeoutId);
@@ -176,8 +179,9 @@ export async function fetchAnilistJson({
 
   for (let attempt = 1; attempt <= ANILIST_MAX_ATTEMPTS; attempt += 1) {
     try {
+      const proxyUrl = useProxy ? (ANILIST_PROXY_URL ? ANILIST_PROXY_URL : "internal-anilist-gateway") : ANILIST_DIRECT_API;
       const res = await fetchAniListResponse(
-        useProxy ? "internal-anilist-gateway" : ANILIST_DIRECT_API,
+        proxyUrl,
         {
           query,
           variables,

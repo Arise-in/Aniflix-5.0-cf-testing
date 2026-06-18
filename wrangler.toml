@@ -1,0 +1,216 @@
+name = "arise"
+compatibility_date = "2026-04-09"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
+pages_build_output_dir = ".vercel/output/static"
+
+# ---------------------------------------------------------------------------
+# KV Namespace bindings
+# SEARCH_CACHE — L1 edge KV cache (search results, episode lists, schedule).
+# Stale data auto-expires via per-key TTL set at write time.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "SEARCH_CACHE"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
+# NEXT-ON-PAGES SUSPENSE CACHE (Next.js data cache backing store)
+# Note: Can reuse SEARCH_CACHE or point to a dedicated namespace if desired.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "__NEXT_ON_PAGES__KV_SUSPENSE_CACHE"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
+# ANILIST_CACHE — dedicated KV cache for AniList GraphQL responses (optional).
+# Falls back to SEARCH_CACHE in code if not bound.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "ANILIST_CACHE"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
+# ANIME_STATS_KV — views/likes counters + viewer/like membership keys.
+# Can reuse the same namespace while the project is small, or point at a
+# dedicated namespace later without changing the worker code.
+# ---------------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "ANIME_STATS_KV"
+id = "d42798f258f34761a0ea992854088f29"
+
+# ---------------------------------------------------------------------------
+# WORKERS AI
+# Used by /api/ai so Aniflix Sense can run on an open Cloudflare model
+# without requiring an OpenAI key. Keep this remote for local dev.
+# ---------------------------------------------------------------------------
+[ai]
+binding = "AI"
+remote = true
+
+[vars]
+
+# ============================================================================
+# APP / SITE
+# ============================================================================
+AUTH_TRUST_HOST        = "true"
+AUTH_URL               = "https://arise.aniflix.in"
+NEXTAUTH_URL           = "https://arise.aniflix.in"
+ORIGIN_URL             = "https://arise.aniflix.in"
+ANIFLIX_DOMAIN         = "aniflix.in"
+ARISE_DOMAIN           = "arise.aniflix.uno"
+
+# ============================================================================
+# EPISODE AGGREGATION API SECURITY
+# Set this as a secret in Cloudflare for production.
+# ============================================================================
+ANIME_EPISODE_API_SECRET = "change-me"
+
+# ============================================================================
+# REALTIME EDGE STATS
+# ABLY_API_KEY_ROOT should be set as a Cloudflare secret, not committed here.
+# ============================================================================
+# ABLY_API_KEY_ROOT = "set-as-secret"
+
+# ============================================================================
+# ANILIST OAUTH (NextAuth v5)
+# ANILIST_CLIENT_SECRET must be set as a Cloudflare Pages secret (not here).
+# ============================================================================
+ANILIST_CLIENT_ID      = "34230"
+GRAPHQL_ENDPOINT       = "https://graphql.anilist.co"
+
+# ============================================================================
+# TMDB
+# ============================================================================
+TMDB_API_KEY           = "YOUR_TMDB_API_KEY"
+
+# ============================================================================
+# UPSTASH REDIS  (L2 cache — edge-compatible REST client)
+# Free tier: 256 MB / 500k commands per month.
+# Used for: aniflix ADATA (TTL 6 h), episode lists (TTL configurable),
+#           any other server-side caches that survive cold starts.
+# ============================================================================
+UPSTASH_REDIS_REST_URL   = "https://perfect-jackal-61123.upstash.io"
+UPSTASH_REDIS_REST_TOKEN = "YOUR_UPSTASH_REDIS_REST_TOKEN"
+
+# ============================================================================
+# CACHE TUNING
+# How long (seconds) to cache per-server episode lists in Redis.
+# Default: 300 s (5 min).  Increase for stable libraries, lower for airing.
+# ============================================================================
+EPISODES_CACHE_TIME    = "300"
+
+# How many pages of episode files to fetch per Aniflix server folder.
+# Each page = ~30 files.  Default: 3 (covers up to ~90 episodes per folder).
+# ============================================================================
+MAX_FETCH_PAGES        = "3"
+
+# ============================================================================
+# ZORO / HiAnime API  —  key pool (random selection per request)
+# Add up to 10 worker URLs.  Only populated slots are used.
+# ZORO_URI / NEXT_PUBLIC_SERVER_*_URL are legacy fallbacks (still read if
+# ZORO_KEY_* are absent).
+# ============================================================================
+# ZORO_URI             = "https://arise-api-zoro.arise22k.workers.dev"
+
+# ZORO_KEY_1_URL       = "https://arise-api-zoro.arise22k.workers.dev"
+# ZORO_KEY_2_URL       = "https://arise-api-zoro.vercel.app"
+# ZORO_KEY_3_URL       = "https://arise-api-cf.ankitexperiment03.workers.dev"
+# ZORO_KEY_4_URL       = ""
+# ZORO_KEY_5_URL       = ""
+
+# ============================================================================
+# ANIMEPAHE / BERU API  —  key pool (random selection per request)
+# Add up to 10 wrapper API base URLs.  Only populated slots are used.
+# ANIMEPAHE_URI is the legacy single-key fallback.
+# ============================================================================
+ANIMEPAHE_URI          = "https://animepahe.si"
+ANIMEPAHE_DOMAINS      = "https://animepahe.si,https://animepahe.com,https://animepahe.org"
+
+ANIMEPAHE_KEY_1_URL    = "https://animepahe.si"
+# ANIMEPAHE_KEY_2_URL  = "https://animepahe.com"
+# ANIMEPAHE_KEY_3_URL  = "https://animepahe.org"
+
+# ============================================================================
+# ANIFLIX HINDI  —  per-server API + embed URLs and API keys
+# These override the hardcoded defaults in serverConfig.js.
+# Leave blank to use the defaults baked into the code.
+# ============================================================================
+
+# Filemoon (Igris)
+ANIFLIX_FILEMOON_API   = "YOUR_FILEMOON_API_KEY"
+ANIFLIX_FILEMOON_AURL  = "https://api.byse.sx/file/list?key={API_KEY}&fld_id={FOLDER_ID}&page={PAGE}"
+ANIFLIX_FILEMOON_EURL  = "https://bysedikamoum.com/e/"
+
+# RpmShare (Tusk)
+ANIFLIX_RPMSHARE_API   = ""
+ANIFLIX_RPMSHARE_AURL  = "https://aniflix-rpm-share.vercel.app/api/list?fld_id={FOLDER_ID}&page={PAGE}"
+ANIFLIX_RPMSHARE_EURL  = "https://aniflix.rpmvip.com/#"
+ANIFLIX_RPMSHARE_PLAYER_ORIGIN = "https://aniflix.rpmvip.com"
+ANIFLIX_RPMSHARE_API_ORIGIN    = "https://aniflix.rpmvip.com"
+ANIFLIX_DEBUG_RPMSHARE         = "1"
+ANIFLIX_DEBUG_RPMSHARE_VERBOSE = "0"
+
+# Cloudio (Tank)
+ANIFLIX_CLOUDIO_AURL   = "https://cloudi0.pages.dev/api/s_file_list/{FOLDER_ID}"
+ANIFLIX_CLOUDIO_EURL   = "https://cloudi0.pages.dev/embed/master/"
+
+# Aniflix source data (ADATA)  — override to point to a fork/mirror
+NEXT_PUBLIC_ANIME_DATA_URL = "https://raw.githubusercontent.com/OtakuFlix/ADATA/refs/heads/main/anime_data.txt"
+
+# ============================================================================
+# HLS PROXY
+# NEXT_PUBLIC_PROXY_URI — external proxy base used by hlsproxy + prefetch routes.
+# Must end with ?url=  (the route appends the encoded target URL after it).
+# If blank, requests fall through to the internal /api/hlsproxy route.
+# ============================================================================
+NEXT_PUBLIC_PROXY_URI  = "https://arise.aniflix.in/api/hlsproxy?url="
+
+# =============================================================================
+# ECONOMY / SHORTENERS
+# Use these provider keys for unlock flows and ad-reward popunders.
+# =============================================================================
+NEXT_PUBLIC_ECONOMY_TASKS_ENABLED = "true"
+NEXT_PUBLIC_POPUNDER_URL = "https://omg10.com/4/10824330"
+GPLINKS_API_TOKEN = "YOUR_GPLINKS_API_TOKEN"
+ADRINO_API_TOKEN = "YOUR_ADRINO_API_TOKEN"
+
+# ============================================================================
+# UI SERVER POOL  —  visible names, URLs and accent colours shown in the player
+# These are NEXT_PUBLIC_ so they are inlined at build time into the browser bundle.
+# ============================================================================
+NEXT_PUBLIC_MY_SERVER_ALIAS = "me"
+
+# Server 1 — Igris  (Filemoon / Hindi dub)
+NEXT_PUBLIC_SERVER_1_NAME  = "Igris"
+NEXT_PUBLIC_SERVER_1_URL   = "https://arise-api-zoro.arise22k.workers.dev"
+NEXT_PUBLIC_SERVER_1_THEME = "#ff0000"
+
+# Server 2 — Tusk  (RpmShare / Hindi dub)
+NEXT_PUBLIC_SERVER_2_NAME  = "Tusk"
+NEXT_PUBLIC_SERVER_2_URL   = "https://arise-api-zoro.vercel.app"
+NEXT_PUBLIC_SERVER_2_THEME = "#30e222"
+
+# Server 3 — Tank  (Cloudio / Hindi dub)
+NEXT_PUBLIC_SERVER_3_NAME  = "Tank"
+NEXT_PUBLIC_SERVER_3_URL   = "https://arise-api-cf.ankitexperiment03.workers.dev"
+NEXT_PUBLIC_SERVER_3_THEME = "#14d0fa"
+
+# Server 4 — Bellion  (Zoro/HiAnime / English sub+dub)
+NEXT_PUBLIC_SERVER_4_NAME  = "Bellion"
+NEXT_PUBLIC_SERVER_4_URL   = "https://arise-api-zoro.arise22k.workers.dev"
+NEXT_PUBLIC_SERVER_4_THEME = "#e1a023"
+
+# Server 5 — Beru  (AnimePahe / English sub+dub, iframe embed + quality picker)
+NEXT_PUBLIC_SERVER_5_NAME  = "Beru"
+NEXT_PUBLIC_SERVER_5_URL   = "https://animepahe-api-xi.vercel.app"
+NEXT_PUBLIC_SERVER_5_THEME = "#a855f7"
+
+# ============================================================================
+# SERVER TOGGLES  —  disable a server without code changes
+# ============================================================================
+SERVER_IGRIS_ENABLED = "true"
+SERVER_TUSK_ENABLED  = "true"
+SERVER_TANK_ENABLED  = "true"
+SERVER_BERU_ENABLED  = "true"
+SERVER_BELLION_ENABLED = "true"
+SERVER_ZORO_ENABLED  = "false"
+NEXT_PUBLIC_SERVER_ZORO_ENABLED = "false"
