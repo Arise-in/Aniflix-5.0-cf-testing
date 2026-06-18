@@ -63,6 +63,15 @@ export class VmolyExtractor extends BaseExtractor {
           if (!text) {
             throw new Error("Empty response body");
           }
+
+          if (text.includes("window.location.replace")) {
+             throw new Error("Hit JS redirect");
+          }
+
+          if (text.toLowerCase().includes("video not found") || text.includes("This video is unavailable")) {
+             throw new Error("Video not found");
+          }
+
           return { text, url: candidateUrl };
         }),
       );
