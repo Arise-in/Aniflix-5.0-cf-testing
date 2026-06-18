@@ -196,7 +196,17 @@ async function AnimeDetails({ params }) {
   }
 
   if (!data && !desidubData) {
-    notFound();
+    return (
+      <div className="min-h-[calc(100vh-70px)] flex items-center justify-center px-6">
+        <div className="max-w-xl rounded-[28px] border border-white/10 bg-white/[0.03] px-6 py-8 text-center">
+          <h2 className="text-xl font-semibold text-white">Service Temporarily Unavailable</h2>
+          <p className="mt-3 text-sm leading-6 text-white/60">
+            We're experiencing difficulties connecting to our anime database.
+            Please try again in a few minutes.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   const hindiMarker = desidubData
