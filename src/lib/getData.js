@@ -12,7 +12,7 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 6500) {
     ...init,
     headers: {
       Accept: "application/json",
-      "User-Agent": "Mozilla/5.0 (compatible; AniflixBot/1.0)",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       ...(init.headers || {}),
     },
     signal: controller.signal,
@@ -33,7 +33,7 @@ async function fetchJsonWithTimeout(url, init = {}, timeoutMs = 6500) {
     ...init,
     headers: {
       Accept: "application/json",
-      "User-Agent": "Mozilla/5.0 (compatible; AniflixBot/1.0)",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       ...(init.headers || {}),
     },
     signal: controller.signal,
