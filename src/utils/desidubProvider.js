@@ -124,7 +124,7 @@ async function fetchJson(path, timeoutMs = 6500) {
       signal: controller.signal,
       headers: {
         Accept: "application/json",
-        "User-Agent": "Arise-DesiDub/1.0",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Aniflix/1.0",
       },
     });
     if (!response.ok) return null;
@@ -142,7 +142,10 @@ export async function fetchMALTitle(malId) {
   const url = `https://api.jikan.moe/v4/anime/${malId}`;
   try {
     const resp = await fetch(url, {
-      headers: { 'Accept': 'application/json' },
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Aniflix/1.0",
+      },
       next: { revalidate: 86400 }
     });
     if (!resp.ok) return null;

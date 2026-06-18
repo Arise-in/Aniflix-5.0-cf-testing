@@ -6,7 +6,7 @@ import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
 import { redis } from '@/lib/rediscache';
 import { getAniflixData } from '@/utils/aniflixFetcher';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { HIDE_ADULT_CONTENT_COOKIE } from '@/lib/contentFilter';
 
 import HomeClient from '../HomeClient';
@@ -90,6 +90,28 @@ async function getHomePage() {
 async function Home() {
   const pageData = await getHomePage();
 
+  const headersList = headers();
+  const host = headersList.get('host') || 'localhost:3000';
+  const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+  const baseUrl = `${protocol}://${host}`;
+
+  let latestAniflixData = [];
+  try {
+    const secret = process.env.ANIME_EPISODE_API_SECRET || process.env.EPISODE_API_SECRET || '';
+    const res = await fetch(`${baseUrl}/api/aniflix/latest?limit=30`, {
+      next: { revalidate: 60 },
+      headers: {
+        'x-aniflix-secret': secret,
+      }
+    });
+    if (res.ok) {
+      const json = await res.json();
+      latestAniflixData = json.items || [];
+    }
+  } catch (err) {
+    console.error("Error pre-fetching latest aniflix:", err);
+  }
+
   const {
     herodata = [],
     populardata = [],
@@ -138,6 +160,7 @@ async function Home() {
     genreStripData,
     scheduleData,
     latestEpisodes: hianimeData?.latestEpisodeAnimes || [],
+    newOnAniflix: latestAniflixData,
   };
 
   return (

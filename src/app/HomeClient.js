@@ -49,6 +49,7 @@ function HomeContent({ hindiIds }) {
         genreStripData = [],
         scheduleData = [],
         latestEpisodes = [],
+        newOnAniflix = [],
     } = data || {};
 
     const sectionOrder = layout.mode === 'custom' ? layout.order : HOME_SECTION_ORDER;
@@ -69,7 +70,7 @@ function HomeContent({ hindiIds }) {
         ),
         'new-on-aniflix': (
             <HomeSectionFrame id="new-on-aniflix" className="perf-section scroll-mt-[88px]">
-                <NewOnAniflix />
+                <NewOnAniflix initialData={newOnAniflix} />
             </HomeSectionFrame>
         ),
         exclusives: (

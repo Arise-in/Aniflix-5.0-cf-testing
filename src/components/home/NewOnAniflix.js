@@ -146,9 +146,9 @@ async function extractAmbientRgb(source) {
   return pending;
 }
 
-export default function NewOnAniflix() {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function NewOnAniflix({ initialData = [] }) {
+  const [data, setData] = useState(initialData);
+  const [loading, setLoading] = useState(!initialData || initialData.length === 0);
   const [ambientColors, setAmbientColors] = useState({});
 
   useEffect(() => {
