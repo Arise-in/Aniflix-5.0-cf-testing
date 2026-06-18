@@ -179,7 +179,15 @@ export async function fetchAnilistJson({
 
   for (let attempt = 1; attempt <= ANILIST_MAX_ATTEMPTS; attempt += 1) {
     try {
-      const proxyUrl = useProxy ? (ANILIST_PROXY_URL ? ANILIST_PROXY_URL : "internal-anilist-gateway") : ANILIST_DIRECT_API;
+      let proxyUrl = ANILIST_DIRECT_API;
+      if (useProxy) {
+        if (ANILIST_PROXY_URL) {
+          proxyUrl = ANILIST_PROXY_URL;
+        } else {
+          // internal-anilist-gateway means use direct API
+          proxyUrl = ANILIST_DIRECT_API;
+        }
+      }
       const res = await fetchAniListResponse(
         proxyUrl,
         {
