@@ -12,6 +12,8 @@ import { getFirestore } from 'firebase/firestore';
 import { getDatabase } from 'firebase/database';
 import { getStorage } from 'firebase/storage';
 
+const isBrowser = typeof window !== 'undefined';
+
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
@@ -39,24 +41,46 @@ export const firebaseEnvStatus = {
   hasVapidKey: Boolean(process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY),
 };
 
+const hasValidConfig = firebaseConfig.apiKey && firebaseConfig.appId && firebaseConfig.projectId;
+
 if (typeof window !== 'undefined' && firebaseEnvStatus.missing.length > 0) {
   console.error('[Firebase] Missing public environment variables:', firebaseEnvStatus.missing);
 }
 
-export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const rtdb = getDatabase(app);
-export const storage = getStorage(app);
-export const googleProvider = new GoogleAuthProvider();
+let _app = null;
+let _auth = null;
+let _db = null;
+let _rtdb = null;
+let _storage = null;
 
-googleProvider.setCustomParameters({ prompt: 'select_account' });
-googleProvider.addScope('email');
-googleProvider.addScope('profile');
-googleProvider.addScope('https://www.googleapis.com/auth/generative-language.retriever');
+if (typeof window !== 'undefined' && hasValidConfig) {
+  try {
+    _app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    _auth = getAuth(_app);
+    _db = getFirestore(_app);
+    _rtdb = getDatabase(_app);
+    _storage = getStorage(_app);
+  } catch (error) {
+    console.error('[Firebase] Initialization failed:', error);
+  }
+}
+
+export const app = _app;
+export const auth = _auth;
+export const db = _db;
+export const rtdb = _rtdb;
+export const storage = _storage;
+export const googleProvider = typeof window !== 'undefined' && hasValidConfig ? (() => {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.addScope('https://www.googleapis.com/auth/generative-language.retriever');
+  return provider;
+})() : null;
 
 export const authReady = (async () => {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !hasValidConfig || !_auth) return;
 
   const persistenceOrder = [
     browserLocalPersistence,
@@ -66,7 +90,7 @@ export const authReady = (async () => {
 
   for (const persistence of persistenceOrder) {
     try {
-      await setPersistence(auth, persistence);
+      await setPersistence(_auth, persistence);
       return;
     } catch (error) {
       console.warn('[Firebase] Auth persistence unavailable:', error?.code || error?.message || error);
@@ -77,8 +101,8 @@ export const authReady = (async () => {
 })();
 
 export const initRecaptcha = (containerId) => {
-  if (typeof window !== 'undefined') {
-    return new RecaptchaVerifier(auth, containerId, {
+  if (typeof window !== 'undefined' && hasValidConfig && _auth) {
+    return new RecaptchaVerifier(_auth, containerId, {
       size: 'invisible',
     });
   }
