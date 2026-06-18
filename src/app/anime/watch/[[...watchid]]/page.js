@@ -7,7 +7,6 @@ export const runtime = 'edge';
 import { cookies } from "next/headers";
 import TransitionClearSignal from "@/components/providers/TransitionClearSignal"
 import { parseWatchRoute } from "@/utils/watchUrl";
-import { notFound } from "next/navigation";
 import { HIDE_ADULT_CONTENT_COOKIE, isAdultContent, sanitizeAnilistMedia } from "@/lib/contentFilter";
 import { buildAnimeFallbackData, buildAnimeFallbackTitle } from "@/lib/animeFallbackData";
 

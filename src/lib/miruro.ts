@@ -15,7 +15,6 @@
  */
 
 import { gunzipSync } from "fflate";
-import { fetchAnilistJson } from "./anilistFetch";
 
 const MIRURO_PIPE_URL = "https://www.miruro.bz/api/secure/pipe";
 
@@ -502,24 +501,78 @@ const FULL_FIELDS = `
     }
 `;
 
+// ─── AniList cache (in-process, 10 min TTL) ──────────────────────────────────
+const _anilistCache = new Map<string, { data: Record<string, unknown>; expiresAt: number }>();
+const _ANILIST_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
 async function miruroAnilistQuery(
     query: string,
     variables?: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-    const cleanQuery = query.replace(/\s+/g, "").slice(0, 80);
-    const cacheKey = `anilist:miruro:${cleanQuery}:${JSON.stringify(variables || {})}`;
+    // Build a stable cache key from the query+variables
+    const cacheKey = `al:${query.replace(/\s+/g, "").slice(0, 80)}:${JSON.stringify(variables || {})}`;
 
-    // We fetch using the optimized caching client (5 minutes TTL)
-    const result = await fetchAnilistJson({
-        query,
-        variables,
-        cacheKey,
-        ttlSeconds: 300,
-        revalidateSeconds: 300,
-        useProxy: true,
-    } as any);
+    const cached = _anilistCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.data;
+    }
 
-    return (result as any)?.data || {};
+    // Attempt 1: Direct AniList with browser-like headers (Origin/Referer from anilist.co)
+    // AniList's WAF whitelists requests that look like they come from the anilist.co frontend.
+    const ANILIST_URL = "https://graphql.anilist.co";
+    const body = JSON.stringify({ query, variables });
+
+    const ANILIST_HEADERS = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Origin": "https://anilist.co",
+        "Referer": "https://anilist.co/",
+    };
+
+    try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        try {
+            const res = await fetch(ANILIST_URL, {
+                method: "POST",
+                headers: ANILIST_HEADERS,
+                body,
+                signal: controller.signal,
+            });
+            if (res.ok) {
+                const json = await res.json() as Record<string, unknown>;
+                if (!json.errors) {
+                    const result = (json.data as Record<string, unknown>) || {};
+                    _anilistCache.set(cacheKey, { data: result, expiresAt: Date.now() + _ANILIST_CACHE_TTL_MS });
+                    return result;
+                }
+                console.warn("[miruro] AniList GraphQL error:", JSON.stringify(json.errors));
+            } else {
+                console.warn("[miruro] AniList fetch failed:", res.status, res.statusText);
+            }
+        } finally {
+            clearTimeout(timer);
+        }
+    } catch (err) {
+        console.warn("[miruro] AniList direct fetch error:", String(err));
+    }
+
+    // Attempt 2: Use the Miruro pipe to proxy the AniList query through Miruro's servers
+    // (which are not on the CF Pages datacenter block list)
+    try {
+        const pipeResult = await fetchPipe("anilist", { query, variables: variables || {} }) as Record<string, unknown>;
+        if (pipeResult && typeof pipeResult === "object" && !pipeResult.errors) {
+            const result = (pipeResult.data as Record<string, unknown>) || pipeResult;
+            _anilistCache.set(cacheKey, { data: result, expiresAt: Date.now() + _ANILIST_CACHE_TTL_MS });
+            return result;
+        }
+    } catch (pipeErr) {
+        console.warn("[miruro] Pipe AniList proxy error:", String(pipeErr));
+    }
+
+    // Return empty so callers gracefully degrade
+    return {};
 }
 
 async function fetchMiruroCollection(

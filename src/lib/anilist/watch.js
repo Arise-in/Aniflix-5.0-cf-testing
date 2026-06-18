@@ -20,6 +20,15 @@ import { fetchMiruroInfo } from "../miruro";
 
 export const AnimeInfoAnilist = async (animeid, options = {}) => {
     const hideAdultContent = shouldHideAdultContent();
+
+    // ── Launch Miruro fetch immediately in parallel with AniList ─────────────
+    // Miruro's pipe works from CF Pages; AniList direct may be blocked.
+    // Starting both at t=0 means we pay no extra latency for the fallback.
+    const miruroPromise = fetchMiruroInfo(animeid).catch(err => {
+        console.warn('[watch] Miruro info fetch failed:', err?.message || err);
+        return null;
+    });
+
     try {
         const cacheKey = `anilist:info_v2:${animeid}`;
         const data = await fetchAnilistJson({
@@ -30,7 +39,7 @@ export const AnimeInfoAnilist = async (animeid, options = {}) => {
             cacheKey,
             ttlSeconds: SIX_HOURS,
             revalidateSeconds: ONE_HOUR,
-            timeoutMs: options?.timeoutMs,
+            timeoutMs: options?.timeoutMs || 6000,
         });
 
         if (!data?.data?.Media) {
@@ -38,14 +47,16 @@ export const AnimeInfoAnilist = async (animeid, options = {}) => {
         }
         return sanitizeAnilistMedia(data.data.Media, hideAdultContent);
     } catch (error) {
-        console.error('Error fetching data from AniList:', error);
+        console.error('[watch] AniList info fetch failed, checking Miruro:', error?.message || error);
         try {
-            console.log('Attempting Miruro fallback for info:', animeid);
-            const miruroData = await fetchMiruroInfo(animeid);
-            if (miruroData) return sanitizeAnilistMedia(miruroData, hideAdultContent);
+            const miruroData = await miruroPromise;
+            if (miruroData) {
+                console.log('[watch] Using Miruro info for:', animeid);
+                return sanitizeAnilistMedia(miruroData, hideAdultContent);
+            }
         } catch (miruroError) {
-            console.error('Error fetching data from Miruro fallback:', miruroError);
+            console.error('[watch] Miruro info also failed:', miruroError?.message || miruroError);
         }
         return getFallbackAnimeInfo(animeid, hideAdultContent);
     }
-}
+};

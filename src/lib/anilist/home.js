@@ -51,7 +51,7 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     const includeMovies = options?.includeMovies !== false;
     const includeUpcoming = options?.includeUpcoming !== false;
     const includeGenres = options?.includeGenres !== false;
-    
+
     const now = new Date();
     const todayFuzzy = Number(`${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}`);
 
@@ -76,88 +76,135 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     const genreVariables = {};
     genres.forEach((genre, index) => { genreVariables[`genre${index + 1}`] = genre; });
 
+    // ── Launch Miruro parallel fetches immediately ────────────────────────────
+    // These go through Miruro's pipe which uses non-blocked server IPs.
+    // They run CONCURRENTLY with the AniList fetch below — whichever returns
+    // valid data first wins. No 7-second wait for AniList timeout.
+    const miruroPromises = {
+        trending: includeTrending ? fetchMiruroTrending(1, 15).catch(() => ({ results: [] })) : Promise.resolve({ results: [] }),
+        popular: includePopular ? fetchMiruroPopular(1, 15).catch(() => ({ results: [] })) : Promise.resolve({ results: [] }),
+        upcoming: includeUpcoming ? fetchMiruroUpcoming(1, 15).catch(() => ({ results: [] })) : Promise.resolve({ results: [] }),
+        recent: includeSeasonal ? fetchMiruroRecent(1, 10).catch(() => ({ results: [] })) : Promise.resolve({ results: [] }),
+        schedule: includeSchedule ? fetchMiruroSchedule(1, 20).catch(() => ({ results: [] })) : Promise.resolve({ results: [] }),
+    };
+
+    // ── Launch AniList fetch concurrently ─────────────────────────────────────
+    const flagsKey = [includeTrending ? 't' : '-', includePopular ? 'p' : '-', includeTop100 ? 'r' : '-', includeSeasonal ? 's' : '-', includeMovies ? 'm' : '-', includeUpcoming ? 'u' : '-', includeGenres ? 'g' : '-', includeSchedule ? 'c' : '-'].join('');
+    const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleFrom || '0'}:${flagsKey}`;
+
+    const anilistPromise = fetchAnilistJson({
+        query: megaHomePageQuery,
+        variables: { todayFuzzy, season, seasonYear, scheduleFrom, scheduleTo, includeSchedule, includeTrending, includePopular, includeTop100, includeSeasonal, includeMovies, includeUpcoming, includeGenres, ...genreVariables },
+        cacheKey,
+        ttlSeconds: ONE_HOUR,
+        revalidateSeconds: ONE_HOUR,
+        timeoutMs: options?.timeoutMs || 7000,
+    }).then(data => ({ type: 'anilist', data })).catch(err => {
+        console.error('[home] AniList fetch failed, will use Miruro:', err?.message || err);
+        return null;
+    });
+
+    // ── Race: take AniList if it succeeds within 5s, otherwise use Miruro ────
+    let anilistResult = null;
     try {
-        const flagsKey = [includeTrending ? 't' : '-', includePopular ? 'p' : '-', includeTop100 ? 'r' : '-', includeSeasonal ? 's' : '-', includeMovies ? 'm' : '-', includeUpcoming ? 'u' : '-', includeGenres ? 'g' : '-', includeSchedule ? 'c' : '-'].join('');
-        const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleFrom || '0'}:${flagsKey}`;
-        const data = await fetchAnilistJson({
-            query: megaHomePageQuery,
-            variables: { todayFuzzy, season, seasonYear, scheduleFrom, scheduleTo, includeSchedule, includeTrending, includePopular, includeTop100, includeSeasonal, includeMovies, includeUpcoming, includeGenres, ...genreVariables },
-            cacheKey,
-            ttlSeconds: ONE_HOUR,
-            revalidateSeconds: ONE_HOUR,
-            timeoutMs: options?.timeoutMs,
-        });
+        const raceTimeout = new Promise(resolve => setTimeout(() => resolve(null), 5000));
+        anilistResult = await Promise.race([anilistPromise, raceTimeout]);
+    } catch {
+        anilistResult = null;
+    }
 
-        const res = data?.data || {};
-        const mappedSchedule = includeSchedule ? filterContentList(res.schedule?.airingSchedules || [], hideAdultContent).map((s) => ({
-            id: String(s.media?.id),
-            anilistId: s.media?.id,
-            name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
-            poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge,
-            time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
-            episode: s.episode,
-            airingAt: s.airingAt,
-        })) : [];
-
-        const usedGenreIds = new Set();
-        [res.trending, res.popular, res.top100, res.seasonal, res.movies, res.upcoming].forEach(s => s?.media?.forEach(i => i?.id && usedGenreIds.add(String(i.id))));
-
-        const mappedGenres = includeGenres ? genres.map((genre, index) => {
-            const list = filterContentList(res[`g${index + 1}`]?.media || [], hideAdultContent);
-            const filtered = list.filter(item => !usedGenreIds.has(String(item.id))).slice(0, 8);
-            filtered.forEach(i => usedGenreIds.add(String(i.id)));
-            return { title: genre, list: filtered.map(normalizeHomeMedia) };
-        }).filter(g => g.list.length > 0) : [];
-
-        return {
-            trending: filterContentList(res.trending?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            popular: filterContentList(res.popular?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            top100: filterContentList(res.top100?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            seasonal: filterContentList(res.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            movies: filterContentList(res.movies?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            upcoming: filterContentList(res.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia),
-            schedule: mappedSchedule,
-            genres: mappedGenres,
-        };
-    } catch (error) {
-        console.error('Error fetching home page data:', error);
+    if (anilistResult?.type === 'anilist') {
         try {
-            console.log('Attempting Miruro fallback for home page');
-            const [trending, popular, upcoming, recent, schedule] = await Promise.all([
-                includeTrending ? fetchMiruroTrending(1, 15).then(res => res.results) : Promise.resolve([]),
-                includePopular ? fetchMiruroPopular(1, 15).then(res => res.results) : Promise.resolve([]),
-                includeUpcoming ? fetchMiruroUpcoming(1, 15).then(res => res.results) : Promise.resolve([]),
-                includeSeasonal ? fetchMiruroRecent(1, 10).then(res => res.results) : Promise.resolve([]),
-                includeSchedule ? fetchMiruroSchedule(1, 20).then(res => res.results) : Promise.resolve([])
-            ]);
-            
-            const scheduleMap = schedule.map(s => ({
-                id: String(s.id),
-                anilistId: s.id,
-                name: s.title?.english || s.title?.romaji || s.title?.userPreferred,
-                poster: s.coverImage?.large || s.coverImage?.extraLarge,
+            const res = anilistResult.data?.data || {};
+            const mappedSchedule = includeSchedule ? filterContentList(res.schedule?.airingSchedules || [], hideAdultContent).map((s) => ({
+                id: String(s.media?.id),
+                anilistId: s.media?.id,
+                name: s.media?.title?.english || s.media?.title?.romaji || s.media?.title?.userPreferred,
+                poster: s.media?.coverImage?.large || s.media?.coverImage?.extraLarge,
                 time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
-                episode: s.next_episode,
+                episode: s.episode,
                 airingAt: s.airingAt,
-            }));
+            })) : [];
 
-            if (trending.length || popular.length || upcoming.length || recent.length) {
+            const usedGenreIds = new Set();
+            [res.trending, res.popular, res.top100, res.seasonal, res.movies, res.upcoming].forEach(s => s?.media?.forEach(i => i?.id && usedGenreIds.add(String(i.id))));
+
+            const mappedGenres = includeGenres ? genres.map((genre, index) => {
+                const list = filterContentList(res[`g${index + 1}`]?.media || [], hideAdultContent);
+                const filtered = list.filter(item => !usedGenreIds.has(String(item.id))).slice(0, 8);
+                filtered.forEach(i => usedGenreIds.add(String(i.id)));
+                return { title: genre, list: filtered.map(normalizeHomeMedia) };
+            }).filter(g => g.list.length > 0) : [];
+
+            const trendingList = filterContentList(res.trending?.media || [], hideAdultContent).map(normalizeHomeMedia);
+            const popularList = filterContentList(res.popular?.media || [], hideAdultContent).map(normalizeHomeMedia);
+            const top100List = filterContentList(res.top100?.media || [], hideAdultContent).map(normalizeHomeMedia);
+            const seasonalList = filterContentList(res.seasonal?.media || [], hideAdultContent).map(normalizeHomeMedia);
+            const moviesList = filterContentList(res.movies?.media || [], hideAdultContent).map(normalizeHomeMedia);
+            const upcomingList = filterContentList(res.upcoming?.media || [], hideAdultContent).map(normalizeHomeMedia);
+
+            // Only return AniList data if it actually has content
+            if (trendingList.length || popularList.length || seasonalList.length || moviesList.length) {
                 return {
-                    trending: filterContentList(trending, hideAdultContent).map(normalizeHomeMedia),
-                    popular: filterContentList(popular, hideAdultContent).map(normalizeHomeMedia),
-                    top100: filterContentList(popular.slice(0, 10), hideAdultContent).map(normalizeHomeMedia),
-                    seasonal: filterContentList(recent, hideAdultContent).map(normalizeHomeMedia),
-                    movies: [],
-                    upcoming: filterContentList(upcoming, hideAdultContent).map(normalizeHomeMedia),
-                    schedule: scheduleMap,
-                    genres: [],
+                    trending: trendingList,
+                    popular: popularList,
+                    top100: top100List,
+                    seasonal: seasonalList,
+                    movies: moviesList,
+                    upcoming: upcomingList,
+                    schedule: mappedSchedule,
+                    genres: mappedGenres,
                 };
             }
-        } catch (miruroError) {
-            console.error('Error fetching home page data from Miruro fallback:', miruroError);
+        } catch (parseError) {
+            console.error('[home] AniList data parse failed:', parseError);
         }
-        return getFallbackHomePageData();
     }
+
+    // ── Miruro path: already started above, just await the results ───────────
+    console.log('[home] Using Miruro as home page data source');
+    try {
+        const [trendingRes, popularRes, upcomingRes, recentRes, scheduleRes] = await Promise.all([
+            miruroPromises.trending,
+            miruroPromises.popular,
+            miruroPromises.upcoming,
+            miruroPromises.recent,
+            miruroPromises.schedule,
+        ]);
+
+        const trending = trendingRes.results || [];
+        const popular = popularRes.results || [];
+        const upcoming = upcomingRes.results || [];
+        const recent = recentRes.results || [];
+        const schedule = scheduleRes.results || [];
+
+        const scheduleMap = schedule.map(s => ({
+            id: String(s.id),
+            anilistId: s.id,
+            name: s.title?.english || s.title?.romaji || s.title?.userPreferred,
+            poster: s.coverImage?.large || s.coverImage?.extraLarge,
+            time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+            episode: s.next_episode,
+            airingAt: s.airingAt,
+        }));
+
+        if (trending.length || popular.length || upcoming.length || recent.length) {
+            return {
+                trending: filterContentList(trending, hideAdultContent).map(normalizeHomeMedia),
+                popular: filterContentList(popular, hideAdultContent).map(normalizeHomeMedia),
+                top100: filterContentList(popular.slice(0, 10), hideAdultContent).map(normalizeHomeMedia),
+                seasonal: filterContentList(recent, hideAdultContent).map(normalizeHomeMedia),
+                movies: [],
+                upcoming: filterContentList(upcoming, hideAdultContent).map(normalizeHomeMedia),
+                schedule: scheduleMap,
+                genres: [],
+            };
+        }
+    } catch (miruroError) {
+        console.error('[home] Miruro path failed:', miruroError);
+    }
+
+    return getFallbackHomePageData();
 };
 
 export const TrendingAnilist = async (options = {}) => {
