@@ -11,11 +11,11 @@ import { sanitizeAnilistMedia } from "@/lib/contentFilter";
 const getAnilistUrl = () => {
   if (typeof window !== "undefined") {
     const host = window.location.host || "";
-    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
-      return "https://arise.aniflix.uno/api/anilist/proxy";
+    if (host.includes("arise.aniflix.uno") || host.includes("localhost") || host.includes("127.0.0.1")) {
+      return "https://graphql.anilist.co";
     }
   }
-  return "https://graphql.anilist.co";
+  return "/api/anilist/proxy";
 };
 
 const BROWSER_ANILIST_TIMEOUT_MS = 8000;
@@ -263,17 +263,16 @@ export async function requestBrowserAniList(query, variables = {}, options = {})
     return browserAniListInFlight.get(cacheKey);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), BROWSER_ANILIST_TIMEOUT_MS);
+  const executeFetch = async (targetUrl) => {
+    const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+    const fetchUrl = isGet
+      ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+      : targetUrl;
 
-  const requestPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), BROWSER_ANILIST_TIMEOUT_MS);
+
     try {
-      const targetUrl = getAnilistUrl();
-      const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
-      const fetchUrl = isGet
-        ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
-        : targetUrl;
-
       const response = await fetch(fetchUrl, {
         method: isGet ? "GET" : "POST",
         headers: {
@@ -283,29 +282,73 @@ export async function requestBrowserAniList(query, variables = {}, options = {})
         ...(!isGet && { body: JSON.stringify({ query, variables }) }),
         signal: controller.signal,
       });
-
-      if (!response.ok) {
-        return null;
-      }
-
-      const json = await response.json();
-      if (Array.isArray(json?.errors) && json.errors.length > 0) {
-        return null;
-      }
-
-      const nextData = json?.data || null;
-      if (nextData) {
-        writeBrowserAniListCache(cacheKey, nextData, cacheTtlMs);
-      }
-      return nextData;
-    } catch {
-      return null;
-    } finally {
       clearTimeout(timer);
-      if (cacheKey) {
-        browserAniListInFlight.delete(cacheKey);
+      return response;
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  };
+
+  const requestPromise = (async () => {
+    const primaryUrl = getAnilistUrl();
+    let response = null;
+    let success = false;
+    let data = null;
+
+    // Try primary URL
+    try {
+      response = await executeFetch(primaryUrl);
+      if (response.ok) {
+        data = await response.json();
+        if (!data?.errors || data.errors.length === 0) {
+          success = true;
+        }
+      }
+    } catch (err) {
+      console.warn("[AniList client] Primary fetch failed:", err.message);
+    }
+
+    // Fallback 1: If primary was direct API and failed, try local proxy
+    if (!success && primaryUrl === "https://graphql.anilist.co") {
+      try {
+        console.log("[AniList client] Falling back to local proxy");
+        response = await executeFetch("/api/anilist/proxy");
+        if (response.ok) {
+          data = await response.json();
+          if (!data?.errors || data.errors.length === 0) {
+            success = true;
+          }
+        }
+      } catch (err) {
+        console.warn("[AniList client] Local proxy fallback failed:", err.message);
       }
     }
+
+    // Fallback 2: If still failed and we are not on arise.aniflix.uno, try centralized proxy
+    if (!success) {
+      const host = typeof window !== "undefined" ? window.location.host || "" : "";
+      if (!host.includes("arise.aniflix.uno")) {
+        try {
+          console.log("[AniList client] Falling back to centralized arise.aniflix.uno proxy");
+          response = await executeFetch("https://arise.aniflix.uno/api/anilist/proxy");
+          if (response.ok) {
+            data = await response.json();
+            if (!data?.errors || data.errors.length === 0) {
+              success = true;
+            }
+          }
+        } catch (err) {
+          console.warn("[AniList client] Centralized proxy fallback failed:", err.message);
+        }
+      }
+    }
+
+    if (success && data?.data) {
+      writeBrowserAniListCache(cacheKey, data.data, cacheTtlMs);
+      return data.data;
+    }
+    return null;
   })();
 
   if (cacheKey) {

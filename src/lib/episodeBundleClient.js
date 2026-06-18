@@ -47,6 +47,12 @@ function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
 
   if (!hasServers) return true;
 
+  // If this anime is available in Hindi dub, but this specific episode doesn't have Hindi servers yet,
+  // allow refreshing to fetch them from the backend.
+  if (!hasHindiServers && bundle.anime?.has_hindi) {
+    return true;
+  }
+
   return !episode.thumbnail;
 }
 

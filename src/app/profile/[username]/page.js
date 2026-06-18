@@ -71,29 +71,8 @@ function resolveCreatorStudioName(profile) {
   ).trim();
 }
 
-const getAnilistProxy = () => {
-  if (typeof window !== "undefined") {
-    const host = window.location.host || "";
-    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
-      return "https://arise.aniflix.uno/api/anilist/proxy";
-    }
-  }
-  return "/api/anilist/proxy";
-};
-
-const getAnilistUrl = () => {
-  if (typeof window !== "undefined") {
-    const host = window.location.host || "";
-    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
-      return "https://arise.aniflix.uno/api/anilist/proxy";
-    }
-  }
-  return "https://graphql.anilist.co";
-};
-
 const fetchAniList = async (query, variables) => {
-  const executeFetch = async (isProxy) => {
-    const targetUrl = isProxy ? getAnilistProxy() : getAnilistUrl();
+  const executeFetch = async (targetUrl) => {
     const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
     const fetchUrl = isGet
       ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
@@ -109,33 +88,45 @@ const fetchAniList = async (query, variables) => {
     });
   };
 
-  try {
-    const response = await executeFetch(true);
-
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      // failed to parse
+  const isSuccessful = (res, data) => {
+    if (!res || !res.ok || !data) return false;
+    if (res.status === 403) return false;
+    if (data.errors && data.errors.some(err => String(err.message || "").toLowerCase().includes("block") || err.status === 403)) {
+      return false;
     }
+    return true;
+  };
 
-    const isBlocked = response.status === 403 ||
-      (data?.errors && data.errors.some(err =>
-        String(err.message || "").toLowerCase().includes("block") || err.status === 403
-      ));
-
-    if (isBlocked || !response.ok || !data) {
-      console.warn("AniList proxy blocked or failed. Querying AniList API directly from client...");
-      const directResponse = await executeFetch(false);
-      return await directResponse.json();
-    }
-
-    return data;
-  } catch (error) {
-    console.warn("AniList proxy error, falling back to direct AniList API query:", error);
-    const directResponse = await executeFetch(false);
-    return await directResponse.json();
+  const host = typeof window !== "undefined" ? window.location.host || "" : "";
+  const isWorkingDomain = host.includes("arise.aniflix.uno") || host.includes("localhost") || host.includes("127.0.0.1");
+  
+  const urlsToTry = [];
+  if (isWorkingDomain) {
+    urlsToTry.push("https://graphql.anilist.co");
+    urlsToTry.push("/api/anilist/proxy");
+  } else {
+    urlsToTry.push("/api/anilist/proxy");
+    urlsToTry.push("https://graphql.anilist.co");
   }
+
+  if (!host.includes("arise.aniflix.uno")) {
+    urlsToTry.push("https://arise.aniflix.uno/api/anilist/proxy");
+  }
+
+  let lastError = null;
+  for (const url of urlsToTry) {
+    try {
+      const response = await executeFetch(url);
+      const data = await response.json().catch(() => null);
+      if (isSuccessful(response, data)) {
+        return data;
+      }
+    } catch (error) {
+      console.warn(`[AniList profile] Fetch to ${url} failed:`, error.message);
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("All AniList connection attempts failed");
 };
 
 export default function UserProfilePage() {

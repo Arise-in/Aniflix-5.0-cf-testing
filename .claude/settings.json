@@ -1,0 +1,6 @@
+{
+  "statusline": {
+    "command": "powershell -NoProfile -File C:/Users/mohap/.claude/statusline.ps1",
+    "refreshInterval": 1
+  }
+}

@@ -215,7 +215,7 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
   const cached = cacheGet(animeCache, cacheKey);
   if (cached !== null) return cached;
 
-  const validateResult = (normalized, requestedTitles) => {
+  const validateResult = (normalized, requestedTitles, isIdMatch = false) => {
     if (!normalized || !normalized.title) return null;
     
     let bestSimilarity = 0;
@@ -229,7 +229,8 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
       }
     }
 
-    const accepted = bestSimilarity >= MATCH_THRESHOLD;
+    const threshold = isIdMatch ? 0.45 : MATCH_THRESHOLD;
+    const accepted = bestSimilarity >= threshold;
 
     console.log("[DesiDub Debug]", {
       requestedTitles: requestedTitles.slice(0, 3),
@@ -237,7 +238,8 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
       similarity: bestSimilarity.toFixed(4),
       bestMatchedTitle,
       accepted,
-      source: normalized.source?.type || "unknown"
+      source: normalized.source?.type || "unknown",
+      isIdMatch
     });
 
     return accepted ? normalized : null;
@@ -247,8 +249,8 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
   if (Number.isFinite(normalizedAnilistId) && normalizedAnilistId > 0) {
     const payload = await fetchJson(`/anilist/info/${normalizedAnilistId}`) || await fetchJson(`/aniflix/anilist/${normalizedAnilistId}/all`);
     const normalized = normalizeAnimePayload(payload, { type: "anilistId", anilistId: normalizedAnilistId });
-    // Even for ID matches, we should validate title to be safe from API-side mapping errors
-    const validated = validateResult(normalized, orderedTitles);
+    // Even for ID matches, we should validate title to be safe from API-side mapping errors (using a relaxed threshold of 0.45)
+    const validated = validateResult(normalized, orderedTitles, true);
     if (validated) return cacheSet(animeCache, cacheKey, validated, DESIDUB_CACHE_TTL_MS);
   }
 
@@ -256,7 +258,8 @@ export async function fetchDesiDubAnime({ titles = [], malId = null, anilistId =
   if (Number.isFinite(normalizedMalId) && normalizedMalId > 0) {
     const payload = await fetchJson(`/aniflix/mal/${normalizedMalId}/all`) || await fetchJson(`/mal/info/${normalizedMalId}`);
     const normalized = normalizeAnimePayload(payload, { type: "malId", malId: normalizedMalId });
-    const validated = validateResult(normalized, orderedTitles);
+    // Use relaxed title similarity check for MAL ID match
+    const validated = validateResult(normalized, orderedTitles, true);
     if (validated) return cacheSet(animeCache, cacheKey, validated, DESIDUB_CACHE_TTL_MS);
   }
 

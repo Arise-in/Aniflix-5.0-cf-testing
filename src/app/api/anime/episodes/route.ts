@@ -877,7 +877,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
 
   const aniflixMatch = settled(settledAniflixMatch, null) as Record<string, unknown> | null;
   const malChain = settled(settledMalChain, { graphify: null, malTitle: null, jikanData: new Map() });
-  const desidubResult = settled(settledDesidub, null) as Record<string, unknown> | null;
+  let desidubResultFinal = settled(settledDesidub, null) as Record<string, unknown> | null;
   const anizipData = settled(settledAnizip, null) as Record<string, unknown> | null;
   const miruroEpisodes = settled(settledMiruro, []) as MiruroFlatEntry[];
   const preFetchedTmdbId = settled(settledTmdbId, null) as number | null;
@@ -899,12 +899,29 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
     null;
   if (finalMalId) effectiveMalId = finalMalId;
 
+  // Retry DesiDub if early title search failed but we now have resolved malId
+  if (!desidubResultFinal && effectiveMalId) {
+    log(traceId, "log", "Early DesiDub failed/skipped, retrying with resolved malId", { effectiveMalId });
+    try {
+      const titles = [...initialTitleVariants];
+      if (trueMalTitle && !titles.includes(trueMalTitle)) titles.unshift(trueMalTitle);
+      desidubResultFinal = await fetchDesiDubAnime({
+        titles: titles as any,
+        malId: Number(effectiveMalId),
+        anilistId: effectiveAnilistId,
+      } as any);
+      log(traceId, "log", "DesiDub retry result", { success: Boolean(desidubResultFinal), epCount: (desidubResultFinal?.episodes as unknown[] | undefined)?.length });
+    } catch (err: any) {
+      log(traceId, "warn", "DesiDub retry failed", { error: String(err) });
+    }
+  }
+
   log(traceId, "log", "all providers settled", {
     elapsed: Math.round(nowMs() - routeStart),
     anizipEpisodes: anizipData?.episodes ? Object.keys(anizipData.episodes as object).length : 0,
     miruroEpisodes: miruroEpisodes.length,
     aniflixMatch: Boolean(aniflixMatch),
-    desidubEpisodes: (desidubResult?.episodes as unknown[] | undefined)?.length ?? 0,
+    desidubEpisodes: (desidubResultFinal?.episodes as unknown[] | undefined)?.length ?? 0,
     filemoonEps: aniflixEpisodesByServer.Filemoon.length,
     cloudioEps: aniflixEpisodesByServer.Cloudio.length,
     tmdbId: preFetchedTmdbId,
@@ -997,8 +1014,8 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
 
   // DesiDub by episode number — O(1) lookup replacing getDesiDubEpisodeByNumber() O(n) scan
   const desidubByNum = new Map<number, Record<string, unknown>>();
-  if (desidubResult?.episodes && Array.isArray(desidubResult.episodes)) {
-    for (const ep of desidubResult.episodes as Record<string, unknown>[]) {
+  if (desidubResultFinal?.episodes && Array.isArray(desidubResultFinal.episodes)) {
+    for (const ep of desidubResultFinal.episodes as Record<string, unknown>[]) {
       const n = Number.parseInt(String(ep?.episodeNumber ?? ""), 10);
       if (Number.isFinite(n) && n > 0 && !desidubByNum.has(n)) {
         desidubByNum.set(n, ep);
@@ -1202,10 +1219,16 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
   const normalizedEpisodes = episodes.filter(Boolean);
 
   const bestTitle = trueMalTitle ??
-    (desidubResult?.title as string | undefined) ??
+    (desidubResultFinal?.title as string | undefined) ??
     ((anizipData?.titles as Record<string, string> | undefined)?.rj) ??
     ((anizipData?.titles as Record<string, string> | undefined)?.en) ??
     animeTitle;
+
+  const hasHindi = Boolean(
+    desidubResultFinal || 
+    aniflixEpisodesByServer.Filemoon.length > 0 || 
+    aniflixEpisodesByServer.Cloudio.length > 0
+  );
 
   const payload = {
     anime: {
@@ -1214,6 +1237,7 @@ async function buildBundle(p: BuildBundleParams): Promise<unknown> {
       anime_name: animeTitle,
       malslug: memoizedSlug(bestTitle),
       episode_count: normalizedEpisodes.length,
+      has_hindi: hasHindi,
       episodes: normalizedEpisodes,
     },
   };

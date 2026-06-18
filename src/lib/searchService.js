@@ -11,11 +11,79 @@ const searchCache = new Map();
 const getAnilistUrl = () => {
     if (typeof window !== "undefined") {
         const host = window.location.host || "";
-        if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
-            return "https://arise.aniflix.uno/api/anilist/proxy";
+        if (host.includes("arise.aniflix.uno") || host.includes("localhost") || host.includes("127.0.0.1")) {
+            return "https://graphql.anilist.co";
         }
     }
-    return "https://graphql.anilist.co";
+    return "/api/anilist/proxy";
+};
+
+const fetchAniList = async (query, variables) => {
+    const executeFetch = async (targetUrl) => {
+        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+        const fetchUrl = isGet
+            ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+            : targetUrl;
+
+        return await fetch(fetchUrl, {
+            method: isGet ? 'GET' : 'POST',
+            headers: {
+                Accept: 'application/json',
+                ...(!isGet && { 'Content-Type': 'application/json' }),
+            },
+            ...(!isGet && { body: JSON.stringify({ query, variables }) })
+        });
+    };
+
+    const primaryUrl = getAnilistUrl();
+    let response = null;
+    let success = false;
+    let data = null;
+
+    try {
+        response = await executeFetch(primaryUrl);
+        if (response.ok) {
+            data = await response.json();
+            if (!data?.errors || data.errors.length === 0) {
+                success = true;
+            }
+        }
+    } catch (e) {
+        console.warn("[AniList searchService] Primary fetch failed:", e.message);
+    }
+
+    if (!success && primaryUrl === "https://graphql.anilist.co") {
+        try {
+            response = await executeFetch("/api/anilist/proxy");
+            if (response.ok) {
+                data = await response.json();
+                if (!data?.errors || data.errors.length === 0) {
+                    success = true;
+                }
+            }
+        } catch (e) {
+            console.warn("[AniList searchService] Local proxy fallback failed:", e.message);
+        }
+    }
+
+    if (!success) {
+        const host = typeof window !== "undefined" ? window.location.host || "" : "";
+        if (!host.includes("arise.aniflix.uno")) {
+            try {
+                response = await executeFetch("https://arise.aniflix.uno/api/anilist/proxy");
+                if (response.ok) {
+                    data = await response.json();
+                    if (!data?.errors || data.errors.length === 0) {
+                        success = true;
+                    }
+                }
+            } catch (e) {
+                console.warn("[AniList searchService] Centralized proxy fallback failed:", e.message);
+            }
+        }
+    }
+
+    return success ? data : null;
 };
 
 /**
@@ -77,26 +145,11 @@ export async function executeSearch(query) {
           }
         }`;
         
-        const targetUrl = getAnilistUrl();
-        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
-        const fetchUrl = isGet
-            ? `${targetUrl}?query=${encodeURIComponent(anilistQuery)}&variables=${encodeURIComponent(JSON.stringify({ search: query }))}`
-            : targetUrl;
-
-        const anilistRes = await fetch(fetchUrl, {
-            method: isGet ? 'GET' : 'POST',
-            headers: {
-                Accept: 'application/json',
-                ...(!isGet && { 'Content-Type': 'application/json' }),
-            },
-            ...(!isGet && { body: JSON.stringify({ query: anilistQuery, variables: { search: query } }) })
-        });
-        
-        if (!anilistRes.ok) {
-            throw new Error(`AniList Error: ${anilistRes.status}`);
+        const anilistData = await fetchAniList(anilistQuery, { search: query });
+        if (!anilistData) {
+            throw new Error("AniList fetch failed");
         }
         
-        const anilistData = await anilistRes.json();
         const media = anilistData?.data?.Page?.media;
         
         if (media && media.length > 0) {
@@ -227,22 +280,8 @@ export async function resolveMalIdToAnilistId(malId) {
             }
           }
         }`;
-        const targetUrl = getAnilistUrl();
-        const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
-        const fetchUrl = isGet
-            ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify({ malId: Number(malId) }))}`
-            : targetUrl;
-
-        const res = await fetch(fetchUrl, {
-            method: isGet ? 'GET' : 'POST',
-            headers: {
-                Accept: 'application/json',
-                ...(!isGet && { 'Content-Type': 'application/json' }),
-            },
-            ...(!isGet && { body: JSON.stringify({ query, variables: { malId: Number(malId) } }) })
-        });
-        if (res.ok) {
-            const data = await res.json();
+        const data = await fetchAniList(query, { malId: Number(malId) });
+        if (data) {
             return data?.data?.Media?.id ? String(data.data.Media.id) : null;
         }
     } catch (e) {
