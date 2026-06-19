@@ -356,6 +356,7 @@ function buildEpisodeMeta(episodes, epNum) {
   };
 }
 
+
 export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefetch = true } = {}) {
   const rawId = String(animeId || "");
   if (!rawId) return { ok: false, error: "Missing anime id" };
@@ -367,23 +368,15 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
     
     // If we have an anilist_id, fetch full metadata
     const anilistId = af?.anilist_id;
-    let anilist = null;
-    let anizipEpisodes = [];
+    let anilistPromise = null;
+    let anizipPromise = null;
     
     if (anilistId) {
-      [anilist, anizipEpisodes] = await Promise.all([
-        getAnilistInfo(anilistId),
-        getAnizipEpisodes(anilistId),
-      ]);
+      anilistPromise = getAnilistInfo(anilistId).then(data => mergeAniflixAvailabilityIntoAnilist(data, af));
+      anizipPromise = getAnizipEpisodes(anilistId);
     }
 
-    const displayData = mergeAniflixAvailabilityIntoAnilist(anilist, af);
-
-    const titles = [
-      displayData?.title?.english,
-      displayData?.title?.romaji,
-      displayData?.title?.native,
-    ].filter(Boolean);
+    const titles = [af?.name, af?.jname].filter(Boolean);
 
     const aniflixPrefetch = includePrefetch
       ? await prefetchAniflix({ titles, aid, epNum: Number(episodeNumber) || 1 })
@@ -394,16 +387,18 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
       animeId: rawId,
       resolvedAnilistId: anilistId || null,
       isAniflixOnly: true,
-      anilist: displayData,
+      anilist: null, // deferred
       aniflix: af,
-      anizipEpisodes: anizipEpisodes || [],
-      episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber) || { title: `Episode ${episodeNumber}`, description: null },
+      anizipEpisodes: [], // deferred
+      episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
       prefetch: includePrefetch
         ? {
             key: `${rawId}:${episodeNumber || 1}`,
             aniflix: aniflixPrefetch,
           }
         : null,
+      anilistPromise,
+      anizipPromise,
     };
   }
 
@@ -430,26 +425,21 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
           anizipEpisodes: [],
           episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
           prefetch: null,
+          anilistPromise: Promise.resolve(syntheticAnilist),
+          anizipPromise: Promise.resolve([]),
         };
       }
     }
     return { ok: false, error: "Failed to resolve AniList id", animeId: rawId };
   }
 
-  const [anilist, anizipEpisodes] = await Promise.all([
-    getAnilistInfo(resolvedId),
-    getAnizipEpisodes(resolvedId),
-  ]);
+  let anilistPromise = getAnilistInfo(resolvedId);
+  let anizipPromise = getAnizipEpisodes(resolvedId);
 
-  const titles = [
-    anilist?.title?.english,
-    anilist?.title?.romaji,
-    anilist?.title?.native,
-  ].filter(Boolean);
-
+  // We can prefetch using anilistId, it handles title resolution internally if needed
   const aniflixPrefetch = includePrefetch
     ? await prefetchAniflix({
-        titles,
+        titles: [], // it will use anilistId
         anilistId: resolvedId,
         epNum: Number(episodeNumber) || 1,
       })
@@ -460,14 +450,16 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
     animeId: rawId,
     resolvedAnilistId: resolvedId,
     isAniflixOnly: false,
-    anilist,
-    anizipEpisodes,
-    episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber),
+    anilist: null,
+    anizipEpisodes: [],
+    episodeMeta: { title: `Episode ${episodeNumber}`, description: null },
     prefetch: includePrefetch
       ? {
           key: `${rawId}:${episodeNumber || 1}`,
           aniflix: aniflixPrefetch,
         }
       : null,
+    anilistPromise,
+    anizipPromise,
   };
 }

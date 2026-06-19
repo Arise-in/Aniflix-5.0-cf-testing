@@ -162,6 +162,114 @@ export async function generateViewport({ params, searchParams }) {
   }
 }
 
+
+async function getDeferredData(bundle, hideAdultContent, rawId) {
+  let anilistData = bundle?.anilist;
+  let anizipEpisodes = bundle?.anizipEpisodes;
+
+  if (bundle?.anilistPromise) {
+    anilistData = await bundle.anilistPromise;
+  }
+  if (bundle?.anizipPromise) {
+    anizipEpisodes = await bundle.anizipPromise;
+  }
+
+  let data = null;
+  if (!bundle?.isAniflixOnly) {
+    data = anilistData ? sanitizeAnilistMedia(anilistData, hideAdultContent) : null;
+    if (!data) {
+      data = buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId });
+    }
+  } else {
+    data = sanitizeAnilistMedia(anilistData, hideAdultContent) || buildSyntheticData(bundle?.aniflix);
+  }
+
+  return { data, anizipEpisodes };
+}
+
+async function DeferredMetadataInfo({ rawId, epNum, epId, provider, bundle, hideAdultContent, isAniflixOnly, aid }) {
+  const { data, anizipEpisodes } = await getDeferredData(bundle, hideAdultContent, rawId);
+
+  return (
+    <>
+      {!isAniflixOnly && data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
+      <div className="lg:px-0 mt-0 relative z-20">
+        <WatchInfoSection
+          data={data}
+          epNum={epNum}
+          epId={epId}
+          session={null}
+          animeId={rawId}
+          provider={provider}
+          initialEpTitle={null}
+          initialEpDesc={null}
+          initialAnizipEpisodes={anizipEpisodes || null}
+        />
+      </div>
+    </>
+  );
+}
+
+async function DeferredMetadataSidebar({ rawId, epNum, provider, bundle, hideAdultContent, isAniflixOnly, aid }) {
+  const { data, anizipEpisodes } = await getDeferredData(bundle, hideAdultContent, rawId);
+  const resolvedAnilistId = isAniflixOnly ? Number(bundle?.resolvedAnilistId || bundle?.aniflix?.anilist_id || data?.id) : rawId;
+  const hasAnilistId = isAniflixOnly ? (Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0) : true;
+
+  return (
+    <div className="contents">
+      <div className="h-auto px-2 pb-10">
+        <DesktopEpisodeList
+          id={rawId}
+          data={data}
+          provider={provider}
+          epNum={epNum}
+          initialAnizipEpisodes={anizipEpisodes || null}
+        />
+      </div>
+
+      <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
+        {hasAnilistId ? (
+          <>
+            <SeasonsSection data={data} currentId={resolvedAnilistId} />
+            <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
+          </>
+        ) : (
+          <>
+            <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+            <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+async function DeferredMetadataBottom({ rawId, bundle, hideAdultContent, isAniflixOnly, aid }) {
+  const { data } = await getDeferredData(bundle, hideAdultContent, rawId);
+  const resolvedAnilistId = isAniflixOnly ? Number(bundle?.resolvedAnilistId || bundle?.aniflix?.anilist_id || data?.id) : rawId;
+  const hasAnilistId = isAniflixOnly ? (Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0) : true;
+
+  return (
+    <div className="contents">
+      {hasAnilistId ? (
+        <>
+          <div className="lg:hidden">
+            <SeasonsSection data={data} currentId={resolvedAnilistId} />
+          </div>
+          <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
+        </>
+      ) : (
+        <>
+          <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
+          <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
+        </>
+      )}
+    </div>
+  );
+}
+
+
+
 async function AnimeWatchContent({ params, searchParams }) {
   const route = parseWatchRoute({
     watchSegments: params?.watchid,
@@ -176,117 +284,19 @@ async function AnimeWatchContent({ params, searchParams }) {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
 
   const isAniflixOnly = rawId && rawId.startsWith('a') && !isNaN(rawId.slice(1));
-
-  if (isAniflixOnly) {
-    const aid = parseInt(rawId.slice(1), 10);
-    const bundle = await getWatchBundleWithRetry({
-      animeId: rawId,
-      episodeNumber: epNum,
-      includePrefetch: !isInstant,
-    });
-    const af = bundle?.aniflix || await getAniflixInfo(aid);
-    if (!af || (hideAdultContent && isAdultContent(af))) {
-      notFound();
-    }
-    const data = sanitizeAnilistMedia(bundle?.anilist, hideAdultContent) || buildSyntheticData(af);
-    const resolvedAnilistId = Number(bundle?.resolvedAnilistId || af?.anilist_id || data?.id);
-    const hasAnilistId = Number.isFinite(resolvedAnilistId) && resolvedAnilistId > 0;
-    const relationData = data?.relations?.edges || [];
-    return (
-      <WatchClientWrapper>
-        <div className="w-full flex flex-col lg:flex-row px-[10px] lg:gap-[10px] mt-[70px]">
-          {/* ── Left: Player + info ── */}
-          <div
-            className="flex-1 min-w-0 w-full h-full relative isolate overflow-visible z-10"
-            data-player-layout-root
-          >
-            <PlayerComponentWithCache
-              id={rawId}
-              epId={epId}
-              provider={provider}
-              epNum={epNum}
-              data={data}
-              episodeData={bundle?.anizipEpisodes || null}
-              subdub={subdub}
-              session={null}
-              savedep={null}
-              prefetchSeed={bundle?.prefetch || null}
-              isInstant={isInstant}
-            />
-            <div className="lg:px-0 mt-0 relative z-20">
-              <WatchInfoSection
-                data={data}
-                epNum={epNum}
-                epId={epId}
-                session={null}
-                animeId={rawId}
-                provider={provider}
-                initialEpTitle={null}
-                initialEpDesc={null}
-                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
-              />
-            </div>
-          </div>
-
-          {/* ── Right: Sidebar Discovery ── */}
-          <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
-            <div className="h-auto px-2 pb-10">
-              <DesktopEpisodeList
-                id={rawId}
-                data={data}
-                provider={provider}
-                epNum={epNum}
-                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
-              />
-            </div>
-
-            <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
-              {hasAnilistId ? (
-                <>
-                  <SeasonsSection data={data} currentId={resolvedAnilistId} />
-                  <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
-                </>
-              ) : (
-                <>
-                  <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-                  <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
-                </>
-              )}
-            </div>
-          </aside>
-        </div>
-
-        {/* Bottom Discovery (Mobile Only) */}
-        <div className="mt-8 pb-12 lg:hidden">
-          <div className="w-full px-[10px] space-y-8">
-            {hasAnilistId ? (
-              <>
-                <div className="lg:hidden">
-                  <SeasonsSection data={data} currentId={resolvedAnilistId} />
-                </div>
-                <PlayerAnimeCard data={data?.recommendations?.nodes || []} id="Recommendations" animeId={String(resolvedAnilistId)} />
-              </>
-            ) : (
-              <>
-                <AniflixRelatedCards aid={aid} section="related" title="Related Anime" />
-                <AniflixRelatedCards aid={aid} section="similar" title="Similar Anime" />
-              </>
-            )}
-          </div>
-        </div>
-      </WatchClientWrapper>
-    );
-  }
+  const aid = isAniflixOnly ? parseInt(rawId.slice(1), 10) : null;
 
   const bundle = await getWatchBundleWithRetry({
     animeId: rawId,
     episodeNumber: epNum,
     includePrefetch: !isInstant,
-  });
-  let data = bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) : null;
+    });
 
-  if (!data) {
-    data = buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId });
+  if (isAniflixOnly) {
+    const af = bundle?.aniflix || await getAniflixInfo(aid);
+    if (!af || (hideAdultContent && isAdultContent(af))) {
+      notFound();
+    }
   }
 
   return (
@@ -303,7 +313,10 @@ async function AnimeWatchContent({ params, searchParams }) {
               epId={epId}
               provider={provider}
               epNum={epNum}
-              data={data}
+              data={
+                bundle?.anilist ? sanitizeAnilistMedia(bundle.anilist, hideAdultContent) :
+                (isAniflixOnly ? (bundle?.aniflix ? buildSyntheticData(bundle.aniflix) : buildAnimeFallbackData({ id: rawId, rawId })) : buildAnimeFallbackData({ id: bundle?.resolvedAnilistId || rawId, rawId }))
+              }
               episodeData={bundle?.anizipEpisodes || null}
               subdub={subdub}
               session={null}
@@ -313,48 +326,48 @@ async function AnimeWatchContent({ params, searchParams }) {
             />
           </Suspense>
 
-          {data?.status === 'RELEASING' && <NextAiringDate nextAiringEpisode={data?.nextAiringEpisode} />}
-
-          <div className="lg:px-0 mt-0 relative z-20">
-            <Suspense fallback={<div style={{ height: 160 }} className="w-full rounded-xl border border-white/[0.05] mt-4 skel" />}>
-              <WatchInfoSection
-                data={data}
-                epNum={epNum}
-                epId={epId}
-                session={null}
-                animeId={rawId}
-                provider={provider}
-                initialEpTitle={null}
-                initialEpDesc={null}
-                initialAnizipEpisodes={bundle?.anizipEpisodes || null}
-              />
-            </Suspense>
-          </div>
+          <Suspense fallback={<div style={{ height: 160 }} className="w-full rounded-xl border border-white/[0.05] mt-4 skel" />}>
+            <DeferredMetadataInfo
+              rawId={rawId}
+              epNum={epNum}
+              epId={epId}
+              provider={provider}
+              bundle={bundle}
+              hideAdultContent={hideAdultContent}
+              isAniflixOnly={isAniflixOnly}
+              aid={aid}
+            />
+          </Suspense>
         </div>
 
         {/* ── Right: Sidebar Discovery ── */}
         <aside className="hidden lg:block lg:w-[320px] xl:w-[420px] lg:shrink-0">
-          <div className="h-auto px-2 pb-10">
-            <DesktopEpisodeList
-              id={rawId}
-              data={data}
-              provider={provider}
+          <Suspense fallback={<div className="w-full rounded-xl border border-white/[0.05] skel lg:w-[320px] xl:w-[420px]" style={{ height: 720 }} />}>
+            <DeferredMetadataSidebar
+              rawId={rawId}
               epNum={epNum}
-              initialAnizipEpisodes={bundle?.anizipEpisodes || null}
+              provider={provider}
+              bundle={bundle}
+              hideAdultContent={hideAdultContent}
+              isAniflixOnly={isAniflixOnly}
+              aid={aid}
             />
-          </div>
-
-          <div className="flex flex-col gap-10 w-full px-2 mt-8 pb-20">
-            <SeasonsSection data={data} currentId={rawId} />
-            <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
-          </div>
+          </Suspense>
         </aside>
       </div>
 
       {/* Bottom Discovery (Mobile Only) */}
       <div className="mt-8 pb-12 lg:hidden">
         <div className="w-full px-[10px] space-y-8">
-          <PlayerAnimeCard data={data?.recommendations?.nodes} id="Recommendations" animeId={rawId} />
+          <Suspense fallback={<div className="h-64 rounded-xl border border-white/[0.05] bg-[#0a0a0d] skel" />}>
+            <DeferredMetadataBottom
+              rawId={rawId}
+              bundle={bundle}
+              hideAdultContent={hideAdultContent}
+              isAniflixOnly={isAniflixOnly}
+              aid={aid}
+            />
+          </Suspense>
         </div>
       </div>
     </WatchClientWrapper>
