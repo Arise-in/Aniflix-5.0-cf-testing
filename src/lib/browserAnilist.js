@@ -8,9 +8,9 @@ import {
 } from "@/lib/anilistqueries";
 import { sanitizeAnilistMedia } from "@/lib/contentFilter";
 
-const ANILIST_URL = "https://graphql.anilist.co";
+const ANILIST_URL = "/api/anilist/proxy";
 const BROWSER_ANILIST_TIMEOUT_MS = 8000;
-const BROWSER_ANILIST_CACHE_TTL_MS = 30 * 1000;
+const BROWSER_ANILIST_CACHE_TTL_MS = 15 * 60 * 1000;
 const BROWSER_ANILIST_MAX_CACHE_ENTRIES = 80;
 const browserAniListInFlight = new Map();
 const browserAniListCache = new Map();
@@ -74,32 +74,57 @@ function createBrowserAniListCacheKey(query, variables) {
 }
 
 function readBrowserAniListCache(cacheKey) {
-  if (!cacheKey) return null;
+  if (!cacheKey || !isBrowser()) return null;
 
+  // Try memory cache first
   const cached = browserAniListCache.get(cacheKey);
-  if (!cached) return null;
-
-  if (cached.expiresAt <= Date.now()) {
-    browserAniListCache.delete(cacheKey);
-    return null;
+  if (cached) {
+    if (cached.expiresAt <= Date.now()) {
+      browserAniListCache.delete(cacheKey);
+      try { localStorage.removeItem(cacheKey); } catch {}
+      return null;
+    }
+    return cached.value;
   }
 
-  return cached.value;
+  // Fallback to localStorage
+  try {
+    const local = localStorage.getItem(cacheKey);
+    if (local) {
+      const parsed = JSON.parse(local);
+      if (parsed && parsed.expiresAt > Date.now()) {
+        // Hydrate memory cache
+        browserAniListCache.set(cacheKey, parsed);
+        return parsed.value;
+      } else {
+        localStorage.removeItem(cacheKey);
+      }
+    }
+  } catch {}
+
+  return null;
 }
 
 function writeBrowserAniListCache(cacheKey, value, cacheTtlMs) {
-  if (!cacheKey || value == null || cacheTtlMs <= 0) return;
+  if (!cacheKey || value == null || cacheTtlMs <= 0 || !isBrowser()) return;
 
-  browserAniListCache.set(cacheKey, {
+  const entry = {
     value,
     expiresAt: Date.now() + cacheTtlMs,
-  });
+  };
+
+  browserAniListCache.set(cacheKey, entry);
+
+  try {
+    localStorage.setItem(cacheKey, JSON.stringify(entry));
+  } catch {}
 
   if (browserAniListCache.size <= BROWSER_ANILIST_MAX_CACHE_ENTRIES) return;
 
-  for (const [key, entry] of browserAniListCache.entries()) {
-    if (entry.expiresAt <= Date.now()) {
+  for (const [key, item] of browserAniListCache.entries()) {
+    if (item.expiresAt <= Date.now()) {
       browserAniListCache.delete(key);
+      try { localStorage.removeItem(key); } catch {}
     }
   }
 
@@ -107,6 +132,7 @@ function writeBrowserAniListCache(cacheKey, value, cacheTtlMs) {
     const oldestKey = browserAniListCache.keys().next().value;
     if (!oldestKey) break;
     browserAniListCache.delete(oldestKey);
+    try { localStorage.removeItem(oldestKey); } catch {}
   }
 }
 

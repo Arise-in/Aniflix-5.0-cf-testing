@@ -39,55 +39,24 @@ export async function executeSearch(query) {
     let results = [];
 
     try {
-        // Priority 1: AniList
-        const anilistQuery = `
-        query ($search: String) {
-          Page(page: 1, perPage: 20) {
-            media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
-              id
-              idMal
-              title {
-                romaji
-                english
-                native
-              }
-              coverImage {
-                large
-              }
-              format
-              status
-              episodes
-              averageScore
-              seasonYear
-              season
-              genres
-              isAdult
-              description
-            }
-          }
-        }`;
-        
-        const anilistRes = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query: anilistQuery, variables: { search: query } })
-        });
+        // Priority 1: AniList (Routed through server-side cached API route)
+        const anilistRes = await fetch(`/api/anime/search?q=${encodeURIComponent(query)}`);
         
         if (!anilistRes.ok) {
-            throw new Error(`AniList Error: ${anilistRes.status}`);
+            throw new Error(`AniList Search API Error: ${anilistRes.status}`);
         }
         
-        const anilistData = await anilistRes.json();
-        const media = anilistData?.data?.Page?.media;
+        const searchData = await anilistRes.json();
+        const media = searchData?.media;
         
         if (media && media.length > 0) {
             results = media.map(item => ({
                 source: 'anilist',
                 anilistId: String(item.id),
                 malId: item.idMal ? String(item.idMal) : null,
-                title: item.title.english || item.title.romaji || item.title.native,
-                jname: item.title.romaji || item.title.english,
-                poster: item.coverImage?.large,
+                title: item.title?.english || item.title?.romaji || item.title?.userPreferred || item.title?.native || "Unknown",
+                jname: item.title?.romaji || item.title?.english || item.title?.userPreferred || "Unknown",
+                poster: item.coverImage?.large || item.coverImage?.extraLarge,
                 type: item.format || 'TV',
                 status: item.status || 'FINISHED',
                 episodes: item.episodes || 0,
@@ -208,7 +177,7 @@ export async function resolveMalIdToAnilistId(malId) {
             }
           }
         }`;
-        const res = await fetch('https://graphql.anilist.co', {
+        const res = await fetch('/api/anilist/proxy', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ query, variables: { malId: Number(malId) } })

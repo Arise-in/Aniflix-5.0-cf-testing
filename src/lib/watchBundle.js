@@ -14,7 +14,7 @@ import { protectAniflixEmbedUrl, shouldProtectMedia, isKwikEmbed } from "@/lib/p
 
 const ONE_HOUR = 60 * 60;
 const ONE_DAY = ONE_HOUR * 24;
-const ANILIST_INFO_RETRY_DELAYS_MS = [0, 180, 420];
+const ANILIST_INFO_RETRY_DELAYS_MS = [0, 180];
 
 const ANIFLIX_PRIORITY = ["Filemoon", "Cloudio"];
 const ANIFLIX_CNAME_ALIAS_MAP = {
@@ -108,13 +108,13 @@ export function buildSyntheticData(af) {
     status: af.status ? af.status.toUpperCase() : null,
     format: af.type || null,
     studios: {
-      nodes: (af.studio && af.studio !== "N/A") 
+      nodes: (af.studio && af.studio !== "N/A")
         ? String(af.studio).split(",").map(s => ({ name: s.trim() })).filter(n => n.name && n.name !== "N/A")
         : [],
     },
     producers: (af.producers && af.producers !== "N/A")
-        ? String(af.producers).split(",").map(s => s.trim()).filter(s => s && s !== "N/A")
-        : [],
+      ? String(af.producers).split(",").map(s => s.trim()).filter(s => s && s !== "N/A")
+      : [],
     trailer: (() => {
       const t = Array.isArray(af.trailer) ? af.trailer.find(x => x && x !== "N/A") : null;
       if (!t) return null;
@@ -287,7 +287,7 @@ export async function prefetchAniflix({ titles = [], anilistId = null, aid = nul
   const serverEntries = Object.entries(match.servers || {});
   const probeResults = [];
   const activeProbes = serverEntries.filter(([cname, folderId]) => folderId && ANIFLIX_CNAME_ALIAS_MAP[cname.toLowerCase()]);
-  
+
   // Sort probes by priority
   activeProbes.sort((a, b) => {
     const nameA = ANIFLIX_CNAME_ALIAS_MAP[a[0].toLowerCase()];
@@ -364,12 +364,12 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
   if (isAniflixOnly) {
     const aid = parseInt(rawId.slice(1), 10);
     const af = await getAniflixInfo(aid);
-    
+
     // If we have an anilist_id, fetch full metadata
     const anilistId = af?.anilist_id;
     let anilist = null;
     let anizipEpisodes = [];
-    
+
     if (anilistId) {
       [anilist, anizipEpisodes] = await Promise.all([
         getAnilistInfo(anilistId),
@@ -400,9 +400,9 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
       episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber) || { title: `Episode ${episodeNumber}`, description: null },
       prefetch: includePrefetch
         ? {
-            key: `${rawId}:${episodeNumber || 1}`,
-            aniflix: aniflixPrefetch,
-          }
+          key: `${rawId}:${episodeNumber || 1}`,
+          aniflix: aniflixPrefetch,
+        }
         : null,
     };
   }
@@ -449,10 +449,10 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
 
   const aniflixPrefetch = includePrefetch
     ? await prefetchAniflix({
-        titles,
-        anilistId: resolvedId,
-        epNum: Number(episodeNumber) || 1,
-      })
+      titles,
+      anilistId: resolvedId,
+      epNum: Number(episodeNumber) || 1,
+    })
     : null;
 
   return {
@@ -465,9 +465,9 @@ export async function getWatchBundle({ animeId, episodeNumber = 1, includePrefet
     episodeMeta: buildEpisodeMeta(anizipEpisodes, episodeNumber),
     prefetch: includePrefetch
       ? {
-          key: `${rawId}:${episodeNumber || 1}`,
-          aniflix: aniflixPrefetch,
-        }
+        key: `${rawId}:${episodeNumber || 1}`,
+        aniflix: aniflixPrefetch,
+      }
       : null,
   };
 }

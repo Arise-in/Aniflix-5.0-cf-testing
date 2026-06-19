@@ -10,9 +10,11 @@ query ($page: Int = 1, $id: Int, $type: MediaType, $search: String, $format: [Me
     }
     media(id: $id, type: $type, season: $season, format_in: $format, status: $status, countryOfOrigin: $countryOfOrigin, source: $source, search: $search, onList: $onList, seasonYear: $seasonYear, startDate_like: $year, episodes_lesser: $episodeLesser, episodes_greater: $episodeGreater, genre_in: $genres, tag_in: $tags, sort: $sort) {
       id
+      idMal
       title {
         english
         romaji
+        native
         userPreferred
       }
       coverImage {

@@ -38,10 +38,11 @@ export const GetScheduleAnilist = async (from, to, page = 1) => {
 export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
     if (!ids || ids.length === 0) return [];
     try {
+        const sortedIds = [...ids].map(id => Number(id)).filter(Number.isFinite).sort((a, b) => a - b);
         const data = await fetchAnilistJson({
             query: `query($ids: [Int]) { Page(page: 1, perPage: 50) { media(id_in: $ids) { id bannerImage coverImage { large extraLarge } title { english romaji userPreferred } format episodes nextAiringEpisode { episode airingAt } } } }`,
-            variables: { ids: ids.map(id => Number(id)) },
-            cacheKey: `anilist:extras:${ids.join(',')}`,
+            variables: { ids: sortedIds },
+            cacheKey: `anilist:extras:${sortedIds.join(',')}`,
             ttlSeconds: 3600,
         });
         return data?.data?.Page?.media || [];
@@ -52,12 +53,14 @@ export const GetRecentEpisodeExtrasByIdsAnilist = async (ids) => {
 };
 
 export const GetRecentEpisodeExtrasAnilist = async (ids) => {
+    if (!ids || ids.length === 0) return [];
     const hideAdultContent = shouldHideAdultContent();
     try {
-        const cacheKey = `anilist:extras:${ids.join(',')}`;
+        const sortedIds = [...ids].map(id => Number(id)).filter(Number.isFinite).sort((a, b) => a - b);
+        const cacheKey = `anilist:extras:${sortedIds.join(',')}`;
         const data = await fetchAnilistJson({
             query: recentEpisodeExtrasByIds,
-            variables: { ids },
+            variables: { ids: sortedIds },
             cacheKey,
             ttlSeconds: ONE_HOUR,
             revalidateSeconds: ONE_HOUR,

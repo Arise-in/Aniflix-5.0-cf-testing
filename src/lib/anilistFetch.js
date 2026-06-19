@@ -6,7 +6,7 @@ import { redis } from "./rediscache";
 
 const ANILIST_DIRECT_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 const ANILIST_TIMEOUT_MS = 7000;
-const ANILIST_MAX_ATTEMPTS = 4;
+const ANILIST_MAX_ATTEMPTS = 1;
 const ANILIST_STALE_MULTIPLIER = 12;
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 

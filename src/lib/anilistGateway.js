@@ -1,7 +1,7 @@
 const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 
 export async function requestAniList({ query, variables, authorization, signal, revalidateSeconds }) {
-  const maxRetries = 3;
+  const maxRetries = 1;
   let delay = 300;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
