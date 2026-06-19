@@ -2,7 +2,7 @@ export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-import { GetMegaHomePageDataAnilist } from '@/lib/Anilistfunctions';
+import { fetchMiruroTrending, fetchMiruroPopular, fetchMiruroUpcoming, fetchMiruroRecent } from '@/lib/miruro';
 import { buildHindiIds, sortByHindi } from '@/lib/homePageData';
 import { redis } from '@/lib/rediscache';
 import { getAniflixData } from '@/utils/aniflixFetcher';
@@ -16,27 +16,31 @@ async function getHomePage() {
   const hideAdultContent = cookies().get(HIDE_ADULT_CONTENT_COOKIE)?.value === '1';
   try {
 
-    const megaAnilistData = await GetMegaHomePageDataAnilist(null, {
-      includeSchedule: false,
-      includePopular: false,
-      includeTop100: false,
-      includeSeasonal: false,
-      includeMovies: true,
-      includeUpcoming: false,
-      includeGenres: false,
-    });
+    const [trendingRes, popularRes, upcomingRes, recentRes] = await Promise.all([
+      fetchMiruroTrending(1, 20),
+      fetchMiruroPopular(1, 20),
+      fetchMiruroUpcoming(1, 20),
+      fetchMiruroRecent(1, 20)
+    ]);
+    const megaAnilistData = {
+      trending: trendingRes?.results || [],
+      popular: popularRes?.results || [],
+      upcoming: upcomingRes?.results || [],
+      recent: recentRes?.results || [],
+      movies: [] // Miruro doesn't have a direct movies endpoint, we'll keep the fallback below
+    };
 
     const data = {
       herodata: megaAnilistData.trending || [],
-      populardata: [],
+      populardata: megaAnilistData.popular || [],
       top100data: [],
       seasonaldata: [],
       moviesdata: megaAnilistData.movies || [],
-      topUpcomingAnimes: [],
+      topUpcomingAnimes: megaAnilistData.upcoming || [],
       genreStripData: [],
       scheduleData: [],
       hianimeData: {
-        latestEpisodeAnimes: [],
+        latestEpisodeAnimes: megaAnilistData.recent || [],
       },
     };
 

@@ -1,4 +1,5 @@
-import { AdvancedSearch, AnimeInfoAnilist } from "@/lib/Anilistfunctions";
+import { AdvancedSearch } from "@/lib/Anilistfunctions";
+import { fetchMiruroInfo } from "@/lib/miruro";
 import {
   genreOptions,
   moodOptions,
@@ -993,7 +994,7 @@ async function buildSceneSearchResult({
       candidate?.anilist &&
       Number(candidate.similarity) >= TRACE_MOE_SOFT_CONFIDENCE
     ) {
-      media = await AnimeInfoAnilist(String(candidate.anilist)).catch(
+      media = await fetchMiruroInfo(String(candidate.anilist)).catch(
         () => null,
       );
     }
