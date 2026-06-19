@@ -71,13 +71,46 @@ function resolveCreatorStudioName(profile) {
   ).trim();
 }
 
+const getAnilistProxy = () => {
+  if (typeof window !== "undefined") {
+    const host = window.location.host || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      return "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  }
+  return "/api/anilist/proxy";
+};
+
+const getAnilistUrl = () => {
+  if (typeof window !== "undefined") {
+    const host = window.location.host || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      return "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  }
+  return "https://graphql.anilist.co";
+};
+
 const fetchAniList = async (query, variables) => {
-  try {
-    const response = await fetch("/api/anilist/proxy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, variables }),
+  const executeFetch = async (isProxy) => {
+    const targetUrl = isProxy ? getAnilistProxy() : getAnilistUrl();
+    const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+    const fetchUrl = isGet
+      ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+      : targetUrl;
+
+    return await fetch(fetchUrl, {
+      method: isGet ? "GET" : "POST",
+      headers: {
+        Accept: "application/json",
+        ...(!isGet && { "Content-Type": "application/json" }),
+      },
+      ...(!isGet && { body: JSON.stringify({ query, variables }) }),
     });
+  };
+
+  try {
+    const response = await executeFetch(true);
 
     let data = null;
     try {
@@ -93,28 +126,14 @@ const fetchAniList = async (query, variables) => {
 
     if (isBlocked || !response.ok || !data) {
       console.warn("AniList proxy blocked or failed. Querying AniList API directly from client...");
-      const directResponse = await fetch("https://graphql.anilist.co", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ query, variables }),
-      });
+      const directResponse = await executeFetch(false);
       return await directResponse.json();
     }
 
     return data;
   } catch (error) {
     console.warn("AniList proxy error, falling back to direct AniList API query:", error);
-    const directResponse = await fetch("https://graphql.anilist.co", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ query, variables }),
-    });
+    const directResponse = await executeFetch(false);
     return await directResponse.json();
   }
 };

@@ -8,7 +8,16 @@ import {
 } from "@/lib/anilistqueries";
 import { sanitizeAnilistMedia } from "@/lib/contentFilter";
 
-const ANILIST_URL = "https://graphql.anilist.co";
+const getAnilistUrl = () => {
+  if (typeof window !== "undefined") {
+    const host = window.location.host || "";
+    if (host.includes("aniflix.uno") && !host.includes("arise.aniflix.uno")) {
+      return "https://arise.aniflix.uno/api/anilist/proxy";
+    }
+  }
+  return "https://graphql.anilist.co";
+};
+
 const BROWSER_ANILIST_TIMEOUT_MS = 8000;
 const BROWSER_ANILIST_CACHE_TTL_MS = 30 * 1000;
 const BROWSER_ANILIST_MAX_CACHE_ENTRIES = 80;
@@ -259,13 +268,19 @@ export async function requestBrowserAniList(query, variables = {}, options = {})
 
   const requestPromise = (async () => {
     try {
-      const response = await fetch(ANILIST_URL, {
-        method: "POST",
+      const targetUrl = getAnilistUrl();
+      const isGet = targetUrl.startsWith("http") && targetUrl.includes("arise.aniflix.uno");
+      const fetchUrl = isGet
+        ? `${targetUrl}?query=${encodeURIComponent(query)}&variables=${encodeURIComponent(JSON.stringify(variables || {}))}`
+        : targetUrl;
+
+      const response = await fetch(fetchUrl, {
+        method: isGet ? "GET" : "POST",
         headers: {
-          "Content-Type": "application/json",
           Accept: "application/json",
+          ...(!isGet && { "Content-Type": "application/json" }),
         },
-        body: JSON.stringify({ query, variables }),
+        ...(!isGet && { body: JSON.stringify({ query, variables }) }),
         signal: controller.signal,
       });
 
