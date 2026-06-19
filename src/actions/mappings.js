@@ -1,6 +1,6 @@
 "use server"
 import { redis } from '@/lib/rediscache';
-import { AnimeInfoAnilist } from '@/lib/Anilistfunctions'
+import { fetchMiruroInfo } from "@/lib/miruro"
 import { searchZoroSlug } from './episode';
 
 export async function getMappings(anilistId) {
@@ -32,7 +32,7 @@ async function getInfo(id) {
         if (cachedData) {
             return JSON.parse(cachedData);
         } else {
-            const data = await AnimeInfoAnilist(id);
+            const data = await fetchMiruroInfo(id);
             const cacheTime = data?.status === 'FINISHED' ? 60 * 60 * 24 * 45 : 60 * 60 * 3;
             if (redis && data !== null && data) {
                 await redis.set(`info_v2:${id}`, JSON.stringify(data), "EX", cacheTime);

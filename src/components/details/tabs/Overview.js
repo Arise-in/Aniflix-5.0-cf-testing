@@ -9,7 +9,14 @@ import {
   ModalBody,
 } from "@nextui-org/react";
 import Link from "next/link";
-import DOMPurify from "isomorphic-dompurify";
+
+let DOMPurify = null;
+try {
+  DOMPurify = require("isomorphic-dompurify");
+} catch(e) {
+  // Ignore
+}
+
 
 function Overview({ data }) {
   const [isTrailerOpen, setIsTrailerOpen] = useState(false);

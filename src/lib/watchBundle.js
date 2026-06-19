@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redis } from "@/lib/rediscache";
-import { AnimeInfoAnilist } from "@/lib/anilist/watch";
+import { fetchMiruroInfo } from "@/lib/miruro";
 import {
   findAniflixMatchByTitles,
   findAniflixMatchByAnilistId,
@@ -242,7 +242,7 @@ export const getAnilistInfo = cache(async (anilistId) => {
       if (delayMs > 0) {
         await wait(delayMs);
       }
-      data = await AnimeInfoAnilist(anilistId);
+      data = await fetchMiruroInfo(anilistId);
       if (data) break;
     }
 

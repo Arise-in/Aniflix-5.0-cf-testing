@@ -66,7 +66,7 @@ import {
   malToDesidubSlug,
 } from "@/utils/desidubProvider";
 import { fetchTMDBMetadataForRange, getOrSearchTMDBId } from "@/utils/tmdbFallback";
-import { AnimeInfoAnilist } from "@/lib/Anilistfunctions";
+import { fetchMiruroInfo } from "@/lib/miruro";
 import { normalizeServerName } from "@/utils/watchUrl";
 import { isDefaultImage } from "@/utils/EpisodeFunctions";
 import { fetchAllJikanEpisodes } from "@/utils/jikanFallback";
@@ -338,7 +338,7 @@ async function _fetchGraphify(anilistId: number, traceId: string): Promise<Graph
   if (isBreakerOpen("graphify")) return null;
   const cacheKey = `graphify:${anilistId}`;
   try {
-    const media = await AnimeInfoAnilist(anilistId, { timeoutMs: TIMEOUTS.graphify }) as Record<string, unknown> | null;
+    const media = await fetchMiruroInfo(anilistId) as Record<string, unknown> | null;
     if (!media) return null;
     const result: GraphifyResult = {
       anilistId: parsePositiveInt(media.id) ?? anilistId,

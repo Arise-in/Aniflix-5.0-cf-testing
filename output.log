@@ -1,0 +1,539 @@
+yarn run v1.22.22
+$ next dev
+ ⚠ Port 3000 is in use, trying 3001 instead.
+ ⚠ Port 3001 is in use, trying 3002 instead.
+  ▲ Next.js 14.2.13
+  - Local:        http://localhost:3002
+
+ ✓ Starting...
+⎔ Establishing remote connection...
+Error: Failed to start the remote proxy session, see the error details below:
+
+You must be logged in to use wrangler dev in remote mode. Try logging in, or run wrangler dev --local.
+    at /app/node_modules/wrangler/wrangler-dist/cli.js:316412:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async startRemoteProxySession (/app/node_modules/wrangler/wrangler-dist/cli.js:316388:18)
+    at async maybeStartOrUpdateRemoteProxySession (/app/node_modules/wrangler/wrangler-dist/cli.js:316544:32)
+    at async getPlatformProxy (/app/node_modules/wrangler/wrangler-dist/cli.js:320345:27)
+    at async setupDevPlatform (/app/node_modules/@cloudflare/next-on-pages/dist/next-dev/index.cjs:183:23)
+ ○ (pwa) PWA support is disabled.
+ ✓ Ready in 5s
+ ○ Compiling /api/anime/info ...
+ ✓ Compiled /api/anime/info in 1839ms (224 modules)
+ GET /api/anime/info?id=1 200 in 2940ms
+ ✓ Compiled /api/anime/episodes in 409ms (239 modules)
+[episodes][na:untitled:ad84c802] missing required params { anilistId: null, animeTitle: null }
+ GET /api/anime/episodes?id=1 400 in 721ms
+[episodes][1:untitled:b6d0c610] missing required params { anilistId: '1', animeTitle: null }
+ GET /api/anime/episodes?anilistId=1 400 in 15ms
+ ○ Compiling /anime/info/[...infoid] ...
+ ✓ Compiled /anime/info/[...infoid] in 33.8s (4726 modules)
+ ⨯ TypeError: Cannot read properties of undefined (reading 'bind')
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/tabs/Overview.js:15:78)
+    at (ssr)/./src/components/details/tabs/Overview.js (/app/.next/server/app/anime/info/[...infoid]/page.js:5922:1)
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/AnimeDetailsBottom.js:14:72)
+    at (ssr)/./src/components/details/AnimeDetailsBottom.js (/app/.next/server/app/anime/info/[...infoid]/page.js:5878:1)
+digest: "3446063796"
+ GET /anime/info/1 200 in 39808ms
+ ✓ Compiled /api/anime/episodes in 492ms (236 modules)
+[episodes][1:cowboy-bebop:da4323b3] start {
+  anilistId: '1',
+  effectiveAnilistId: '1',
+  animeTitle: 'Cowboy Bebop',
+  requestedEp: null
+}
+[episodes][1:cowboy-bebop:da4323b3] full cache miss — fetching all providers
+[AniList] ATTEMPT_FAILED (1/4): [AniList] HTTP 404 - {"type":"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/","title":"E | Status: 404
+[watch] AniList info fetch failed, checking Miruro: [AniList] HTTP 404 - {"type":"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/","title":"E
+[watch] Using Miruro info for: 1
+[episodes][1:cowboy-bebop:da4323b3] Early DesiDub failed/skipped, retrying with resolved malId { effectiveMalId: 1 }
+[episodes][1:cowboy-bebop:da4323b3] DesiDub retry result { success: false, epCount: undefined }
+[episodes][1:cowboy-bebop:da4323b3] all providers settled {
+  elapsed: 1492,
+  anizipEpisodes: 41,
+  miruroEpisodes: 312,
+  aniflixMatch: false,
+  desidubEpisodes: 0,
+  filemoonEps: 0,
+  cloudioEps: 0,
+  tmdbId: 30991
+}
+[episodes][1:cowboy-bebop:da4323b3] bundle complete { elapsed: 1500, episodes: 26 }
+ GET /api/anime/episodes?anilistId=1&animeTitle=Cowboy%20Bebop 200 in 2873ms
+ ✓ Compiled in 3s (2159 modules)
+ ○ Compiling /anime/info/[...infoid] ...
+ ✓ Compiled /anime/info/[...infoid] in 1135ms (2513 modules)
+ ⨯ TypeError: Cannot read properties of undefined (reading 'bind')
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/tabs/Overview.js:15:78)
+    at (ssr)/./src/components/details/tabs/Overview.js (/app/.next/server/app/anime/info/[...infoid]/page.js:5922:1)
+    at __webpack_require__ (/app/.next/server/edge-runtime-webpack.js:37:33)
+    at fn (/app/.next/server/edge-runtime-webpack.js:318:21)
+    at eval (./src/components/details/AnimeDetailsBottom.js:14:72)
+    at (ssr)/./src/components/details/AnimeDetailsBottom.js (/app/.next/server/app/anime/info/[...infoid]/page.js:5878:1)
+digest: "3446063796"
+ GET /anime/info/1 200 in 3499ms
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/app/.next/cache/webpack/client-development/3.pack.gz_' -> '/app/.next/cache/webpack/client-development/3.pack.gz'
+ ✓ Compiled in 1900ms (2159 modules)
+ ○ Compiling /api/anime/info ...
+ ✓ Compiled /api/anime/info in 639ms (224 modules)
+ GET /api/anime/info?id=1 200 in 2129ms
+ ○ Compiling /anime/info/[...infoid] ...
+ ✓ Compiled /anime/info/[...infoid] in 25.6s (4672 modules)
+All Synonyms Collected: [
+  'Cowboy Bebop',
+  'カウボーイビバップ',
+  '카우보이 비밥',
+  'קאובוי ביבופ',
+  'คาวบอย บีบ๊อป',
+  'Ковбой Бибоп',
+  'Καουμπόηδες του Διαστήματος',
+  'Kowboj Bebop'
+]
+Using AniList air date: Aired Apr 3, 1998 — Apr 24, 1999
+Warning: Invalid DOM property `stroke-width`. Did you mean `strokeWidth`?
+    at svg
+    at div
+    at div
+    at div
+    at div
+    at div
+    at div
+    at Overview (webpack-internal:///(ssr)/./src/components/details/tabs/Overview.js:26:21)
+    at div
+    at MotionComponent (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at PresenceChild (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/PresenceChild.mjs:15:26)
+    at AnimatePresence (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/index.mjs:72:28)
+    at div
+    at div
+    at AnimeDetailsBottom (webpack-internal:///(ssr)/./src/components/details/AnimeDetailsBottom.js:22:31)
+    at Lazy
+    at Suspense
+    at LoadableComponent
+    at DetailsContainer (webpack-internal:///(ssr)/./src/app/anime/info/[...infoid]/DetailsContainer.js:203:29)
+    at Lazy
+    at div
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/compon ○ Compiling /anime/info/[...infoid] ...
+ ✓ Compiled /anime/info/[...infoid] in 22.3s (4894 modules)
+ GET /anime/info/1 200 in 27951ms
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat '/app/.next/server/app/_not-found/page.js'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving '../../../../.next/server/app/_not-found/page' in /app/node_modules/next/dist/server for build dependencies doesn't lead to expected result '/app/.next/server/app/_not-found/page.js', but to 'Error: Can't resolve '../../../../.next/server/app/_not-found/page' in '/app/node_modules/next/dist/server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ../../../../.next/server/app/_not-found/page (expected /app/.next/server/app/_not-found/page.js)
+<w>  at file dependencies /app/node_modules/next/dist/server/require.js
+<w>  at file /app/node_modules/next/dist/server/require.js
+<w>  at file dependencies /app/node_modules/next/dist/server/load-components.js
+<w>  at file /app/node_modules/next/dist/server/load-components.js
+<w>  at file dependencies /app/node_modules/next/dist/build/utils.js
+<w>  at file /app/node_modules/next/dist/build/utils.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/loaders/next-route-loader/index.js
+<w>  at file /app/node_modules/next/dist/build/webpack/loaders/next-route-loader/index.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/loader-runner/LoaderRunner.js
+<w>  at file /app/node_modules/next/dist/compiled/loader-runner/LoaderRunner.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/webpack/bundle5.js
+<w>  at file /app/node_modules/next/dist/compiled/webpack/bundle5.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/webpack/webpack.js
+<w>  at file /app/node_modules/next/dist/compiled/webpack/webpack.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/plugins/define-env-plugin.js
+<w>  at file /app/node_modules/next/dist/build/webpack/plugins/define-env-plugin.js
+<w>  at file dependencies /app/node_modules/next/dist/build/swc/index.js
+<w>  at file /app/node_modules/next/dist/build/swc/index.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+<w>  at file /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+<w>  at resolve commonjs /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, lstat '/app/.next/server/app/_not-found/page.js'
+<w> [webpack.cache.PackFileCacheStrategy/webpack.FileSystemInfo] Resolving '../../../../.next/server/app/_not-found/page' in /app/node_modules/next/dist/server for build dependencies doesn't lead to expected result '/app/.next/server/app/_not-found/page.js', but to 'Error: Can't resolve '../../../../.next/server/app/_not-found/page' in '/app/node_modules/next/dist/server'' instead. Resolving dependencies are ignored for this path.
+<w>  at resolve commonjs file ../../../../.next/server/app/_not-found/page (expected /app/.next/server/app/_not-found/page.js)
+<w>  at file dependencies /app/node_modules/next/dist/server/require.js
+<w>  at file /app/node_modules/next/dist/server/require.js
+<w>  at file dependencies /app/node_modules/next/dist/server/load-components.js
+<w>  at file /app/node_modules/next/dist/server/load-components.js
+<w>  at file dependencies /app/node_modules/next/dist/build/utils.js
+<w>  at file /app/node_modules/next/dist/build/utils.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/loaders/next-route-loader/index.js
+<w>  at file /app/node_modules/next/dist/build/webpack/loaders/next-route-loader/index.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/loader-runner/LoaderRunner.js
+<w>  at file /app/node_modules/next/dist/compiled/loader-runner/LoaderRunner.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/webpack/bundle5.js
+<w>  at file /app/node_modules/next/dist/compiled/webpack/bundle5.js
+<w>  at file dependencies /app/node_modules/next/dist/compiled/webpack/webpack.js
+<w>  at file /app/node_modules/next/dist/compiled/webpack/webpack.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/plugins/define-env-plugin.js
+<w>  at file /app/node_modules/next/dist/build/webpack/plugins/define-env-plugin.js
+<w>  at file dependencies /app/node_modules/next/dist/build/swc/index.js
+<w>  at file /app/node_modules/next/dist/build/swc/index.js
+<w>  at file dependencies /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+<w>  at file /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+<w>  at resolve commonjs /app/node_modules/next/dist/build/webpack/loaders/next-barrel-loader.js
+ ✓ Compiled in 54.6s (2343 modules)
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/app/.next/cache/webpack/client-development/1.pack.gz_' -> '/app/.next/cache/webpack/client-development/1.pack.gz'
+ ✓ Compiled in 5.3s (2343 modules)
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/app/.next/cache/webpack/client-development/2.pack.gz_' -> '/app/.next/cache/webpack/client-development/2.pack.gz'
+internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/PresenceChild.mjs:15:26)
+    at AnimatePresence (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/index.mjs:72:28)
+    at div
+    at div
+    at AnimeDetailsBottom (webpack-internal:///(ssr)/./src/components/details/AnimeDetailsBottom.js:22:31)
+    at Lazy
+    at Suspense
+    at LoadableComponent
+    at DetailsContainer (webpack-internal:///(ssr)/./src/app/anime/info/[...infoid]/DetailsContainer.js:203:29)
+    at Lazy
+    at div
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:76:9)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at div
+    at Template (webpack-internal:///(ssr)/./src/app/template.js:14:21)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at main
+    at div
+    at div
+    at $f57aed4a881a3485$var$OverlayContainerDOM (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:64:54)
+    at $f57aed4a881a3485$export$178405afcd8c5eb (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:31:21)
+    at $f57aed4a881a3485$export$bf688221f59024e5
+    at MotionConfig (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/MotionConfig/index.mjs:32:25)
+    at $18f2051aff69b9bf$export$a54013f0d02a8f82 (webpack-internal:///(ssr)/./node_modules/@react-aria/i18n/dist/context.mjs:28:19)
+    at NextUIProvider (webpack-internal:///(ssr)/./node_modules/@nextui-org/system/dist/chunk-MNMJVVXA.mjs:21:25)
+    at NextUiProvider (webpack-internal:///(ssr)/./src/app/NextUiProvider.js:14:27)
+    at Lazy
+    at HindiAvailabilityProvider (webpack-internal:///(ssr)/./src/components/providers/HindiAvailabilityProvider.js:22:38)
+    at AuthProvider (webpack-internal:///(ssr)/./src/components/providers/AuthContext.js:177:25)
+    at FirebaseAuthProvider (webpack-internal:///(ssr)/./src/app/SessionProvider.js:43:33)
+    at Lazy
+    at TransitionProvider (webpack-internal:///(ssr)/./src/components/providers/TransitionContext.js:18:31)
+    at Lazy
+    at PartialRenderProvider (webpack-internal:///(ssr)/./src/lib/partialRender.js:32:38)
+    at Lazy
+    at ClientInitializer (webpack-internal:///(ssr)/./src/components/providers/ClientInitializer.js:28:30)
+    at Lazy
+    at body
+    at html
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at ReactDevOverlay (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/ReactDevOverlay.js:92:9)
+    at HotReload (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/hot-reloader-client.js:331:11)
+    at Router (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:203:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at AppRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:565:13)
+    at Lazy
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ServerInsertedHTMLProvider (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/server-inserted-html.js:20:39)
+Warning: Invalid DOM property `stroke-linejoin`. Did you mean `strokeLinejoin`?
+    at svg
+    at div
+    at div
+    at div
+    at div
+    at div
+    at div
+    at Overview (webpack-internal:///(ssr)/./src/components/details/tabs/Overview.js:26:21)
+    at div
+    at MotionComponent (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at PresenceChild (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/PresenceChild.mjs:15:26)
+    at AnimatePresence (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/index.mjs:72:28)
+    at div
+    at div
+    at AnimeDetailsBottom (webpack-internal:///(ssr)/./src/components/details/AnimeDetailsBottom.js:22:31)
+    at Lazy
+    at Suspense
+    at LoadableComponent
+    at DetailsContainer (webpack-internal:///(ssr)/./src/app/anime/info/[...infoid]/DetailsContainer.js:203:29)
+    at Lazy
+    at div
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:76:9)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at div
+    at Template (webpack-internal:///(ssr)/./src/app/template.js:14:21)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at main
+    at div
+    at div
+    at $f57aed4a881a3485$var$OverlayContainerDOM (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:64:54)
+    at $f57aed4a881a3485$export$178405afcd8c5eb (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:31:21)
+    at $f57aed4a881a3485$export$bf688221f59024e5
+    at MotionConfig (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/MotionConfig/index.mjs:32:25)
+    at $18f2051aff69b9bf$export$a54013f0d02a8f82 (webpack-internal:///(ssr)/./node_modules/@react-aria/i18n/dist/context.mjs:28:19)
+    at NextUIProvider (webpack-internal:///(ssr)/./node_modules/@nextui-org/system/dist/chunk-MNMJVVXA.mjs:21:25)
+    at NextUiProvider (webpack-internal:///(ssr)/./src/app/NextUiProvider.js:14:27)
+    at Lazy
+    at HindiAvailabilityProvider (webpack-internal:///(ssr)/./src/components/providers/HindiAvailabilityProvider.js:22:38)
+    at AuthProvider (webpack-internal:///(ssr)/./src/components/providers/AuthContext.js:177:25)
+    at FirebaseAuthProvider (webpack-internal:///(ssr)/./src/app/SessionProvider.js:43:33)
+    at Lazy
+    at TransitionProvider (webpack-internal:///(ssr)/./src/components/providers/TransitionContext.js:18:31)
+    at Lazy
+    at PartialRenderProvider (webpack-internal:///(ssr)/./src/lib/partialRender.js:32:38)
+    at Lazy
+    at ClientInitializer (webpack-internal:///(ssr)/./src/components/providers/ClientInitializer.js:28:30)
+    at Lazy
+    at body
+    at html
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at ReactDevOverlay (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/ReactDevOverlay.js:92:9)
+    at HotReload (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/hot-reloader-client.js:331:11)
+    at Router (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:203:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at AppRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:565:13)
+    at Lazy
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ServerInsertedHTMLProvider (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/server-inserted-html.js:20:39)
+Warning: Invalid DOM property `class`. Did you mean `className`?
+    at svg
+    at div
+    at div
+    at div
+    at div
+    at div
+    at div
+    at Overview (webpack-internal:///(ssr)/./src/components/details/tabs/Overview.js:26:21)
+    at div
+    at MotionComponent (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/motion/index.mjs:49:65)
+    at PresenceChild (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/PresenceChild.mjs:15:26)
+    at AnimatePresence (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/AnimatePresence/index.mjs:72:28)
+    at div
+    at div
+    at AnimeDetailsBottom (webpack-internal:///(ssr)/./src/components/details/AnimeDetailsBottom.js:22:31)
+    at Lazy
+    at Suspense
+    at LoadableComponent
+    at DetailsContainer (webpack-internal:///(ssr)/./src/app/anime/info/[...infoid]/DetailsContainer.js:203:29)
+    at Lazy
+    at div
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at InnerLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:249:11)
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at NotFoundErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:76:9)
+    at NotFoundBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/not-found-boundary.js:84:11)
+    at Suspense
+    at LoadingBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:354:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at InnerScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:160:9)
+    at ScrollAndFocusHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:235:11)
+    at RenderFromTemplateContext (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/render-from-template-context.js:13:71)
+    at Lazy
+    at div
+    at Template (webpack-internal:///(ssr)/./src/app/template.js:14:21)
+    at Lazy
+    at OuterLayoutRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/layout-router.js:377:11)
+    at Lazy
+    at main
+    at div
+    at div
+    at $f57aed4a881a3485$var$OverlayContainerDOM (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:64:54)
+    at $f57aed4a881a3485$export$178405afcd8c5eb (webpack-internal:///(ssr)/./node_modules/@react-aria/overlays/dist/useModal.mjs:31:21)
+    at $f57aed4a881a3485$export$bf688221f59024e5
+    at MotionConfig (webpack-internal:///(ssr)/./node_modules/framer-motion/dist/es/components/MotionConfig/index.mjs:32:25)
+    at $18f2051aff69b9bf$export$a54013f0d02a8f82 (webpack-internal:///(ssr)/./node_modules/@react-aria/i18n/dist/context.mjs:28:19)
+    at NextUIProvider (webpack-internal:///(ssr)/./node_modules/@nextui-org/system/dist/chunk-MNMJVVXA.mjs:21:25)
+    at NextUiProvider (webpack-internal:///(ssr)/./src/app/NextUiProvider.js:14:27)
+    at Lazy
+    at HindiAvailabilityProvider (webpack-internal:///(ssr)/./src/components/providers/HindiAvailabilityProvider.js:22:38)
+    at AuthProvider (webpack-internal:///(ssr)/./src/components/providers/AuthContext.js:177:25)
+    at FirebaseAuthProvider (webpack-internal:///(ssr)/./src/app/SessionProvider.js:43:33)
+    at Lazy
+    at TransitionProvider (webpack-internal:///(ssr)/./src/components/providers/TransitionContext.js:18:31)
+    at Lazy
+    at PartialRenderProvider (webpack-internal:///(ssr)/./src/lib/partialRender.js:32:38)
+    at Lazy
+    at ClientInitializer (webpack-internal:///(ssr)/./src/components/providers/ClientInitializer.js:28:30)
+    at Lazy
+    at body
+    at html
+    at RedirectErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:63:9)
+    at RedirectBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/redirect-boundary.js:71:11)
+    at ReactDevOverlay (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/ReactDevOverlay.js:92:9)
+    at HotReload (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/react-dev-overlay/app/hot-reloader-client.js:331:11)
+    at Router (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:203:11)
+    at ErrorBoundaryHandler (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:97:9)
+    at ErrorBoundary (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/error-boundary.js:151:11)
+    at AppRouter (webpack-internal:///(ssr)/./node_modules/next/dist/esm/client/components/app-router.js:565:13)
+    at Lazy
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ReactServerEntrypoint (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/app-render.js:391:34)
+    at ServerInsertedHTMLProvider (webpack-internal:///(ssr)/./node_modules/next/dist/esm/server/app-render/server-inserted-html.js:20:39)
+ GET /anime/info/1 200 in 15914ms
+<w> [webpack.cache.PackFileCacheStrategy] Caching failed for pack: Error: ENOENT: no such file or directory, rename '/app/.next/cache/webpack/client-development/0.pack.gz_' -> '/app/.next/cache/webpack/client-development/0.pack.gz'
+ ✓ Compiled in 27s (2159 modules)
+ ✓ Compiled in 4.8s (2159 modules)

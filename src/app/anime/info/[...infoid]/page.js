@@ -1,5 +1,6 @@
 import Episodesection from '@/components/Episodesection'
-import { AnimeInfoAnilist, AdvancedSearch } from '@/lib/Anilistfunctions'
+import { AdvancedSearch } from '@/lib/Anilistfunctions'
+import { fetchMiruroInfo } from '@/lib/miruro'
 
 export const runtime = 'edge';
 
@@ -59,13 +60,7 @@ async function getInfo(id, hideAdultContent = false) {
     }
 
     let data = null;
-    for (const delayMs of INFO_RETRY_DELAYS_MS) {
-      if (delayMs > 0) {
-        await wait(delayMs);
-      }
-      data = await AnimeInfoAnilist(finalId);
-      if (data) break;
-    }
+    data = await fetchMiruroInfo(finalId);
 
     if (!data) {
       return null;
