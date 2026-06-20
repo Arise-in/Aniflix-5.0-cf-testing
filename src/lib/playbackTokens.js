@@ -5,7 +5,7 @@ const TOKEN_SECRET =
   process.env.ANIME_EPISODE_API_SECRET ||
   process.env.AUTH_SECRET ||
   process.env.NEXTAUTH_SECRET ||
-  crypto.randomUUID();
+  "aniflix_default_development_playback_token_secret_stable_key_fallback";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

@@ -1,4 +1,4 @@
-const ENCRYPTION_KEY = process.env.TOKEN_SECRET || crypto.randomUUID();
+const ENCRYPTION_KEY = process.env.TOKEN_SECRET || "aniflix_default_development_token_secret_stable_key_fallback";
 
 /**
  * Signs a payload with HMAC-SHA256

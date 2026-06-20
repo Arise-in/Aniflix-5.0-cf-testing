@@ -115,69 +115,7 @@ export const AdvancedSearchAnilist = async (...args) => {
         ...normalizedSearchParams,
     };
 
-    // Priority 1: Miruro Direct API
-    try {
-        let miruroData = null;
-        const search = variables.search || "";
-        const hasFilters = Object.keys(variables).some(k => k !== "search" && k !== "page" && k !== "type");
-
-        if (search && !hasFilters) {
-            console.log('Fetching search from Miruro direct API:', search);
-            miruroData = await fetchMiruroSearch(search, page, 20);
-        } else if (hasFilters) {
-            // Map variables to Miruro filter parameters
-            const filterParams = {
-                page,
-                perPage: 20,
-            };
-            if (search) filterParams.query = search; // Pass query if supported
-            if (variables.genres && variables.genres.length > 0) {
-                filterParams.genre = variables.genres[0]; // Wrapper takes first genre
-            }
-            if (variables.tags && variables.tags.length > 0) {
-                filterParams.tag = variables.tags[0]; // Wrapper takes first tag
-            }
-            if (variables.seasonYear) {
-                filterParams.year = variables.seasonYear;
-            }
-            if (variables.season) {
-                filterParams.season = variables.season.toLowerCase();
-            }
-            if (variables.format) {
-                // Wrapper takes format as string, e.g. "TV"
-                filterParams.format = Array.isArray(variables.format) ? variables.format[0] : variables.format;
-            }
-            if (variables.sort) {
-                // Map AniList sort to Miruro sort
-                filterParams.sort = Array.isArray(variables.sort) ? variables.sort[0] : variables.sort;
-            }
-            
-            console.log('Fetching filtered results from Miruro direct API:', filterParams);
-            miruroData = await fetchMiruroFilter(filterParams);
-        }
-
-        if (miruroData && Array.isArray(miruroData.results)) {
-            const media = filterContentList(miruroData.results, hideAdultContent);
-            const total = miruroData.total || media.length;
-            const perPage = miruroData.perPage || 20;
-            const lastPage = Math.ceil(total / perPage);
-            const pageInfo = {
-                total,
-                currentPage: miruroData.page || page,
-                lastPage,
-                hasNextPage: miruroData.hasNextPage || false,
-                perPage,
-            };
-            return {
-                pageInfo,
-                media,
-            };
-        }
-    } catch (miruroError) {
-        console.warn('Miruro API wrapper search failed, falling back to AniList direct GraphQL:', miruroError);
-    }
-
-    // Priority 2: Direct AniList GraphQL Query
+    // Priority 1: Direct AniList GraphQL Query
     try {
         const cacheKey = `anilist:search:${JSON.stringify(variables)}`;
         const data = await fetchAnilistJson({
@@ -196,8 +134,70 @@ export const AdvancedSearchAnilist = async (...args) => {
             media,
         };
     } catch (error) {
-        console.error('Error in AdvancedSearchAnilist (AniList):', error);
+        console.warn('AniList direct GraphQL search query failed, falling back to Miruro direct API:', error.message || error);
         
+        // Priority 2: Miruro Direct API Fallback
+        try {
+            let miruroData = null;
+            const search = variables.search || "";
+            const hasFilters = Object.keys(variables).some(k => k !== "search" && k !== "page" && k !== "type");
+
+            if (search && !hasFilters) {
+                console.log('Fetching search from Miruro direct API fallback:', search);
+                miruroData = await fetchMiruroSearch(search, page, 20);
+            } else if (hasFilters) {
+                // Map variables to Miruro filter parameters
+                const filterParams = {
+                    page,
+                    perPage: 20,
+                };
+                if (search) filterParams.query = search; // Pass query if supported
+                if (variables.genres && variables.genres.length > 0) {
+                    filterParams.genre = variables.genres[0]; // Wrapper takes first genre
+                }
+                if (variables.tags && variables.tags.length > 0) {
+                    filterParams.tag = variables.tags[0]; // Wrapper takes first tag
+                }
+                if (variables.seasonYear) {
+                    filterParams.year = variables.seasonYear;
+                }
+                if (variables.season) {
+                    filterParams.season = variables.season.toLowerCase();
+                }
+                if (variables.format) {
+                    // Wrapper takes format as string, e.g. "TV"
+                    filterParams.format = Array.isArray(variables.format) ? variables.format[0] : variables.format;
+                }
+                if (variables.sort) {
+                    // Map AniList sort to Miruro sort
+                    filterParams.sort = Array.isArray(variables.sort) ? variables.sort[0] : variables.sort;
+                }
+                
+                console.log('Fetching filtered results from Miruro direct API fallback:', filterParams);
+                miruroData = await fetchMiruroFilter(filterParams);
+            }
+
+            if (miruroData && Array.isArray(miruroData.results)) {
+                const media = filterContentList(miruroData.results, hideAdultContent);
+                const total = miruroData.total || media.length;
+                const perPage = miruroData.perPage || 20;
+                const lastPage = Math.ceil(total / perPage);
+                const pageInfo = {
+                    total,
+                    currentPage: miruroData.page || page,
+                    lastPage,
+                    hasNextPage: miruroData.hasNextPage || false,
+                    perPage,
+                };
+                return {
+                    pageInfo,
+                    media,
+                };
+            }
+        } catch (miruroError) {
+            console.error('Error fetching search data from Miruro fallback:', miruroError);
+        }
+
         // Priority 3: Hardcoded local dataset fallback
         return getFallbackSearchPage({
             ...fallbackArgs,

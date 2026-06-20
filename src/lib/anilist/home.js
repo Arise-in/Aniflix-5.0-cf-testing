@@ -76,47 +76,7 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
     const genreVariables = {};
     genres.forEach((genre, index) => { genreVariables[`genre${index + 1}`] = genre; });
 
-    // Priority 1: Miruro Direct API (Primary)
-    try {
-        console.log('Attempting Miruro direct API as primary for home page');
-        const [trending, popular, upcoming, recent, schedule] = await Promise.all([
-            includeTrending ? fetchMiruroTrending(1, 15).then(res => res.results) : Promise.resolve([]),
-            includePopular ? fetchMiruroPopular(1, 15).then(res => res.results) : Promise.resolve([]),
-            includeUpcoming ? fetchMiruroUpcoming(1, 15).then(res => res.results) : Promise.resolve([]),
-            includeSeasonal ? fetchMiruroRecent(1, 10).then(res => res.results) : Promise.resolve([]),
-            includeSchedule ? fetchMiruroSchedule(1, 20).then(res => res.results) : Promise.resolve([])
-        ]);
-
-        const scheduleMap = schedule.map(s => {
-            const media = s.media || s; // support direct media or schedule-wrapped media format
-            return {
-                id: String(media.id),
-                anilistId: media.id,
-                name: media.title?.english || media.title?.romaji || media.title?.userPreferred || media.title,
-                poster: media.coverImage?.large || media.coverImage?.extraLarge,
-                time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
-                episode: s.next_episode || s.episode,
-                airingAt: s.airingAt,
-            };
-        });
-
-        if (trending?.length || popular?.length || upcoming?.length || recent?.length || schedule?.length) {
-            return {
-                trending: filterContentList(trending, hideAdultContent).map(normalizeHomeMedia),
-                popular: filterContentList(popular, hideAdultContent).map(normalizeHomeMedia),
-                top100: filterContentList(popular.slice(0, 10), hideAdultContent).map(normalizeHomeMedia),
-                seasonal: filterContentList(recent, hideAdultContent).map(normalizeHomeMedia),
-                movies: [],
-                upcoming: filterContentList(upcoming, hideAdultContent).map(normalizeHomeMedia),
-                schedule: scheduleMap,
-                genres: [],
-            };
-        }
-    } catch (miruroApiError) {
-        console.warn('Miruro API wrapper failed for home page, falling back to AniList direct/caching:', miruroApiError);
-    }
-
-    // Priority 2: Direct/Cached AniList Query
+    // Priority 1: Direct/Cached AniList Query
     try {
         const flagsKey = [includeTrending ? 't' : '-', includePopular ? 'p' : '-', includeTop100 ? 'r' : '-', includeSeasonal ? 's' : '-', includeMovies ? 'm' : '-', includeUpcoming ? 'u' : '-', includeGenres ? 'g' : '-', includeSchedule ? 'c' : '-'].join('');
         const cacheKey = `anilist:mega:${todayFuzzy}:${season}:${seasonYear}:${scheduleFrom || '0'}:${flagsKey}`;
@@ -161,11 +121,11 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
             genres: mappedGenres,
         };
     } catch (error) {
-        console.error('Error fetching home page data from AniList:', error);
+        console.warn('AniList direct/cached query failed for home page, falling back to Miruro direct API:', error.message || error);
         
-        // Priority 3: Miruro secure pipe fallback
+        // Priority 2: Miruro Direct API Fallback
         try {
-            console.log('Attempting Miruro pipe fallback for home page');
+            console.log('Attempting Miruro direct API fallback for home page');
             const [trending, popular, upcoming, recent, schedule] = await Promise.all([
                 includeTrending ? fetchMiruroTrending(1, 15).then(res => res.results) : Promise.resolve([]),
                 includePopular ? fetchMiruroPopular(1, 15).then(res => res.results) : Promise.resolve([]),
@@ -173,18 +133,21 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
                 includeSeasonal ? fetchMiruroRecent(1, 10).then(res => res.results) : Promise.resolve([]),
                 includeSchedule ? fetchMiruroSchedule(1, 20).then(res => res.results) : Promise.resolve([])
             ]);
-            
-            const scheduleMap = schedule.map(s => ({
-                id: String(s.id),
-                anilistId: s.id,
-                name: s.title?.english || s.title?.romaji || s.title?.userPreferred,
-                poster: s.coverImage?.large || s.coverImage?.extraLarge,
-                time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
-                episode: s.next_episode,
-                airingAt: s.airingAt,
-            }));
 
-            if (trending.length || popular.length || upcoming.length || recent.length) {
+            const scheduleMap = schedule.map(s => {
+                const media = s.media || s; // support direct media or schedule-wrapped media format
+                return {
+                    id: String(media.id),
+                    anilistId: media.id,
+                    name: media.title?.english || media.title?.romaji || media.title?.userPreferred || media.title,
+                    poster: media.coverImage?.large || media.coverImage?.extraLarge,
+                    time: new Date(s.airingAt * 1000).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+                    episode: s.next_episode || s.episode,
+                    airingAt: s.airingAt,
+                };
+            });
+
+            if (trending?.length || popular?.length || upcoming?.length || recent?.length || schedule?.length) {
                 return {
                     trending: filterContentList(trending, hideAdultContent).map(normalizeHomeMedia),
                     popular: filterContentList(popular, hideAdultContent).map(normalizeHomeMedia),
@@ -197,10 +160,10 @@ export const GetMegaHomePageDataAnilist = async (date, options = {}) => {
                 };
             }
         } catch (miruroError) {
-            console.error('Error fetching home page data from Miruro pipe fallback:', miruroError);
+            console.error('Error fetching home page data from Miruro fallback:', miruroError);
         }
 
-        // Priority 4: Hardcoded local dataset fallback
+        // Priority 3: Hardcoded local dataset fallback
         return getFallbackHomePageData();
     }
 };
