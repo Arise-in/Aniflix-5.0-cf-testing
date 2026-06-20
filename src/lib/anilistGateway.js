@@ -1,6 +1,11 @@
 const ANILIST_API = process.env.GRAPHQL_ENDPOINT || "https://graphql.anilist.co";
 const ANILIST_PROXY_URL = process.env.ANILIST_PROXY_URL || "";
 
+const PUBLIC_PROXY_BUILDERS = [
+  (target) => `https://api.cors.lol/?url=${encodeURIComponent(target)}`,
+  (target) => `https://proxy.corsfix.com/?${target}`,
+];
+
 async function executeFetch(endpoint, { query, variables, authorization, signal, revalidateSeconds }) {
   return await fetch(endpoint, {
     method: "POST",
@@ -42,22 +47,50 @@ export async function requestAniList({ query, variables, authorization, signal, 
 
     if ((gotBlocked || gotNetworkError) && !ANILIST_PROXY_URL) {
       const reason = gotBlocked ? `HTTP ${response.status} Forbidden` : fetchError?.message || "Network error";
-      console.warn(`[AniList Proxy] Direct request failed (${reason}). Retrying via public CORS proxy fallback...`);
+      console.warn(`[AniList Proxy] Direct request failed (${reason}). Retrying via public CORS proxy rotation...`);
       
-      try {
-        const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(ANILIST_API)}`;
-        const proxyResponse = await executeFetch(proxyUrl, { query, variables, authorization, signal, revalidateSeconds });
+      for (const buildProxyUrl of PUBLIC_PROXY_BUILDERS) {
+        const proxyUrl = buildProxyUrl(ANILIST_API);
+        console.log(`[AniList Proxy] Trying proxy fallback URL: ${proxyUrl}`);
         
-        if (proxyResponse.ok || (proxyResponse.status >= 400 && proxyResponse.status < 500 && proxyResponse.status !== 429)) {
-          console.log(`[AniList Proxy] Public CORS proxy fallback succeeded!`);
-          return proxyResponse;
-        }
-        
-        response = proxyResponse;
-      } catch (proxyError) {
-        console.error(`[AniList Proxy] Public CORS proxy fallback failed:`, proxyError.message);
-        if (gotNetworkError) {
-          lastError = fetchError;
+        try {
+          const proxyResponse = await executeFetch(proxyUrl, { query, variables, authorization, signal, revalidateSeconds });
+          
+          if (proxyResponse.ok || (proxyResponse.status >= 400 && proxyResponse.status < 500 && proxyResponse.status !== 429)) {
+            // Read body to check if the proxy service itself returned a service-level block/error
+            const text = await proxyResponse.text();
+            
+            // Reconstruct the response since we read the body stream
+            const clonedResponse = new Response(text, {
+              status: proxyResponse.status,
+              headers: proxyResponse.headers,
+            });
+
+            if (proxyResponse.status === 403) {
+              const lowerText = text.toLowerCase();
+              if (
+                lowerText.includes("corsproxy") || 
+                lowerText.includes("cors.lol") || 
+                lowerText.includes("corsfix") || 
+                lowerText.includes("pricing") || 
+                lowerText.includes("upgrade") ||
+                lowerText.includes("server-side request")
+              ) {
+                console.warn(`[AniList Proxy] Proxy returned service-level block: ${text.slice(0, 120)}. Trying next...`);
+                continue;
+              }
+            }
+
+            console.log(`[AniList Proxy] Public CORS proxy fallback succeeded!`);
+            return clonedResponse;
+          }
+          
+          response = proxyResponse;
+        } catch (proxyError) {
+          console.error(`[AniList Proxy] Public CORS proxy fallback failed:`, proxyError.message);
+          if (gotNetworkError) {
+            lastError = fetchError;
+          }
         }
       }
     }

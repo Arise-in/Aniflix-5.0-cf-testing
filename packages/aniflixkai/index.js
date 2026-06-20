@@ -248,23 +248,48 @@ async function fetchAniListTitles(id) {
     const gotNetworkError = !response && fetchError;
 
     if (gotBlocked || gotNetworkError) {
-      try {
-        const proxyResponse = await fetch("https://corsproxy.io/?url=https%3A%2F%2Fgraphql.anilist.co", {
-          method: "POST",
-          cache: "no-store",
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: queryBody,
-        });
-        if (proxyResponse.ok) {
-          response = proxyResponse;
-          fetchError = null;
+      const proxies = [
+        "https://api.cors.lol/?url=https%3A%2F%2Fgraphql.anilist.co",
+        "https://proxy.corsfix.com/?https://graphql.anilist.co"
+      ];
+
+      for (const proxyUrl of proxies) {
+        try {
+          const proxyResponse = await fetch(proxyUrl, {
+            method: "POST",
+            cache: "no-store",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: queryBody,
+          });
+          if (proxyResponse.ok) {
+            const text = await proxyResponse.text();
+            if (proxyResponse.status === 403) {
+              const lowerText = text.toLowerCase();
+              if (
+                lowerText.includes("corsproxy") || 
+                lowerText.includes("cors.lol") || 
+                lowerText.includes("corsfix") || 
+                lowerText.includes("pricing") || 
+                lowerText.includes("upgrade") ||
+                lowerText.includes("server-side request")
+              ) {
+                continue;
+              }
+            }
+            response = new Response(text, {
+              status: proxyResponse.status,
+              headers: proxyResponse.headers,
+            });
+            fetchError = null;
+            break;
+          }
+        } catch (proxyError) {
+          console.error("[Aniflixkai] Proxy fallback failed:", proxyError.message);
         }
-      } catch (proxyError) {
-        console.error("[Aniflixkai] Public CORS proxy fallback failed:", proxyError.message);
       }
     }
 

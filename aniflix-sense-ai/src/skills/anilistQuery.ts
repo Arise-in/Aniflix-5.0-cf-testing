@@ -96,19 +96,43 @@ export async function fetchAniListById(anilistId: number | string): Promise<AniL
   const gotNetworkError = !res && fetchError;
 
   if (gotBlocked || gotNetworkError) {
-    try {
-      const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(ANILIST_URL)}`;
-      const proxyRes = await fetch(proxyUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      });
-      if (proxyRes.ok) {
-        res = proxyRes;
-        fetchError = null;
+    const proxies = [
+      `https://api.cors.lol/?url=${encodeURIComponent(ANILIST_URL)}`,
+      `https://proxy.corsfix.com/?${ANILIST_URL}`
+    ];
+
+    for (const proxyUrl of proxies) {
+      try {
+        const proxyResponse = await fetch(proxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        });
+        if (proxyResponse.ok) {
+          const text = await proxyResponse.text();
+          if (proxyResponse.status === 403) {
+            const lowerText = text.toLowerCase();
+            if (
+              lowerText.includes("corsproxy") || 
+              lowerText.includes("cors.lol") || 
+              lowerText.includes("corsfix") || 
+              lowerText.includes("pricing") || 
+              lowerText.includes("upgrade") ||
+              lowerText.includes("server-side request")
+            ) {
+              continue;
+            }
+          }
+          res = new Response(text, {
+            status: proxyResponse.status,
+            headers: proxyResponse.headers,
+          });
+          fetchError = null;
+          break;
+        }
+      } catch (proxyError) {
+        console.error(`[AniList AI ts Skill] Proxy fallback failed:`, proxyError);
       }
-    } catch (proxyError) {
-      console.error(`[AniList AI ts Skill] Public CORS proxy fallback failed:`, proxyError);
     }
   }
 
