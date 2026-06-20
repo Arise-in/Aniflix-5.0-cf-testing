@@ -262,6 +262,7 @@ async function fetchAniListTitles(id) {
             headers: {
               "Content-Type": "application/json",
               Accept: "application/json",
+              Origin: "https://graphql.anilist.co",
             },
             body: queryBody,
           });

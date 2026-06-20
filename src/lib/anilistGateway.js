@@ -6,13 +6,14 @@ const PUBLIC_PROXY_BUILDERS = [
   (target) => `https://proxy.corsfix.com/?${target}`,
 ];
 
-async function executeFetch(endpoint, { query, variables, authorization, signal, revalidateSeconds }) {
+async function executeFetch(endpoint, { query, variables, authorization, signal, revalidateSeconds }, extraHeaders = {}) {
   return await fetch(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
       "User-Agent": "AniflixEdgeClient/1.0",
+      ...extraHeaders,
       ...(authorization ? { Authorization: authorization } : {}),
     },
     body: JSON.stringify({ query, variables }),
@@ -54,7 +55,11 @@ export async function requestAniList({ query, variables, authorization, signal, 
         console.log(`[AniList Proxy] Trying proxy fallback URL: ${proxyUrl}`);
         
         try {
-          const proxyResponse = await executeFetch(proxyUrl, { query, variables, authorization, signal, revalidateSeconds });
+          const proxyResponse = await executeFetch(
+            proxyUrl, 
+            { query, variables, authorization, signal, revalidateSeconds },
+            { Origin: "https://graphql.anilist.co" }
+          );
           
           if (proxyResponse.ok || (proxyResponse.status >= 400 && proxyResponse.status < 500 && proxyResponse.status !== 429)) {
             // Read body to check if the proxy service itself returned a service-level block/error

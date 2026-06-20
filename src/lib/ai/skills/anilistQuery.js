@@ -85,6 +85,7 @@ async function aniListRequest(query, variables) {
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
+            Origin: "https://graphql.anilist.co",
           },
           body: JSON.stringify({ query, variables }),
         });

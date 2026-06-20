@@ -105,7 +105,10 @@ export async function fetchAniListById(anilistId: number | string): Promise<AniL
       try {
         const proxyResponse = await fetch(proxyUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Origin': 'https://graphql.anilist.co'
+          },
           body,
         });
         if (proxyResponse.ok) {

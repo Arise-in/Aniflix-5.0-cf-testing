@@ -149,7 +149,10 @@ export async function anilistQuery(query, variables) {
       try {
         const proxyRes = await fetch(proxyUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Origin': 'https://graphql.anilist.co'
+          },
           body: JSON.stringify(body),
         });
         if (proxyRes.ok) {
