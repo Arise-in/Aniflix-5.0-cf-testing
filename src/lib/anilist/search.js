@@ -4,6 +4,7 @@ import { fetchAnilistJson } from "../anilistFetch";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackSearchPage } from "../anilistFallback";
+import { fetchMiruroSearch, fetchMiruroFilter } from "../miruro";
 
 const ONE_HOUR = 60 * 60;
 
@@ -108,12 +109,76 @@ function normalizeAdvancedSearchArgs(args) {
 export const AdvancedSearchAnilist = async (...args) => {
     const hideAdultContent = shouldHideAdultContent();
     const { variables: normalizedSearchParams, page, fallbackArgs } = normalizeAdvancedSearchArgs(args);
+    const variables = {
+        page,
+        type: "ANIME",
+        ...normalizedSearchParams,
+    };
+
+    // Priority 1: Miruro Direct API
     try {
-        const variables = {
-            page,
-            type: "ANIME",
-            ...normalizedSearchParams,
-        };
+        let miruroData = null;
+        const search = variables.search || "";
+        const hasFilters = Object.keys(variables).some(k => k !== "search" && k !== "page" && k !== "type");
+
+        if (search && !hasFilters) {
+            console.log('Fetching search from Miruro direct API:', search);
+            miruroData = await fetchMiruroSearch(search, page, 20);
+        } else if (hasFilters) {
+            // Map variables to Miruro filter parameters
+            const filterParams = {
+                page,
+                perPage: 20,
+            };
+            if (search) filterParams.query = search; // Pass query if supported
+            if (variables.genres && variables.genres.length > 0) {
+                filterParams.genre = variables.genres[0]; // Wrapper takes first genre
+            }
+            if (variables.tags && variables.tags.length > 0) {
+                filterParams.tag = variables.tags[0]; // Wrapper takes first tag
+            }
+            if (variables.seasonYear) {
+                filterParams.year = variables.seasonYear;
+            }
+            if (variables.season) {
+                filterParams.season = variables.season.toLowerCase();
+            }
+            if (variables.format) {
+                // Wrapper takes format as string, e.g. "TV"
+                filterParams.format = Array.isArray(variables.format) ? variables.format[0] : variables.format;
+            }
+            if (variables.sort) {
+                // Map AniList sort to Miruro sort
+                filterParams.sort = Array.isArray(variables.sort) ? variables.sort[0] : variables.sort;
+            }
+            
+            console.log('Fetching filtered results from Miruro direct API:', filterParams);
+            miruroData = await fetchMiruroFilter(filterParams);
+        }
+
+        if (miruroData && Array.isArray(miruroData.results)) {
+            const media = filterContentList(miruroData.results, hideAdultContent);
+            const total = miruroData.total || media.length;
+            const perPage = miruroData.perPage || 20;
+            const lastPage = Math.ceil(total / perPage);
+            const pageInfo = {
+                total,
+                currentPage: miruroData.page || page,
+                lastPage,
+                hasNextPage: miruroData.hasNextPage || false,
+                perPage,
+            };
+            return {
+                pageInfo,
+                media,
+            };
+        }
+    } catch (miruroError) {
+        console.warn('Miruro API wrapper search failed, falling back to AniList direct GraphQL:', miruroError);
+    }
+
+    // Priority 2: Direct AniList GraphQL Query
+    try {
         const cacheKey = `anilist:search:${JSON.stringify(variables)}`;
         const data = await fetchAnilistJson({
             query: advancedsearch,
@@ -131,7 +196,9 @@ export const AdvancedSearchAnilist = async (...args) => {
             media,
         };
     } catch (error) {
-        console.error('Error in AdvancedSearchAnilist:', error);
+        console.error('Error in AdvancedSearchAnilist (AniList):', error);
+        
+        // Priority 3: Hardcoded local dataset fallback
         return getFallbackSearchPage({
             ...fallbackArgs,
             hideAdultContent,

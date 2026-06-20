@@ -5,6 +5,7 @@ import { requestAniListJson } from "../anilistGateway";
 import { cookies } from "next/headers";
 import { HIDE_ADULT_CONTENT_COOKIE, filterContentList } from "../contentFilter";
 import { getFallbackRecentEpisodeExtras } from "../anilistFallback";
+import { fetchMiruroSchedule } from "../miruro";
 
 const ONE_HOUR = 60 * 60;
 
@@ -18,6 +19,60 @@ function shouldHideAdultContent() {
 
 export const GetScheduleAnilist = async (from, to, page = 1) => {
     const hideAdultContent = shouldHideAdultContent();
+    
+    // Priority 1: Miruro Direct API
+    try {
+        console.log('Fetching schedule from Miruro direct API as primary, page:', page);
+        const miruroData = await fetchMiruroSchedule(page, 50);
+        if (miruroData && Array.isArray(miruroData.results)) {
+            // Re-wrap to match AniList's nested schedule structure: { episode, airingAt, timeUntilAiring, media }
+            const schedules = miruroData.results.map(item => {
+                const media = {
+                    id: item.id,
+                    title: item.title,
+                    coverImage: item.coverImage,
+                    bannerImage: item.bannerImage,
+                    format: item.format,
+                    season: item.season,
+                    seasonYear: item.seasonYear,
+                    episodes: item.episodes,
+                    duration: item.duration,
+                    status: item.status,
+                    averageScore: item.averageScore,
+                    meanScore: item.meanScore,
+                    popularity: item.popularity,
+                    favourites: item.favourites,
+                    genres: item.genres,
+                    source: item.source,
+                    countryOfOrigin: item.countryOfOrigin,
+                    isAdult: item.isAdult,
+                    studios: item.studios,
+                    nextAiringEpisode: item.nextAiringEpisode,
+                    startDate: item.startDate,
+                    endDate: item.endDate
+                };
+                return {
+                    episode: item.next_episode || item.episode,
+                    airingAt: item.airingAt,
+                    timeUntilAiring: item.timeUntilAiring,
+                    media
+                };
+            });
+            
+            // Filter by time range if requested
+            const filteredByTime = schedules.filter(item => {
+                if (from && item.airingAt < from) return false;
+                if (to && item.airingAt > to) return false;
+                return true;
+            });
+            
+            return filterContentList(filteredByTime, hideAdultContent);
+        }
+    } catch (miruroError) {
+        console.warn('Miruro API wrapper schedule failed, falling back to AniList direct GraphQL:', miruroError);
+    }
+
+    // Priority 2: Direct AniList GraphQL Query
     try {
         const cacheKey = `anilist:schedule:${from}:${to}:${page}`;
         const data = await fetchAnilistJson({
@@ -30,7 +85,7 @@ export const GetScheduleAnilist = async (from, to, page = 1) => {
         const schedules = data?.data?.Page?.airingSchedules || [];
         return filterContentList(schedules, hideAdultContent);
     } catch (error) {
-        console.error('Error in GetScheduleAnilist:', error);
+        console.error('Error in GetScheduleAnilist (AniList):', error);
         return [];
     }
 };

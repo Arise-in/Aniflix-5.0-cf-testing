@@ -16,6 +16,36 @@
 
 import { gunzipSync } from "fflate";
 import { fetchAnilistJson } from "./anilistFetch";
+import { redis } from "./rediscache";
+
+async function withRedisCache<T>(
+    cacheKey: string,
+    ttlSeconds: number,
+    fn: () => Promise<T>
+): Promise<T> {
+    if (redis && cacheKey) {
+        try {
+            const cached = await redis.get(cacheKey);
+            if (cached) {
+                return JSON.parse(cached) as T;
+            }
+        } catch (err) {
+            console.warn(`[Miruro Cache] Redis read error for ${cacheKey}:`, err);
+        }
+    }
+
+    const data = await fn();
+
+    if (redis && cacheKey && data) {
+        try {
+            await redis.set(cacheKey, JSON.stringify(data), "EX", ttlSeconds);
+        } catch (err) {
+            console.warn(`[Miruro Cache] Redis write error for ${cacheKey}:`, err);
+        }
+    }
+
+    return data;
+}
 
 const MIRURO_PIPE_URL = "https://www.miruro.bz/api/secure/pipe";
 
@@ -566,110 +596,409 @@ export async function fetchMiruroSpotlight(): Promise<unknown[]> {
 }
 
 export async function fetchMiruroTrending(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    return fetchMiruroCollection("TRENDING_DESC", null, page, perPage);
+    return withRedisCache(`miruro:api:trending:${page}:${perPage}`, 3600, async () => {
+        return fetchMiruroCollection("TRENDING_DESC", null, page, perPage);
+    });
 }
 
 export async function fetchMiruroPopular(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    return fetchMiruroCollection("POPULARITY_DESC", null, page, perPage);
+    return withRedisCache(`miruro:api:popular:${page}:${perPage}`, 3600, async () => {
+        return fetchMiruroCollection("POPULARITY_DESC", null, page, perPage);
+    });
 }
 
 export async function fetchMiruroUpcoming(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    return fetchMiruroCollection("POPULARITY_DESC", "NOT_YET_RELEASED", page, perPage);
+    return withRedisCache(`miruro:api:upcoming:${page}:${perPage}`, 3600, async () => {
+        return fetchMiruroCollection("POPULARITY_DESC", "NOT_YET_RELEASED", page, perPage);
+    });
 }
 
 export async function fetchMiruroRecent(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    try {
-        const rawData = await fetchPipe("schedule", {});
-        const list = Array.isArray(rawData) ? rawData : [];
+    return withRedisCache(`miruro:api:recent:${page}:${perPage}`, 3600, async () => {
+        try {
+            const rawData = await fetchPipe("schedule", {});
+            const list = Array.isArray(rawData) ? rawData : [];
 
-        const now = Math.floor(Date.now() / 1000);
-        // Filter out items without media or that haven't aired yet (airingAt <= now)
-        const aired = list.filter((item: any) => item && item.media && item.airingAt <= now);
+            const now = Math.floor(Date.now() / 1000);
+            // Filter out items without media or that haven't aired yet (airingAt <= now)
+            const aired = list.filter((item: any) => item && item.media && item.airingAt <= now);
 
-        // Sort by airingAt descending (most recently aired first)
-        aired.sort((a: any, b: any) => b.airingAt - a.airingAt);
+            // Sort by airingAt descending (most recently aired first)
+            aired.sort((a: any, b: any) => b.airingAt - a.airingAt);
 
-        // Map to the expected format (media fields merged with releasedEpisode and airingAt)
-        const results = aired.map((item: any) => ({
-            ...(item.media as object),
-            releasedEpisode: item.episode,
-            airingAt: item.airingAt,
-        }));
+            // Map to the expected format (media fields merged with releasedEpisode and airingAt)
+            const results = aired.map((item: any) => ({
+                ...(item.media as object),
+                releasedEpisode: item.episode,
+                airingAt: item.airingAt,
+            }));
 
-        const total = results.length;
-        const startIndex = (page - 1) * perPage;
-        const paginatedResults = results.slice(startIndex, startIndex + perPage);
-        const hasNextPage = startIndex + perPage < total;
+            const total = results.length;
+            const startIndex = (page - 1) * perPage;
+            const paginatedResults = results.slice(startIndex, startIndex + perPage);
+            const hasNextPage = startIndex + perPage < total;
 
-        return {
-            page,
-            perPage,
-            total,
-            hasNextPage,
-            results: paginatedResults,
-        };
-    } catch (err) {
-        console.error("Error fetching recent from Miruro pipe:", err);
-        return {
-            page,
-            perPage,
-            total: 0,
-            hasNextPage: false,
-            results: [],
-        };
-    }
+            return {
+                page,
+                perPage,
+                total,
+                hasNextPage,
+                results: paginatedResults,
+            };
+        } catch (err) {
+            console.error("Error fetching recent from Miruro pipe:", err);
+            return {
+                page,
+                perPage,
+                total: 0,
+                hasNextPage: false,
+                results: [],
+            };
+        }
+    });
 }
 
 export async function fetchMiruroSchedule(page = 1, perPage = 20): Promise<Record<string, unknown>> {
-    try {
-        const rawData = await fetchPipe("schedule", {});
-        const list = Array.isArray(rawData) ? rawData : [];
+    return withRedisCache(`miruro:api:schedule:${page}:${perPage}`, 3600, async () => {
+        try {
+            const rawData = await fetchPipe("schedule", {});
+            const list = Array.isArray(rawData) ? rawData : [];
 
-        const now = Math.floor(Date.now() / 1000);
-        // Filter out items without media or that have already aired (airingAt > now)
-        const upcoming = list.filter((item: any) => item && item.media && item.airingAt > now);
+            const now = Math.floor(Date.now() / 1000);
+            // Filter out items without media or that have already aired (airingAt > now)
+            const upcoming = list.filter((item: any) => item && item.media && item.airingAt > now);
 
-        // Sort by airingAt ascending (chronological order for future airings)
-        upcoming.sort((a: any, b: any) => a.airingAt - b.airingAt);
+            // Sort by airingAt ascending (chronological order for future airings)
+            upcoming.sort((a: any, b: any) => a.airingAt - b.airingAt);
 
-        // Map to the expected format
-        const results = upcoming.map((item: any) => ({
-            ...(item.media as object),
-            next_episode: item.episode,
-            airingAt: item.airingAt,
-            timeUntilAiring: item.airingAt - now,
-        }));
+            // Map to the expected format
+            const results = upcoming.map((item: any) => ({
+                ...(item.media as object),
+                next_episode: item.episode,
+                airingAt: item.airingAt,
+                timeUntilAiring: item.airingAt - now,
+            }));
 
-        const total = results.length;
-        const startIndex = (page - 1) * perPage;
-        const paginatedResults = results.slice(startIndex, startIndex + perPage);
-        const hasNextPage = startIndex + perPage < total;
+            const total = results.length;
+            const startIndex = (page - 1) * perPage;
+            const paginatedResults = results.slice(startIndex, startIndex + perPage);
+            const hasNextPage = startIndex + perPage < total;
 
-        return {
-            page,
-            perPage,
-            total,
-            hasNextPage,
-            results: paginatedResults,
-        };
-    } catch (err) {
-        console.error("Error fetching schedule from Miruro pipe:", err);
-        return {
-            page,
-            perPage,
-            total: 0,
-            hasNextPage: false,
-            results: [],
-        };
-    }
+            return {
+                page,
+                perPage,
+                total,
+                hasNextPage,
+                results: paginatedResults,
+            };
+        } catch (err) {
+            console.error("Error fetching schedule from Miruro pipe:", err);
+            return {
+                page,
+                perPage,
+                total: 0,
+                hasNextPage: false,
+                results: [],
+            };
+        }
+    });
 }
 
 export async function fetchMiruroInfo(anilistId: string | number): Promise<Record<string, unknown> | null> {
-    const gql = `
+    const idStr = String(anilistId);
+    return withRedisCache(`miruro:api:info:${idStr}`, 86400, async () => {
+        const gql = `
     query ($id: Int) {
       Media(id: $id, type: ANIME) { ${FULL_FIELDS} }
     }
   `;
-    const data = await miruroAnilistQuery(gql, { id: parseInt(String(anilistId), 10) });
-    return (data.Media as Record<string, unknown>) || null;
+        const data = await miruroAnilistQuery(gql, { id: parseInt(idStr, 10) });
+        return (data.Media as Record<string, unknown>) || null;
+    });
+}
+
+export async function fetchMiruroSearch(
+    query: string,
+    page = 1,
+    perPage = 20,
+): Promise<Record<string, unknown>> {
+    return withRedisCache(`miruro:api:search:${query}:${page}:${perPage}`, 3600, async () => {
+        const gql = `
+      query ($search: String, $page: Int, $perPage: Int) {
+        Page(page: $page, perPage: $perPage) {
+          pageInfo { total currentPage lastPage hasNextPage perPage }
+          media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+            ${LIST_FIELDS}
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, { search: query, page, perPage });
+        const pd = (data.Page as Record<string, unknown>) || {};
+        const pi = (pd.pageInfo as Record<string, unknown>) || {};
+        return {
+            page: pi.currentPage || page,
+            perPage: pi.perPage || perPage,
+            total: pi.total || 0,
+            hasNextPage: pi.hasNextPage || false,
+            results: pd.media || [],
+        };
+    });
+}
+
+export async function fetchMiruroSuggestions(query: string): Promise<unknown[]> {
+    return withRedisCache(`miruro:api:suggestions:${query}`, 3600, async () => {
+        const gql = `
+      query ($search: String) {
+        Page(page: 1, perPage: 8) {
+          media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+            id
+            title { romaji english }
+            coverImage { large }
+            format
+            status
+            startDate { year }
+            episodes
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, { search: query });
+        const results: unknown[] = [];
+        const items = ((data.Page as Record<string, unknown>)?.media as any[]) || [];
+        for (const item of items) {
+            results.push({
+                id: item.id,
+                title: item.title?.english || item.title?.romaji,
+                title_romaji: item.title?.romaji,
+                poster: item.coverImage?.large,
+                format: item.format,
+                status: item.status,
+                year: item.startDate?.year,
+                episodes: item.episodes,
+            });
+        }
+        return results;
+    });
+}
+
+export async function fetchMiruroFilter(params: Record<string, any>): Promise<Record<string, unknown>> {
+    return withRedisCache(`miruro:api:filter:${JSON.stringify(params)}`, 3600, async () => {
+        const { genre, tag, year, season, format, status, sort, page = 1, perPage = 20 } = params;
+
+        const args = ['type: ANIME'];
+        const variables: Record<string, any> = { page, perPage };
+        const varTypes = ['$page: Int', '$perPage: Int'];
+
+        const SORT_MAP: Record<string, string> = {
+            SCORE_DESC: 'SCORE_DESC',
+            POPULARITY_DESC: 'POPULARITY_DESC',
+            TRENDING_DESC: 'TRENDING_DESC',
+            START_DATE_DESC: 'START_DATE_DESC',
+            FAVOURITES_DESC: 'FAVOURITES_DESC',
+            UPDATED_AT_DESC: 'UPDATED_AT_DESC',
+        };
+        const resolvedSort = SORT_MAP[sort] || 'POPULARITY_DESC';
+        args.push(`sort: [${resolvedSort}]`);
+
+        if (genre) {
+            args.push('genre: $genre');
+            variables.genre = genre;
+            varTypes.push('$genre: String');
+        }
+        if (tag) {
+            args.push('tag: $tag');
+            variables.tag = tag;
+            varTypes.push('$tag: String');
+        }
+        if (year) {
+            const parsedYear = parseInt(String(year), 10);
+            if (!isNaN(parsedYear) && parsedYear > 0) {
+                args.push('seasonYear: $seasonYear');
+                variables.seasonYear = parsedYear;
+                varTypes.push('$seasonYear: Int');
+            }
+        }
+        if (season) {
+            args.push('season: $season');
+            variables.season = season.toUpperCase();
+            varTypes.push('$season: MediaSeason');
+        }
+        if (format) {
+            args.push('format: $format');
+            variables.format = format.toUpperCase();
+            varTypes.push('$format: MediaFormat');
+        }
+        if (status) {
+            args.push('status: $status');
+            variables.status = status.toUpperCase();
+            varTypes.push('$status: MediaStatus');
+        }
+
+        const gql = `
+      query (${varTypes.join(', ')}) {
+        Page(page: $page, perPage: $perPage) {
+          pageInfo { total currentPage lastPage hasNextPage perPage }
+          media(${args.join(', ')}) {
+            ${LIST_FIELDS}
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, variables);
+        const pd = (data.Page as Record<string, unknown>) || {};
+        const pi = (pd.pageInfo as Record<string, unknown>) || {};
+        return {
+            page: pi.currentPage || page,
+            perPage: pi.perPage || perPage,
+            total: pi.total || 0,
+            hasNextPage: pi.hasNextPage || false,
+            results: pd.media || [],
+        };
+    });
+}
+
+export async function fetchMiruroCharacters(
+    anilistId: string | number,
+    page = 1,
+    perPage = 25,
+): Promise<Record<string, unknown> | null> {
+    const idStr = String(anilistId);
+    return withRedisCache(`miruro:api:characters:${idStr}:${page}:${perPage}`, 3600, async () => {
+        const gql = `
+      query ($id: Int, $page: Int, $perPage: Int) {
+        Media(id: $id, type: ANIME) {
+          id
+          title { romaji english }
+          characters(sort: [ROLE, RELEVANCE], page: $page, perPage: $perPage) {
+            pageInfo { total currentPage lastPage hasNextPage perPage }
+            edges {
+              role
+              node {
+                id
+                name { full native userPreferred }
+                image { large medium }
+                description
+                gender
+                dateOfBirth { year month day }
+                age
+                favourites
+                siteUrl
+              }
+              voiceActors {
+                id
+                name { full native }
+                image { large }
+                languageV2
+              }
+            }
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, { id: parseInt(idStr, 10), page, perPage });
+        const media = (data.Media as Record<string, unknown>) || null;
+        if (!media) return null;
+        const chars = (media.characters as Record<string, unknown>) || {};
+        const pi = (chars.pageInfo as Record<string, unknown>) || {};
+        return {
+            page: pi.currentPage || page,
+            perPage: pi.perPage || perPage,
+            total: pi.total || 0,
+            hasNextPage: pi.hasNextPage || false,
+            characters: chars.edges || [],
+        };
+    });
+}
+
+export async function fetchMiruroRelations(anilistId: string | number): Promise<Record<string, unknown> | null> {
+    const idStr = String(anilistId);
+    return withRedisCache(`miruro:api:relations:${idStr}`, 3600, async () => {
+        const gql = `
+      query ($id: Int) {
+        Media(id: $id, type: ANIME) {
+          id
+          title { romaji english }
+          relations {
+            edges {
+              relationType(version: 2)
+              node {
+                id
+                title { romaji english native }
+                coverImage { large }
+                bannerImage
+                format
+                type
+                status
+                episodes
+                chapters
+                meanScore
+                averageScore
+                popularity
+                startDate { year month day }
+              }
+            }
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, { id: parseInt(idStr, 10) });
+        const media = (data.Media as Record<string, unknown>) || null;
+        if (!media) return null;
+        return {
+            id: media.id,
+            title: media.title,
+            relations: (media.relations as Record<string, unknown>)?.edges || [],
+        };
+    });
+}
+
+export async function fetchMiruroRecommendations(
+    anilistId: string | number,
+    page = 1,
+    perPage = 10,
+): Promise<Record<string, unknown> | null> {
+    const idStr = String(anilistId);
+    return withRedisCache(`miruro:api:recommendations:${idStr}:${page}:${perPage}`, 3600, async () => {
+        const gql = `
+      query ($id: Int, $page: Int, $perPage: Int) {
+        Media(id: $id, type: ANIME) {
+          id
+          title { romaji english }
+          recommendations(sort: RATING_DESC, page: $page, perPage: $perPage) {
+            pageInfo { total currentPage lastPage hasNextPage perPage }
+            nodes {
+              rating
+              mediaRecommendation {
+                id
+                title { romaji english native }
+                coverImage { large extraLarge }
+                bannerImage
+                format
+                episodes
+                status
+                meanScore
+                averageScore
+                popularity
+                genres
+                startDate { year }
+              }
+            }
+          }
+        }
+      }
+    `;
+        const data = await miruroAnilistQuery(gql, { id: parseInt(idStr, 10), page, perPage });
+        const media = (data.Media as Record<string, unknown>) || null;
+        if (!media) return null;
+        const recs = (media.recommendations as Record<string, unknown>) || {};
+        const pi = (recs.pageInfo as Record<string, unknown>) || {};
+        return {
+            page: pi.currentPage || page,
+            perPage: pi.perPage || perPage,
+            total: pi.total || 0,
+            hasNextPage: pi.hasNextPage || false,
+            recommendations: recs.nodes || [],
+        };
+    });
 }

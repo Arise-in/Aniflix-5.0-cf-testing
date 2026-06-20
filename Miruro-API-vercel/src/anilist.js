@@ -124,8 +124,11 @@ export async function anilistQuery(query, variables) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error('AniList query failed');
+  if (!res.ok) throw new Error('AniList query failed: HTTP ' + res.status);
   let json = await res.json();
+  if (!json.data && json.errors) {
+    throw new Error(json.errors[0]?.message || 'AniList GraphQL error');
+  }
   return json.data || {};
 }
 

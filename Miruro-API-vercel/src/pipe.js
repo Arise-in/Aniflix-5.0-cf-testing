@@ -74,14 +74,15 @@ export function injectSourceSlugs(data, anilistId) {
     if (!pd || typeof pd !== 'object') continue;
     pd.streamType = getProviderStreamType(name);
     let eps = pd.episodes;
-    if (!eps || typeof eps !== 'object') {
-      if (Array.isArray(eps)) {
-        pd.episodes = { sub: eps };
-        eps = pd.episodes;
-      } else {
-        continue;
-      }
+
+    if (Array.isArray(eps)) {
+      // normalize plain array to { sub: [...] }
+      pd.episodes = { sub: eps };
+      eps = pd.episodes;
+    } else if (!eps || typeof eps !== 'object') {
+      continue;
     }
+
     for (let cat in eps) {
       let list = eps[cat];
       if (!Array.isArray(list)) continue;
@@ -130,6 +131,7 @@ export async function fetchRawEpisodes(anilistId) {
 }
 
 export async function fetchPipeSources(episodeId, provider, anilistId, category) {
+  if (!episodeId) throw new Error('episodeId is required');
   let encId = Buffer.from(episodeId).toString('base64url');
   let payload = {
     path: 'sources',
