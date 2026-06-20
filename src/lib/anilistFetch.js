@@ -123,6 +123,8 @@ function isFreshCacheEntry(entry, freshTtlSeconds) {
   return Date.now() - entry.cachedAt <= freshTtlSeconds * 1000;
 }
 
+const memoryCache = new Map();
+
 /**
  * Fetch AniList GraphQL JSON with optional Cloudflare KV caching.
  */
@@ -142,6 +144,17 @@ export async function fetchAnilistJson({
     Math.max((freshTtl || 60) * ANILIST_STALE_MULTIPLIER, freshTtl || 60),
   );
   let staleFallback = null;
+
+  if (cacheKey) {
+    const cached = memoryCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt <= (freshTtl || 300) * 1000) {
+      console.log(`[AniList Cache] Returning in-memory cache for ${cacheKey}`);
+      return cached.data;
+    }
+    if (cached?.data) {
+      staleFallback = cached.data;
+    }
+  }
 
   if (cacheKey && kvContext?.kv) {
     try {
@@ -270,6 +283,13 @@ export async function fetchAnilistJson({
     } catch {
       // Redis write failure: keep request successful without cache persistence
     }
+  }
+
+  if (cacheKey && json?.data) {
+    memoryCache.set(cacheKey, {
+      cachedAt: Date.now(),
+      data: json,
+    });
   }
 
   return json;
