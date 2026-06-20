@@ -120,78 +120,12 @@ export async function anilistQuery(query, variables) {
   let body = { query };
   if (variables) body.variables = variables;
 
-  let res = null;
-  let fetchError = null;
+  const res = await fetch(ANILIST_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
-  try {
-    res = await fetch(ANILIST_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch (err) {
-    fetchError = err;
-  }
-
-  const gotBlocked = res && (res.status === 403 || res.status === 401 || res.status === 503);
-  const gotNetworkError = !res && fetchError;
-
-  if (gotBlocked || gotNetworkError) {
-    const reason = gotBlocked ? `HTTP ${res.status} Forbidden` : fetchError?.message || "Network error";
-    console.warn(`[AniList Vercel API] Direct request failed (${reason}). Retrying via public CORS proxy fallback...`);
-    
-    const proxies = [
-      `https://api.cors.lol/?url=${encodeURIComponent(ANILIST_URL)}`,
-      `https://proxy.corsfix.com/?${ANILIST_URL}`
-    ];
-
-    for (const proxyUrl of proxies) {
-      try {
-        const proxyRes = await fetch(proxyUrl, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Origin': 'https://graphql.anilist.co'
-          },
-          body: JSON.stringify(body),
-        });
-        if (proxyRes.ok) {
-          const text = await proxyRes.text();
-          if (proxyRes.status === 403) {
-            const lowerText = text.toLowerCase();
-            if (
-              lowerText.includes("corsproxy") || 
-              lowerText.includes("cors.lol") || 
-              lowerText.includes("corsfix") || 
-              lowerText.includes("pricing") || 
-              lowerText.includes("upgrade") ||
-              lowerText.includes("server-side request")
-            ) {
-              continue;
-            }
-          }
-          
-          let parsedJson = null;
-          try {
-            parsedJson = JSON.parse(text);
-          } catch {
-            // not valid JSON
-          }
-          
-          if (parsedJson) {
-            if (!parsedJson.data && parsedJson.errors) {
-              throw new Error(parsedJson.errors[0]?.message || 'AniList GraphQL error');
-            }
-            return parsedJson.data || {};
-          }
-        }
-      } catch (proxyError) {
-        console.error(`[AniList Vercel API] Proxy fallback failed:`, proxyError.message);
-      }
-    }
-  }
-
-  if (fetchError) throw fetchError;
   if (!res.ok) throw new Error('AniList query failed: HTTP ' + res.status);
 
   let json = await res.json();

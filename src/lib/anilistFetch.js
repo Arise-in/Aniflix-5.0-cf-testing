@@ -58,7 +58,7 @@ async function fetchAniListResponse(url, init, timeoutMs) {
           variables: init.variables,
         }),
         signal: controller.signal,
-        ...(init.revalidateSeconds ? { next: { revalidate: init.revalidateSeconds } } : {}),
+        cache: "no-store",
       });
     }
 
@@ -66,7 +66,6 @@ async function fetchAniListResponse(url, init, timeoutMs) {
       query: init.query,
       variables: init.variables,
       signal: controller.signal,
-      revalidateSeconds: init.revalidateSeconds,
     });
   } finally {
     clearTimeout(timeoutId);
@@ -147,7 +146,7 @@ export async function fetchAnilistJson({
 
   if (cacheKey) {
     const cached = memoryCache.get(cacheKey);
-    if (cached && Date.now() - cached.cachedAt <= (freshTtl || 300) * 1000) {
+    if (cached && Date.now() - cached.cachedAt <= (freshTtl || 1800) * 1000) {
       console.log(`[AniList Cache] Returning in-memory cache for ${cacheKey}`);
       return cached.data;
     }

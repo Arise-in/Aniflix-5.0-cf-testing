@@ -50,76 +50,14 @@ const SEARCH_QUERY = `
 `;
 
 async function aniListRequest(query, variables) {
-  let response = null;
-  let fetchError = null;
-
-  try {
-    response = await fetch(ANILIST_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ query, variables }),
-    });
-  } catch (error) {
-    fetchError = error;
-  }
-
-  const gotBlocked = response && (response.status === 403 || response.status === 401 || response.status === 503);
-  const gotNetworkError = !response && fetchError;
-
-  if (gotBlocked || gotNetworkError) {
-    const reason = gotBlocked ? `HTTP ${response.status} Forbidden` : fetchError?.message || "Network error";
-    console.warn(`[AniList AI Skill] Direct request failed (${reason}). Retrying via public CORS proxy fallback...`);
-    
-    const proxies = [
-      `https://api.cors.lol/?url=${encodeURIComponent(ANILIST_URL)}`,
-      `https://proxy.corsfix.com/?${ANILIST_URL}`
-    ];
-
-    for (const proxyUrl of proxies) {
-      try {
-        const proxyResponse = await fetch(proxyUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Origin: "https://graphql.anilist.co",
-          },
-          body: JSON.stringify({ query, variables }),
-        });
-        if (proxyResponse.ok) {
-          const text = await proxyResponse.text();
-          if (proxyResponse.status === 403) {
-            const lowerText = text.toLowerCase();
-            if (
-              lowerText.includes("corsproxy") || 
-              lowerText.includes("cors.lol") || 
-              lowerText.includes("corsfix") || 
-              lowerText.includes("pricing") || 
-              lowerText.includes("upgrade") ||
-              lowerText.includes("server-side request")
-            ) {
-              continue;
-            }
-          }
-          let parsed = null;
-          try {
-            parsed = JSON.parse(text);
-          } catch {}
-          if (parsed) return parsed;
-        }
-      } catch (proxyError) {
-        console.error(`[AniList AI Skill] Proxy fallback failed:`, proxyError.message);
-      }
-    }
-  }
-
-  if (fetchError) {
-    console.error("AniList Fetch Error:", fetchError);
-    return null;
-  }
+  const response = await fetch(ANILIST_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ query, variables }),
+  });
 
   if (!response.ok) {
     console.error(`AniList returned status ${response.status}`);

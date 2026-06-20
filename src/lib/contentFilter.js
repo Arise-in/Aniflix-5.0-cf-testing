@@ -1,8 +1,8 @@
 export const HIDE_ADULT_CONTENT_COOKIE = "aniflix_hide_adult";
 
 const ADULT_GENRES = new Set(["hentai", "ecchi", "erotica"]);
-const ADULT_TAG_REGEX = /\b(nudity|sexual|sex|hentai|erotica|explicit|fetish|bondage|incest|mature)\b/i;
-const ADULT_RATING_HINTS = [/^rx/i, /\br\+\b/i, /18\+/i, /\badult\b/i, /\bnudity\b/i, /\bsexual\b/i, /\bhentai\b/i];
+const ADULT_TAG_REGEX = /\b(sexual|sex|hentai|erotica|explicit|fetish|bondage|incest)\b/i;
+const ADULT_RATING_HINTS = [/^rx/i, /\br\+\b/i, /18\+/i, /\badult\b/i, /\bsexual\b/i, /\bhentai\b/i];
 
 export function parseBooleanFlag(value, fallback = false) {
   if (typeof value === "boolean") return value;

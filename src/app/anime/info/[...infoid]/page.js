@@ -71,12 +71,14 @@ async function getInfo(id, hideAdultContent = false) {
       return null;
     }
 
+    const sanitized = sanitizeAnilistMedia(data, hideAdultContent);
+
     const cacheTime = data?.nextAiringEpisode?.episode ? 60 * 60 * 2 : 60 * 60 * 24 * 45;
     if (redis) {
       await redis.set(`info_v2:${finalId}`, JSON.stringify(data), "EX", cacheTime).catch(() => {});
     }
 
-    return sanitizeAnilistMedia(data, hideAdultContent);
+    return sanitized;
   } catch (error) {
     console.error("Error fetching info: ", error);
     return null;

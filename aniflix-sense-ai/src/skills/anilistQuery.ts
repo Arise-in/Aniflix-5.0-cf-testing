@@ -79,71 +79,14 @@ export interface AniListMedia {
 
 export async function fetchAniListById(anilistId: number | string): Promise<AniListMedia | null> {
   const body = JSON.stringify({ query: MEDIA_QUERY, variables: { id: Number(anilistId) } });
-  let res: Response | null = null;
-  let fetchError: any = null;
 
   try {
-    res = await fetch(ANILIST_URL, {
+    const res = await fetch(ANILIST_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
     });
-  } catch (err) {
-    fetchError = err;
-  }
-
-  const gotBlocked = res && (res.status === 403 || res.status === 401 || res.status === 503);
-  const gotNetworkError = !res && fetchError;
-
-  if (gotBlocked || gotNetworkError) {
-    const proxies = [
-      `https://api.cors.lol/?url=${encodeURIComponent(ANILIST_URL)}`,
-      `https://proxy.corsfix.com/?${ANILIST_URL}`
-    ];
-
-    for (const proxyUrl of proxies) {
-      try {
-        const proxyResponse = await fetch(proxyUrl, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Origin': 'https://graphql.anilist.co'
-          },
-          body,
-        });
-        if (proxyResponse.ok) {
-          const text = await proxyResponse.text();
-          if (proxyResponse.status === 403) {
-            const lowerText = text.toLowerCase();
-            if (
-              lowerText.includes("corsproxy") || 
-              lowerText.includes("cors.lol") || 
-              lowerText.includes("corsfix") || 
-              lowerText.includes("pricing") || 
-              lowerText.includes("upgrade") ||
-              lowerText.includes("server-side request")
-            ) {
-              continue;
-            }
-          }
-          res = new Response(text, {
-            status: proxyResponse.status,
-            headers: proxyResponse.headers,
-          });
-          fetchError = null;
-          break;
-        }
-      } catch (proxyError) {
-        console.error(`[AniList AI ts Skill] Proxy fallback failed:`, proxyError);
-      }
-    }
-  }
-
-  if (fetchError || !res || !res.ok) {
-    return null;
-  }
-
-  try {
+    if (!res.ok) return null;
     const data = await res.json();
     return data.data?.Media || null;
   } catch {
