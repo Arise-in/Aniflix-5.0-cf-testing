@@ -23,6 +23,9 @@ export async function requestAniList({ query, variables, authorization, signal, 
   // Use the configured proxy endpoint if specified, otherwise the direct AniList API
   const primaryUrl = ANILIST_PROXY_URL || ANILIST_API;
 
+  let lastResponse = null;
+  let lastError = null;
+
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     let response = null;
     let fetchError = null;
@@ -54,12 +57,13 @@ export async function requestAniList({ query, variables, authorization, signal, 
       } catch (proxyError) {
         console.error(`[AniList Proxy] Public CORS proxy fallback failed:`, proxyError.message);
         if (gotNetworkError) {
-          throw fetchError;
+          lastError = fetchError;
         }
       }
     }
 
     if (response) {
+      lastResponse = response;
       // If response is successful, or it's a client error (other than 429), return the response.
       if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
         return response;
@@ -67,6 +71,7 @@ export async function requestAniList({ query, variables, authorization, signal, 
       
       console.warn(`[AniList Proxy] Attempt ${attempt} failed with status ${response.status}. Retrying...`);
     } else if (fetchError) {
+      lastError = fetchError;
       if (attempt === maxRetries) {
         console.error(`[AniList Proxy] All ${maxRetries} attempts failed:`, fetchError);
         throw fetchError;
@@ -78,6 +83,15 @@ export async function requestAniList({ query, variables, authorization, signal, 
       delay *= 2;
     }
   }
+
+  // Ensure we never return undefined
+  if (lastResponse) {
+    return lastResponse;
+  }
+  if (lastError) {
+    throw lastError;
+  }
+  throw new Error("[AniList Proxy] Unknown failure: no response or error recorded");
 }
 
 export async function requestAniListJson(args) {
