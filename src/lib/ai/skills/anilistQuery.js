@@ -50,8 +50,11 @@ const SEARCH_QUERY = `
 `;
 
 async function aniListRequest(query, variables) {
+  let response = null;
+  let fetchError = null;
+
   try {
-    const response = await fetch(ANILIST_URL, {
+    response = await fetch(ANILIST_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -59,16 +62,45 @@ async function aniListRequest(query, variables) {
       },
       body: JSON.stringify({ query, variables }),
     });
-
-    if (!response.ok) {
-      throw new Error(`AniList returned status ${response.status}`);
-    }
-
-    return response.json();
   } catch (error) {
-    console.error("AniList Fetch Error:", error);
+    fetchError = error;
+  }
+
+  const gotBlocked = response && (response.status === 403 || response.status === 401 || response.status === 503);
+  const gotNetworkError = !response && fetchError;
+
+  if (gotBlocked || gotNetworkError) {
+    const reason = gotBlocked ? `HTTP ${response.status} Forbidden` : fetchError?.message || "Network error";
+    console.warn(`[AniList AI Skill] Direct request failed (${reason}). Retrying via public CORS proxy fallback...`);
+    try {
+      const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(ANILIST_URL)}`;
+      const proxyResponse = await fetch(proxyUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ query, variables }),
+      });
+      if (proxyResponse.ok) {
+        return proxyResponse.json();
+      }
+    } catch (proxyError) {
+      console.error(`[AniList AI Skill] Public CORS proxy fallback failed:`, proxyError.message);
+    }
+  }
+
+  if (fetchError) {
+    console.error("AniList Fetch Error:", fetchError);
     return null;
   }
+
+  if (!response.ok) {
+    console.error(`AniList returned status ${response.status}`);
+    return null;
+  }
+
+  return response.json();
 }
 
 export async function fetchAniListById(anilistId) {

@@ -119,12 +119,46 @@ export const SORT_MAP = {
 export async function anilistQuery(query, variables) {
   let body = { query };
   if (variables) body.variables = variables;
-  let res = await fetch(ANILIST_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+
+  let res = null;
+  let fetchError = null;
+
+  try {
+    res = await fetch(ANILIST_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    fetchError = err;
+  }
+
+  const gotBlocked = res && (res.status === 403 || res.status === 401 || res.status === 503);
+  const gotNetworkError = !res && fetchError;
+
+  if (gotBlocked || gotNetworkError) {
+    const reason = gotBlocked ? `HTTP ${res.status} Forbidden` : fetchError?.message || "Network error";
+    console.warn(`[AniList Vercel API] Direct request failed (${reason}). Retrying via public CORS proxy fallback...`);
+    try {
+      const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(ANILIST_URL)}`;
+      const proxyRes = await fetch(proxyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (proxyRes.ok) {
+        res = proxyRes;
+        fetchError = null;
+      }
+    } catch (proxyError) {
+      console.error(`[AniList Vercel API] Public CORS proxy fallback failed:`, proxyError.message);
+      if (gotNetworkError) throw fetchError;
+    }
+  }
+
+  if (fetchError) throw fetchError;
   if (!res.ok) throw new Error('AniList query failed: HTTP ' + res.status);
+
   let json = await res.json();
   if (!json.data && json.errors) {
     throw new Error(json.errors[0]?.message || 'AniList GraphQL error');

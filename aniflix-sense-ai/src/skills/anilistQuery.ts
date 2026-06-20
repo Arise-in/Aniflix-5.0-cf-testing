@@ -78,12 +78,45 @@ export interface AniListMedia {
 }
 
 export async function fetchAniListById(anilistId: number | string): Promise<AniListMedia | null> {
+  const body = JSON.stringify({ query: MEDIA_QUERY, variables: { id: Number(anilistId) } });
+  let res: Response | null = null;
+  let fetchError: any = null;
+
   try {
-    const res = await fetch(ANILIST_URL, {
+    res = await fetch(ANILIST_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: MEDIA_QUERY, variables: { id: Number(anilistId) } }),
+      body,
     });
+  } catch (err) {
+    fetchError = err;
+  }
+
+  const gotBlocked = res && (res.status === 403 || res.status === 401 || res.status === 503);
+  const gotNetworkError = !res && fetchError;
+
+  if (gotBlocked || gotNetworkError) {
+    try {
+      const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(ANILIST_URL)}`;
+      const proxyRes = await fetch(proxyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+      if (proxyRes.ok) {
+        res = proxyRes;
+        fetchError = null;
+      }
+    } catch (proxyError) {
+      console.error(`[AniList AI ts Skill] Public CORS proxy fallback failed:`, proxyError);
+    }
+  }
+
+  if (fetchError || !res || !res.ok) {
+    return null;
+  }
+
+  try {
     const data = await res.json();
     return data.data?.Media || null;
   } catch {

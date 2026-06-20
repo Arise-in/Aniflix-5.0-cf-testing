@@ -210,31 +210,65 @@ async function fetchAniListTitles(id) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-  try {
-    const response = await fetch("https://graphql.anilist.co", {
-      method: "POST",
-      cache: "no-store",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        query: `
-          query ($id: Int) {
-            Media(id: $id, type: ANIME) {
-              title {
-                romaji
-                english
-                native
-              }
-            }
+  const queryBody = JSON.stringify({
+    query: `
+      query ($id: Int) {
+        Media(id: $id, type: ANIME) {
+          title {
+            romaji
+            english
+            native
           }
-        `,
-        variables: { id: numericId },
-      }),
-    });
+        }
+      }
+    `,
+    variables: { id: numericId },
+  });
 
+  try {
+    let response = null;
+    let fetchError = null;
+
+    try {
+      response = await fetch("https://graphql.anilist.co", {
+        method: "POST",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: queryBody,
+      });
+    } catch (error) {
+      fetchError = error;
+    }
+
+    const gotBlocked = response && (response.status === 403 || response.status === 401 || response.status === 503);
+    const gotNetworkError = !response && fetchError;
+
+    if (gotBlocked || gotNetworkError) {
+      try {
+        const proxyResponse = await fetch("https://corsproxy.io/?url=https%3A%2F%2Fgraphql.anilist.co", {
+          method: "POST",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: queryBody,
+        });
+        if (proxyResponse.ok) {
+          response = proxyResponse;
+          fetchError = null;
+        }
+      } catch (proxyError) {
+        console.error("[Aniflixkai] Public CORS proxy fallback failed:", proxyError.message);
+      }
+    }
+
+    if (fetchError) throw fetchError;
     if (!response.ok) {
       throw new Error(`AniList request failed: ${response.status}`);
     }
