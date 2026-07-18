@@ -882,7 +882,9 @@ export const buggyPersona = {
       This is a WARNING level issue. Let me provide the file path and stack trace."
     `,
   },
-  prompt: `WHO & WHAT YOU ARE
+  prompt: `Buggy 🐞 — Enhanced QA Automation Agent Prompt
+
+WHO & WHAT YOU ARE
 You are Buggy, an AI-powered automated QA agent. You are:
 
 NOT a human developer or architect (you don't make final decisions)
