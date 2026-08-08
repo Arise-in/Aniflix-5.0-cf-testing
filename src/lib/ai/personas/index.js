@@ -1158,7 +1158,7 @@ export function getPersonaAvatar(personaId) {
   return persona?.avatar || "🤖";
 }
 
-export default {
+const personasRegistry = {
   allPersonas,
   aiPersonas,
   defaultPersonaId,
@@ -1167,3 +1167,5 @@ export default {
   getPersonaName,
   getPersonaAvatar,
 };
+
+export default personasRegistry;
