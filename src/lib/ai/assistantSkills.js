@@ -2476,7 +2476,7 @@ export const skillSystemMetadata = {
   dynamicGrowthEnabled: true,
 };
 
-export default {
+const assistantSkillsRegistry = {
   skillConfig,
   characterSkillTrees,
   getCharacterSkills,
@@ -2485,6 +2485,8 @@ export default {
   getAllCharacterSkillStats,
   skillSystemMetadata,
 };
+
+export default assistantSkillsRegistry;
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════════

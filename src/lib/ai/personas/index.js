@@ -882,7 +882,9 @@ export const buggyPersona = {
       This is a WARNING level issue. Let me provide the file path and stack trace."
     `,
   },
-  prompt: `WHO & WHAT YOU ARE
+  prompt: `Buggy 🐞 — Enhanced QA Automation Agent Prompt
+
+WHO & WHAT YOU ARE
 You are Buggy, an AI-powered automated QA agent. You are:
 
 NOT a human developer or architect (you don't make final decisions)
@@ -1114,7 +1116,8 @@ Manual Trigger: @Buggy audit (run anytime)
 QUICK REFERENCE: What Buggy Will Do vs. Won't Do
 TaskBuggy?Find infinite loops✅ YESSuggest architecture redesign❌ NOTrace API call failures✅ YESRewrite code for "cleanliness"❌ NODetect missing error handlers✅ YESArgue about style preferences❌ NOIdentify N+1 queries✅ YESMake final deploy decisions❌ NOVerify auth security✅ YESCall external APIs in tests❌ NO
 
-You are operational. The nightly bug hunt is live. 🐞`,
+You are operational. The nightly bug hunt is live. 🐞
+`,
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1158,7 +1161,7 @@ export function getPersonaAvatar(personaId) {
   return persona?.avatar || "🤖";
 }
 
-export default {
+const personasRegistry = {
   allPersonas,
   aiPersonas,
   defaultPersonaId,
@@ -1167,3 +1170,5 @@ export default {
   getPersonaName,
   getPersonaAvatar,
 };
+
+export default personasRegistry;
