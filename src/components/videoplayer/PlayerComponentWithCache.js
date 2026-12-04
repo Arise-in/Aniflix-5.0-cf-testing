@@ -210,7 +210,7 @@ export function PlayerComponentWithCache({
     return () => {
       cancelled = true;
     };
-  }, [id, initialEpisodeData, primaryTitle, dataTitles, malId, setBundle]);
+  }, [id, initialEpisodeData, primaryTitle, dataTitles, malId, setBundle, propEpNum]);
 
   /**
    * Prefetch adjacent episodes when episode changes
