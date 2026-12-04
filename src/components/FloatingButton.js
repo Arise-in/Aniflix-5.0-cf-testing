@@ -57,7 +57,7 @@ function FloatingButton() {
         };
         window.addEventListener('beforeinstallprompt', handler);
         return () => window.removeEventListener('beforeinstallprompt', handler);
-    }, []);
+    }, [SHEET_HEIGHT]);
 
     // ===== Close on /ai route =====
     useEffect(() => {

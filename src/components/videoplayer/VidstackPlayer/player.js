@@ -488,7 +488,7 @@ function Player({
     return () => {
       clearInterval(interval);
     };
-  }, [isPlaying, duration]);
+  }, [isPlaying, duration, UpdateVideoProgress, animetitle, currentep, dataInfo, epId, epNum, id, nextep, provider, safeEpisodeTitle, session, subtype]);
 
   function onLoadedMetadata() {
     const effectiveSavedEp = savedep || localSavedEp;

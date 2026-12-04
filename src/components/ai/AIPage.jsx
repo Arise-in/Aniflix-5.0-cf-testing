@@ -753,6 +753,7 @@ export default function AIPage() {
       speak,
       updateAssistant,
       user,
+      googleAccessToken,
     ],
   );
 

@@ -1,5 +1,5 @@
 "use client"
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Usernotifications } from '@/lib/AnilistUser';
 import Image from 'next/image';
 import { NotificationTime, formatTimeStamp } from '@/utils/TimeFunctions';
@@ -23,7 +23,7 @@ function Notifications({ session }) {
     const { user, userProfile } = useAuth();
     const { openAuthModal } = useAuthModal();
 
-    const fetchFirebaseNotifications = async () => {
+    const fetchFirebaseNotifications = useCallback(async () => {
         if (!user) {
             setFirebaseLoading(false);
             return;
@@ -66,11 +66,11 @@ function Notifications({ session }) {
         } finally {
             setFirebaseLoading(false);
         }
-    };
+    }, [user]);
 
     useEffect(() => {
         fetchFirebaseNotifications();
-    }, [user]);
+    }, [user, fetchFirebaseNotifications]);
 
     const handleAccept = async (notification) => {
         try {

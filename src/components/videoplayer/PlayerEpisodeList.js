@@ -993,7 +993,7 @@ function PlayerEpisodeList({ id, data, onprovider, setwatchepdata, epnum, initia
       setManualHindiServer(preferredHindi);
       syncWatchRoute('hindi', preferredHindi);
     }
-  }, [activeUIServer, clearManualHindiServer, getPreferredHindiServer, langMode, preferredEnglishServer, setActiveUIServerSafely, setDubLanguage, setLangModeSafely, setSelectedServer, setSubtype, syncWatchRoute]);
+  }, [activeUIServer, clearManualHindiServer, getPreferredHindiServer, langMode, preferredEnglishServer, setActiveUIServerSafely, setDubLanguage, setLangModeSafely, setSelectedServer, setSubtype, syncWatchRoute, setManualHindiServer]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 

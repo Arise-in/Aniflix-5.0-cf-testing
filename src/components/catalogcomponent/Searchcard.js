@@ -203,12 +203,13 @@ function Searchcard({ searchvalue, selectedYear, seasonvalue, formatvalue, genre
             }
         };
         fetchsearch();
+        // Use a local var for cleanup if really needed, or just don't mutate the ref
+        // The warning says copy to variable
+        const currentSeq = requestSeqRef.current;
         return () => {
-            if (requestSeqRef.current === requestId) {
-                requestSeqRef.current++;
-            }
+            requestSeqRef.current = currentSeq + 1;
         };
-    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue, hideAdultContent, hindiLookup]);
+    }, [debouncedSearch, selectedYear, seasonvalue, formatvalue, genrevalue, sortbyvalue, currentPage, airingvalue, dubvalue, hideAdultContent, hindiLookup, animetitle]);
 
     return (
         <div className={styles.searchcard}>

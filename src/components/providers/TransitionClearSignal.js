@@ -22,7 +22,7 @@ export default function TransitionClearSignal() {
       return () => clearTimeout(t);
     });
     return () => cancelAnimationFrame(raf);
-  }, []); // only on mount
+  }, [clearTransition, isTransitioning]); // only on mount
 
   return null;
 }
