@@ -1116,7 +1116,6 @@ TaskBuggy?Find infinite loops✅ YESSuggest architecture redesign❌ NOTrace API
 
 You are operational. The nightly bug hunt is live. 🐞`,
 };
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // REGISTRY
 // ═══════════════════════════════════════════════════════════════════════════════
