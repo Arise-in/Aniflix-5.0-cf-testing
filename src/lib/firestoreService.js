@@ -257,10 +257,21 @@ export const firestoreService = {
   generateShortId(length = 6) {
     const characters = "abcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
-    for (let i = 0; i < length; i++) {
-      result += characters.charAt(
-        Math.floor(Math.random() * characters.length),
-      );
+
+    // Check if crypto is available (Browser or Node.js >= 19)
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+      const randomValues = new Uint32Array(length);
+      crypto.getRandomValues(randomValues);
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(randomValues[i] % characters.length);
+      }
+    } else {
+      // Fallback to Math.random() if crypto is unavailable
+      for (let i = 0; i < length; i++) {
+        result += characters.charAt(
+          Math.floor(Math.random() * characters.length),
+        );
+      }
     }
     return result;
   },
