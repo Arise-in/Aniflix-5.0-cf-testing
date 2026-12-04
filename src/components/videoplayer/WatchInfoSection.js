@@ -3152,7 +3152,7 @@ export default function WatchInfoSection({
       animeId,
       currentEpNum,
       hindiAvailable,
-      selectedServer,
+
       visibleServers,
       setDubLanguage,
       setSelectedServer,
