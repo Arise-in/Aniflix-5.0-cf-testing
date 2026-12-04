@@ -79,15 +79,6 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
   if (forceRefresh) params.set("refresh", "true");
 
-  console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
-    anilistId,
-    animeTitle,
-    malId,
-    episodeNumber,
-    titleCount: titles.length,
-    forceRefresh,
-  });
-
   const promise = (async () => {
     // Try up to 2 times for deployment resilience
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -115,10 +106,6 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
         }
 
         const json = await res.json();
-        console.log(`[EpisodeBundleClient][${traceId}] fetch ok`, {
-          routeTraceId,
-          episodeCount: json?.anime?.episode_count ?? null,
-        });
         if (json) {
           await cacheEpisodeBundle(cacheKey, json);
         }
