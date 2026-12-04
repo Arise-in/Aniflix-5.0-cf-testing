@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useAuth } from '@/components/providers/AuthContext';
 import { useEconomyStore } from '@/lib/store';
 import {
@@ -16,7 +17,7 @@ import {
 
 function PointsIcon(props) {
   return (
-    <img src="/points.svg" alt="points" {...props} />
+    <Image src="/points.svg" alt="points" width={300} height={300} {...props} />
   );
 }
 
