@@ -1,8 +1,21 @@
 "use client";
 
 import React from "react";
-import { cx, resolveDmxColorTokens, stylePx, styleOpacity, remapOpacityToTriplet, dmxBloomRootActive, dmxDotBloomParts, getPatternIndexes } from "@/components/ui/dotmatrix-core";
-import { useDotMatrixPhases, useCyclePhase, usePrefersReducedMotion } from "@/components/ui/dotmatrix-hooks";
+import {
+  cx,
+  resolveDmxColorTokens,
+  stylePx,
+  styleOpacity,
+  remapOpacityToTriplet,
+  dmxBloomRootActive,
+  dmxDotBloomParts,
+  getPatternIndexes,
+} from "@/components/ui/dotmatrix-core";
+import {
+  useDotMatrixPhases,
+  useCyclePhase,
+  usePrefersReducedMotion,
+} from "@/components/ui/dotmatrix-hooks";
 
 const ROW_COUNTS = [3, 4, 5, 4, 3];
 const BASE_OPACITY = 0.1;
@@ -28,7 +41,7 @@ const PERIMETER_PATH = [
   "4,0",
   "3,0",
   "2,0",
-  "1,0"
+  "1,0",
 ];
 
 const PATH_LEN = PERIMETER_PATH.length;
@@ -74,7 +87,7 @@ function opacityForCell(id, phase) {
   const headB = modF(headA + HALF_PATH, PATH_LEN);
   const perimeterGlow = Math.max(
     glowAlongPath(headA, normalizedPathIndex),
-    glowAlongPath(headB, normalizedPathIndex) * 0.74
+    glowAlongPath(headB, normalizedPathIndex) * 0.74,
   );
 
   if (normalizedPathIndex !== null) {
@@ -107,26 +120,35 @@ export function DotmHex1({
   minSize,
   opacityBase,
   opacityMid,
-  opacityPeak
+  opacityPeak,
 }) {
   const reducedMotion = usePrefersReducedMotion();
-  const { phase: matrixPhase, onMouseEnter, onMouseLeave } = useDotMatrixPhases({
+  const {
+    phase: matrixPhase,
+    onMouseEnter,
+    onMouseLeave,
+  } = useDotMatrixPhases({
     animated: Boolean(animated && !reducedMotion),
     hoverAnimated: Boolean(hoverAnimated && !reducedMotion),
-    speed
+    speed,
   });
   const cyclePhase = useCyclePhase({
     active: !reducedMotion && matrixPhase !== "idle",
     cycleMsBase: 1500,
-    speed
+    speed,
   });
 
   const gap =
-    cellPadding ?? Math.max(1, Math.floor((size - dotSize * ROW_COUNTS[2]) / (ROW_COUNTS[2] - 1)));
+    cellPadding ??
+    Math.max(
+      1,
+      Math.floor((size - dotSize * ROW_COUNTS[2]) / (ROW_COUNTS[2] - 1)),
+    );
   const colPitch = dotSize + gap;
   const rowGap = Math.max(1, colPitch * HEX_ROW_PITCH_RATIO - dotSize);
   const matrixWidth = dotSize * ROW_COUNTS[2] + gap * (ROW_COUNTS[2] - 1);
-  const matrixHeight = dotSize * ROW_COUNTS.length + rowGap * (ROW_COUNTS.length - 1);
+  const matrixHeight =
+    dotSize * ROW_COUNTS.length + rowGap * (ROW_COUNTS.length - 1);
   const matrixSpan = Math.max(matrixWidth, matrixHeight);
   const outerDim = Math.max(boxSize ?? matrixSpan, minSize ?? 0);
   const useWrapper = boxSize != null || minSize != null;
@@ -150,9 +172,9 @@ export function DotmHex1({
     ...(useWrapper
       ? {
           transform: `scale(${scale})`,
-          transformOrigin: "center center"
+          transformOrigin: "center center",
         }
-      : { minWidth: minSize, minHeight: minSize })
+      : { minWidth: minSize, minHeight: minSize }),
   };
 
   const matrix = (
@@ -160,7 +182,13 @@ export function DotmHex1({
       role={useWrapper ? undefined : "status"}
       aria-live={useWrapper ? undefined : "polite"}
       aria-label={useWrapper ? undefined : ariaLabel}
-      className={cx("dmx-root", `dmx-dot-shape-${dotShape}`, muted && "dmx-muted", dmxBloomRootActive(bloom, halo) && "dmx-bloom", !useWrapper && className)}
+      className={cx(
+        "dmx-root",
+        `dmx-dot-shape-${dotShape}`,
+        muted && "dmx-muted",
+        dmxBloomRootActive(bloom, halo) && "dmx-bloom",
+        !useWrapper && className,
+      )}
       style={matrixStyle}
       onMouseEnter={useWrapper ? undefined : onMouseEnter}
       onMouseLeave={useWrapper ? undefined : onMouseLeave}
@@ -173,41 +201,63 @@ export function DotmHex1({
           justifyContent: "center",
           gap: stylePx(rowGap),
           width: "100%",
-          height: "100%"
+          height: "100%",
         }}
       >
-        {ROW_COUNTS.map((count, row) => (
-          <div
-            key={row}
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: stylePx(gap)
-            }}
-          >
-            {Array.from({ length: count }).map((_, col) => {
-              const id = `${row},${col}`;
-              const isActive = activePatternIndexes.includes(hexPatternIndex(row, count, col));
-              const opacity = isActive ? opacityForCell(id, phase) : 0;
+        {ROW_COUNTS.map((count, row) => {
+          const cells = [];
+          for (let col = 0; col < count; col++) {
+            const id = `${row},${col}`;
+            const isActive = activePatternIndexes.includes(
+              hexPatternIndex(row, count, col),
+            );
+            const opacity = isActive ? opacityForCell(id, phase) : 0;
 
-              const dmxBloom = dmxDotBloomParts(isActive, opacity, bloom, halo, ob, om, op);
+            const dmxBloom = dmxDotBloomParts(
+              isActive,
+              opacity,
+              bloom,
+              halo,
+              ob,
+              om,
+              op,
+            );
 
-              return (
-                <span
-                  key={id}
-                  aria-hidden="true"
-                  className={cx("dmx-dot", !isActive && "dmx-inactive", dmxBloom.bloomDot && "dmx-bloom-dot", dotClassName)}
-                  style={{
-                    width: stylePx(dotSize),
-                    height: stylePx(dotSize),
-                    opacity: styleOpacity(remapOpacityToTriplet(opacity, ob, om, op)),
-                    "--dmx-bloom-level": dmxBloom.level
-                  }}
-                />
-              );
-            })}
-          </div>
-        ))}
+            cells.push(
+              <span
+                key={id}
+                aria-hidden="true"
+                className={cx(
+                  "dmx-dot",
+                  !isActive && "dmx-inactive",
+                  dmxBloom.bloomDot && "dmx-bloom-dot",
+                  dotClassName,
+                )}
+                style={{
+                  width: stylePx(dotSize),
+                  height: stylePx(dotSize),
+                  opacity: styleOpacity(
+                    remapOpacityToTriplet(opacity, ob, om, op),
+                  ),
+                  "--dmx-bloom-level": dmxBloom.level,
+                }}
+              />,
+            );
+          }
+
+          return (
+            <div
+              key={row}
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                gap: stylePx(gap),
+              }}
+            >
+              {cells}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -227,7 +277,7 @@ export function DotmHex1({
           height: stylePx(outerDim),
           minWidth: minSize == null ? undefined : stylePx(minSize),
           minHeight: minSize == null ? undefined : stylePx(minSize),
-          overflow: "hidden"
+          overflow: "hidden",
         }}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
