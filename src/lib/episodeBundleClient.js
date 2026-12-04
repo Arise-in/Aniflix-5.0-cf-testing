@@ -18,7 +18,9 @@ function serializeError(error) {
     return {
       name: error.name,
       message: error.message,
-      stack: error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : null,
+      stack: error.stack
+        ? error.stack.split("\n").slice(0, 3).join("\n")
+        : null,
     };
   }
 
@@ -40,9 +42,12 @@ function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
   if (!episode) return true;
 
   // If the episode has no servers resolved yet, request a refresh
-  const hasHindiServers = Array.isArray(episode.servers?.hindi) && episode.servers.hindi.length > 0;
-  const hasEngServers = Array.isArray(episode.servers?.eng) && episode.servers.eng.length > 0;
-  const hasJapServers = Array.isArray(episode.servers?.jap) && episode.servers.jap.length > 0;
+  const hasHindiServers =
+    Array.isArray(episode.servers?.hindi) && episode.servers.hindi.length > 0;
+  const hasEngServers =
+    Array.isArray(episode.servers?.eng) && episode.servers.eng.length > 0;
+  const hasJapServers =
+    Array.isArray(episode.servers?.jap) && episode.servers.jap.length > 0;
   const hasServers = hasHindiServers || hasEngServers || hasJapServers;
 
   if (!hasServers) return true;
@@ -50,7 +55,14 @@ function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
   return !episode.thumbnail;
 }
 
-export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], malId = null, episodeNumber = null, forceRefresh = false } = {}) {
+export async function fetchEpisodeBundle({
+  anilistId,
+  animeTitle,
+  titles = [],
+  malId = null,
+  episodeNumber = null,
+  forceRefresh = false,
+} = {}) {
   if (!anilistId || !animeTitle) return null;
   const cacheKey = String(anilistId);
   const requestEpisodeNumber = Number.parseInt(episodeNumber, 10);
@@ -62,15 +74,10 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   const traceId = createTraceId(anilistId);
 
   if (!forceRefresh) {
-    if (staleBundle && !shouldRefreshBundleForEpisode(staleBundle, episodeNumber)) {
-      return staleBundle;
-    }
-  }
-
-  if (inFlight.has(requestKey)) {
-    return inFlight.get(requestKey);
-  }
-
+    if (
+      staleBundle &&
+      !shouldRefreshBundleForEpisode(staleBundle, episodeNumber)
+    ) {
   const params = new URLSearchParams();
   params.set("anilistId", String(anilistId));
   params.set("animeTitle", animeTitle);
@@ -79,64 +86,54 @@ export async function fetchEpisodeBundle({ anilistId, animeTitle, titles = [], m
   (titles || []).filter(Boolean).forEach((t) => params.append("titles[]", t));
   if (forceRefresh) params.set("refresh", "true");
 
-  console.log(`[EpisodeBundleClient][${traceId}] fetch start`, {
-    anilistId,
-    animeTitle,
-    malId,
-    episodeNumber,
-    titleCount: titles.length,
-    forceRefresh,
-  });
-
   const promise = (async () => {
     // Try up to 2 times for deployment resilience
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const workerUrl = process.env.NEXT_PUBLIC_API_WORKER_URL;
-        const apiUrl = workerUrl ? `${workerUrl}/api/anime/episodes?${params.toString()}` : `/api/anime/episodes?${params.toString()}`;
+        const apiUrl = workerUrl
+          ? `${workerUrl}/api/anime/episodes?${params.toString()}`
+          : `/api/anime/episodes?${params.toString()}`;
         const res = await fetch(apiUrl, {
           cache: "no-store",
         });
-        
+
         const routeTraceId = res.headers.get("x-debug-request-id");
         if (!res.ok) {
           const body = await res.text().catch(() => "");
-          console.error(`[EpisodeBundleClient][${traceId}] fetch failed attempt ${attempt}`, {
-            status: res.status,
-            routeTraceId,
-            body: truncateForLog(body),
-          });
-          
-          if (attempt === 1) {
-            await new Promise(r => setTimeout(r, 300));
+          console.error(
+            `[EpisodeBundleClient][${traceId}] fetch failed attempt ${attempt}`,
+            {
+              status: res.status,
+              routeTraceId,
+              body: truncateForLog(body),
+            await new Promise((r) => setTimeout(r, 300));
             continue;
           }
           return staleBundle;
         }
 
         const json = await res.json();
-        console.log(`[EpisodeBundleClient][${traceId}] fetch ok`, {
-          routeTraceId,
-          episodeCount: json?.anime?.episode_count ?? null,
-        });
         if (json) {
           await cacheEpisodeBundle(cacheKey, json);
         }
         return json || staleBundle;
       } catch (error) {
-        console.error(`[EpisodeBundleClient][${traceId}] network error attempt ${attempt}`, serializeError(error));
+        console.error(
+          `[EpisodeBundleClient][${traceId}] network error attempt ${attempt}`,
+          serializeError(error),
+        );
         if (attempt === 1) {
-          await new Promise(r => setTimeout(r, 300));
+          await new Promise((r) => setTimeout(r, 300));
           continue;
         }
         return staleBundle;
       }
     }
     return staleBundle;
-  })()
-    .finally(() => {
-      inFlight.delete(requestKey);
-    });
+  })().finally(() => {
+    inFlight.delete(requestKey);
+  });
 
   inFlight.set(requestKey, promise);
   return promise;
@@ -146,7 +143,9 @@ export function getBundleEpisode(bundle, epNum) {
   if (!bundle?.anime?.episodes || !epNum) return null;
   const target = Number.parseInt(epNum, 10);
   if (!Number.isFinite(target)) return null;
-  return bundle.anime.episodes.find((ep) => Number(ep.ep_no) === target) || null;
+  return (
+    bundle.anime.episodes.find((ep) => Number(ep.ep_no) === target) || null
+  );
 }
 
 export function isEpisodeTokenExpired(episode) {
@@ -185,8 +184,11 @@ export function buildServerAvailability(bundleEpisode) {
   if (bundleEpisode?.servers) {
     for (const list of Object.values(bundleEpisode.servers)) {
       for (const entry of list || []) {
-        const canonical = normalizeServerName(entry.server_name || entry.server_alias || entry.name);
-        if (canonical && canonical !== "AnimePahe") availability[canonical] = true;
+        const canonical = normalizeServerName(
+          entry.server_name || entry.server_alias || entry.name,
+        );
+        if (canonical && canonical !== "AnimePahe")
+          availability[canonical] = true;
       }
     }
   }
@@ -203,7 +205,9 @@ function normalizeEpisodeForUI(bundleEpisode) {
     img: bundleEpisode.thumbnail || null,
     rating: bundleEpisode.rating || null,
     isFiller: bundleEpisode.is_filler === true,
-    isHindi: Array.isArray(bundleEpisode.servers?.hindi) && bundleEpisode.servers.hindi.length > 0,
+    isHindi:
+      Array.isArray(bundleEpisode.servers?.hindi) &&
+      bundleEpisode.servers.hindi.length > 0,
   };
 }
 
@@ -242,7 +246,9 @@ export function buildLegacyEpisodeProviders(bundle) {
     }
 
     for (const entry of ep.servers?.hindi || []) {
-      const canonical = normalizeServerName(entry.server_name || entry.server_alias) || entry.server_name;
+      const canonical =
+        normalizeServerName(entry.server_name || entry.server_alias) ||
+        entry.server_name;
       if (!canonical) continue;
       if (!hindiByServer[canonical]) hindiByServer[canonical] = [];
       hindiByServer[canonical].push({
