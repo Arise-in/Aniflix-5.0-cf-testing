@@ -32,7 +32,7 @@ function truncateForLog(value, max = 400) {
   return text.length > max ? `${text.slice(0, max)}...` : text;
 }
 
-function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
+export function shouldRefreshBundleForEpisode(bundle, episodeNumber) {
   const target = Number.parseInt(episodeNumber, 10);
   if (!bundle || !Number.isFinite(target) || target <= 0) return false;
 
