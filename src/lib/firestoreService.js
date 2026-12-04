@@ -608,15 +608,19 @@ export const firestoreService = {
     try {
       const usersRef = collection(db, "users");
       const usersSnap = await getDocs(usersRef);
-      const admins = usersSnap.docs.filter(doc => {
+      const admins = usersSnap.docs.filter((doc) => {
         const r = doc.data().role;
         return r === "admin" || r === "super_admin";
       });
-      
-      const title = type === "NEW_ANIME" ? "New Anime Submission Request" : "New Episode Upload Request";
-      const message = type === "NEW_ANIME"
-        ? `Studio "${studioName}" requested to add a new anime: "${data.title || 'Unknown'}".`
-        : `Studio "${studioName}" submitted Ep ${data.episodeNumber || '?'} for "${data.animeName || 'Unknown'}".`;
+
+      const title =
+        type === "NEW_ANIME"
+          ? "New Anime Submission Request"
+          : "New Episode Upload Request";
+      const message =
+        type === "NEW_ANIME"
+          ? `Studio "${studioName}" requested to add a new anime: "${data.title || "Unknown"}".`
+          : `Studio "${studioName}" submitted Ep ${data.episodeNumber || "?"} for "${data.animeName || "Unknown"}".`;
 
       const notificationPromises = admins.map((adminDoc) => {
         const notifRef = collection(db, "users", adminDoc.id, "notifications");
@@ -630,13 +634,16 @@ export const firestoreService = {
             requestId: docRef.id,
             requestType: type,
             studioName,
-            link: "/creator/dashboard"
-          }
+            link: "/creator/dashboard",
+          },
         });
       });
       await Promise.all(notificationPromises);
     } catch (err) {
-      console.error("[submitAdminApproval] Failed to dispatch admin notifications:", err);
+      console.error(
+        "[submitAdminApproval] Failed to dispatch admin notifications:",
+        err,
+      );
     }
 
     return { id: docRef.id, ...payload };
@@ -645,13 +652,13 @@ export const firestoreService = {
   async clearApprovalHistory() {
     const queueRef = collection(db, "admin_approval_queue");
     const approvalsSnap = await getDocs(queueRef);
-    const historyDocs = approvalsSnap.docs.filter(docSnap => {
+    const historyDocs = approvalsSnap.docs.filter((docSnap) => {
       const data = docSnap.data();
       return data.status === "APPROVED" || data.status === "REJECTED";
     });
-    
+
     if (historyDocs.length === 0) return true;
-    
+
     const batch = writeBatch(db);
     historyDocs.forEach((docSnap) => {
       batch.delete(docSnap.ref);
@@ -662,7 +669,11 @@ export const firestoreService = {
 
   async getPendingApprovals() {
     const queueRef = collection(db, "admin_approval_queue");
-    const q = query(queueRef, where("status", "==", "PENDING"), orderBy("createdAt", "desc"));
+    const q = query(
+      queueRef,
+      where("status", "==", "PENDING"),
+      orderBy("createdAt", "desc"),
+    );
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   },
@@ -674,6 +685,38 @@ export const firestoreService = {
       status,
       updatedAt: serverTimestamp(),
     });
+    return true;
+  },
+
+  async batchUpdateApprovalStatus(requests, status) {
+    if (!requests || !Array.isArray(requests) || !status) {
+      throw new Error("Missing required fields for batch update");
+    }
+
+    if (requests.length === 0) return true;
+
+    // Firestore batch writes support up to 500 operations.
+    const BATCH_LIMIT = 500;
+    const chunks = [];
+
+    for (let i = 0; i < requests.length; i += BATCH_LIMIT) {
+      chunks.push(requests.slice(i, i + BATCH_LIMIT));
+    }
+
+    const promises = chunks.map(async (chunk) => {
+      const batch = writeBatch(db);
+      chunk.forEach((req) => {
+        if (!req.id) return;
+        const docRef = doc(db, "admin_approval_queue", req.id);
+        batch.update(docRef, {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      return batch.commit();
+    });
+
+    await Promise.all(promises);
     return true;
   },
 
@@ -1737,17 +1780,13 @@ export const firestoreService = {
 
   async getGlobalBroadcasts(limitCount = 50) {
     const globalRef = collection(db, "notifications");
-    const q = query(
-      globalRef,
-      orderBy("createdAt", "desc"),
-      limit(limitCount)
-    );
+    const q = query(globalRef, orderBy("createdAt", "desc"), limit(limitCount));
     const snapshot = await getDocs(q);
     return snapshot.docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
-        type: 'broadcast',
+        type: "broadcast",
         isGlobal: true,
         title: data.title || "Announcement",
         message: data.message || "",
