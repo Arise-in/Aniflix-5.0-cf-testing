@@ -1,5 +1,5 @@
 "use client"
-import React, { useMemo } from 'react';
+import React, { useMemo, useId } from 'react';
 import { motion } from 'framer-motion';
 
 /**
@@ -111,8 +111,9 @@ export function DotMatrixVisualizer({
   }, [dots, size]);
 
   // Define dynamic color and gradient
-  const glowFilterId = useMemo(() => `bloom-glow-${Math.random().toString(36).substr(2, 9)}`, []);
-  const gradientId = useMemo(() => `aurora-grad-${Math.random().toString(36).substr(2, 9)}`, []);
+  const id = useId().replace(/:/g, '');
+  const glowFilterId = useMemo(() => `bloom-glow-${id}`, [id]);
+  const gradientId = useMemo(() => `aurora-grad-${id}`, [id]);
 
   // Compute animations and delay configurations
   const getDotProps = (dot) => {
