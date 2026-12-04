@@ -37,12 +37,8 @@ export function LatestComments({
         const recent = await firestoreService.getRecentComments(maxCount);
         setComments(recent);
         const uids = [...new Set(recent.map(c => c.uid).filter(Boolean))];
-        const profiles = await Promise.all(
-          uids.map(async (uid) => {
-            const profile = await firestoreService.getUserProfile(uid);
-            return profile ? [uid, profile] : null;
-          })
-        );
+        const profileList = await firestoreService.getUserProfilesByUids(uids);
+        const profiles = profileList.map(profile => profile ? [profile.uid, profile] : null);
         setUserProfiles(Object.fromEntries(profiles.filter(Boolean)));
       } catch (err) {
         console.error('Error fetching latest comments:', err);
