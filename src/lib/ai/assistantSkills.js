@@ -2401,7 +2401,28 @@ export const hinataHyugaSkills = {
 // SKILL REGISTRY & EXPORT
 // ═══════════════════════════════════════════════════════════════════════════════
 
+
+export const buggySkills = {
+  characterId: "buggy",
+  characterName: "Buggy",
+  skillTrees: {
+    qa: {
+      category: "TECHNICAL",
+      proficiency: "GODTIER",
+      primarySkills: [
+        { name: "Systematic Audits", level: 10, description: "Scan modified code for bugs, regressions, and weaknesses" },
+        { name: "Root Cause Analysis", level: 10, description: "Trace WHY errors happen" },
+        { name: "Security Verification", level: 9, description: "Check API routes, auth flows, token handling, and data sanitization" },
+        { name: "Performance Detection", level: 9, description: "Identify infinite loops, N+1 queries, memory leaks, redundant re-renders" },
+        { name: "Edge Case Simulation", level: 10, description: "Test with null values, timeout scenarios, network failures, corrupted data" },
+      ],
+    },
+  },
+  proficiencySummary: { overallLevel: "GODTIER", skillCount: 5 },
+};
+
 export const characterSkillTrees = {
+  "buggy": buggySkills,
   "aniflix-oracle": anifixOracleSkills,
   "satoru-gojo": satoruGojoSkills,
   "makima": makimaSkills,
