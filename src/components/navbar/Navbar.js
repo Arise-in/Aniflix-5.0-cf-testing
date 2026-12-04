@@ -296,7 +296,7 @@ function Navbarcomponent() {
       unsubscribeQueue();
       clearTimeout(timer);
     };
-  }, [user, userProfile, adminReadTrigger]);
+  }, [user, userProfile, adminReadTrigger, router]);
 
   const getRingColor = () => {
     switch (notificationType) {
