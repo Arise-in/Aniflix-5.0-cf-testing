@@ -116,7 +116,6 @@ export const saveProgress = async (token, id, progress) => {
     const res = await GraphQlClient(token, updatelistprogress, variables);
     toast.success("Episode progress saved successfully");
   } catch (error) {
-    console.log("An error occurred while updating list");
     toast.error("An error occurred while updating list");
   }
 }
